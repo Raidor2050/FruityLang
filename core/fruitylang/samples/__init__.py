@@ -1,0 +1,1 @@
+"""FruityLang samples package."""

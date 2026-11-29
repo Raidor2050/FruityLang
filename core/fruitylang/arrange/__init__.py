@@ -1,0 +1,1 @@
+"""FruityLang arrange package."""

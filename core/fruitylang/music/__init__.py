@@ -1,0 +1,1 @@
+"""FruityLang music package."""

@@ -1,0 +1,1 @@
+"""FruityLang flp package."""

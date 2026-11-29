@@ -1,0 +1,1 @@
+"""FruityLang daemon package."""

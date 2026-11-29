@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - run: uv sync --locked
+      - name: ruff
+        run: uv run ruff check .. && uv run ruff format --check ..
+      - name: pyright (strict)
+        run: uv run pyright
+      - name: FL-side lint (py3.9 syntax, no forbidden imports)
+        run: uv run python ../tools/check_fl_side.py
+      - name: pytest
+        run: uv run pytest --cov --cov-report=term
