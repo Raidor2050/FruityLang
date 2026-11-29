@@ -11,14 +11,11 @@ from enum import StrEnum
 from pathlib import Path
 
 from fruitylang.fl_files import HARDWARE_FOLDER, hardware_files
+from fruitylang.paths import ENV_HOME, fruity_home
+
+__all__ = ["ENV_FL_DIR", "ENV_HOME", "fruity_home"]
 
 ENV_FL_DIR = "FRUITY_FL_USER_DIR"
-ENV_HOME = "FRUITY_HOME"
-
-
-def fruity_home() -> Path:
-    """Where FruityLang keeps its own files (backups, exports, journal)."""
-    return Path(os.environ.get(ENV_HOME) or Path.home() / "FruityLang")
 
 
 def _documents_dirs() -> list[Path]:

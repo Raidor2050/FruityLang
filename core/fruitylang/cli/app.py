@@ -1,13 +1,16 @@
-"""The `fruity` command line (M1: status, transport, doctor, setup)."""
+"""The `fruity` slow path: Typer + Rich for help, doctor, setup and rarer commands.
+
+The everyday commands live in ``cli/fast.py`` (stdlib only, decision D8).
+They're registered here too, as thin wrappers, so ``fruity --help`` lists
+everything and ``fruity <cmd> --help`` explains each one.
+"""
 
 from __future__ import annotations
 
 import json
-import re
 import sys
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -15,93 +18,55 @@ import typer
 from rich.console import Console
 
 from fruitylang import __version__
-from fruitylang.cli import render
+from fruitylang.cli import fast, render
 from fruitylang.cli.theme import THEME, safe
 
 app = typer.Typer(
     name="fruity",
-    help="FruityLang: control FL Studio from your keyboard.",
+    help="FruityLang: set up and control FL Studio from your keyboard.",
     no_args_is_help=True,
     add_completion=False,
     pretty_exceptions_enable=False,
+    rich_markup_mode=None,
 )
-
-NOT_ANSWERING = "FL isn't answering. Is FruityLang enabled in Options > MIDI Settings?"
-
-
-@dataclass
-class Opts:
-    json: bool = False
-    fake: bool = False
-    timeout: float = 2.0
 
 
 def _console() -> Console:
     return Console(theme=THEME, highlight=False, soft_wrap=True)
 
 
-def _opts(ctx: typer.Context) -> Opts:
+def _opts(ctx: typer.Context) -> fast.Opts:
     obj = ctx.find_root().obj
-    return obj if isinstance(obj, Opts) else Opts()
+    return obj if isinstance(obj, fast.Opts) else fast.Opts()
 
 
 def _emit_json(data: dict[str, Any]) -> None:
     sys.stdout.write(json.dumps(data, ensure_ascii=False) + "\n")
 
 
-def _fail(opts: Opts, code: str, message: str, fix: str | None, *, kind: str = "fail") -> None:
+def _fail(opts: fast.Opts, code: str, message: str, fix: str | None) -> None:
     if opts.json:
         _emit_json({"ok": False, "error": {"code": code, "message": message, "hint": fix}})
     else:
         out = _console()
-        out.print(render.result(kind, message))
+        out.print(render.result("fail", message))
         if fix:
             out.print(render.hint(fix))
     raise typer.Exit(1)
 
 
-def _with_bridge(opts: Opts, action: Callable[[Any], dict[str, Any]]) -> None:
-    """Run `action(client)` and turn every bridge failure into one line + one fix."""
-    from fruitylang.bridge.client import BridgeError, BridgeTimeout, Unsupported
-    from fruitylang.bridge.rtmidi_transport import PortsMissing
-    from fruitylang.cli.session import bridge
-
+def _hot(ctx: typer.Context, fn: Callable[..., None], *args: Any, **kwargs: Any) -> None:
+    """Run a fast-path command from Typer and map its exits."""
+    o = _opts(ctx)
     try:
-        with bridge(fake=opts.fake, timeout=opts.timeout) as client:
-            data = action(client)
-    except BridgeTimeout:
-        _fail(opts, "timeout", NOT_ANSWERING, "Run `fruity doctor` to find out why.")
-    except Unsupported as e:
-        _fail(opts, "unsupported", e.message, None, kind="warn")
-    except BridgeError as e:
-        _fail(opts, e.code, f"FL said no: {e.message}", None)
-    except PortsMissing as e:
-        _fail(opts, "ports_missing", str(e), "Run `fruity doctor` for setup steps.")
-    except ImportError as e:
-        _fail(
-            opts, "rtmidi_missing", f"MIDI support isn't installed ({e}).", "Run `fruity doctor`."
-        )
-    else:
-        if opts.json:
-            _emit_json({"ok": True, **data})
-        else:
-            out = _console()
-            message = data.pop("_message", None)
-            if message:
-                out.print(render.result("ok", message))
-            line = data.pop("_line", None)
-            if line is not None:
-                out.print(line)
-
-
-def _state_line(client: Any, opts: Opts) -> Any:
-    link = client.link
-    return render.status_line(
-        link=client.link_state.value,
-        api=link.api if link else None,
-        state=client.state,
-        fake=opts.fake,
-    )
+        fn(o, *args, **kwargs)
+    except fast.Usage as e:
+        try:
+            fast.fail(o, "usage", e.message, e.hint)
+        except fast.Exit as x:
+            raise typer.Exit(x.code) from None
+    except fast.Exit as e:
+        raise typer.Exit(e.code) from None
 
 
 @app.callback()
@@ -113,9 +78,7 @@ def main_options(
     ] = False,
     timeout: Annotated[float, typer.Option(help="Seconds to wait for FL.")] = 2.0,
 ) -> None:
-    from fruitylang.cli.session import fake_from_env
-
-    ctx.obj = Opts(json=json_out, fake=fake or fake_from_env(), timeout=timeout)
+    ctx.obj = fast.Opts(json=json_out, fake=fake or fast.fake_from_env(), timeout=timeout)
 
 
 @app.command()
@@ -124,36 +87,25 @@ def version() -> None:
     print(__version__)
 
 
+# ── hot commands (implemented in fast.py) ─────────────────────────────────
+
+
 @app.command()
 def status(ctx: typer.Context) -> None:
     """Link, API version, tempo and position."""
-    opts = _opts(ctx)
-
-    def action(client: Any) -> dict[str, Any]:
-        state = client.get_state()
-        link = client.link
-        return {
-            "link": client.link_state.value,
-            "api": link.api,
-            "script": link.script_version,
-            "fl": link.fl_version,
-            "state": state,
-            "_line": _state_line(client, opts),
-        }
-
-    _with_bridge(opts, _strip_private(opts, action))
+    _hot(ctx, fast.cmd_status)
 
 
 @app.command()
 def play(ctx: typer.Context) -> None:
-    """Start playback."""
-    _transport(ctx, "transport.play", {}, "Playing.")
+    """Start playback (no-op if already playing)."""
+    _hot(ctx, fast.cmd_play)
 
 
 @app.command()
 def stop(ctx: typer.Context) -> None:
     """Stop playback."""
-    _transport(ctx, "transport.stop", {}, "Stopped.")
+    _hot(ctx, fast.cmd_stop)
 
 
 @app.command()
@@ -162,9 +114,7 @@ def rec(
     off: Annotated[bool, typer.Option("--off", help="Turn recording off.")] = False,
 ) -> None:
     """Arm (or with --off, disarm) recording."""
-    _transport(
-        ctx, "transport.record", {"on": not off}, "Recording off." if off else "Recording armed."
-    )
+    _hot(ctx, fast.cmd_rec, off=off)
 
 
 @app.command()
@@ -173,65 +123,120 @@ def tempo(
     bpm: Annotated[float, typer.Argument(min=10, max=522, help="Beats per minute (10-522).")],
 ) -> None:
     """Set the project tempo."""
-    _transport(ctx, "transport.set_tempo", {"bpm": bpm}, f"Tempo set to {render.fmt_bpm(bpm)} BPM.")
-
-
-POSITION = re.compile(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
+    _hot(ctx, fast.cmd_tempo, bpm)
 
 
 @app.command()
 def goto(
     ctx: typer.Context,
-    position: Annotated[
-        str, typer.Argument(help="Bar, bar.beat or bar.beat.tick, e.g. 17 or 17.2")
-    ],
+    position: Annotated[str, typer.Argument(help="Bar, bar.beat or bar.beat.tick, e.g. 17.2")],
 ) -> None:
     """Move the song position (switches FL to song mode)."""
-    opts = _opts(ctx)
-    m = POSITION.match(position.strip())
-    if not m or int(m.group(1)) < 1:
-        _fail(
-            opts, "bad_args", f"'{position}' isn't a position.", "Try `fruity goto 17` or `17.2`."
-        )
-        return
-    bar, beat, tick = int(m.group(1)), int(m.group(2) or 1), int(m.group(3) or 0)
-    where = f"bar {bar}" + (f", beat {beat}" if m.group(2) else "")
-    _transport(
-        ctx,
-        "transport.set_position",
-        {"bar": bar, "beat": beat, "tick": tick},
-        f"Jumped to {where}.",
-    )
+    _hot(ctx, fast.cmd_goto, position)
 
 
-def _transport(ctx: typer.Context, op: str, args: dict[str, Any], message: str) -> None:
-    opts = _opts(ctx)
-
-    def action(client: Any) -> dict[str, Any]:
-        result = client.call(op, args)
-        state = client.get_state()
-        return {
-            "op": op,
-            "result": result,
-            "state": state,
-            "_message": message,
-            "_line": _state_line(client, opts),
-        }
-
-    _with_bridge(opts, _strip_private(opts, action))
+@app.command()
+def run(
+    ctx: typer.Context,
+    path: Annotated[str, typer.Argument(help="A .fruity script.")],
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", "-n", help="Show the plan; send nothing to FL.")
+    ] = False,
+    verbose: Annotated[bool, typer.Option("--verbose", "-v", help="List every step.")] = False,
+) -> None:
+    """Compile a FruityLang script and run it in FL (one undo point)."""
+    _hot(ctx, fast.cmd_run, path, dry_run=dry_run, verbose=verbose)
 
 
-def _strip_private(
-    opts: Opts, action: Callable[[Any], dict[str, Any]]
-) -> Callable[[Any], dict[str, Any]]:
-    """In --json mode, drop the human-only `_message` / `_line` keys."""
-    if not opts.json:
-        return action
+@app.command()
+def check(
+    ctx: typer.Context, path: Annotated[str, typer.Argument(help="A .fruity script.")]
+) -> None:
+    """Validate a script (against the live FL API when linked)."""
+    _hot(ctx, fast.cmd_check, path)
 
-    def wrapped(client: Any) -> dict[str, Any]:
-        return {k: v for k, v in action(client).items() if not k.startswith("_")}
 
-    return wrapped
+@app.command("fmt")
+def fmt_cmd(
+    ctx: typer.Context,
+    paths: Annotated[list[str], typer.Argument(help="Scripts to format in place.")],
+    check_only: Annotated[
+        bool, typer.Option("--check", help="Don't write; fail if a file would change.")
+    ] = False,
+) -> None:
+    """Format scripts in the canonical layout."""
+    _hot(ctx, fast.cmd_fmt, paths, check=check_only)
+
+
+@app.command()
+def undo(ctx: typer.Context) -> None:
+    """Undo the last plan or command FruityLang ran."""
+    _hot(ctx, fast.cmd_undo)
+
+
+@app.command()
+def history(
+    ctx: typer.Context, limit: Annotated[int, typer.Argument(help="How many entries.")] = 15
+) -> None:
+    """What FruityLang has done, newest first."""
+    _hot(ctx, fast.cmd_history, limit)
+
+
+@app.command()
+def ops(ctx: typer.Context) -> None:
+    """List every op, its minimum FL API version and how it's undone."""
+    _hot(ctx, fast.cmd_ops)
+
+
+@app.command()
+def op(
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument(help="Op name, e.g. mixer.set_pan")],
+    args: Annotated[list[str] | None, typer.Argument(help="key=value pairs")] = None,
+) -> None:
+    """Run any single op: `fruity op mixer.set_pan index=3 pan=-0.2`."""
+
+    def run_op(o: fast.Opts) -> None:
+        fast.cmd_op(o, name, fast.parse_kv(args or []))
+
+    _hot(ctx, run_op)
+
+
+@app.command()
+def mixer(
+    ctx: typer.Context,
+    index: Annotated[int, typer.Argument(help="Insert number (0 = Master).")],
+    action: Annotated[
+        str,
+        typer.Argument(help="vol, pan, mute, unmute, solo, name, color, route, mono, width, arm"),
+    ],
+    value: Annotated[str | None, typer.Argument(help='e.g. -6db, -20, "Drums", 10')] = None,
+) -> None:
+    """Change one mixer insert: `fruity mixer 3 vol -6db`."""
+    _hot(ctx, fast.cmd_mixer, index, action, value)
+
+
+@app.command()
+def ch(
+    ctx: typer.Context,
+    channel: Annotated[str | None, typer.Argument(help="Name or number (1-based).")] = None,
+    action: Annotated[
+        str | None,
+        typer.Argument(help="color, rename, mute, unmute, solo, vol, pan, route, select, note"),
+    ] = None,
+    value: Annotated[str | None, typer.Argument(help='e.g. tangerine, "Kick 1", 80')] = None,
+) -> None:
+    """List channels, or change one: `fruity ch kick color tangerine`."""
+    _hot(ctx, fast.cmd_ch, channel, action, value)
+
+
+@app.command()
+def daemon(
+    ctx: typer.Context,
+    action: Annotated[str, typer.Argument(help="status, start or stop")] = "status",
+) -> None:
+    """Manage fruityd, the background process that owns the FL link."""
+    _hot(ctx, fast.cmd_daemon, action)
 
 
 # ── doctor & setup ────────────────────────────────────────────────────────
@@ -246,12 +251,12 @@ def _print_checks(checks: list[Any]) -> None:
             out.print(render.hint(c.fix))
 
 
-def _doctor(opts: Opts, fl_dir: Path | None) -> bool:
-    from fruitylang.cli.session import make_client
+def _doctor(opts: fast.Opts, fl_dir: Path | None) -> bool:
+    from fruitylang.cli.session import RemoteBridge
     from fruitylang.setup.doctor import CheckStatus, run_checks
 
     checks = run_checks(
-        make_client=lambda: make_client(fake=opts.fake, timeout=opts.timeout),
+        make_client=lambda: RemoteBridge(fake=opts.fake),  # type: ignore[arg-type,return-value]
         fake=opts.fake,
         fl_dir=fl_dir,
     )
@@ -335,11 +340,11 @@ def setup(
         raise typer.Exit(1)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     from fruitylang.cli.theme import choose_glyphs
 
     choose_glyphs(getattr(sys.stdout, "encoding", None))
-    app()
+    app(args=argv, prog_name="fruity")
 
 
 if __name__ == "__main__":

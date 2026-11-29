@@ -1,0 +1,546 @@
+{
+  "name": "Night Drive",
+  "summary": [
+    "Set tempo",
+    "Rename 3 channels",
+    "Colour 9 channels",
+    "Route 9 channels to the mixer",
+    "Name 9 mixer inserts",
+    "Colour 9 mixer inserts",
+    "Name 4 playlist tracks",
+    "Colour 4 playlist tracks",
+    "Set 6 mixer volumes",
+    "Set stereo width on 2 inserts",
+    "Add 6 markers",
+    "Pending: drums: template trap/rolling-hats, 2 bars (music engine, M3)",
+    "Pending: chords: chords i VI III VII, rhythm half, voicing open, octave 4 (music engine, M3)",
+    "Pending: 808: follows chords, pattern trap/808-bounce (music engine, M3)",
+    "Pending: lead: motif from chords, density medium, range C5..C6 (music engine, M3)"
+  ],
+  "meta": {
+    "session": "Night Drive",
+    "tempo": 140.0,
+    "key": "F# minor",
+    "swing": 54.0,
+    "length_bars": 64
+  },
+  "steps": [
+    {
+      "op": "transport.set_tempo",
+      "args": {
+        "bpm": 140.0
+      }
+    },
+    {
+      "op": "channels.set_name",
+      "args": {
+        "index": 6,
+        "name": "808"
+      }
+    },
+    {
+      "op": "channels.set_name",
+      "args": {
+        "index": 7,
+        "name": "chords"
+      }
+    },
+    {
+      "op": "channels.set_name",
+      "args": {
+        "index": 8,
+        "name": "lead"
+      }
+    },
+    {
+      "op": "channels.set_color",
+      "args": {
+        "index": 0,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "channels.set_color",
+      "args": {
+        "index": 1,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "channels.set_color",
+      "args": {
+        "index": 2,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "channels.set_color",
+      "args": {
+        "index": 3,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "channels.set_color",
+      "args": {
+        "index": 4,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "channels.set_color",
+      "args": {
+        "index": 5,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "channels.set_color",
+      "args": {
+        "index": 6,
+        "color": 13134842
+      }
+    },
+    {
+      "op": "channels.set_color",
+      "args": {
+        "index": 7,
+        "color": 7048447
+      }
+    },
+    {
+      "op": "channels.set_color",
+      "args": {
+        "index": 8,
+        "color": 10215773
+      }
+    },
+    {
+      "op": "channels.route_to_mixer",
+      "args": {
+        "index": 0,
+        "mixer": 1
+      }
+    },
+    {
+      "op": "channels.route_to_mixer",
+      "args": {
+        "index": 1,
+        "mixer": 2
+      }
+    },
+    {
+      "op": "channels.route_to_mixer",
+      "args": {
+        "index": 2,
+        "mixer": 3
+      }
+    },
+    {
+      "op": "channels.route_to_mixer",
+      "args": {
+        "index": 3,
+        "mixer": 4
+      }
+    },
+    {
+      "op": "channels.route_to_mixer",
+      "args": {
+        "index": 4,
+        "mixer": 5
+      }
+    },
+    {
+      "op": "channels.route_to_mixer",
+      "args": {
+        "index": 5,
+        "mixer": 6
+      }
+    },
+    {
+      "op": "channels.route_to_mixer",
+      "args": {
+        "index": 6,
+        "mixer": 7
+      }
+    },
+    {
+      "op": "channels.route_to_mixer",
+      "args": {
+        "index": 7,
+        "mixer": 8
+      }
+    },
+    {
+      "op": "channels.route_to_mixer",
+      "args": {
+        "index": 8,
+        "mixer": 9
+      }
+    },
+    {
+      "op": "mixer.set_name",
+      "args": {
+        "index": 1,
+        "name": "Kick"
+      }
+    },
+    {
+      "op": "mixer.set_name",
+      "args": {
+        "index": 2,
+        "name": "Clap"
+      }
+    },
+    {
+      "op": "mixer.set_name",
+      "args": {
+        "index": 3,
+        "name": "Hat"
+      }
+    },
+    {
+      "op": "mixer.set_name",
+      "args": {
+        "index": 4,
+        "name": "Snare"
+      }
+    },
+    {
+      "op": "mixer.set_name",
+      "args": {
+        "index": 5,
+        "name": "Open Hat"
+      }
+    },
+    {
+      "op": "mixer.set_name",
+      "args": {
+        "index": 6,
+        "name": "Perc"
+      }
+    },
+    {
+      "op": "mixer.set_name",
+      "args": {
+        "index": 7,
+        "name": "808"
+      }
+    },
+    {
+      "op": "mixer.set_name",
+      "args": {
+        "index": 8,
+        "name": "chords"
+      }
+    },
+    {
+      "op": "mixer.set_name",
+      "args": {
+        "index": 9,
+        "name": "lead"
+      }
+    },
+    {
+      "op": "mixer.set_color",
+      "args": {
+        "index": 1,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "mixer.set_color",
+      "args": {
+        "index": 2,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "mixer.set_color",
+      "args": {
+        "index": 3,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "mixer.set_color",
+      "args": {
+        "index": 4,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "mixer.set_color",
+      "args": {
+        "index": 5,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "mixer.set_color",
+      "args": {
+        "index": 6,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "mixer.set_color",
+      "args": {
+        "index": 7,
+        "color": 13134842
+      }
+    },
+    {
+      "op": "mixer.set_color",
+      "args": {
+        "index": 8,
+        "color": 7048447
+      }
+    },
+    {
+      "op": "mixer.set_color",
+      "args": {
+        "index": 9,
+        "color": 10215773
+      }
+    },
+    {
+      "op": "playlist.set_name",
+      "args": {
+        "index": 1,
+        "name": "drums"
+      }
+    },
+    {
+      "op": "playlist.set_name",
+      "args": {
+        "index": 2,
+        "name": "808"
+      }
+    },
+    {
+      "op": "playlist.set_name",
+      "args": {
+        "index": 3,
+        "name": "chords"
+      }
+    },
+    {
+      "op": "playlist.set_name",
+      "args": {
+        "index": 4,
+        "name": "lead"
+      }
+    },
+    {
+      "op": "playlist.set_color",
+      "args": {
+        "index": 1,
+        "color": 16752451
+      }
+    },
+    {
+      "op": "playlist.set_color",
+      "args": {
+        "index": 2,
+        "color": 13134842
+      }
+    },
+    {
+      "op": "playlist.set_color",
+      "args": {
+        "index": 3,
+        "color": 7048447
+      }
+    },
+    {
+      "op": "playlist.set_color",
+      "args": {
+        "index": 4,
+        "color": 10215773
+      }
+    },
+    {
+      "op": "mixer.set_volume",
+      "args": {
+        "index": 1,
+        "db": -3.0
+      }
+    },
+    {
+      "op": "mixer.set_volume",
+      "args": {
+        "index": 2,
+        "db": -3.0
+      }
+    },
+    {
+      "op": "mixer.set_volume",
+      "args": {
+        "index": 3,
+        "db": -3.0
+      }
+    },
+    {
+      "op": "mixer.set_volume",
+      "args": {
+        "index": 4,
+        "db": -3.0
+      }
+    },
+    {
+      "op": "mixer.set_volume",
+      "args": {
+        "index": 5,
+        "db": -3.0
+      }
+    },
+    {
+      "op": "mixer.set_volume",
+      "args": {
+        "index": 6,
+        "db": -3.0
+      }
+    },
+    {
+      "op": "mixer.set_stereo_sep",
+      "args": {
+        "index": 8,
+        "sep": 0.5
+      }
+    },
+    {
+      "op": "mixer.set_stereo_sep",
+      "args": {
+        "index": 7,
+        "sep": -1.0
+      }
+    },
+    {
+      "op": "arrangement.add_marker",
+      "args": {
+        "ticks": 0,
+        "name": "intro"
+      }
+    },
+    {
+      "op": "arrangement.add_marker",
+      "args": {
+        "ticks": 3072,
+        "name": "verse"
+      }
+    },
+    {
+      "op": "arrangement.add_marker",
+      "args": {
+        "ticks": 9216,
+        "name": "hook"
+      }
+    },
+    {
+      "op": "arrangement.add_marker",
+      "args": {
+        "ticks": 12288,
+        "name": "verse 2"
+      }
+    },
+    {
+      "op": "arrangement.add_marker",
+      "args": {
+        "ticks": 18432,
+        "name": "hook 2"
+      }
+    },
+    {
+      "op": "arrangement.add_marker",
+      "args": {
+        "ticks": 21504,
+        "name": "outro"
+      }
+    },
+    {
+      "op": "ui.set_hint",
+      "args": {
+        "text": "FruityLang: Night Drive is set up"
+      }
+    }
+  ],
+  "pending": [
+    {
+      "track": "drums",
+      "what": "template trap/rolling-hats, 2 bars",
+      "reason": "music engine, M3"
+    },
+    {
+      "track": "chords",
+      "what": "chords i VI III VII, rhythm half, voicing open, octave 4",
+      "reason": "music engine, M3"
+    },
+    {
+      "track": "808",
+      "what": "follows chords, pattern trap/808-bounce",
+      "reason": "music engine, M3"
+    },
+    {
+      "track": "lead",
+      "what": "motif from chords, density medium, range C5..C6",
+      "reason": "music engine, M3"
+    }
+  ],
+  "bindings": [
+    {
+      "track": "drums",
+      "channels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "inserts": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "playlist": 1,
+      "color": 16752451
+    },
+    {
+      "track": "808",
+      "channels": [
+        6
+      ],
+      "inserts": [
+        7
+      ],
+      "playlist": 2,
+      "color": 13134842
+    },
+    {
+      "track": "chords",
+      "channels": [
+        7
+      ],
+      "inserts": [
+        8
+      ],
+      "playlist": 3,
+      "color": 7048447
+    },
+    {
+      "track": "lead",
+      "channels": [
+        8
+      ],
+      "inserts": [
+        9
+      ],
+      "playlist": 4,
+      "color": 10215773
+    }
+  ]
+}

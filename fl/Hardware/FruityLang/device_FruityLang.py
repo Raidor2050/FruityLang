@@ -6,6 +6,11 @@ Runs inside FL Studio's embedded Python (~3.9). Stdlib only. Commands come
 in as SysEx frames (see fruity_wire.py / docs/protocol.md) and are looked up
 in a fixed registry of handlers. Nothing is ever eval'd or exec'd.
 
+Every op sets an absolute state (no toggles on the wire). Writes skip FL when
+the value already matches, and return what they replaced as "before", which
+the app uses to undo them. Plans arrive as one `plan.run` batch, run under a
+single FL undo point.
+
 Install: put this file and fruity_wire.py in
     Documents/Image-Line/FL Studio/Settings/Hardware/FruityLang/
 then pick "FruityLang" as the Controller type in Options > MIDI Settings.
@@ -15,12 +20,15 @@ from __future__ import annotations
 
 import time
 
+import arrangement
 import channels
 import device
 import general
 import midi
 import mixer
 import patterns
+import playlist
+import plugins
 import transport
 import ui
 
@@ -29,9 +37,12 @@ try:
 except ImportError:
     wire = None
 
-SCRIPT_VERSION = "0.1.0"
+SCRIPT_VERSION = "0.2.0"
 PUSH_INTERVAL = 0.05  # state events at most 20 Hz
 CONNECTED_HINT = "FruityLang connected"
+MAX_PLAN_STEPS = 128
+VOLUME_STEPS = 24  # bisection iterations for dB targets
+WINDOWS = {"mixer": 0, "channel_rack": 1, "playlist": 2, "piano_roll": 3, "browser": 4}
 
 
 class OpError(Exception):
@@ -77,14 +88,49 @@ def _int(args, key, lo, hi, default=None):
     return int(value)
 
 
-def _flag(args, key, default):
+def _flag(args, key, default=None):
     value = args.get(key, default)
     if not isinstance(value, bool):
         raise OpError("bad_args", "'%s' must be true or false" % key)
     return value
 
 
-# ── handlers ──────────────────────────────────────────────────────────────
+def _text(args, key, limit=128):
+    value = args.get(key)
+    if not isinstance(value, str) or len(value) > limit:
+        raise OpError("bad_args", "'%s' must be a string up to %d characters" % (key, limit))
+    return value
+
+
+def _color(args):
+    return _int(args, "color", 0, 0xFFFFFF)
+
+
+def _mixer_index(args, key="index"):
+    return _int(args, key, 0, mixer.trackCount() - 1)
+
+
+def _channel_index(args, key="index"):
+    return _int(args, key, 0, channels.channelCount() - 1)
+
+
+def _pattern_index(args, key="index"):
+    return _int(args, key, 1, patterns.patternCount())
+
+
+def _playlist_index(args, key="index"):
+    return _int(args, key, 1, playlist.trackCount())
+
+
+def _rgb(value):
+    return int(value) & 0xFFFFFF  # FL may report alpha bits / a signed int
+
+
+def _same(a, b, eps=1e-4):
+    return abs(float(a) - float(b)) <= eps
+
+
+# ── transport ─────────────────────────────────────────────────────────────
 
 
 @op("hello")
@@ -110,47 +156,64 @@ def _hello(args):
 
 @op("transport.play")
 def _play(args):
-    if not transport.isPlaying():
+    before = bool(transport.isPlaying())
+    if not before:
         transport.start()  # start() toggles play/pause
-    return None
+    return {"before": {"playing": before}}
 
 
 @op("transport.stop")
 def _stop(args):
+    before = bool(transport.isPlaying())
     transport.stop()
-    return None
+    return {"before": {"playing": before}}
 
 
 @op("transport.record")
 def _record(args):
     on = _flag(args, "on", True)
-    if bool(transport.isRecording()) != on:
+    before = bool(transport.isRecording())
+    if before != on:
         transport.record()  # toggles
-    return None
+    return {"before": {"on": before}}
 
 
 @op("transport.set_tempo")
 def _set_tempo(args):
     bpm = _num(args, "bpm", 10, 522)
-    # No tempo setter in the API: drive the tempo REC event (stored as BPM * 1000).
-    general.processRECEvent(
-        midi.REC_Tempo, int(round(bpm * 1000)), midi.REC_Control | midi.REC_UpdateControl
-    )
-    return {"tempo": _tempo()}
+    before = _tempo()
+    if not _same(before, bpm, 0.0005):
+        # No tempo setter in the API: drive the tempo REC event (stored as BPM * 1000).
+        general.processRECEvent(
+            midi.REC_Tempo, int(round(bpm * 1000)), midi.REC_Control | midi.REC_UpdateControl
+        )
+    return {"before": {"bpm": before}, "tempo": _tempo()}
 
 
 @op("transport.set_position")
 def _set_position(args):
-    bar = _int(args, "bar", 1, 100000)
-    beats_per_bar = _int(args, "beats_per_bar", 1, 32, 4)
-    beat = _int(args, "beat", 1, beats_per_bar, 1)
-    ppq = general.getRecPPQ()
-    tick = _int(args, "tick", 0, ppq - 1, 0)
-    if _flag(args, "song", True) and transport.getLoopMode() == 0:
-        transport.setLoopMode()  # toggles pattern -> song
-    ticks = ((bar - 1) * beats_per_bar + (beat - 1)) * ppq + tick
+    before = {
+        "ticks": transport.getSongPos(midi.SONGLENGTH_ABSTICKS),
+        "mode": "song" if transport.getLoopMode() == 1 else "pattern",
+    }
+    if "ticks" in args:
+        ticks = _int(args, "ticks", 0, 1 << 30)
+    else:
+        bar = _int(args, "bar", 1, 100000)
+        beats_per_bar = _int(args, "beats_per_bar", 1, 32, 4)
+        beat = _int(args, "beat", 1, beats_per_bar, 1)
+        ppq = general.getRecPPQ()
+        tick = _int(args, "tick", 0, ppq - 1, 0)
+        ticks = ((bar - 1) * beats_per_bar + (beat - 1)) * ppq + tick
+    mode = args.get("mode")
+    if mode is None:
+        mode = "song" if _flag(args, "song", True) else before["mode"]
+    if mode not in ("song", "pattern"):
+        raise OpError("bad_args", "'mode' must be 'song' or 'pattern'")
+    if (transport.getLoopMode() == 1) != (mode == "song"):
+        transport.setLoopMode()  # toggles; song-mode jumps need song mode first
     transport.setSongPos(ticks, midi.SONGLENGTH_ABSTICKS)
-    return {"ticks": ticks}
+    return {"before": before, "ticks": ticks}
 
 
 @op("transport.set_loop_mode")
@@ -158,9 +221,10 @@ def _set_loop_mode(args):
     mode = args.get("mode")
     if mode not in ("song", "pattern"):
         raise OpError("bad_args", "'mode' must be 'song' or 'pattern'")
-    if (transport.getLoopMode() == 1) != (mode == "song"):
+    before = "song" if transport.getLoopMode() == 1 else "pattern"
+    if before != mode:
         transport.setLoopMode()
-    return None
+    return {"before": {"mode": before}}
 
 
 @op("transport.get_state")
@@ -168,13 +232,555 @@ def _get_state(args):
     return _state()
 
 
+# ── mixer ─────────────────────────────────────────────────────────────────
+
+
+def _volume_to_db(index, target_db):
+    """Find the fader value for a dB target by bisection, reading FL's own dB back."""
+    lo, hi = 0.0, 1.0
+    for _ in range(VOLUME_STEPS):
+        mid = (lo + hi) / 2
+        mixer.setTrackVolume(index, mid)
+        if mixer.getTrackVolume(index, 1) < target_db:
+            lo = mid
+        else:
+            hi = mid
+    mixer.setTrackVolume(index, hi)
+    return hi
+
+
+@op("mixer.set_volume")
+def _mixer_volume(args):
+    i = _mixer_index(args)
+    before = {"value": mixer.getTrackVolume(i), "db": _db(i)}
+    if "value" in args:
+        value = _num(args, "value", 0.0, 1.0)
+        if not _same(before["value"], value):
+            mixer.setTrackVolume(i, value)
+    else:
+        db = _num(args, "db", -200.0, 5.7)
+        if not _same(before["db"], db, 0.05):
+            _volume_to_db(i, db)
+    return {"before": before, "db": _db(i)}
+
+
+def _db(index):
+    return max(mixer.getTrackVolume(index, 1), -200.0)  # silence reads as -inf
+
+
+@op("mixer.set_pan")
+def _mixer_pan(args):
+    i = _mixer_index(args)
+    pan = _num(args, "pan", -1.0, 1.0)
+    before = mixer.getTrackPan(i)
+    if not _same(before, pan):
+        mixer.setTrackPan(i, pan)
+    return {"before": {"pan": before}}
+
+
+@op("mixer.mute")
+def _mixer_mute(args):
+    i = _mixer_index(args)
+    on = _flag(args, "on", True)
+    before = bool(mixer.isTrackMuted(i))
+    if before != on:
+        mixer.muteTrack(i, 1 if on else 0)
+    return {"before": {"on": before}}
+
+
+@op("mixer.solo")
+def _mixer_solo(args):
+    i = _mixer_index(args)
+    on = _flag(args, "on", True)
+    before = bool(mixer.isTrackSolo(i))
+    if before != on:
+        mixer.soloTrack(i, 1 if on else 0)
+    return {"before": {"on": before}}
+
+
+@op("mixer.set_name")
+def _mixer_name(args):
+    i = _mixer_index(args)
+    name = _text(args, "name")
+    before = mixer.getTrackName(i)
+    if before != name:
+        mixer.setTrackName(i, name)
+    return {"before": {"name": before}}
+
+
+@op("mixer.set_color")
+def _mixer_color(args):
+    i = _mixer_index(args)
+    color = _color(args)
+    before = _rgb(mixer.getTrackColor(i))
+    if before != color:
+        mixer.setTrackColor(i, color)
+    return {"before": {"color": before}}
+
+
+@op("mixer.route")
+def _mixer_route(args):
+    src = _mixer_index(args, "src")
+    dst = _mixer_index(args, "dst")
+    on = _flag(args, "on", True)
+    if src == dst:
+        raise OpError("bad_args", "a track can't route to itself")
+    before = bool(mixer.getRouteSendActive(src, dst))
+    if before != on:
+        mixer.setRouteTo(src, dst, on)
+        mixer.afterRoutingChanged()
+    return {"before": {"on": before}}
+
+
+@op("mixer.arm")
+def _mixer_arm(args):
+    i = _mixer_index(args)
+    on = _flag(args, "on", True)
+    before = bool(mixer.isTrackArmed(i))
+    if before != on:
+        mixer.armTrack(i)  # toggles
+    return {"before": {"on": before}}
+
+
+@op("mixer.set_stereo_sep")
+def _mixer_sep(args):
+    i = _mixer_index(args)
+    sep = _num(args, "sep", -1.0, 1.0)  # -1 = mono (100% centred), 1 = 100% separated
+    before = mixer.getTrackStereoSep(i)
+    if not _same(before, sep):
+        mixer.setTrackStereoSep(i, sep)
+    return {"before": {"sep": before}}
+
+
+@op("mixer.plugin_param")
+def _plugin_param(args):
+    i = _mixer_index(args)
+    slot = _int(args, "slot", 0, 9)
+    if not plugins.isValid(i, slot):
+        raise OpError("bad_args", "no plugin in mixer track %d, slot %d" % (i, slot + 1))
+    param = _int(args, "param", 0, plugins.getParamCount(i, slot) - 1)
+    before = plugins.getParamValue(param, i, slot)
+    out = {"name": plugins.getParamName(param, i, slot), "value": before}
+    if "value" in args:
+        value = _num(args, "value", 0.0, 1.0)
+        if not _same(before, value):
+            plugins.setParamValue(value, param, i, slot)
+        out["before"] = {"value": before}
+        out["value"] = plugins.getParamValue(param, i, slot)
+    return out
+
+
+# ── channels ──────────────────────────────────────────────────────────────
+
+
+def _channel_info(i):
+    return {
+        "index": i,
+        "name": channels.getChannelName(i),
+        "color": _rgb(channels.getChannelColor(i)),
+        "mixer": channels.getTargetFxTrack(i),
+    }
+
+
+@op("channels.list")
+def _channels_list(args):
+    return [_channel_info(i) for i in range(channels.channelCount())]
+
+
+@op("channels.set_name")
+def _channel_name(args):
+    i = _channel_index(args)
+    name = _text(args, "name")
+    before = channels.getChannelName(i)
+    if before != name:
+        channels.setChannelName(i, name)
+    return {"before": {"name": before}}
+
+
+@op("channels.set_color")
+def _channel_color(args):
+    i = _channel_index(args)
+    color = _color(args)
+    before = _rgb(channels.getChannelColor(i))
+    if before != color:
+        channels.setChannelColor(i, color)
+    return {"before": {"color": before}}
+
+
+@op("channels.set_volume")
+def _channel_volume(args):
+    i = _channel_index(args)
+    value = _num(args, "value", 0.0, 1.0)
+    before = channels.getChannelVolume(i)
+    if not _same(before, value):
+        channels.setChannelVolume(i, value)
+    return {"before": {"value": before}}
+
+
+@op("channels.set_pan")
+def _channel_pan(args):
+    i = _channel_index(args)
+    pan = _num(args, "pan", -1.0, 1.0)
+    before = channels.getChannelPan(i)
+    if not _same(before, pan):
+        channels.setChannelPan(i, pan)
+    return {"before": {"pan": before}}
+
+
+@op("channels.route_to_mixer")
+def _channel_route(args):
+    i = _channel_index(args)
+    target = _int(args, "mixer", 0, mixer.trackCount() - 1)
+    before = channels.getTargetFxTrack(i)
+    if before != target:
+        channels.setTargetFxTrack(i, target)
+    return {"before": {"mixer": before}}
+
+
+@op("channels.select")
+def _channel_select(args):
+    i = _channel_index(args)
+    before = channels.selectedChannel()
+    channels.selectOneChannel(i)
+    return {"before": {"index": before}}
+
+
+@op("channels.mute")
+def _channel_mute(args):
+    i = _channel_index(args)
+    on = _flag(args, "on", True)
+    before = bool(channels.isChannelMuted(i))
+    if before != on:
+        channels.muteChannel(i)  # toggles (the `value` arg is newer)
+    return {"before": {"on": before}}
+
+
+@op("channels.solo")
+def _channel_solo(args):
+    i = _channel_index(args)
+    on = _flag(args, "on", True)
+    before = bool(channels.isChannelSolo(i))
+    if before != on:
+        channels.soloChannel(i)  # toggles
+    return {"before": {"on": before}}
+
+
+@op("channels.step_grid")
+def _step_grid(args):
+    """Read (no `bits`) or write the step grid of the current pattern.
+
+    `bits`: list of 0/1 per step. Optional `pitch` / `velocity`: lists of
+    ints (None = leave). Returns the previous bits so the write can be undone.
+    """
+    i = _channel_index(args)
+    length = _int(args, "length", 1, 512, 16)
+    pattern = patterns.patternNumber()
+    before = [1 if channels.getGridBit(i, s) else 0 for s in range(length)]
+    bits = args.get("bits")
+    if bits is None:
+        return {"bits": before}
+    if not isinstance(bits, list) or len(bits) > length:
+        raise OpError("bad_args", "'bits' must be a list of up to 'length' 0/1 values")
+    undo = {"bits": before}
+    for key, param in (("pitch", 0), ("velocity", 1)):
+        values = args.get(key)
+        if values is None:
+            continue
+        if not isinstance(values, list):
+            raise OpError("bad_args", "'%s' must be a list" % key)
+        old = []
+        for step, value in enumerate(values):
+            if value is None:
+                old.append(None)
+                continue
+            current = channels.getCurrentStepParam(i, step, param)
+            old.append(current)
+            if current != int(value):
+                channels.setStepParameterByIndex(i, pattern, step, param, int(value))
+        undo[key] = old
+    for step, bit in enumerate(bits):
+        if bool(bit) != bool(before[step]):
+            channels.setGridBit(i, step, bool(bit))
+    return {"before": undo}
+
+
+@op("channels.trigger_note")
+def _trigger_note(args):
+    i = _channel_index(args)
+    note = _int(args, "note", 0, 127)
+    velocity = _int(args, "velocity", 0, 127, 100)
+    channels.midiNoteOn(channels.getChannelIndex(i), note, velocity)
+    return None
+
+
+# ── patterns ──────────────────────────────────────────────────────────────
+
+
+@op("patterns.list")
+def _patterns_list(args):
+    return [
+        {
+            "index": n,
+            "name": patterns.getPatternName(n),
+            "color": _rgb(patterns.getPatternColor(n)),
+            "length": patterns.getPatternLength(n),
+        }
+        for n in range(1, patterns.patternCount() + 1)
+    ]
+
+
+@op("patterns.select")
+def _pattern_select(args):
+    n = _pattern_index(args)  # jumping past the end would create patterns
+    before = patterns.patternNumber()
+    if before != n:
+        patterns.jumpToPattern(n)
+    return {"before": {"index": before}}
+
+
+@op("patterns.set_name")
+def _pattern_name(args):
+    n = _pattern_index(args)
+    name = _text(args, "name")
+    before = patterns.getPatternName(n)
+    if before != name:
+        patterns.setPatternName(n, name)
+    return {"before": {"name": before}}
+
+
+@op("patterns.set_color")
+def _pattern_color(args):
+    n = _pattern_index(args)
+    color = _color(args)
+    before = _rgb(patterns.getPatternColor(n))
+    if before != color:
+        patterns.setPatternColor(n, color)
+    return {"before": {"color": before}}
+
+
+@op("patterns.find_or_create_empty")
+def _pattern_empty(args):
+    before = patterns.patternNumber()
+    patterns.findFirstNextEmptyPat(midi.FFNEP_FindFirst | midi.FFNEP_DontPromptName)
+    return {"before": {"index": before}, "index": patterns.patternNumber()}
+
+
+# ── playlist ──────────────────────────────────────────────────────────────
+
+
+@op("playlist.set_name")
+def _playlist_name(args):
+    i = _playlist_index(args)
+    name = _text(args, "name")
+    before = playlist.getTrackName(i)
+    if before != name:
+        playlist.setTrackName(i, name)
+    return {"before": {"name": before}}
+
+
+@op("playlist.set_color")
+def _playlist_color(args):
+    i = _playlist_index(args)
+    color = _color(args)
+    before = _rgb(playlist.getTrackColor(i))
+    if before != color:
+        playlist.setTrackColor(i, color)
+    return {"before": {"color": before}}
+
+
+@op("playlist.mute")
+def _playlist_mute(args):
+    i = _playlist_index(args)
+    on = _flag(args, "on", True)
+    before = bool(playlist.isTrackMuted(i))
+    if before != on:
+        playlist.muteTrack(i)  # toggles (`value` only since API 30)
+    return {"before": {"on": before}}
+
+
+@op("playlist.solo")
+def _playlist_solo(args):
+    i = _playlist_index(args)
+    on = _flag(args, "on", True)
+    before = bool(playlist.isTrackSolo(i))
+    if before != on:
+        playlist.soloTrack(i)  # toggles
+    return {"before": {"on": before}}
+
+
+@op("playlist.select")
+def _playlist_select(args):
+    i = _playlist_index(args)
+    playlist.selectTrack(i)
+    return None
+
+
+# ── arrangement ───────────────────────────────────────────────────────────
+
+
+@op("arrangement.add_marker")
+def _add_marker(args):
+    ticks = _int(args, "ticks", 0, 1 << 30)
+    name = _text(args, "name", 64)
+    arrangement.addAutoTimeMarker(ticks, name)
+    return {"ticks": ticks}  # no marker delete exists: only FL's undo removes it
+
+
+@op("arrangement.jump_to_marker")
+def _jump_to_marker(args):
+    if "ticks" in args:  # a marker FruityLang made: the app knows where it is
+        ticks = _int(args, "ticks", 0, 1 << 30)
+        transport.setSongPos(ticks, midi.SONGLENGTH_ABSTICKS)
+        return {"ticks": ticks}
+    name = _text(args, "name", 64)
+    # No marker-time getter: find the marker's absolute index by name, then step to it
+    # from the song start with relative jumps (markers are indexed in time order).
+    for index in range(999):
+        found = arrangement.getMarkerName(index)
+        if found == "":
+            break
+        if found.lower() == name.lower():
+            transport.setSongPos(0, midi.SONGLENGTH_ABSTICKS)
+            for _ in range(index + 1):
+                arrangement.jumpToMarker(1, False)
+            return {"ticks": transport.getSongPos(midi.SONGLENGTH_ABSTICKS)}
+    raise OpError("bad_args", "no marker named '%s'" % name)
+
+
+# ── ui ────────────────────────────────────────────────────────────────────
+
+
+def _window(args):
+    name = args.get("window")
+    if name not in WINDOWS:
+        raise OpError("bad_args", "'window' must be one of %s" % ", ".join(sorted(WINDOWS)))
+    return WINDOWS[name]
+
+
+@op("ui.show_window")
+def _show_window(args):
+    ui.showWindow(_window(args))
+    return None
+
+
+@op("ui.focus")
+def _focus(args):
+    ui.setFocused(_window(args))
+    return None
+
+
 @op("ui.set_hint")
 def _set_hint(args):
-    text = args.get("text")
-    if not isinstance(text, str) or len(text) > 200:
-        raise OpError("bad_args", "'text' must be a string up to 200 characters")
-    ui.setHintMsg(text)
+    ui.setHintMsg(_text(args, "text", 200))
     return None
+
+
+# ── general ───────────────────────────────────────────────────────────────
+
+
+@op("general.save_undo")
+def _save_undo(args):
+    general.saveUndo(_text(args, "name", 128), midi.UF_None)
+    return _undo_state()
+
+
+@op("general.get_api_version")
+def _api_version(args):
+    return {"api": general.getVersion(), "fl": ui.getVersion(4)}
+
+
+@op("general.get_project_title")
+def _project_title(args):
+    # No title getter: FL's window title reads "<project> - FL Studio 21" (or just
+    # "FL Studio 21" for an unsaved project).
+    title = ui.getProgTitle()
+    for sep in (" - FL Studio", " – FL Studio"):
+        if sep in title:
+            return {"title": title.split(sep)[0].strip(), "raw": title}
+    return {"title": "", "raw": title}
+
+
+@op("general.safe_to_edit")
+def _safe_to_edit(args):
+    return {"safe": bool(general.safeToEdit())}
+
+
+@op("general.undo")
+def _undo(args):
+    """FL's own undo, guarded: refuse if the undo history moved since our plan."""
+    steps = _int(args, "steps", 1, 64)
+    expect = _int(args, "expect_count", 0, 1 << 30)
+    now = _undo_state()
+    if now["count"] != expect or now["last"] != 0:
+        raise OpError("undo_moved", "FL's undo history changed since that plan")
+    for _ in range(steps):
+        general.undoUp()
+    return _undo_state()
+
+
+def _undo_state():
+    return {"count": general.getUndoHistoryCount(), "last": general.getUndoHistoryLast()}
+
+
+# ── plans and snapshots ───────────────────────────────────────────────────
+
+
+@op("plan.run")
+def _plan_run(args):
+    """Run steps in order under one undo point; stop at the first failure."""
+    steps = args.get("steps")
+    if not isinstance(steps, list) or len(steps) > MAX_PLAN_STEPS:
+        raise OpError("bad_args", "'steps' must be a list of up to %d ops" % MAX_PLAN_STEPS)
+    undo_before = _undo_state()
+    if args.get("undo_name"):
+        general.saveUndo(_text(args, "undo_name", 128), midi.UF_None)
+    results = []
+    failed = None
+    started = time.time()
+    for index, step in enumerate(steps):
+        name = step.get("op") if isinstance(step, dict) else None
+        handler = _HANDLERS.get(name) if isinstance(name, str) else None
+        if handler is None or name in ("plan.run", "hello"):
+            failed = {"index": index, "code": "unknown_op", "message": str(name)}
+            break
+        step_args = step.get("args") or {}
+        if not isinstance(step_args, dict):
+            failed = {"index": index, "code": "bad_args", "message": "'args' must be an object"}
+            break
+        try:
+            results.append(handler(step_args))
+        except OpError as e:
+            failed = {"index": index, "code": e.code, "message": e.message}
+            break
+        except Exception as e:  # report, don't crash the batch
+            failed = {"index": index, "code": "fl_error", "message": "%s: %s" % (type(e).__name__, e)}
+            break
+    return {
+        "results": results,
+        "failed": failed,
+        "undo": {"before": undo_before, "after": _undo_state()},
+        "ms": int((time.time() - started) * 1000),
+    }
+
+
+@op("project.snapshot")
+def _snapshot(args):
+    """Everything the compiler needs to bind a plan to this project."""
+    mixer_n = min(_int(args, "mixer", 0, 127, 32), mixer.trackCount())
+    playlist_n = min(_int(args, "playlist", 0, 500, 16), playlist.trackCount())
+    return {
+        "state": _state(),
+        "channels": [_channel_info(i) for i in range(channels.channelCount())],
+        "mixer": [
+            {"index": i, "name": mixer.getTrackName(i), "color": _rgb(mixer.getTrackColor(i))}
+            for i in range(mixer_n)
+        ],
+        "playlist": [
+            {"index": i, "name": playlist.getTrackName(i)} for i in range(1, playlist_n + 1)
+        ],
+        "patterns": _patterns_list({}),
+        "undo": _undo_state(),
+    }
 
 
 def _tempo():
@@ -197,6 +803,7 @@ def _state():
             "channels": channels.channelCount(),
             "mixer": mixer.trackCount(),
             "patterns": patterns.patternCount(),
+            "playlist": playlist.trackCount(),
         },
     }
 

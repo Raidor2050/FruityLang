@@ -1,0 +1,197 @@
+{
+  "tempo": 140.0,
+  "hint": "FruityLang: Night Drive is set up",
+  "undo_points": [
+    "FruityLang: Night Drive"
+  ],
+  "channels": [
+    {
+      "name": "Kick",
+      "color": "#FF9F43",
+      "mixer": 1
+    },
+    {
+      "name": "Clap",
+      "color": "#FF9F43",
+      "mixer": 2
+    },
+    {
+      "name": "Hat",
+      "color": "#FF9F43",
+      "mixer": 3
+    },
+    {
+      "name": "Snare",
+      "color": "#FF9F43",
+      "mixer": 4
+    },
+    {
+      "name": "Open Hat",
+      "color": "#FF9F43",
+      "mixer": 5
+    },
+    {
+      "name": "Perc",
+      "color": "#FF9F43",
+      "mixer": 6
+    },
+    {
+      "name": "808",
+      "color": "#C86BFA",
+      "mixer": 7
+    },
+    {
+      "name": "chords",
+      "color": "#6B8CFF",
+      "mixer": 8
+    },
+    {
+      "name": "lead",
+      "color": "#9BE15D",
+      "mixer": 9
+    },
+    {
+      "name": "Sampler #4",
+      "color": "#565148",
+      "mixer": 0
+    }
+  ],
+  "mixer": [
+    {
+      "index": 0,
+      "name": "Master",
+      "color": "#565148",
+      "volume": 0.8,
+      "pan": 0.0,
+      "stereo_sep": 0.0
+    },
+    {
+      "index": 1,
+      "name": "Kick",
+      "color": "#FF9F43",
+      "volume": 0.7099,
+      "pan": 0.0,
+      "stereo_sep": 0.0
+    },
+    {
+      "index": 2,
+      "name": "Clap",
+      "color": "#FF9F43",
+      "volume": 0.7099,
+      "pan": 0.0,
+      "stereo_sep": 0.0
+    },
+    {
+      "index": 3,
+      "name": "Hat",
+      "color": "#FF9F43",
+      "volume": 0.7099,
+      "pan": 0.0,
+      "stereo_sep": 0.0
+    },
+    {
+      "index": 4,
+      "name": "Snare",
+      "color": "#FF9F43",
+      "volume": 0.7099,
+      "pan": 0.0,
+      "stereo_sep": 0.0
+    },
+    {
+      "index": 5,
+      "name": "Open Hat",
+      "color": "#FF9F43",
+      "volume": 0.7099,
+      "pan": 0.0,
+      "stereo_sep": 0.0
+    },
+    {
+      "index": 6,
+      "name": "Perc",
+      "color": "#FF9F43",
+      "volume": 0.7099,
+      "pan": 0.0,
+      "stereo_sep": 0.0
+    },
+    {
+      "index": 7,
+      "name": "808",
+      "color": "#C86BFA",
+      "volume": 0.8,
+      "pan": 0.0,
+      "stereo_sep": -1.0
+    },
+    {
+      "index": 8,
+      "name": "chords",
+      "color": "#6B8CFF",
+      "volume": 0.8,
+      "pan": 0.0,
+      "stereo_sep": 0.5
+    },
+    {
+      "index": 9,
+      "name": "lead",
+      "color": "#9BE15D",
+      "volume": 0.8,
+      "pan": 0.0,
+      "stereo_sep": 0.0
+    },
+    {
+      "index": 10,
+      "name": "Insert 10",
+      "color": "#565148",
+      "volume": 0.8,
+      "pan": 0.0,
+      "stereo_sep": 0.0
+    }
+  ],
+  "playlist": [
+    {
+      "name": "drums",
+      "color": "#FF9F43"
+    },
+    {
+      "name": "808",
+      "color": "#C86BFA"
+    },
+    {
+      "name": "chords",
+      "color": "#6B8CFF"
+    },
+    {
+      "name": "lead",
+      "color": "#9BE15D"
+    },
+    {
+      "name": "Track 5",
+      "color": "#565148"
+    }
+  ],
+  "markers": [
+    {
+      "ticks": 0,
+      "name": "intro"
+    },
+    {
+      "ticks": 3072,
+      "name": "verse"
+    },
+    {
+      "ticks": 9216,
+      "name": "hook"
+    },
+    {
+      "ticks": 12288,
+      "name": "verse 2"
+    },
+    {
+      "ticks": 18432,
+      "name": "hook 2"
+    },
+    {
+      "ticks": 21504,
+      "name": "outro"
+    }
+  ]
+}

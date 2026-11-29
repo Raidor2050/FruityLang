@@ -17,52 +17,55 @@ The stubs and the Image-Line manual tag functions by API version, but neither ma
 | `transport.play` | A | ✓ | 1 | `transport.isPlaying` v1, `transport.start` v1 | `start()` toggles play/pause, so only call it when `isPlaying()` is false. |
 | `transport.stop` | A | ✓ | 1 | `transport.stop` v1 | Direct call. |
 | `transport.record` | A | ✓ | 1 | `transport.isRecording` v1, `transport.record` v1 | `record()` toggles; read `isRecording()` first. |
-| `transport.set_position` | A | ✓ | 8 | `general.getRecPPQ` v8, `transport.setSongPos` v1 (needs v4) | Convert bar/beat/tick to absolute ticks with `getRecPPQ()` and the time signature, then `setSongPos(ticks, SONGLENGTH_ABSTICKS)` (mode arg since v4). Sets the pattern position when in pattern mode, so song-mode jumps switch loop mode first. |
+| `transport.set_position` | A | ✓ | 8 | `general.getRecPPQ` v8, `transport.getSongPos` v1 (needs v4), `transport.getLoopMode` v1, `transport.setLoopMode` v1, `transport.setSongPos` v1 (needs v4) | Convert bar/beat/tick to absolute ticks with `getRecPPQ()` and the time signature, then `setSongPos(ticks, SONGLENGTH_ABSTICKS)` (mode arg since v4). Sets the pattern position when in pattern mode, so song-mode jumps switch loop mode first. |
 | `transport.set_loop_mode` | A | ✓ | 1 | `transport.getLoopMode` v1, `transport.setLoopMode` v1 | `setLoopMode()` toggles pattern/song; read `getLoopMode()` first. |
-| `transport.set_tempo` | A | ⚠ fallback | 7 | `general.processRECEvent` v7 | No tempo setter in stubs 37.0.1. Send REC event `midi.REC_Tempo` with value `bpm * 1000` and flags `REC_Control \| REC_UpdateControl`. Image-Line's manual lists a native tempo setter at a later API version (38); add it as an upgrade only after it appears in the stubs. |
+| `transport.set_tempo` | A | ⚠ fallback | 7 | `general.processRECEvent` v7, `mixer.getCurrentTempo` v1 | No tempo setter in stubs 37.0.1. Send REC event `midi.REC_Tempo` with value `bpm * 1000` and flags `REC_Control \| REC_UpdateControl`. Image-Line's manual lists a native tempo setter at a later API version (38); add it as an upgrade only after it appears in the stubs. |
 | `transport.get_state` | A | ✓ | 5 | `transport.isPlaying` v1, `transport.isRecording` v1, `transport.getSongPos` v1 (needs v4), `transport.getLoopMode` v1, `mixer.getCurrentTempo` v1, `patterns.patternNumber` v1, `channels.selectedChannel` v5 | Read-only snapshot; also used for the throttled state push. |
 | `mixer.set_volume` | A | ✓ | 1 | `mixer.setTrackVolume` v1, `mixer.getTrackVolume` v1 | The setter takes 0.0-1.0 (0.8 = 0 dB) and FL's curve is undocumented. Solve for the target dB by bisection, reading back with `getTrackVolume(i, mode=1)` (dB). |
-| `mixer.set_pan` | A | ✓ | 1 | `mixer.setTrackPan` v1 | Pan is -1.0 to 1.0. |
-| `mixer.mute` | A | ✓ | 2 | `mixer.muteTrack` v2 | `muteTrack(i, value)` sets state explicitly. |
-| `mixer.solo` | A | ✓ | 1 | `mixer.soloTrack` v1 | `soloTrack(i, value, mode)`; mode 4 = solo only this track. |
-| `mixer.set_name` | A | ✓ | 1 | `mixer.setTrackName` v1 | Direct call. |
-| `mixer.set_color` | A | ✓ | 1 | `mixer.setTrackColor` v1 | Colour is 0x--BBGGRR; convert from the role colour's RGB. |
-| `mixer.route` | A | ✓ | 1 | `mixer.setRouteTo` v1, `mixer.afterRoutingChanged` v1<br>upgrade: `mixer.setRouteToLevel` v36 | Bulk `setRouteTo(..., updateUI=False)`, then one `afterRoutingChanged()`. |
+| `mixer.set_pan` | A | ✓ | 1 | `mixer.getTrackPan` v1, `mixer.setTrackPan` v1 | Pan is -1.0 to 1.0. |
+| `mixer.mute` | A | ✓ | 2 | `mixer.isTrackMuted` v2, `mixer.muteTrack` v2 | `muteTrack(i, value)` sets state explicitly; read first so it can be undone. |
+| `mixer.solo` | A | ✓ | 1 | `mixer.isTrackSolo` v1, `mixer.soloTrack` v1 | `soloTrack(i, value)`; read `isTrackSolo()` first so it can be undone. |
+| `mixer.set_name` | A | ✓ | 1 | `mixer.getTrackName` v1, `mixer.setTrackName` v1 | Direct call. |
+| `mixer.set_color` | A | ✓ | 1 | `mixer.getTrackColor` v1, `mixer.setTrackColor` v1 | The stubs disagree: setters say 0x--BBGGRR, but `utils.RGBToColor` builds 0xRRGGBB. We follow `utils`; manual test 2.4 checks it. |
+| `mixer.route` | A | ✓ | 1 | `mixer.getRouteSendActive` v1, `mixer.setRouteTo` v1, `mixer.afterRoutingChanged` v1<br>upgrade: `mixer.setRouteToLevel` v36 | Bulk `setRouteTo(..., updateUI=False)`, then one `afterRoutingChanged()`. |
 | `mixer.arm` | A | ✓ | 1 | `mixer.isTrackArmed` v1, `mixer.armTrack` v1 | `armTrack()` toggles; read `isTrackArmed()` first. |
-| `mixer.set_stereo_sep` | A | ✓ | 12 | `mixer.setTrackStereoSep` v12 | Used for 'pan wide' / 'mono'. |
+| `mixer.set_stereo_sep` | A | ✓ | 12 | `mixer.getTrackStereoSep` v12, `mixer.setTrackStereoSep` v12 | -1.0 = 100% centred (mono), 1.0 = 100% separated. Used for `mono` / `pan wide`. |
 | `mixer.plugin_param` | A | ✓ | 8 | `plugins.isValid` v8, `plugins.getParamCount` v8, `plugins.getParamName` v8, `plugins.getParamValue` v8, `plugins.setParamValue` v8 | Mixer effects use `slotIndex`; values are 0.0-1.0. Only already-loaded plugins. |
 | `channels.list` | A | ✓ | 1 | `channels.channelCount` v1, `channels.getChannelName` v1, `channels.getChannelColor` v1, `channels.getTargetFxTrack` v1 | Uses group-relative indexes (the API default), matching what the user sees. |
-| `channels.set_name` | A | ✓ | 1 | `channels.setChannelName` v1 | Direct call. |
-| `channels.set_color` | A | ✓ | 1 | `channels.setChannelColor` v1 | Colour is 0x--BBGGRR. |
-| `channels.set_volume` | A | ✓ | 1 | `channels.setChannelVolume` v1 | Normalised 0.0-1.0; default is `midi.ChannelDefaultVolume`. |
-| `channels.set_pan` | A | ✓ | 1 | `channels.setChannelPan` v1 | -1.0 to 1.0. |
-| `channels.route_to_mixer` | A | ✓ | 1 | `channels.setTargetFxTrack` v1 | Direct call. |
-| `channels.select` | A | ✓ | 8 | `channels.selectOneChannel` v8 | Selects exactly one channel. |
+| `channels.set_name` | A | ✓ | 1 | `channels.getChannelName` v1, `channels.setChannelName` v1 | Direct call. |
+| `channels.set_color` | A | ✓ | 1 | `channels.getChannelColor` v1, `channels.setChannelColor` v1 | The stubs disagree: setters say 0x--BBGGRR, but `utils.RGBToColor` builds 0xRRGGBB. We follow `utils`; manual test 2.4 checks it. |
+| `channels.set_volume` | A | ✓ | 1 | `channels.getChannelVolume` v1, `channels.setChannelVolume` v1 | Normalised 0.0-1.0; default is `midi.ChannelDefaultVolume`. |
+| `channels.set_pan` | A | ✓ | 1 | `channels.getChannelPan` v1, `channels.setChannelPan` v1 | -1.0 to 1.0. |
+| `channels.route_to_mixer` | A | ✓ | 1 | `channels.getTargetFxTrack` v1, `channels.setTargetFxTrack` v1 | Direct call. |
+| `channels.select` | A | ✓ | 8 | `channels.selectedChannel` v5, `channels.selectOneChannel` v8 | Selects exactly one channel. |
 | `channels.mute` | A | ✓ | 1 | `channels.isChannelMuted` v1, `channels.muteChannel` v1 | Read, then toggle if different (portable across API versions). |
 | `channels.solo` | A | ✓ | 1 | `channels.isChannelSolo` v1, `channels.soloChannel` v1 | `soloChannel()` only toggles; read `isChannelSolo()` first. |
-| `channels.step_grid` | A | ✓ | 1 | `channels.getGridBit` v1, `channels.setGridBit` v1, `channels.getCurrentStepParam` v1, `channels.setStepParameterByIndex` v1 | Bits via `setGridBit`; per-step pitch (param 0) and velocity (param 1) via `setStepParameterByIndex(ch, patNum, step, param, value)` (patNum 1-indexed). |
+| `channels.step_grid` | A | ✓ | 1 | `channels.getGridBit` v1, `channels.setGridBit` v1, `channels.getCurrentStepParam` v1, `channels.setStepParameterByIndex` v1, `patterns.patternNumber` v1 | Bits via `setGridBit`; per-step pitch (param 0) and velocity (param 1) via `setStepParameterByIndex(ch, patNum, step, param, value)` (patNum 1-indexed). |
 | `channels.trigger_note` | A | ✓ | 1 | `channels.getChannelIndex` v1, `channels.midiNoteOn` v1 | `midiNoteOn` takes a global index; convert with `getChannelIndex`. Velocity 0 = note off. |
 | `patterns.list` | A | ✓ | 1 | `patterns.patternCount` v1, `patterns.getPatternName` v1, `patterns.getPatternColor` v1, `patterns.getPatternLength` v1 | Read-only. |
-| `patterns.select` | A | ✓ | 1 | `patterns.jumpToPattern` v1 | Jumping to a non-existent index creates it, so the handler validates the index. |
-| `patterns.set_name` | A | ✓ | 1 | `patterns.setPatternName` v1 | Direct call. |
-| `patterns.set_color` | A | ✓ | 1 | `patterns.setPatternColor` v1 | Direct call. |
+| `patterns.select` | A | ✓ | 1 | `patterns.patternCount` v1, `patterns.patternNumber` v1, `patterns.jumpToPattern` v1 | Jumping to a non-existent index creates it, so the handler validates the index. |
+| `patterns.set_name` | A | ✓ | 1 | `patterns.getPatternName` v1, `patterns.setPatternName` v1 | Direct call. |
+| `patterns.set_color` | A | ✓ | 1 | `patterns.getPatternColor` v1, `patterns.setPatternColor` v1 | The stubs disagree: setters say 0x--BBGGRR, but `utils.RGBToColor` builds 0xRRGGBB. We follow `utils`; manual test 2.4 checks it. |
 | `patterns.set_length` | A | ✗ | n/a | n/a | No length setter exists (only `getPatternLength`). Pattern length follows its content; Lane B writes notes that span the wanted bars. |
-| `patterns.find_or_create_empty` | A | ✓ | 1 | `patterns.findFirstNextEmptyPat` v1<br>upgrade: `patterns.isPatternDefault` v23 | `findFirstNextEmptyPat(FFNEP_FindFirst \| FFNEP_DontPromptName)` selects the first empty pattern, creating one if needed. Real-FL behaviour is checked in the manual test plan. |
-| `playlist.set_name` | A | ✓ | 1 | `playlist.setTrackName` v1 | Direct call. |
-| `playlist.set_color` | A | ✓ | 1 | `playlist.setTrackColor` v1 | Direct call. |
+| `patterns.find_or_create_empty` | A | ✓ | 1 | `patterns.patternNumber` v1, `patterns.findFirstNextEmptyPat` v1<br>upgrade: `patterns.isPatternDefault` v23 | `findFirstNextEmptyPat(FFNEP_FindFirst \| FFNEP_DontPromptName)` selects the first empty pattern, creating one if needed. Real-FL behaviour is checked in the manual test plan. |
+| `playlist.set_name` | A | ✓ | 1 | `playlist.trackCount` v1, `playlist.getTrackName` v1, `playlist.setTrackName` v1 | Direct call. |
+| `playlist.set_color` | A | ✓ | 1 | `playlist.getTrackColor` v1, `playlist.setTrackColor` v1 | The stubs disagree: setters say 0x--BBGGRR, but `utils.RGBToColor` builds 0xRRGGBB. We follow `utils`; manual test 2.4 checks it. |
 | `playlist.mute` | A | ✓ | 1 | `playlist.isTrackMuted` v1, `playlist.muteTrack` v1 | `value` param only since v30, so read then toggle. |
 | `playlist.solo` | A | ✓ | 1 | `playlist.isTrackSolo` v1, `playlist.soloTrack` v1 | Read then toggle; `inGroup` only since v30. |
 | `playlist.select` | A | ✓ | 12 | `playlist.selectTrack` v12 | Direct call. |
 | `playlist.clips` | C | ✗ | n/a | n/a | No API to place, move or list clips. Generated parts become drag-out tiles (Lane C). |
 | `arrangement.add_marker` | A | ✓ | 1 | `arrangement.addAutoTimeMarker` v1 | `addAutoTimeMarker(abs_ticks, name)`. |
-| `arrangement.jump_to_marker` | A | ⚠ fallback | 4 | `transport.setSongPos` v1 (needs v4), `arrangement.getMarkerName` v1, `arrangement.jumpToMarker` v1 | No marker-time getter, and `jumpToMarker` is relative only. For markers FruityLang created, the journal holds the tick, so we `setSongPos(ticks)`. Otherwise jump to 0 and step `jumpToMarker(+1)`, matching names with `getMarkerName`. |
+| `arrangement.jump_to_marker` | A | ⚠ fallback | 4 | `transport.setSongPos` v1 (needs v4), `transport.getSongPos` v1 (needs v4), `arrangement.getMarkerName` v1, `arrangement.jumpToMarker` v1 | No marker-time getter, and `jumpToMarker` is relative only. For markers FruityLang created, the journal holds the tick, so we `setSongPos(ticks)`. Otherwise find its absolute index with `getMarkerName(i)`, go to 0 and step `jumpToMarker(+1)`. |
 | `ui.show_window` | A | ✓ | 1 | `ui.showWindow` v1 | widMixer 0, widChannelRack 1, widPlaylist 2, widPianoRoll 3, widBrowser 4. |
 | `ui.focus` | A | ✓ | 2 | `ui.setFocused` v2 | Focuses inside FL; doesn't raise the OS window. |
 | `ui.set_hint` | A | ✓ | 1 | `ui.setHintMsg` v1 | Direct call. |
 | `general.save_undo` | A | ✓ | 1 | `general.saveUndo` v1 | `saveUndo(name, flags)` with UF_* flags, once per plan. |
-| `general.get_api_version` | A | ✓ | 1 | `general.getVersion` v1<br>upgrade: `ui.getVersion` v1 | Returns the API version, not the FL version (use `ui.getVersion` for that). |
+| `general.get_api_version` | A | ✓ | 7 | `general.getVersion` v1, `ui.getVersion` v1 (needs v7) | `general.getVersion()` is the API version; `ui.getVersion(4)` the FL version. |
 | `general.get_project_title` | A | ⚠ fallback | 1 | `ui.getProgTitle` v1 | No project-title getter in stubs 37.0.1 (the manual lists one at a later version). Parse the FL window title from `ui.getProgTitle()`. |
 | `general.safe_to_edit` | A | ✓ | 29 | `general.safeToEdit` v29 | Optional pre-check before edits; skipped below v29. |
+| `general.undo` | A | ✓ | 1 | `general.getUndoHistoryCount` v1, `general.getUndoHistoryLast` v1, `general.undoUp` v1 | FL's own undo, guarded: refused unless the undo history count and position are still what they were right after the plan, so the user's later edits are safe. |
+| `plan.run` | A | ✓ | 1 | `general.saveUndo` v1, `general.getUndoHistoryCount` v1, `general.getUndoHistoryLast` v1 | Runs up to 128 steps in one callback under one undo point and stops at the first failure. Each write returns the value it replaced (decisions D10, D13). |
+| `project.snapshot` | A | ✓ | 1 | `channels.channelCount` v1, `channels.getChannelName` v1, `channels.getChannelColor` v1, `channels.getTargetFxTrack` v1, `mixer.trackCount` v1, `mixer.getTrackName` v1, `mixer.getTrackColor` v1, `playlist.trackCount` v1, `playlist.getTrackName` v1, `patterns.patternCount` v1, `patterns.getPatternName` v1, `general.getUndoHistoryCount` v1 | Channel, mixer and playlist names, patterns and the undo position: what the DSL compiler binds a plan against (decision D12). |
 | `bridge.send_sysex` | A | ✓ | 1 | `device.midiOutSysex` v1 | Every response and event goes out through this. |
 | `pianoroll.write_notes` | B | ✓ | n/a | n/a | `flpianoroll.score.addNote(Note)`, `score.clearNotes()`, `score.PPQ`. Only runs from the piano roll Scripts menu; not part of the MIDI API version numbering. |
 

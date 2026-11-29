@@ -1,6 +1,7 @@
 # FruityLang bridge protocol (v1)
 
-The daemon and `device_FruityLang.py` talk over two virtual MIDI ports using SysEx.
+The daemon (`fruityd`) and `device_FruityLang.py` talk over two virtual MIDI ports using SysEx.
+The CLI and the Deck talk only to the daemon, over HTTP on 127.0.0.1 (see the end of this page).
 
 | Port | Direction | In FL's MIDI Settings |
 |---|---|---|
@@ -51,7 +52,7 @@ can share FL with real controllers.
 | ping / pong | empty |
 
 Error codes: `bad_request`, `bad_args`, `unknown_op`, `proto_mismatch`, `bad_frame`, `fl_error`
-(an exception inside FL, reported as type and message).
+(an exception inside FL, reported as type and message), `undo_moved` (see `general.undo`).
 
 ## Handshake and versioning
 
@@ -80,21 +81,73 @@ re-handshake first. That's how FL restarts and script reloads recover without re
 ```json
 {"playing": false, "recording": false, "tempo": 140.0, "ticks": 6240, "ppq": 96,
  "loop": "song", "pattern": 1, "channel": 0,
- "counts": {"channels": 4, "mixer": 127, "patterns": 1}}
+ "counts": {"channels": 4, "mixer": 127, "patterns": 1, "playlist": 500}}
 ```
 
-## Ops in script 0.1.0 (M1)
+## Ops in script 0.2.0 (M2)
 
-| Op | Args | Notes |
-|---|---|---|
-| `hello` | `proto`, `client` | Handshake |
-| `transport.play` | none | No-op if already playing (`start()` toggles) |
-| `transport.stop` | none | |
-| `transport.record` | `on` (bool, default true) | Sets the state explicitly |
-| `transport.set_tempo` | `bpm` 10–522 | REC event `REC_Tempo` = BPM × 1000 (there's no setter) |
-| `transport.set_position` | `bar` ≥ 1, `beat` (1…`beats_per_bar`), `tick` (< PPQ), `beats_per_bar` (default 4), `song` (default true) | Switches to song mode first when `song` is true |
-| `transport.set_loop_mode` | `mode`: `"song"` or `"pattern"` | |
-| `transport.get_state` | none | See above |
-| `ui.set_hint` | `text` ≤ 200 chars | |
+Every op sets an **absolute** state; there are no toggles on the wire. FL's toggling setters are
+handled inside the script by reading first (decision D2). Every write:
 
-The remaining v1 ops in the [matrix](fl-api-matrix.md) arrive in M2.
+- **skips FL** when the value already matches, so repeating an op is harmless;
+- **returns `{"before": {...}}`**, the value it replaced, which the app turns into the undo step
+  (decision D13).
+
+The full list, with argument models, is `fruity ops` (from
+[`ops/registry.py`](../core/fruitylang/ops/registry.py)). A test keeps the registry, the script's
+handlers and the [capability table](fl-api-matrix.md) identical.
+
+| Group | Ops |
+|---|---|
+| transport | `play`, `stop`, `record {on}`, `set_tempo {bpm}`, `set_position {bar, beat, tick, beats_per_bar \| ticks, song \| mode}`, `set_loop_mode {mode}`, `get_state` |
+| mixer | `set_volume {index, db \| value}`, `set_pan {index, pan}`, `mute`/`solo`/`arm {index, on}`, `set_name`, `set_color`, `route {src, dst, on}`, `set_stereo_sep {index, sep}`, `plugin_param {index, slot, param, value?}` |
+| channels | `list`, `set_name`, `set_color`, `set_volume`, `set_pan`, `route_to_mixer {index, mixer}`, `select`, `mute`, `solo`, `step_grid {index, length, bits?, pitch?, velocity?}`, `trigger_note {index, note, velocity}` |
+| patterns | `list`, `select`, `set_name`, `set_color`, `find_or_create_empty` |
+| playlist | `set_name`, `set_color`, `mute`, `solo`, `select` |
+| arrangement | `add_marker {ticks, name}`, `jump_to_marker {name \| ticks}` |
+| ui | `show_window {window}`, `focus {window}`, `set_hint {text}` |
+| general | `save_undo {name}`, `get_api_version`, `get_project_title`, `safe_to_edit`, `undo {steps, expect_count}` |
+| project | `snapshot {mixer, playlist}`: channels, mixer and playlist names, patterns, undo position |
+| plan | `run {steps, undo_name?}`: see below |
+
+Indexes: channels are 0-based group indexes (as the API uses them); mixer 0 is Master; patterns
+and playlist tracks are 1-based. Colours are `0xRRGGBB` integers, following `utils.RGBToColor`.
+The stubs disagree about this; manual test 2.4 settles it.
+
+### `plan.run`
+
+```json
+{"op": "plan.run", "args": {"undo_name": "FruityLang: Night Drive",
+  "steps": [{"op": "transport.set_tempo", "args": {"bpm": 140}}, …]}}
+```
+
+Runs up to 128 steps in order, inside one FL callback, after one `general.saveUndo(undo_name)`.
+It stops at the first failing step and replies:
+
+```json
+{"results": [ … one per step that ran … ],
+ "failed": null | {"index": 3, "code": "bad_args", "message": "…"},
+ "undo": {"before": {"count": 12, "last": 0}, "after": {"count": 13, "last": 0}},
+ "ms": 4}
+```
+
+The app sends at most 64 steps per batch (decision D10). Only the first batch saves an undo point.
+If a step fails, the app reverts the steps that already ran, using their `before` values.
+
+### `general.undo`
+
+`{"steps": n, "expect_count": c}` calls `general.undoUp()` *n* times, but only if FL's undo history
+still has *c* entries and sits at the newest one. Otherwise it fails with `undo_moved`, so it never
+undoes something the user did in FL afterwards (decision D14).
+
+## CLI ↔ daemon
+
+`fruityd` listens on 127.0.0.1 at a random free port and writes its address card to
+`~/FruityLang/run/daemon.json` (`daemon-fake.json` for `--fake`): `port`, `token`, `pid`,
+`version`. The CLI starts the daemon when the card is missing or the daemon doesn't answer.
+
+- `POST /rpc` with header `X-Fruity-Token` and body `{"method": "...", "params": {...}}` returns
+  `{"ok": true, "result": {...}}` or `{"ok": false, "error": {"code", "message", "hint"}}`.
+  Methods: `ping`, `status`, `probe`, `snapshot`, `op`, `run`, `check`, `undo`, `history`, `ops`,
+  `shutdown`.
+- `WS /ws?token=…` streams the bridge's events (`state`, `ready`, `bye`) for the Deck.

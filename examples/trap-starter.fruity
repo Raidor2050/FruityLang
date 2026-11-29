@@ -1,0 +1,17 @@
+session "Night Drive"
+tempo 140
+key F# minor
+swing 54%
+
+track drums   color tangerine  -> mixer 1..6
+track 808     color berry      -> mixer 7
+track chords  color blueberry  -> mixer 8
+track lead    color lime       -> mixer 9
+
+drums   use "trap/rolling-hats"  bars 2
+chords  prog i VI III VII  rhythm half  voicing open  octave 4
+808     follow chords  pattern "trap/808-bounce"
+lead    motif from chords  density medium  range C5..C6
+
+sections intro 8 | verse 16 | hook 8 | verse 16 | hook 8 | outro 8
+mix     drums -3dB, chords pan wide, 808 mono

@@ -7,6 +7,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 
 [lint.per-file-ignores]
 "core/fruitylang/ops/capabilities.py" = ["E501"]  # strategy strings read better unwrapped
+"core/fruitylang/cli/tokens.py" = ["RUF001"]  # the ASCII fallback table maps look-alike characters
 
 [lint.isort]
 known-first-party = ["fruitylang"]

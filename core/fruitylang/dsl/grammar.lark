@@ -1,0 +1,64 @@
+// FruityLang DSL (docs/dsl.md). Line-oriented; keywords are case-insensitive.
+// Parsed with Lark LALR + the contextual lexer (decision D11).
+
+start: _NL* (_stmt _NL+)* _stmt?
+
+_stmt: session | tempo | key | swing | track | sections | mix | part
+
+session: "session"i STRING
+tempo: "tempo"i NUMBER
+key: "key"i NOTE MODE?
+swing: "swing"i NUMBER "%"
+
+track: "track"i NAME _track_opt*
+_track_opt: color | route
+color: "color"i (NAME | HEX)
+route: "->" "mixer"i INT (".." INT)?
+
+sections: "sections"i section ("|" section)*
+section: NAME INT
+
+mix: "mix"i mix_item ("," mix_item)*
+mix_item: NAME _mix_setting+
+_mix_setting: gain | pan | mono | mute | solo
+gain: DB
+pan: "pan"i (PAN_WORD | SIGNED_NUMBER)
+mono: "mono"i
+mute: "mute"i
+solo: "solo"i
+
+part: NAME _part_clause+
+_part_clause: use | bars | prog | rhythm | voicing | octave | follow | pattern | motif
+            | density | range
+use: "use"i STRING
+bars: "bars"i INT
+prog: "prog"i NUMERAL+
+rhythm: "rhythm"i NAME
+voicing: "voicing"i NAME
+octave: "octave"i INT
+follow: "follow"i NAME
+pattern: "pattern"i STRING
+motif: "motif"i "from"i NAME
+density: "density"i NAME
+range: "range"i PITCH ".." PITCH
+
+NUMERAL.3: /(b|#)?(VII|vii|III|iii|IV|iv|VI|vi|II|ii|V|v|I|i)(°|o|\+|maj7|m7|7|dim|sus2|sus4)*(?![\w#])/
+PITCH.3: /[A-Ga-g](#|b)?-?\d(?![\w#])/
+NOTE.2: /[A-Ga-g](#|b)?(?![\w#])/
+MODE.2: /(?i:major|minor|dorian|phrygian|lydian|mixolydian|locrian|aeolian|ionian)(?![\w])/
+DB.3: /[+-]?\d+(\.\d+)?(?i:db)(?![\w])/
+PAN_WORD.2: /(?i:wide|center|centre|left|right|narrow)(?![\w])/
+HEX.3: /#[0-9A-Fa-f]{6}(?![\w])/
+NAME: /[A-Za-z0-9_][A-Za-z0-9_\-]*/
+STRING: /"[^"\n]*"/
+SIGNED_NUMBER: /[+-]?\d+(\.\d+)?/
+
+%import common.INT
+%import common.NUMBER
+%import common.WS_INLINE
+
+COMMENT: /[ \t]*\/\/[^\n]*/
+_NL: /(\r?\n[ \t]*(\/\/[^\n]*)?)+/
+
+%ignore WS_INLINE
+%ignore COMMENT

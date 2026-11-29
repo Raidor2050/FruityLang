@@ -1,0 +1,95 @@
+"""`fruityd`: the FastAPI front of the engine (docs/architecture.md §1).
+
+* ``POST /rpc`` ``{"method": ..., "params": {...}}`` for the CLI.
+* ``WS /ws?token=...`` streams bridge events (state pushes) for the Deck (M5).
+
+Binds to 127.0.0.1 only. Every request must carry the token from the run
+file (``X-Fruity-Token`` header, or ``token`` query for the WebSocket).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import secrets
+from collections.abc import AsyncGenerator, Callable
+from typing import Any
+
+from fastapi import FastAPI, Header, Query, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from fruitylang.daemon.engine import Engine, EngineError
+
+
+class RpcRequest(BaseModel):
+    method: str
+    params: dict[str, Any] = Field(default_factory=dict[str, Any])
+
+
+def create_app(
+    engine: Engine,
+    token: str,
+    *,
+    on_shutdown: Callable[[], None] | None = None,
+    on_startup: Callable[[], None] | None = None,
+) -> FastAPI:
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        if on_startup is not None:
+            on_startup()
+        yield
+
+    app = FastAPI(
+        title="fruityd", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
+    sockets: set[asyncio.Queue[dict[str, Any]]] = set()
+    loop_ref: dict[str, asyncio.AbstractEventLoop] = {}
+
+    def forward(name: str, event: dict[str, Any]) -> None:
+        loop = loop_ref.get("loop")
+        if loop is None:
+            return
+        for q in list(sockets):
+            loop.call_soon_threadsafe(q.put_nowait, event)
+
+    engine.on_event(forward)
+
+    def authorised(given: str | None) -> bool:
+        return given is not None and secrets.compare_digest(given, token)
+
+    @app.post("/rpc")
+    def rpc(req: RpcRequest, x_fruity_token: str | None = Header(default=None)) -> Any:
+        if not authorised(x_fruity_token):
+            return JSONResponse({"ok": False, "error": {"code": "unauthorised"}}, status_code=401)
+        if req.method == "shutdown":
+            if on_shutdown is not None:
+                on_shutdown()
+            return {"ok": True, "result": {"stopping": True}}
+        try:
+            return {"ok": True, "result": engine.dispatch(req.method, req.params)}
+        except EngineError as e:
+            return {"ok": False, "error": e.as_dict()}
+
+    @app.websocket("/ws")
+    async def ws(
+        socket: WebSocket, token_q: str | None = Query(default=None, alias="token")
+    ) -> None:
+        if not authorised(token_q):
+            await socket.close(code=4401)
+            return
+        await socket.accept()
+        loop_ref["loop"] = asyncio.get_running_loop()
+        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
+        sockets.add(q)
+        try:
+            while True:
+                await socket.send_json(await q.get())
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            sockets.discard(q)
+            with contextlib.suppress(Exception):
+                await socket.close()
+
+    return app

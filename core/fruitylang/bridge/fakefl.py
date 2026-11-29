@@ -1,3 +1,6 @@
+# The fake modules are dicts of small lambdas named and shaped like FL's own
+# (untyped) API, so strict "unknown type" checks don't fit them.
+# pyright: reportUnknownLambdaType=false, reportUnknownArgumentType=false
 """FakeFL: an in-memory FL Studio that runs the *real* device script.
 
 FakeFL builds stand-in versions of FL's API modules (``transport``,
@@ -6,9 +9,14 @@ FakeFL builds stand-in versions of FL's API modules (``transport``,
 in through ``OnSysEx`` and come out through ``device.midiOutSysex``, exactly
 as in FL, so every integration test exercises the shipped script.
 
-Only functions that exist in fl-studio-api-stubs are provided. Anything FL
-can't do (e.g. set the tempo directly) is missing here too, so the script
-must use the same fallbacks it uses in real FL.
+Only functions that exist in fl-studio-api-stubs are provided (a test checks
+this). Anything FL can't do (set the tempo directly, create channels, place
+playlist clips, delete markers) is missing here too, so the script has to use
+the same fallbacks it uses in real FL.
+
+FL's own undo is modelled with a configurable ``undo_coverage``, because how
+much of a script's edits FL 21 really reverts is unverified. Tests run undo
+under every setting.
 
 FL calls script callbacks from its single UI thread. FakeFL does the same
 with one worker thread: incoming frames, ``OnIdle`` (every ~10 ms) and
@@ -17,13 +25,16 @@ with one worker thread: incoming frames, ``OnIdle`` (every ~10 ms) and
 
 from __future__ import annotations
 
+import copy
 import importlib.util
+import math
 import queue
 import sys
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -42,9 +53,75 @@ MIDI_CONSTANTS: dict[str, int] = {
     "REC_Control": 973,
     "HW_Dirty_LEDs": 256,
     "UF_None": 0,
+    "FFNEP_FindFirst": 0,
+    "FFNEP_DontPromptName": 2,
 }
 
 IDLE_INTERVAL = 0.01
+STEP_DEFAULTS = {0: 60, 1: 100}  # per-step pitch (C5) and velocity, FakeFL's defaults
+DEFAULT_GREY = 0x565148
+MIXER_TRACKS = 127  # 0 master, 1-125 inserts, 126 "current"
+PLAYLIST_TRACKS = 500
+FADER_DB_SCALE = 57.8  # FakeFL's fader curve: 0.8 = 0 dB, 1.0 = +5.6 dB (FL's own is undocumented)
+
+
+def fader_db(value: float) -> float:
+    """FakeFL's volume curve. Monotonic, like FL's; the script finds dB by bisection."""
+    if value <= 0:
+        return -math.inf
+    return FADER_DB_SCALE * math.log10(value / 0.8)
+
+
+@dataclass
+class Channel:
+    name: str
+    color: int = DEFAULT_GREY
+    mixer: int = 0
+    volume: float = 0.78125
+    pan: float = 0.0
+    muted: bool = False
+    solo: bool = False
+    grid: dict[int, list[bool]] = field(default_factory=dict[int, list[bool]])
+    step_params: dict[tuple[int, int, int], int] = field(
+        default_factory=dict[tuple[int, int, int], int]
+    )
+    notes: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
+
+
+@dataclass
+class MixerTrack:
+    name: str
+    color: int = DEFAULT_GREY
+    volume: float = 0.8
+    pan: float = 0.0
+    sep: float = 0.0
+    muted: bool = False
+    solo: bool = False
+    armed: bool = False
+    routes: set[int] = field(default_factory=set[int])
+    plugins: dict[int, list[list[Any]]] = field(default_factory=dict[int, list[list[Any]]])
+
+
+@dataclass
+class Pattern:
+    name: str
+    color: int = DEFAULT_GREY
+    length: int = 16
+
+
+@dataclass
+class PlaylistTrack:
+    name: str
+    color: int = DEFAULT_GREY
+    muted: bool = False
+    solo: bool = False
+
+
+def _default_mixer() -> list[MixerTrack]:
+    tracks = [MixerTrack("Master")]
+    tracks += [MixerTrack(f"Insert {i}", routes={0}) for i in range(1, MIXER_TRACKS - 1)]
+    tracks.append(MixerTrack("Current"))
+    return tracks
 
 
 @dataclass
@@ -58,11 +135,52 @@ class Project:
     loop_mode: int = 0  # 0 pattern, 1 song (FL's default for a new project is pattern)
     ppq: int = 96
     pattern: int = 1
-    pattern_count: int = 1
     selected_channel: int = 0
     channel_names: list[str] = field(default_factory=lambda: ["Kick", "Clap", "Hat", "Snare"])
-    mixer_tracks: int = 127  # 0 = master, 1-125 inserts, 126 current
     hint: str = ""
+    channels: list[Channel] = field(default_factory=list[Channel])
+    mixer: list[MixerTrack] = field(default_factory=_default_mixer)
+    patterns: list[Pattern] = field(default_factory=lambda: [Pattern("Pattern 1")])
+    playlist: list[PlaylistTrack] = field(
+        default_factory=lambda: [PlaylistTrack(f"Track {i}") for i in range(1, PLAYLIST_TRACKS + 1)]
+    )
+    markers: list[tuple[int, str]] = field(default_factory=list[tuple[int, str]])
+    window: int | None = None
+    selected_playlist: int | None = None
+
+    def __post_init__(self) -> None:
+        if not self.channels:
+            self.channels = [Channel(n) for n in self.channel_names]
+
+    @property
+    def pattern_count(self) -> int:
+        return len(self.patterns)
+
+    @property
+    def mixer_tracks(self) -> int:
+        return len(self.mixer)
+
+
+DEMO_CHANNELS = (
+    "Kick", "Clap", "Hat", "Snare", "Open Hat", "Perc",
+    "Sampler", "Sampler #2", "Sampler #3", "Sampler #4",
+)  # fmt: skip
+
+
+def demo_project() -> Project:
+    """A project with enough channels for examples/trap-starter.fruity (10 in the rack)."""
+    return Project(channel_names=list(DEMO_CHANNELS))
+
+
+class UndoCoverage(StrEnum):
+    """How much of a script's edits FakeFL's undo reverts (FL 21's real behaviour is unverified)."""
+
+    ALL = "all"  # everything we model
+    NAMES = "names"  # names and colours only
+    NONE = "none"  # undo history moves, but nothing reverts
+
+
+UNDOABLE = ("tempo", "channels", "mixer", "patterns", "playlist", "markers")
 
 
 class FakeEvent:
@@ -83,6 +201,8 @@ class FakeFL:
         missing_wire: bool = False,
         project: Project | None = None,
         script_dir: Path | None = None,
+        undo_coverage: UndoCoverage = UndoCoverage.ALL,
+        title: str = "Untitled - FL Studio 21",
     ) -> None:
         self.api_version = api_version
         self.fl_version = fl_version
@@ -90,6 +210,8 @@ class FakeFL:
         self.missing_wire = missing_wire
         self.project = project or Project()
         self.script_dir = script_dir or hardware_dir()
+        self.undo_coverage = undo_coverage
+        self.title = title
         self.sent: list[bytes] = []  # every frame the script sent, for assertions
         self.rec_events: list[tuple[int, int, int]] = []
         self._on_output: Callable[[bytes], None] | None = None
@@ -103,6 +225,7 @@ class FakeFL:
         self.unhandled: list[bytes] = []
         self.received = 0  # frames that reached FL's input port
         self.undo_points: list[str] = []
+        self.undo_history: list[tuple[str, dict[str, Any]]] = []
 
     # ── lifecycle ────────────────────────────────────────────────────────
 
@@ -142,6 +265,11 @@ class FakeFL:
 
     def thaw(self) -> None:
         self._frozen.clear()
+
+    def user_edit(self, what: str = "User edit") -> None:
+        """Simulate the user doing something undoable in FL by hand."""
+        with self._lock:
+            self.undo_history.append((what, self._undo_snapshot()))
 
     # ── MIDI in/out ──────────────────────────────────────────────────────
 
@@ -193,6 +321,26 @@ class FakeFL:
     def _changed(self) -> None:
         self._dirty = True
 
+    # ── undo model ───────────────────────────────────────────────────────
+
+    def _undo_snapshot(self) -> dict[str, Any]:
+        return {k: copy.deepcopy(getattr(self.project, k)) for k in UNDOABLE}
+
+    def _undo_up(self) -> int:
+        if not self.undo_history:
+            return 0
+        _name, snap = self.undo_history.pop()
+        p = self.project
+        if self.undo_coverage is UndoCoverage.ALL:
+            for k, v in snap.items():
+                setattr(p, k, v)
+        elif self.undo_coverage is UndoCoverage.NAMES:
+            for kind in ("channels", "mixer", "patterns", "playlist"):
+                for now, old in zip(getattr(p, kind), snap[kind], strict=False):
+                    now.name, now.color = old.name, old.color
+        self._changed()
+        return 1
+
     # ── loading the real script against fake modules ─────────────────────
 
     def _load_script(self) -> ModuleType:
@@ -218,15 +366,27 @@ class FakeFL:
                     sys.modules[n] = mod
 
     def _build_modules(self) -> dict[str, ModuleType]:
-        p = self.project
-        changed = self._changed
+        mods = {
+            "transport": self._transport(),
+            "general": self._general(),
+            "mixer": self._mixer(),
+            "channels": self._channels(),
+            "patterns": self._patterns(),
+            "playlist": self._playlist(),
+            "arrangement": self._arrangement(),
+            "plugins": self._plugins(),
+            "ui": self._ui(),
+            "device": _module("device", midiOutSysex=self._midi_out_sysex, isAssigned=lambda: 1),
+            "midi": _module("midi", **MIDI_CONSTANTS),
+        }
+        return mods
 
-        def module(name: str, **funcs: object) -> ModuleType:
-            m = ModuleType(name)
-            m.__dict__.update(funcs)
-            return m
+    # Every fake below is a plain function named like FL's, so a test can check each
+    # one against the stubs. Indexes are checked like FL's would be (IndexError).
 
-        # transport
+    def _transport(self) -> ModuleType:
+        p, changed = self.project, self._changed
+
         def start() -> None:
             p.playing = not p.playing
             changed()
@@ -240,92 +400,390 @@ class FakeFL:
             p.recording = not p.recording
             changed()
 
-        def get_song_pos(mode: int = -1) -> float | int:
+        def getSongPos(mode: int = -1) -> float | int:
             if mode == MIDI_CONSTANTS["SONGLENGTH_ABSTICKS"]:
                 return p.ticks
             if mode == -1:
                 return 0.0  # fractional song position isn't modelled
             raise ValueError("FakeFL models only absolute ticks")
 
-        def set_song_pos(position: float | int, mode: int = -1) -> None:
+        def setSongPos(position: float | int, mode: int = -1) -> None:
             if mode != MIDI_CONSTANTS["SONGLENGTH_ABSTICKS"]:
                 raise ValueError("FakeFL models only absolute ticks")
             p.ticks = int(position)
             changed()
 
-        def set_loop_mode() -> None:
+        def setLoopMode() -> None:
             p.loop_mode = 1 - p.loop_mode
             changed()
 
-        transport = module(
+        return _module(
             "transport",
             start=start,
             stop=stop,
             isPlaying=lambda: int(p.playing),
             record=record,
             isRecording=lambda: int(p.recording),
-            getSongPos=get_song_pos,
-            setSongPos=set_song_pos,
+            getSongPos=getSongPos,
+            setSongPos=setSongPos,
             getLoopMode=lambda: p.loop_mode,
-            setLoopMode=set_loop_mode,
+            setLoopMode=setLoopMode,
         )
 
-        # general
-        def process_rec_event(event_id: int, value: int, flags: int) -> int:
-            self.rec_events.append((event_id, value, flags))
-            if event_id == MIDI_CONSTANTS["REC_Tempo"]:
+    def _general(self) -> ModuleType:
+        p, changed = self.project, self._changed
+
+        def processRECEvent(eventId: int, value: int, flags: int) -> int:
+            self.rec_events.append((eventId, value, flags))
+            if eventId == MIDI_CONSTANTS["REC_Tempo"]:
                 if flags & MIDI_CONSTANTS["REC_UpdateControl"]:
                     p.tempo = value / 1000.0
                     changed()
                 return int(p.tempo * 1000)
             return 0
 
-        def save_undo(undoName: str, flags: int, update: int = 1) -> None:
+        def saveUndo(undoName: str, flags: int, update: bool = True) -> None:
             self.undo_points.append(undoName)
+            self.undo_history.append((undoName, self._undo_snapshot()))
 
-        general = module(
+        return _module(
             "general",
             getVersion=lambda: self.api_version,
             getRecPPQ=lambda: p.ppq,
-            processRECEvent=process_rec_event,
-            saveUndo=save_undo,
+            processRECEvent=processRECEvent,
+            saveUndo=saveUndo,
+            undoUp=self._undo_up,
+            getUndoHistoryCount=lambda: len(self.undo_history),
+            getUndoHistoryLast=lambda: 0,
+            safeToEdit=lambda: True,
         )
 
-        mixer = module(
+    def _mixer(self) -> ModuleType:
+        p, changed = self.project, self._changed
+
+        def t(index: int) -> MixerTrack:
+            if not 0 <= index < len(p.mixer):
+                raise IndexError("mixer track out of range")
+            return p.mixer[index]
+
+        def setter(attr: str, convert: Callable[[Any], Any] = lambda v: v) -> Callable[..., None]:
+            def set_(index: int, value: Any, pickupMode: int = 0) -> None:
+                setattr(t(index), attr, convert(value))
+                changed()
+
+            return set_
+
+        def getTrackVolume(index: int, mode: int = 0) -> float:
+            v = t(index).volume
+            return fader_db(v) if mode else v
+
+        def muteTrack(index: int, value: int = -1) -> None:
+            track = t(index)
+            track.muted = (not track.muted) if value == -1 else bool(value)
+            changed()
+
+        def soloTrack(index: int, value: int = -1, mode: int = -1) -> None:
+            track = t(index)
+            track.solo = (not track.solo) if value == -1 else bool(value)
+            changed()
+
+        def armTrack(index: int) -> None:
+            t(index).armed = not t(index).armed
+            changed()
+
+        def setRouteTo(index: int, destIndex: int, value: bool, updateUI: bool = False) -> None:
+            t(destIndex)
+            (t(index).routes.add if value else t(index).routes.discard)(destIndex)
+
+        def getCurrentTempo(asInt: bool = False) -> int | float:
+            return int(p.tempo) if asInt else p.tempo * 1000
+
+        return _module(
             "mixer",
-            getCurrentTempo=lambda asInt=False: int(p.tempo) if asInt else p.tempo * 1000,
-            trackCount=lambda: p.mixer_tracks,
+            getCurrentTempo=getCurrentTempo,
+            trackCount=lambda: len(p.mixer),
+            getTrackName=lambda index: t(index).name,
+            setTrackName=setter("name"),
+            getTrackColor=lambda index: t(index).color,
+            setTrackColor=setter("color", int),
+            getTrackVolume=getTrackVolume,
+            setTrackVolume=setter("volume", float),
+            getTrackPan=lambda index: t(index).pan,
+            setTrackPan=setter("pan", float),
+            getTrackStereoSep=lambda index: t(index).sep,
+            setTrackStereoSep=setter("sep", float),
+            isTrackMuted=lambda index: t(index).muted,
+            muteTrack=muteTrack,
+            isTrackSolo=lambda index: t(index).solo,
+            soloTrack=soloTrack,
+            isTrackArmed=lambda index: t(index).armed,
+            armTrack=armTrack,
+            getRouteSendActive=lambda index, destIndex: destIndex in t(index).routes,
+            setRouteTo=setRouteTo,
+            afterRoutingChanged=changed,
         )
 
-        def set_hint(msg: str) -> None:
-            p.hint = msg
+    def _channels(self) -> ModuleType:
+        p, changed = self.project, self._changed
 
-        def ui_get_version(mode: int = 4) -> str | int:
-            return self.fl_version if mode == 4 else 21
+        def c(index: int) -> Channel:
+            if not 0 <= index < len(p.channels):
+                raise IndexError("channel out of range")
+            return p.channels[index]
 
-        ui = module("ui", setHintMsg=set_hint, getHintMsg=lambda: p.hint, getVersion=ui_get_version)
-        channels = module(
+        def set_attr(attr: str) -> Callable[..., None]:
+            def set_(index: int, value: Any, *_: Any, **__: Any) -> None:
+                setattr(c(index), attr, value)
+                changed()
+
+            return set_
+
+        def toggle(attr: str) -> Callable[..., None]:
+            def flip(index: int, *_: Any, **__: Any) -> None:
+                setattr(c(index), attr, not getattr(c(index), attr))
+                changed()
+
+            return flip
+
+        def grid(index: int) -> list[bool]:
+            return c(index).grid.setdefault(p.pattern, [False] * 16)
+
+        def getGridBit(index: int, position: int, useGlobalIndex: bool = False) -> bool:
+            g = c(index).grid.get(p.pattern, [])  # reading never creates a grid
+            return g[position] if position < len(g) else False
+
+        def setGridBit(
+            index: int, position: int, value: bool, useGlobalIndex: bool = False
+        ) -> None:
+            g = grid(index)
+            g.extend([False] * (position + 1 - len(g)))
+            g[position] = bool(value)
+            if not any(g):
+                c(index).grid.pop(p.pattern, None)  # an empty grid is no grid, as in FL
+            changed()
+
+        def setStepParameterByIndex(
+            index: int, patNum: int, step: int, param: int, value: int, useGlobalIndex: bool = False
+        ) -> None:
+            params = c(index).step_params
+            if value == STEP_DEFAULTS[param]:
+                params.pop((patNum, step, param), None)  # back to default = unset, like FL
+            else:
+                params[(patNum, step, param)] = value
+
+        def getCurrentStepParam(
+            index: int, step: int, param: int, useGlobalIndex: bool = False
+        ) -> int:
+            return c(index).step_params.get((p.pattern, step, param), STEP_DEFAULTS[param])
+
+        def selectOneChannel(index: int, useGlobalIndex: bool = False) -> None:
+            c(index)
+            p.selected_channel = index
+            changed()
+
+        def midiNoteOn(indexGlobal: int, note: int, velocity: int, channel: int = -1) -> None:
+            c(indexGlobal).notes.append((note, velocity))
+
+        return _module(
             "channels",
+            channelCount=lambda globalCount=False: len(p.channels),
             selectedChannel=lambda canBeNone=False, offset=0, indexGlobal=False: p.selected_channel,
-            channelCount=lambda globalCount=False: len(p.channel_names),
+            getChannelName=lambda index, useGlobalIndex=False: c(index).name,
+            setChannelName=set_attr("name"),
+            getChannelColor=lambda index, useGlobalIndex=False: c(index).color,
+            setChannelColor=set_attr("color"),
+            getChannelVolume=lambda index, mode=False, useGlobalIndex=False: c(index).volume,
+            setChannelVolume=set_attr("volume"),
+            getChannelPan=lambda index, useGlobalIndex=False: c(index).pan,
+            setChannelPan=set_attr("pan"),
+            getTargetFxTrack=lambda index, useGlobalIndex=False: c(index).mixer,
+            setTargetFxTrack=set_attr("mixer"),
+            isChannelMuted=lambda index, useGlobalIndex=False: c(index).muted,
+            muteChannel=toggle("muted"),
+            isChannelSolo=lambda index, useGlobalIndex=False: c(index).solo,
+            soloChannel=toggle("solo"),
+            selectOneChannel=selectOneChannel,
+            getGridBit=getGridBit,
+            setGridBit=setGridBit,
+            getCurrentStepParam=getCurrentStepParam,
+            setStepParameterByIndex=setStepParameterByIndex,
+            getChannelIndex=lambda index: index,  # no channel groups in FakeFL
+            midiNoteOn=midiNoteOn,
         )
-        patterns = module(
+
+    def _patterns(self) -> ModuleType:
+        p, changed = self.project, self._changed
+
+        def pat(index: int) -> Pattern:
+            if not 1 <= index <= len(p.patterns):
+                raise IndexError("pattern out of range")
+            return p.patterns[index - 1]
+
+        def jumpToPattern(index: int) -> None:
+            while len(p.patterns) < index:  # FL creates patterns when you jump past the end
+                p.patterns.append(Pattern(f"Pattern {len(p.patterns) + 1}"))
+            p.pattern = index
+            changed()
+
+        def setPatternName(index: int, name: str) -> None:
+            pat(index).name = name
+            changed()
+
+        def setPatternColor(index: int, color: int) -> None:
+            pat(index).color = color
+            changed()
+
+        def findFirstNextEmptyPat(flags: int, x: int = -1, y: int = -1) -> None:
+            for n, _ in enumerate(p.patterns, 1):
+                if not any(ch.grid.get(n) and any(ch.grid[n]) for ch in p.channels):
+                    p.pattern = n
+                    break
+            else:
+                p.patterns.append(Pattern(f"Pattern {len(p.patterns) + 1}"))
+                p.pattern = len(p.patterns)
+            changed()
+
+        return _module(
             "patterns",
             patternNumber=lambda: p.pattern,
-            patternCount=lambda: p.pattern_count,
+            patternCount=lambda: len(p.patterns),
+            getPatternName=lambda index: pat(index).name,
+            setPatternName=setPatternName,
+            getPatternColor=lambda index: pat(index).color,
+            setPatternColor=setPatternColor,
+            getPatternLength=lambda index: pat(index).length,
+            jumpToPattern=jumpToPattern,
+            findFirstNextEmptyPat=findFirstNextEmptyPat,
         )
-        device = module("device", midiOutSysex=self._midi_out_sysex, isAssigned=lambda: 1)
-        midi = module("midi", **MIDI_CONSTANTS)
-        return {
-            "transport": transport,
-            "general": general,
-            "mixer": mixer,
-            "ui": ui,
-            "channels": channels,
-            "patterns": patterns,
-            "device": device,
-            "midi": midi,
-        }
+
+    def _playlist(self) -> ModuleType:
+        p, changed = self.project, self._changed
+
+        def tr(index: int) -> PlaylistTrack:
+            if not 1 <= index <= len(p.playlist):
+                raise IndexError("playlist track out of range")
+            return p.playlist[index - 1]
+
+        def set_attr(attr: str) -> Callable[[int, Any], None]:
+            def set_(index: int, value: Any) -> None:
+                setattr(tr(index), attr, value)
+                changed()
+
+            return set_
+
+        def toggle(attr: str) -> Callable[..., None]:
+            def flip(index: int, value: int = -1, *_: Any) -> None:
+                track = tr(index)
+                setattr(track, attr, (not getattr(track, attr)) if value == -1 else bool(value))
+                changed()
+
+            return flip
+
+        def selectTrack(index: int) -> None:
+            tr(index)
+            p.selected_playlist = index
+
+        return _module(
+            "playlist",
+            trackCount=lambda: len(p.playlist),
+            getTrackName=lambda index: tr(index).name,
+            setTrackName=set_attr("name"),
+            getTrackColor=lambda index: tr(index).color,
+            setTrackColor=set_attr("color"),
+            isTrackMuted=lambda index: tr(index).muted,
+            muteTrack=toggle("muted"),
+            isTrackSolo=lambda index: tr(index).solo,
+            soloTrack=toggle("solo"),
+            selectTrack=selectTrack,
+        )
+
+    def _arrangement(self) -> ModuleType:
+        p, changed = self.project, self._changed
+
+        def addAutoTimeMarker(time: int, name: str) -> None:
+            p.markers.append((int(time), name))
+            p.markers.sort(key=lambda m: m[0])
+            changed()
+
+        def getMarkerName(index: int) -> str:
+            return p.markers[index][1] if 0 <= index < len(p.markers) else ""
+
+        def jumpToMarker(delta: int, select: bool) -> None:
+            later = [m for m in p.markers if m[0] > p.ticks]
+            earlier = [m for m in p.markers if m[0] < p.ticks]
+            if delta > 0 and later:
+                p.ticks = later[0][0]
+            elif delta < 0 and earlier:
+                p.ticks = earlier[-1][0]
+            changed()
+
+        return _module(
+            "arrangement",
+            addAutoTimeMarker=addAutoTimeMarker,
+            getMarkerName=getMarkerName,
+            jumpToMarker=jumpToMarker,
+        )
+
+    def _plugins(self) -> ModuleType:
+        p = self.project
+
+        def params(index: int, slotIndex: int) -> list[list[Any]]:
+            return p.mixer[index].plugins.get(slotIndex, [])
+
+        def setParamValue(
+            value: float,
+            paramIndex: int,
+            index: int,
+            slotIndex: int = -1,
+            pickupMode: int = 0,
+            useGlobalIndex: bool = False,
+        ) -> None:
+            params(index, slotIndex)[paramIndex][1] = float(value)
+
+        return _module(
+            "plugins",
+            isValid=lambda index, slotIndex=-1, useGlobalIndex=False: bool(
+                params(index, slotIndex)
+            ),
+            getParamCount=lambda index, slotIndex=-1, useGlobalIndex=False: len(
+                params(index, slotIndex)
+            ),
+            getParamName=lambda paramIndex, index, slotIndex=-1, useGlobalIndex=False: params(
+                index, slotIndex
+            )[paramIndex][0],
+            getParamValue=lambda paramIndex, index, slotIndex=-1, useGlobalIndex=False: params(
+                index, slotIndex
+            )[paramIndex][1],
+            setParamValue=setParamValue,
+        )
+
+    def _ui(self) -> ModuleType:
+        p = self.project
+
+        def setHintMsg(msg: str) -> None:
+            p.hint = msg
+
+        def getVersion(mode: int = 4) -> str | int:
+            return self.fl_version if mode == 4 else 21
+
+        def showWindow(index: int) -> None:
+            p.window = index
+
+        return _module(
+            "ui",
+            setHintMsg=setHintMsg,
+            getHintMsg=lambda: p.hint,
+            getVersion=getVersion,
+            getProgTitle=lambda: self.title,
+            showWindow=showWindow,
+            setFocused=showWindow,
+        )
+
+
+def _module(name: str, **funcs: object) -> ModuleType:
+    m = ModuleType(name)
+    m.__dict__.update(funcs)
+    return m
 
 
 def _load_file(name: str, path: Path) -> ModuleType:

@@ -73,6 +73,11 @@ def _c(func: str, since: int, needs: int | None = None) -> FlCall:
     return FlCall(func, since, needs)
 
 
+COLOR_NOTE = (
+    "The stubs disagree: setters say 0x--BBGGRR, but `utils.RGBToColor` builds 0xRRGGBB. "
+    "We follow `utils`; manual test 2.4 checks it."
+)
+
 A, B, C = Lane.A_LIVE, Lane.B_INJECT, Lane.C_DRAG
 N, F, U = Status.NATIVE, Status.FALLBACK, Status.UNSUPPORTED
 
@@ -101,7 +106,13 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         "transport.set_position",
         A,
         N,
-        (_c("general.getRecPPQ", 8), _c("transport.setSongPos", 1, needs=4)),
+        (
+            _c("general.getRecPPQ", 8),
+            _c("transport.getSongPos", 1, needs=4),
+            _c("transport.getLoopMode", 1),
+            _c("transport.setLoopMode", 1),
+            _c("transport.setSongPos", 1, needs=4),
+        ),
         "Convert bar/beat/tick to absolute ticks with `getRecPPQ()` and the time "
         "signature, then `setSongPos(ticks, SONGLENGTH_ABSTICKS)` (mode arg since v4). "
         "Sets the pattern position when in pattern mode, so song-mode jumps switch loop mode first.",
@@ -117,7 +128,7 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         "transport.set_tempo",
         A,
         F,
-        (_c("general.processRECEvent", 7),),
+        (_c("general.processRECEvent", 7), _c("mixer.getCurrentTempo", 1)),
         "No tempo setter in stubs 37.0.1. Send REC event `midi.REC_Tempo` with value "
         "`bpm * 1000` and flags `REC_Control | REC_UpdateControl`. Image-Line's manual lists "
         "a native tempo setter at a later API version (38); add it as an upgrade only after "
@@ -147,34 +158,56 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         "The setter takes 0.0-1.0 (0.8 = 0 dB) and FL's curve is undocumented. Solve for "
         "the target dB by bisection, reading back with `getTrackVolume(i, mode=1)` (dB).",
     ),
-    OpCapability("mixer.set_pan", A, N, (_c("mixer.setTrackPan", 1),), "Pan is -1.0 to 1.0."),
+    OpCapability(
+        "mixer.set_pan",
+        A,
+        N,
+        (
+            _c("mixer.getTrackPan", 1),
+            _c("mixer.setTrackPan", 1),
+        ),
+        "Pan is -1.0 to 1.0.",
+    ),
     OpCapability(
         "mixer.mute",
         A,
         N,
-        (_c("mixer.muteTrack", 2),),
-        "`muteTrack(i, value)` sets state explicitly.",
+        (_c("mixer.isTrackMuted", 2), _c("mixer.muteTrack", 2)),
+        "`muteTrack(i, value)` sets state explicitly; read first so it can be undone.",
     ),
     OpCapability(
         "mixer.solo",
         A,
         N,
-        (_c("mixer.soloTrack", 1),),
-        "`soloTrack(i, value, mode)`; mode 4 = solo only this track.",
+        (_c("mixer.isTrackSolo", 1), _c("mixer.soloTrack", 1)),
+        "`soloTrack(i, value)`; read `isTrackSolo()` first so it can be undone.",
     ),
-    OpCapability("mixer.set_name", A, N, (_c("mixer.setTrackName", 1),), "Direct call."),
+    OpCapability(
+        "mixer.set_name",
+        A,
+        N,
+        (
+            _c("mixer.getTrackName", 1),
+            _c("mixer.setTrackName", 1),
+        ),
+        "Direct call.",
+    ),
     OpCapability(
         "mixer.set_color",
         A,
         N,
-        (_c("mixer.setTrackColor", 1),),
-        "Colour is 0x--BBGGRR; convert from the role colour's RGB.",
+        (_c("mixer.getTrackColor", 1), _c("mixer.setTrackColor", 1)),
+        COLOR_NOTE,
     ),
     OpCapability(
         "mixer.route",
         A,
         N,
-        (_c("mixer.setRouteTo", 1), _c("mixer.afterRoutingChanged", 1)),
+        (
+            _c("mixer.getRouteSendActive", 1),
+            _c("mixer.setRouteTo", 1),
+            _c("mixer.afterRoutingChanged", 1),
+        ),
         "Bulk `setRouteTo(..., updateUI=False)`, then one `afterRoutingChanged()`.",
         upgrade=(_c("mixer.setRouteToLevel", 36),),
     ),
@@ -189,8 +222,8 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         "mixer.set_stereo_sep",
         A,
         N,
-        (_c("mixer.setTrackStereoSep", 12),),
-        "Used for 'pan wide' / 'mono'.",
+        (_c("mixer.getTrackStereoSep", 12), _c("mixer.setTrackStereoSep", 12)),
+        "-1.0 = 100% centred (mono), 1.0 = 100% separated. Used for `mono` / `pan wide`.",
     ),
     OpCapability(
         "mixer.plugin_param",
@@ -218,26 +251,58 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         ),
         "Uses group-relative indexes (the API default), matching what the user sees.",
     ),
-    OpCapability("channels.set_name", A, N, (_c("channels.setChannelName", 1),), "Direct call."),
     OpCapability(
-        "channels.set_color", A, N, (_c("channels.setChannelColor", 1),), "Colour is 0x--BBGGRR."
+        "channels.set_name",
+        A,
+        N,
+        (
+            _c("channels.getChannelName", 1),
+            _c("channels.setChannelName", 1),
+        ),
+        "Direct call.",
+    ),
+    OpCapability(
+        "channels.set_color",
+        A,
+        N,
+        (
+            _c("channels.getChannelColor", 1),
+            _c("channels.setChannelColor", 1),
+        ),
+        COLOR_NOTE,
     ),
     OpCapability(
         "channels.set_volume",
         A,
         N,
-        (_c("channels.setChannelVolume", 1),),
+        (_c("channels.getChannelVolume", 1), _c("channels.setChannelVolume", 1)),
         "Normalised 0.0-1.0; default is `midi.ChannelDefaultVolume`.",
     ),
-    OpCapability("channels.set_pan", A, N, (_c("channels.setChannelPan", 1),), "-1.0 to 1.0."),
     OpCapability(
-        "channels.route_to_mixer", A, N, (_c("channels.setTargetFxTrack", 1),), "Direct call."
+        "channels.set_pan",
+        A,
+        N,
+        (
+            _c("channels.getChannelPan", 1),
+            _c("channels.setChannelPan", 1),
+        ),
+        "-1.0 to 1.0.",
+    ),
+    OpCapability(
+        "channels.route_to_mixer",
+        A,
+        N,
+        (
+            _c("channels.getTargetFxTrack", 1),
+            _c("channels.setTargetFxTrack", 1),
+        ),
+        "Direct call.",
     ),
     OpCapability(
         "channels.select",
         A,
         N,
-        (_c("channels.selectOneChannel", 8),),
+        (_c("channels.selectedChannel", 5), _c("channels.selectOneChannel", 8)),
         "Selects exactly one channel.",
     ),
     OpCapability(
@@ -263,6 +328,7 @@ CAPABILITIES: tuple[OpCapability, ...] = (
             _c("channels.setGridBit", 1),
             _c("channels.getCurrentStepParam", 1),
             _c("channels.setStepParameterByIndex", 1),
+            _c("patterns.patternNumber", 1),
         ),
         "Bits via `setGridBit`; per-step pitch (param 0) and velocity (param 1) via "
         "`setStepParameterByIndex(ch, patNum, step, param, value)` (patNum 1-indexed).",
@@ -291,11 +357,33 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         "patterns.select",
         A,
         N,
-        (_c("patterns.jumpToPattern", 1),),
+        (
+            _c("patterns.patternCount", 1),
+            _c("patterns.patternNumber", 1),
+            _c("patterns.jumpToPattern", 1),
+        ),
         "Jumping to a non-existent index creates it, so the handler validates the index.",
     ),
-    OpCapability("patterns.set_name", A, N, (_c("patterns.setPatternName", 1),), "Direct call."),
-    OpCapability("patterns.set_color", A, N, (_c("patterns.setPatternColor", 1),), "Direct call."),
+    OpCapability(
+        "patterns.set_name",
+        A,
+        N,
+        (
+            _c("patterns.getPatternName", 1),
+            _c("patterns.setPatternName", 1),
+        ),
+        "Direct call.",
+    ),
+    OpCapability(
+        "patterns.set_color",
+        A,
+        N,
+        (
+            _c("patterns.getPatternColor", 1),
+            _c("patterns.setPatternColor", 1),
+        ),
+        COLOR_NOTE,
+    ),
     OpCapability(
         "patterns.set_length",
         A,
@@ -308,14 +396,33 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         "patterns.find_or_create_empty",
         A,
         N,
-        (_c("patterns.findFirstNextEmptyPat", 1),),
+        (_c("patterns.patternNumber", 1), _c("patterns.findFirstNextEmptyPat", 1)),
         "`findFirstNextEmptyPat(FFNEP_FindFirst | FFNEP_DontPromptName)` selects the first "
         "empty pattern, creating one if needed. Real-FL behaviour is checked in the manual test plan.",
         upgrade=(_c("patterns.isPatternDefault", 23),),
     ),
     # ── playlist ─────────────────────────────────────────────────────────
-    OpCapability("playlist.set_name", A, N, (_c("playlist.setTrackName", 1),), "Direct call."),
-    OpCapability("playlist.set_color", A, N, (_c("playlist.setTrackColor", 1),), "Direct call."),
+    OpCapability(
+        "playlist.set_name",
+        A,
+        N,
+        (
+            _c("playlist.trackCount", 1),
+            _c("playlist.getTrackName", 1),
+            _c("playlist.setTrackName", 1),
+        ),
+        "Direct call.",
+    ),
+    OpCapability(
+        "playlist.set_color",
+        A,
+        N,
+        (
+            _c("playlist.getTrackColor", 1),
+            _c("playlist.setTrackColor", 1),
+        ),
+        COLOR_NOTE,
+    ),
     OpCapability(
         "playlist.mute",
         A,
@@ -352,12 +459,13 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         F,
         (
             _c("transport.setSongPos", 1, needs=4),
+            _c("transport.getSongPos", 1, needs=4),
             _c("arrangement.getMarkerName", 1),
             _c("arrangement.jumpToMarker", 1),
         ),
         "No marker-time getter, and `jumpToMarker` is relative only. For markers FruityLang "
-        "created, the journal holds the tick, so we `setSongPos(ticks)`. Otherwise jump to 0 "
-        "and step `jumpToMarker(+1)`, matching names with `getMarkerName`.",
+        "created, the journal holds the tick, so we `setSongPos(ticks)`. Otherwise find its "
+        "absolute index with `getMarkerName(i)`, go to 0 and step `jumpToMarker(+1)`.",
     ),
     # ── ui ───────────────────────────────────────────────────────────────
     OpCapability(
@@ -387,9 +495,8 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         "general.get_api_version",
         A,
         N,
-        (_c("general.getVersion", 1),),
-        "Returns the API version, not the FL version (use `ui.getVersion` for that).",
-        upgrade=(_c("ui.getVersion", 1),),
+        (_c("general.getVersion", 1), _c("ui.getVersion", 1, needs=7)),
+        "`general.getVersion()` is the API version; `ui.getVersion(4)` the FL version.",
     ),
     OpCapability(
         "general.get_project_title",
@@ -406,7 +513,52 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         (_c("general.safeToEdit", 29),),
         "Optional pre-check before edits; skipped below v29.",
     ),
+    OpCapability(
+        "general.undo",
+        A,
+        N,
+        (
+            _c("general.getUndoHistoryCount", 1),
+            _c("general.getUndoHistoryLast", 1),
+            _c("general.undoUp", 1),
+        ),
+        "FL's own undo, guarded: refused unless the undo history count and position are "
+        "still what they were right after the plan, so the user's later edits are safe.",
+    ),
     # ── bridge plumbing ──────────────────────────────────────────────────
+    OpCapability(
+        "plan.run",
+        A,
+        N,
+        (
+            _c("general.saveUndo", 1),
+            _c("general.getUndoHistoryCount", 1),
+            _c("general.getUndoHistoryLast", 1),
+        ),
+        "Runs up to 128 steps in one callback under one undo point and stops at the first "
+        "failure. Each write returns the value it replaced (decisions D10, D13).",
+    ),
+    OpCapability(
+        "project.snapshot",
+        A,
+        N,
+        (
+            _c("channels.channelCount", 1),
+            _c("channels.getChannelName", 1),
+            _c("channels.getChannelColor", 1),
+            _c("channels.getTargetFxTrack", 1),
+            _c("mixer.trackCount", 1),
+            _c("mixer.getTrackName", 1),
+            _c("mixer.getTrackColor", 1),
+            _c("playlist.trackCount", 1),
+            _c("playlist.getTrackName", 1),
+            _c("patterns.patternCount", 1),
+            _c("patterns.getPatternName", 1),
+            _c("general.getUndoHistoryCount", 1),
+        ),
+        "Channel, mixer and playlist names, patterns and the undo position: what the DSL "
+        "compiler binds a plan against (decision D12).",
+    ),
     OpCapability(
         "bridge.send_sysex",
         A,

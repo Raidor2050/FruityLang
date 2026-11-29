@@ -1,0 +1,88 @@
+"""Start `fruityd`: ``python -m fruitylang.daemon [--fake] [--port N]``.
+
+The CLI starts this for you. It writes its address card (port, token, pid)
+to ``~/FruityLang/run/daemon.json`` once it's listening, and removes it on exit.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import os
+import secrets
+import socket
+import sys
+import threading
+import time
+from pathlib import Path
+
+from fruitylang import __version__
+from fruitylang.paths import run_file
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def write_run_file(path: Path, data: dict[str, object]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(tmp, path)  # atomic: the CLI never reads half a file
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(prog="fruityd", description="FruityLang daemon")
+    ap.add_argument("--fake", action="store_true", help="run against the FakeFL simulator")
+    ap.add_argument("--port", type=int, default=0, help="port on 127.0.0.1 (default: any free)")
+    ap.add_argument("--timeout", type=float, default=2.0, help="seconds to wait for FL")
+    args = ap.parse_args(argv)
+
+    import uvicorn
+
+    from fruitylang.daemon.engine import Engine, fake_client_factory, real_client_factory
+    from fruitylang.daemon.server import create_app
+
+    port = args.port or free_port()
+    token = secrets.token_urlsafe(24)
+    factory = fake_client_factory(args.timeout) if args.fake else real_client_factory(args.timeout)
+    engine = Engine(factory, fake=args.fake)
+    card = run_file(fake=args.fake)
+
+    config = uvicorn.Config(None, host="127.0.0.1", port=port, log_level="warning", lifespan="on")  # type: ignore[arg-type]
+    server = uvicorn.Server(config)
+
+    def stop() -> None:
+        # Let the "stopping" reply go out before uvicorn closes connections.
+        threading.Timer(0.2, lambda: setattr(server, "should_exit", True)).start()
+
+    def announce() -> None:
+        write_run_file(
+            card,
+            {
+                "port": port,
+                "token": token,
+                "pid": os.getpid(),
+                "version": __version__,
+                "fake": args.fake,
+                "started": time.time(),
+                "python": sys.executable,
+            },
+        )
+
+    config.app = create_app(engine, token, on_shutdown=stop, on_startup=announce)
+    try:
+        server.run()
+    finally:
+        with contextlib.suppress(Exception):
+            current = json.loads(card.read_text(encoding="utf-8"))
+            if current.get("pid") == os.getpid():
+                card.unlink()
+        engine.close()
+
+
+if __name__ == "__main__":
+    main()

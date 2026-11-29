@@ -35,16 +35,92 @@ FakeFL doesn't re-implement the protocol. It loads `device_FruityLang.py` agains
 that offer only functions present in the stubs (a test checks this). **Why:** every integration test
 then exercises the exact file users install, and API gaps (no tempo setter) show up naturally.
 
-## D7 · In M1 the CLI talks to FL directly; the daemon comes in M2 (M1)
+## D7 · In M1 the CLI talks to FL directly; the daemon comes in M2 (M1; replaced by D9)
 §3 puts all logic in `fruityd`, with the CLI as a thin client. M1 has a single client, so the CLI
 opens the bridge in-process using the same `BridgeClient` the daemon will host. **Why:** it keeps M1
 small. The bridge, FakeFL and ops don't change when the daemon arrives. **Known cost:** on macOS,
 virtual ports vanish when the CLI exits, so M1 on macOS needs IAC buses (see the manual test plan).
 
-## D8 · CLI startup misses the <200 ms target (open)
-`fruity version` takes about 1.1 s on the dev machine. That breaks down as about 120 ms for Python
-itself, about 400 ms to import Typer 0.29 (which now pulls in pydantic and builds TypeAdapters at
-parse time), and the rest Rich and the exe shim. Pinning Typer 0.15 only got it to about 850 ms.
-**Options:** (a) an argparse fast path for hot commands, with Typer kept for help and rarer
-commands; (b) once the daemon exists, a tiny stdlib-only client stub; (c) accept the cost and drop
-the target. Not decided; see CHANGELOG.
+## D8 · CLI startup: a stdlib fast path in front of Typer (decided before M2)
+`fruity version` takes about 1.1 s: about 110 ms for Python itself, 390 ms for Typer 0.29 (it now
+pulls in pydantic), 330 ms for Rich, and the rest app imports. The exe shim adds almost nothing
+(the same 1.1 s with `python -m`). A stdlib-only client (socket + json, one HTTP POST to the
+daemon) measured 165–185 ms. **Decision:** `fruity` starts in a stdlib-only `cli/fast.py` that handles the
+hot commands over HTTP and imports Typer + Rich only for help and rare commands.
+**Rejected:** older Typer (850 ms), argparse in-process (still pays for the bridge and rtmidi
+imports, and can't share state with the Deck). Measurements are in
+[architecture.md](architecture.md) §2.
+**Result in M2:** `fruity status` / `fruity tempo 128` take **~240 ms** on the dev machine
+(226 ms in Windows Terminal), down from 1.1 s. The rest is outside our code: Python's own startup
+(~106 ms), uv's `fruity.exe` launcher importing `runpy` (~32 ms), and `json` + `socket` (~45 ms).
+This machine charges ~3 ms per imported module. Two tricks are in place: a bytes host
+(`b"127.0.0.1"`) skips the `idna` codec, and the Windows ANSI setup skips `ctypes` in Windows
+Terminal and VS Code. The < 200 ms target is **not met here**; manual test 2.16 records other
+machines. The next lever, if needed, is a native launcher that skips `runpy`.
+
+## D9 · The daemon always owns the MIDI ports (M2; replaces D7)
+After M2 the CLI talks only to `fruityd`, and the CLI auto-starts it. **Why:** one owner for ports,
+journal and state. The Deck and the CLI see the same history. macOS virtual ports stay alive (no IAC
+buses), and `--fake` state persists between commands. **Cost:** about 2 s the first time, while
+the daemon starts.
+
+## D10 · Plans run as one batched `plan.run` request (M2)
+Up to 64 steps per request, run in order in one FL callback under one `saveUndo` point. The script
+stops at the first failure. **Why:** an 80-step plan took 10–56 ms batched, against 0.5–4.2 s as
+single calls over a simulated 2–25 ms MIDI link, and FL sees one edit instead of dozens.
+**Rejected:** a round trip per op. Measurements are in [architecture.md](architecture.md) §3.
+
+## D11 · The DSL uses Lark LALR with the contextual lexer (M2)
+Parsing `trap-starter.fruity` took 1.6 ms with LALR and 34 ms with Earley, with the same error
+caret and expected-token set (which drives "did you mean"). **Why:** LALR is 20× faster, and Lark
+reports grammar conflicts when it builds the parser instead of leaving ambiguity for runtime.
+
+## D12 · Compile = parse → check → bind against a project snapshot (M2)
+The FL API can't create channels (the only create function in stubs 37.0.1 is
+`patterns.clonePattern`). So `track` statements **claim existing channels**: first by name, then
+the next unclaimed ones in rack order, with one channel per mixer insert in the route range. Bind
+fails with an exact fix when there are too few. **Why:** it's the only behaviour the API allows,
+and binding to a snapshot makes `--dry-run` and the golden test deterministic.
+
+## D13 · Ops are absolute, and writes return their `before` value (M2)
+There are no toggles on the wire; the script does read-then-toggle inside (D2). Each write step
+returns the value it replaced. **Why:** repeating an op is harmless, and undo gets its compensating
+ops from the same round trip, with no race between reading and writing. One pydantic registry
+drives validation, `describe()`, the inverse rule and (in M4) the planner's tool schema. A test
+keeps it in step with the script's handlers and the capability table.
+
+## D14 · Journal in SQLite; undo = guarded FL undo, then verify and compensate (M2)
+The journal is `~/FruityLang/journal.db` (stdlib sqlite3, WAL), written only by the daemon. Undo
+uses FL's own undo only if FL's undo history hasn't moved since our plan, so the user's later
+edits are safe. It then sends the inverse ops with `only_if_differs`, so the end state matches the
+`before` values whatever FL's undo covered. Files we wrote go to `~/FruityLang/trash/`. **Why:**
+it's correct without knowing exactly what FL 21's undo records. FakeFL tests run it with full,
+partial and no FL-undo coverage.
+
+## D15 · DSL comments are `//` (M2)
+`#` already means sharp (`F#`, `bVII`… `#` in numerals) and hex colours (`#FF9F43`). **Why:** one
+comment syntax with no ambiguity. `fruity fmt` keeps full-line and trailing comments.
+
+## D16 · `key`, `swing` and parts are recorded in M2, played in M3 (M2)
+The music engine and templates arrive in M3. In M2, part statements are checked (track names,
+clause values, numerals, ranges) and appear on the plan as **pending**, while the rest of the plan
+runs. `swing` uses the MPC convention (50% = straight) and shapes generated notes, not FL's global
+swing knob (`REC_MainShuffle` has an unverified value range). **Why:** the M2 golden test covers
+everything Lane A can do today, and nothing pretends to work.
+
+## D17 · Undo is scoped to the daemon session and the open project (M2)
+Journal entries carry `<daemon instance>:<FL window title>`. `fruity undo` only considers entries
+with the current value. **Why:** after a daemon restart, a different project, or FakeFL starting
+fresh, old `before` values describe another state, and "undoing" them would overwrite unrelated
+work. History still lists everything.
+
+## D18 · Colours on the wire are 0xRRGGBB (M2, to verify)
+The stubs' setters say `0x--BBGGRR`, while `utils.RGBToColor` builds `0xRRGGBB`. We follow
+`utils`, because FL scripts are meant to use those helpers. Conversion lives only in
+`palette.parse_color`, and manual test 2.4 settles it. If FL disagrees, one function changes.
+
+## D19 · Journal commits don't fsync (M2)
+SQLite runs in WAL mode with `synchronous=NORMAL`. **Why:** a full fsync per commit cost ~50–90 ms
+on Windows, which more than doubled every command. WAL + NORMAL can lose only the very last entry
+on a power cut, never corrupt the file. Losing the record of the last command in that case is
+acceptable; FL's own undo still works.

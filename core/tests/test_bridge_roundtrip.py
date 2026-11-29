@@ -51,7 +51,7 @@ def test_record_explicit_state(client: BridgeClient, fake: FakeFL) -> None:
 
 def test_tempo_goes_through_rec_event(client: BridgeClient, fake: FakeFL) -> None:
     result = client.call("transport.set_tempo", {"bpm": 142.5})
-    assert result == {"tempo": 142.5}
+    assert result == {"before": {"bpm": 140.0}, "tempo": 142.5}
     assert fake.project.tempo == 142.5
     event_id, value, flags = fake.rec_events[-1]
     assert (event_id, value) == (1073741829, 142500)
@@ -69,7 +69,7 @@ def test_tempo_validation(client: BridgeClient, fake: FakeFL, bpm: Any) -> None:
 def test_set_position_switches_to_song_mode(client: BridgeClient, fake: FakeFL) -> None:
     assert fake.project.loop_mode == 0
     result = client.call("transport.set_position", {"bar": 17, "beat": 2, "tick": 0})
-    assert result == {"ticks": (16 * 4 + 1) * 96}
+    assert result == {"before": {"ticks": 0, "mode": "pattern"}, "ticks": (16 * 4 + 1) * 96}
     assert fake.project.ticks == 6240
     assert fake.project.loop_mode == 1
     client.call("transport.set_position", {"bar": 1})
@@ -99,7 +99,7 @@ def test_get_state(client: BridgeClient, fake: FakeFL) -> None:
     assert state["tempo"] == 128.0
     assert state["ticks"] == 384
     assert state["ppq"] == 96
-    assert state["counts"] == {"channels": 4, "mixer": 127, "patterns": 1}
+    assert state["counts"] == {"channels": 4, "mixer": 127, "patterns": 1, "playlist": 500}
     assert client.state == state
 
 

@@ -2,6 +2,89 @@
 
 ## [Unreleased]
 
+### M2 · Ops, DSL, daemon, journal and undo (2026-11-30)
+
+Built on the architecture chosen by measurement before M2 ([docs/architecture.md](docs/architecture.md),
+decisions D8–D14).
+
+**Added**
+- **Every v1 op** in `device_FruityLang.py` 0.2.0: transport, mixer (volume in dB by bisection,
+  pan, mute, solo, name, colour, routing, arm, stereo separation, plugin params), channels (list,
+  name, colour, volume, pan, routing, select, mute, solo, step grid with per-step pitch and
+  velocity, note preview), patterns, playlist tracks, markers (add, jump by name or tick), UI
+  windows, undo points, API version and project title.
+  - Ops are **absolute**: no toggles on the wire. Every write skips FL when nothing would change
+    and returns the value it replaced (`before`) (D13).
+  - **`plan.run`** runs up to 128 steps in one callback under one FL undo point and stops at the
+    first failure. **`project.snapshot`** gives the compiler the project's channels, mixer,
+    playlist and undo position. **`general.undo`** is FL's own undo, refused if the history moved.
+- **Op registry** (`ops/registry.py`): a pydantic argument model, `describe()`, plan-card label and
+  inverse rule per op. Tests keep the registry, the script's handlers and the capability table
+  identical, and check that every FL function the script calls is in the API matrix.
+- **The FruityLang DSL** ([docs/dsl.md](docs/dsl.md)):
+  - a Lark LALR grammar; parse errors carry a caret and "did you mean" (D11)
+  - `check` reports every problem in one pass, and flags ops above the linked FL's API
+  - `fmt` gives a canonical layout and keeps `//` comments (D15)
+  - `bind` claims existing channels, because FL can't create them, and says exactly how many to
+    add when there are too few (D12)
+- **Executor**: batches of 64 steps, one FL undo point per plan, and automatic compensation when a
+  step fails, so FL is never left half-changed (D10).
+- **Journal** (SQLite, `~/FruityLang/journal.db`) and **undo**:
+  - FL's own undo is used first, but only if nothing happened in FL since our plan
+  - then every value still different from `before` is fixed
+  - scoped to the current daemon session and FL project (D14, D17)
+- **`fruityd`**, the daemon (FastAPI on 127.0.0.1, token auth): `/rpc` for the CLI, and `/ws`
+  streaming state for the Deck. It owns the MIDI ports (D9), and the CLI starts it on demand.
+  `--fake` runs a persistent FakeFL with a 10-channel demo project, so fake state now lasts between
+  commands.
+- **CLI**:
+  - a stdlib-only fast path, ~240 ms here, down from 1.1 s (D8); Typer + Rich load only for help,
+    doctor and setup
+  - new commands: `run [--dry-run] [-v]`, `check`, `fmt [--check]`, `undo`, `history`,
+    `mixer <n> vol|pan|mute|solo|name|color|route|mono|width|arm`,
+    `ch [<name|n> color|rename|mute|solo|vol|pan|route|select|note]`, `op <name> key=value…`,
+    `ops`, `daemon status|start|stop`
+  - `doctor` measures latency inside the daemon
+- **FakeFL** now models channels, the mixer (including a dB curve), patterns, 500 playlist tracks,
+  markers, plugins, step grids and FL's undo history. FL-undo coverage is configurable (all, names,
+  none), because FL 21's real behaviour is unverified.
+- `examples/trap-starter.fruity` in canonical format, and `docs/dsl.md`. Protocol, architecture,
+  decisions (D15–D19) and manual test plan section 2 (16 steps) are updated.
+
+**Tests:** 396 passing (157 → 396). Coverage 92% overall: dsl 94–100%, ops 97–98%, bridge
+95–99%, journal 100%, daemon engine 90%. New:
+- the **golden test** (M2 acceptance): `trap-starter.fruity` compiles to the expected 63-step plan,
+  and running it on FakeFL produces the expected project snapshot (`tests/golden/`)
+- every write op is applied, inverted, and checked to be restored exactly; running the inverse
+  again changes nothing
+- undo under all three FL-undo coverages, after a user edit, across sessions and projects
+- DSL errors with positions and suggestions, fmt idempotence, binding rules
+- the daemon over HTTP and WebSocket, plus one test that drives a **real `fruityd` subprocess**
+  through the fast CLI
+
+**Found and fixed while testing**
+- Undoing `goto` didn't restore pattern/song mode. `set_position` now returns and accepts the mode.
+- Undoing a step-grid write didn't restore per-step velocity or pitch.
+- `undo` could reach a plan from before a daemon restart, whose `before` values describe another
+  state. Undo is now scoped (D17).
+- A full fsync per journal commit doubled every command's time (D19).
+- On Windows, a venv's `python.exe` is a launcher, so the daemon's pid never matched the pid we
+  spawned. The CLI now matches the daemon's address card by start time.
+
+**Not done / known issues**
+- **Not run against real FL yet**: manual test plan sections 1 and 2.
+- **Unverified FL behaviour**, each with a manual test:
+  - colour format, 0xRRGGBB vs 0xBBGGRR (2.4, D18)
+  - what FL's Ctrl+Z reverts after a script plan (2.7)
+  - how long a 64-step batch blocks FL's UI (2.3)
+  - marker jump-by-name (2.11)
+- **CLI startup ~240 ms** on this machine, against the < 200 ms target (D8 breakdown; manual test
+  2.16 records other machines).
+- Part statements (`use`, `prog`, `follow`, `motif`…) are parsed and checked but **pending until
+  M3**. `key` and `swing` are recorded for the music engine.
+- Markers can't be removed except by FL's own undo (no delete API).
+- `patterns.set_length` and playlist clips remain unsupported (API gaps; Lane B/C).
+
 ### M1 · Bridge (2026-11-29)
 
 **Added**
