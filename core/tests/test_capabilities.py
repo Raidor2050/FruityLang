@@ -15,6 +15,7 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+
 from fruitylang.ops.capabilities import (
     BY_OP,
     CALLBACKS,

@@ -7,3 +7,9 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 
 [lint.per-file-ignores]
 "core/fruitylang/ops/capabilities.py" = ["E501"]  # strategy strings read better unwrapped
+
+[lint.isort]
+known-first-party = ["fruitylang"]
+
+[per-file-target-version]
+"core/fruitylang/bridge/wire.py" = "py39"  # also runs inside FL's embedded Python

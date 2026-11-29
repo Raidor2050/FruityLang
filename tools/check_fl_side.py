@@ -5,13 +5,14 @@ stdlib module being there. This check enforces:
 
 1. The file parses as Python 3.9 grammar (no ``match``, no ``X | Y`` in
    runtime positions that would need newer syntax, and so on).
-2. Imports come only from FL's own modules or a tiny stdlib allowlist.
+2. Imports come only from FL's own modules, sibling files, or a tiny stdlib allowlist.
    Modules that may be missing (``json``) must be imported inside
    ``try/except ImportError`` so the vendored fallback can take over.
 3. No ``eval``/``exec``/``compile``/``__import__``: the bridge only runs
    whitelisted handlers.
 
-Usage: ``python tools/check_fl_side.py [paths...]`` (defaults to ``fl/``).
+Usage: ``python tools/check_fl_side.py [paths...]`` (defaults to ``fl/`` plus the
+shared ``core/fruitylang/bridge/wire.py``).
 Exit code 1 on any problem.
 """
 
@@ -39,7 +40,7 @@ FL_MODULES = frozenset(
         "utils",
     }
 )
-STDLIB_ALWAYS = frozenset({"math", "sys", "time"})
+STDLIB_ALWAYS = frozenset({"__future__", "math", "sys", "time"})
 STDLIB_GUARDED = frozenset({"json"})  # must sit inside try/except ImportError
 FORBIDDEN_CALLS = frozenset({"eval", "exec", "compile", "__import__"})
 SUFFIXES = (".py", ".pyscript")
@@ -56,6 +57,8 @@ def _guarded_by_import_error(handlers: list[ast.ExceptHandler]) -> bool:
 class _Checker(ast.NodeVisitor):
     def __init__(self, path: Path) -> None:
         self.path = path
+        # FL puts a script's own folder on the import path, so siblings are fine.
+        self.siblings = {f.stem for f in path.parent.glob("*.py") if f != path}
         self.problems: list[str] = []
         self._guard_depth = 0
 
@@ -73,7 +76,7 @@ class _Checker(ast.NodeVisitor):
 
     def _check_module(self, node: ast.AST, name: str) -> None:
         top = name.split(".")[0]
-        if top in FL_MODULES or top in STDLIB_ALWAYS:
+        if top in FL_MODULES or top in STDLIB_ALWAYS or top in self.siblings:
             return
         if top in STDLIB_GUARDED:
             if not self._guard_depth:
@@ -120,7 +123,8 @@ def iter_files(paths: list[Path]) -> list[Path]:
 
 def main(argv: list[str]) -> int:
     root = Path(__file__).resolve().parents[1]
-    files = iter_files([Path(a) for a in argv] or [root / "fl"])
+    defaults = [root / "fl", root / "core" / "fruitylang" / "bridge" / "wire.py"]
+    files = iter_files([Path(a) for a in argv] or defaults)
     problems = [msg for f in files for msg in check_file(f)]
     for msg in problems:
         print(msg)

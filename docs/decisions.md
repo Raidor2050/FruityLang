@@ -21,3 +21,30 @@ hard-coding a curve. **Why:** it's correct on any FL version and costs only a fe
 ## D4 · Ruff config lives at the repo root (M0)
 `ruff.toml` at the root lints `core/` and `tools/`, and excludes `fl/` (py3.9, checked by
 `tools/check_fl_side.py`).
+
+## D5 · One wire codec, shared by the daemon and FL (M1)
+`core/fruitylang/bridge/wire.py` is the only implementation of the frame format. It's written to run
+in both CPython 3.11 and FL's ~3.9 interpreter (stdlib only, JSON fallback included). It ships into
+FL as `fruity_wire.py` next to the device script. **Why:** two codecs would drift. The FL-side lint
+covers it, ruff targets py39 for that one file, and a test keeps `fl/` byte-identical
+(`python tools/sync_fl.py`). FL puts a script's own folder on the import path. Manual test 1.17 checks
+what happens when the file is missing.
+
+## D6 · FakeFL runs the real device script (M1)
+FakeFL doesn't re-implement the protocol. It loads `device_FruityLang.py` against stand-in FL modules
+that offer only functions present in the stubs (a test checks this). **Why:** every integration test
+then exercises the exact file users install, and API gaps (no tempo setter) show up naturally.
+
+## D7 · In M1 the CLI talks to FL directly; the daemon comes in M2 (M1)
+§3 puts all logic in `fruityd`, with the CLI as a thin client. M1 has a single client, so the CLI
+opens the bridge in-process using the same `BridgeClient` the daemon will host. **Why:** it keeps M1
+small. The bridge, FakeFL and ops don't change when the daemon arrives. **Known cost:** on macOS,
+virtual ports vanish when the CLI exits, so M1 on macOS needs IAC buses (see the manual test plan).
+
+## D8 · CLI startup misses the <200 ms target (open)
+`fruity version` takes about 1.1 s on the dev machine. That breaks down as about 120 ms for Python
+itself, about 400 ms to import Typer 0.29 (which now pulls in pydantic and builds TypeAdapters at
+parse time), and the rest Rich and the exe shim. Pinning Typer 0.15 only got it to about 850 ms.
+**Options:** (a) an argparse fast path for hot commands, with Typer kept for help and rarer
+commands; (b) once the daemon exists, a tiny stdlib-only client stub; (c) accept the cost and drop
+the target. Not decided; see CHANGELOG.

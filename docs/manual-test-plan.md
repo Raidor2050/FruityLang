@@ -5,12 +5,45 @@ Later milestones add steps.
 
 ## 0 · Ground-truth checks (open questions from M0)
 
+These can run as part of section 1. Use FL's **View ▸ Script output** window.
+
 | # | Step | Expected | Result |
 |---|---|---|---|
-| 0.1 | In FL 21.2.x, open View ▸ Script output. In a device script's `OnInit`, print `general.getVersion()` and `ui.getVersion()` | Prints the API number and the FL version. Record both here and in `docs/fl-api-matrix.md` | |
-| 0.2 | In the same script, try `import json` and print OK or missing | Records whether `json` ships with FL's interpreter | |
-| 0.3 | Print `sys.version` | Confirms the embedded Python version (expected ≈3.9) | |
-| 0.4 | Call `patterns.findFirstNextEmptyPat(midi.FFNEP_FindFirst \| midi.FFNEP_DontPromptName)` | Selects or creates an empty pattern with no name prompt | |
-| 0.5 | Call `general.processRECEvent(midi.REC_Tempo, 142000, midi.REC_Control \| midi.REC_UpdateControl)` | Tempo shows 142.000 | |
-| 0.6 | In the piano roll, run a script from Scripts that calls `flpianoroll.score.addNote` | One note appears, and Ctrl+Z removes it | |
-| 0.7 | Call `mixer.setTrackVolume(1, 0.8)`, then print `mixer.getTrackVolume(1, 1)` | Prints about 0.0 (dB). Confirms the readback used by decision D3 | |
+| 0.1 | After the handshake (1.6), run `fruity --json status` and note `api` and `fl` | The API number and FL version. Record both here and in `docs/fl-api-matrix.md` | |
+| 0.2 | In Script output, select FruityLang and run `import json` | Records whether `json` ships with FL's interpreter. FruityLang works either way | |
+| 0.3 | In Script output, run `import sys; print(sys.version)` | Confirms the embedded Python version (expected ≈3.9) | |
+| 0.4 | Run `patterns.findFirstNextEmptyPat(midi.FFNEP_FindFirst \| midi.FFNEP_DontPromptName)` | Selects or creates an empty pattern with no name prompt (needed in M2) | |
+| 0.5 | Run `fruity tempo 142` | FL shows 142.000. Confirms the `REC_Tempo` fallback | |
+| 0.6 | In the piano roll, run a script from Scripts that calls `flpianoroll.score.addNote` | One note appears, and Ctrl+Z removes it (needed in M3) | |
+| 0.7 | Run `mixer.setTrackVolume(1, 0.8)`, then `print(mixer.getTrackVolume(1, 1))` | Prints about 0.0 (dB). Confirms the readback in decision D3 (needed in M2) | |
+| 0.8 | Run `print(mixer.getCurrentTempo())` at 140 BPM | Records whether it returns `140.0` or `140000`. The script handles both | |
+
+## 1 · Bridge (M1)
+
+**Setup (Windows):** install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and
+add two ports named exactly **FruityLang Out** and **FruityLang In**. Leave loopMIDI running.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 1.1 | `cd core`, then `uv run fruity doctor` (FL closed) | ✓ MIDI library, ✓ ports, ✓ FL user data folder, ✗ device script missing → "Run `fruity setup`" | |
+| 1.2 | `uv run fruity setup` | Both files show "installed" in `…\Settings\Hardware\FruityLang\`, followed by the 3-step MIDI Settings checklist | |
+| 1.3 | Run `fruity setup` again | Both files show "unchanged" | |
+| 1.4 | Start FL 21 and open Options ▸ MIDI Settings | "FruityLang" is listed under Controller type | |
+| 1.5 | Input **FruityLang Out**: enable, Controller type FruityLang, port 42. Output **FruityLang In**: port 42 | No error in Script output | |
+| 1.6 | `uv run fruity status` | FL's hint bar says **"FruityLang connected"**, and the terminal shows `● linked · API N · 140 BPM · bar 1.1 · stopped` | |
+| 1.7 | `fruity play`, then `fruity play` again, then `fruity stop` | FL plays, **keeps playing** on the second command (no pause), then stops | |
+| 1.8 | `fruity tempo 142.5` | FL shows 142.500. The status line agrees | |
+| 1.9 | With FL in pattern mode, `fruity goto 17.2` | FL switches to song mode and the playhead sits at bar 17, beat 2 | |
+| 1.10 | `fruity rec`, then `fruity rec --off` | The record button lights, then goes dark | |
+| 1.11 | `fruity doctor` | All ✓. Latency ≤ 50 ms (note the measured value here) | |
+| 1.12 | With a real MIDI keyboard also connected, play notes | Notes still work. FruityLang ignores other devices' messages | |
+| 1.13 | **Reload script** (MIDI Settings) or restart FL, then `fruity status` | Works without restarting anything else, and the hint bar shows "connected" again | |
+| 1.14 | Close FL, then `fruity status` | Within about 4 s: "✗ FL isn't answering. Is FruityLang enabled in Options > MIDI Settings?" → "Run `fruity doctor`" | |
+| 1.15 | Quit loopMIDI, then `fruity status` | "✗ MIDI port … not found", with the loopMIDI hint | |
+| 1.16 | Edit one character in the installed `fruity_wire.py`, then run `fruity setup` | The file shows "updated", and the old copy is saved under `~/FruityLang/backups/<time>/` | |
+| 1.17 | Delete the installed `fruity_wire.py` and reload the script in FL | FL's hint bar says "FruityLang: fruity_wire.py is missing…" | |
+
+**macOS:** use IAC instead. Virtual ports only exist while a FruityLang process holds them, and
+the M1 CLI exits after every command, so FL would keep losing the ports. Until the daemon lands,
+create two IAC buses named **FruityLang Out** and **FruityLang In** in Audio MIDI Setup ▸ IAC
+Driver. FruityLang finds them by name.
