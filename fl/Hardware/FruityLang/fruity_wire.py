@@ -17,8 +17,6 @@ Frame::
 * ``payload`` is a slice of UTF-8 JSON, 8-to-7 packed, at most 240 bytes per frame.
 """
 
-from __future__ import annotations
-
 try:
     import json as _json
 except ImportError:  # FL's interpreter may ship without it
@@ -34,7 +32,10 @@ T_REQUEST = 0x01
 T_RESPONSE = 0x02
 T_EVENT = 0x03
 T_ERROR = 0x04
-T_PING = 0x05  # daemon -> FL is ping, FL -> daemon is pong
+T_PING = 0x05  # daemon -> FL
+T_PONG = 0x06  # FL -> daemon. Separate from ping, so an FL output routed back into FL's
+# own input can't make the script answer its own pong forever (froze FL 21.2 in testing).
+FROM_FL = (0x02, 0x03, 0x04, 0x06)  # response, event, error, pong: never sent *to* FL
 
 MAX_PACKED_PER_FRAME = 240
 RAW_PER_FRAME = MAX_PACKED_PER_FRAME // 8 * 7  # 210 raw bytes pack to exactly 240
@@ -257,7 +258,7 @@ class _Parser:
             else:
                 raise WireError("bad escape in JSON")
 
-    def _number(self) -> int | float:
+    def _number(self) -> "int | float":
         start = self.i
         while self.i < len(self.s) and self.s[self.i] in "+-0123456789.eE":
             self.i += 1
@@ -324,7 +325,7 @@ class Reassembler:
     def __init__(self) -> None:
         self._parts: dict[tuple[int, int], list[bytes | None]] = {}
 
-    def feed(self, sysex: bytes) -> tuple[int, int, int, object] | None:
+    def feed(self, sysex: bytes) -> "tuple[int, int, int, object] | None":
         """Feed one frame. Returns (version, type, reqId, payload) once complete."""
         f = decode_frame(sysex)
         key = (f.msg_type, f.req_id)
@@ -344,7 +345,7 @@ class Reassembler:
         return len(self._parts)
 
 
-def _empty_parts(n: int) -> list[bytes | None]:
+def _empty_parts(n: int) -> "list[bytes | None]":
     return [None] * n
 
 

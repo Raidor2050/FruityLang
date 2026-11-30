@@ -56,7 +56,7 @@ def fake_from_env() -> bool:
 
 
 def emit_json(data: dict[str, Any]) -> None:
-    sys.stdout.write(json.dumps(data, ensure_ascii=False) + "\n")
+    sys.stdout.write(json.dumps(data) + "\n")  # ASCII-escaped: safe on any console code page
     sys.stdout.flush()
 
 
@@ -72,6 +72,13 @@ def bar_beat(ticks: int, ppq: int, beats_per_bar: int = 4) -> str:
 
 def status_line(out: Out, status: dict[str, Any]) -> None:
     """`● linked · API 33 · 140 BPM · bar 17.2 · playing`."""
+    if status.get("fl_running") is False:
+        out.line(
+            ("○ ", "faint"),
+            ("FL Studio isn't running", "text"),
+            (f" {GLYPH['sep']} FruityLang links up when it starts", "faint"),
+        )
+        return
     state: dict[str, Any] = status.get("state") or {}
     recording = bool(state.get("recording"))
     link = str(status.get("link", "down"))
@@ -151,11 +158,18 @@ def cmd_op(o: Opts, op: str, args: dict[str, Any], message: str | None = None) -
     out = Out()
     if message is None:
         message = _default_message(op, reply)
-    elif reply.get("changed") == 0 and "entry" in reply:
+    elif reply.get("changed") == 0 and "entry" in reply and _has_target(op, args):
         message += " (already set)"
     out.result("ok", message)
     if reply.get("state") and op.startswith("transport."):
         status_line(out, {"link": "linked", "state": reply["state"], "fake": o.fake})
+
+
+def _has_target(op: str, args: dict[str, Any]) -> bool:
+    """Only ops that set a value can say "already set" (play/stop/goto can't tell)."""
+    return op not in ("transport.play", "transport.stop", "transport.set_position") and bool(
+        set(args) - {"index", "src", "dst"}
+    )
 
 
 def _default_message(op: str, reply: dict[str, Any]) -> str:
@@ -177,6 +191,11 @@ def cmd_stop(o: Opts) -> None:
 
 def cmd_rec(o: Opts, off: bool = False) -> None:
     cmd_op(o, "transport.record", {"on": not off}, "Recording off." if off else "Recording armed.")
+    if not off and not o.json:
+        Out().hint(
+            'If FL asks what to record, pick one and tick "Don\'t ask this in the future": '
+            "FL can't answer FruityLang while that dialog is open."
+        )
 
 
 def cmd_tempo(o: Opts, bpm: float) -> None:

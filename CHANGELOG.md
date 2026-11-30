@@ -2,6 +2,61 @@
 
 ## [Unreleased]
 
+### M2.1 · Real FL, FL detection, standalone exe (2026-11-30)
+
+First run against real FL Studio 21: Producer Edition v21.2.2 build 3914, **scripting API 30**,
+loopMIDI 1.0.16 on Windows 10. Real FL turned up seven bugs FakeFL couldn't, all fixed:
+
+**Fixed (found in real FL)**
+- **FL's Python has no `__future__`**, so the script crashed on load. Removed from the FL-side
+  files; the lint now forbids it and also unquoted `X | Y` annotations, which fail on 3.9.
+- **Back-to-back multi-frame requests froze FL.** Every plan bigger than one frame did this.
+  Frames are now paced 4 ms apart (D20); 128-step plans run in ~0.3 s.
+- **A routing loop froze FL.** FL put both loopMIDI outputs on one port, so the script answered
+  its own pongs forever. Pong is now type 6, the script ignores its own frames, and its hint names
+  the port to fix (D21).
+- **The playhead position read as 0 in song mode** (it's relative to song length). It's now read
+  with `arrangement.currentTime`.
+- **`fruity rec` opens FL's "What would you like to record?" dialog**, which blocks the script.
+  The CLI now says how to stop FL asking.
+- **One-file exe daemon lost its files** when the launching CLI exited (D23).
+- **Windows console:**
+  - `--json` crashed on cp1252 consoles (now ASCII-escaped)
+  - `…` printed as `?`
+  - the console prompt swallowed backslashes in paths and tripped on a piped BOM
+- Also: "(already set)" no longer appears for play, stop and goto.
+
+**Added**
+- **FL detection** (`fruitylang.flproc`, D22): `status` says "FL Studio isn't running" instead of
+  timing out. The daemon watches for FL and links up by itself when FL starts, even minimised,
+  and drops the link when FL quits.
+- **`dist/FruityLang.exe`** (`tools/build_exe.py`, D23):
+  - double-click: a console that starts the daemon, waits for FL and gives a `fruity>` prompt
+  - with arguments: the CLI
+  - with `--daemon`: the daemon itself
+- `fruity setup` finds FL's folder from FL's own registry entry
+  (`HKCU\Software\Image-Line\Shared\Paths`). Its steps now include **Refresh device list**, which
+  FL needs before it lists a newly installed script.
+- The daemon answers unexpected errors in JSON, with details in `~/FruityLang/run/daemon.log`.
+
+**Verified in real FL** (manual test plan, sections 1–2)
+- Link, latency 0.9–1.0 ms, and doctor all ✓. Transport, tempo (REC event) and goto work.
+- Every write op works on its own. A 33-step plan ran in 94 ms inside FL and showed correctly:
+  names, colours, routing, −3 dB faders, stereo width, markers and playlist tracks.
+- **Colours are 0xRRGGBB**: orange, purple and blue showed as intended (D18 settled).
+- `fruity undo` used FL's undo, then fixed 20 values FL's undo missed. FL's undo did remove the
+  markers.
+
+**Tests:** 412 passing. New ones cover FL detection, the watcher, the launcher, frame pacing and
+the routing loop.
+
+**Known issues**
+- A force-closed FL loses MIDI-settings changes. Close FL normally once after setup so it saves
+  the routing.
+- FL's undo history count sometimes doesn't grow after a plan, so `undo` falls back to
+  FruityLang's own steps, and markers then stay.
+- A one-file exe command takes ~1.3 s (unpacking each time); the source install takes ~0.3 s.
+
 ### M2 · Ops, DSL, daemon, journal and undo (2026-11-30)
 
 Built on the architecture chosen by measurement before M2 ([docs/architecture.md](docs/architecture.md),

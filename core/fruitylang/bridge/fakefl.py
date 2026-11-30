@@ -203,7 +203,9 @@ class FakeFL:
         script_dir: Path | None = None,
         undo_coverage: UndoCoverage = UndoCoverage.ALL,
         title: str = "Untitled - FL Studio 21",
+        loopback: bool = False,
     ) -> None:
+        self.loopback = loopback  # FL's output also routed into its own input (a misroute)
         self.api_version = api_version
         self.fl_version = fl_version
         self.has_json = has_json
@@ -283,6 +285,8 @@ class FakeFL:
         if data[:1] != b"\xf0" or data[-1:] != b"\xf7":
             return  # FL silently ignores malformed sysex
         self.sent.append(data)
+        if self.loopback and self._running:
+            self._inbox.put(data)
         if self._on_output and not self._frozen.is_set():
             self._on_output(data)
 
@@ -719,6 +723,7 @@ class FakeFL:
 
         return _module(
             "arrangement",
+            currentTime=lambda snap: p.ticks,
             addAutoTimeMarker=addAutoTimeMarker,
             getMarkerName=getMarkerName,
             jumpToMarker=jumpToMarker,

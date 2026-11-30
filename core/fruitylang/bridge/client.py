@@ -223,6 +223,10 @@ class BridgeClient:
         if message is None:
             return
         _version, msg_type, req_id, payload = message
+        if msg_type == wire.T_PING:
+            msg_type = wire.T_PONG  # scripts before 0.2.1 answered a ping with T_PING
+        if msg_type in (wire.T_REQUEST,):
+            return  # our own request echoed back: nothing to do here
         if msg_type == wire.T_EVENT:
             self._handle_event(payload)
             return

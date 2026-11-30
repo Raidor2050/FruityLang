@@ -264,3 +264,28 @@ def test_garbage_frames_are_survivable(client: BridgeClient, fake: FakeFL) -> No
     client._on_frame(bytes([0xF0, 0x01, 0xF7]))  # pyright: ignore[reportPrivateUsage]
     client.call("transport.play")
     assert fake.project.playing
+
+
+def test_routing_loop_cannot_storm() -> None:
+    """FL's output fed back into its input (seen in FL 21.2) must not make the script
+    answer its own pong forever. That froze FL in real testing."""
+    import time
+
+    from fruitylang.bridge.fakefl import wait_until
+
+    fl = FakeFL(loopback=True)
+    c = BridgeClient(FakeTransport(fl), timeout=0.5)
+    c.connect()
+    try:
+        for _ in range(3):
+            c.ping()
+        c.call("transport.play")
+        settled = len(fl.sent)
+        time.sleep(0.3)
+        assert len(fl.sent) - settled < 10  # no storm, only a few state pushes
+        assert wait_until(
+            lambda: fl.project.hint.startswith("FruityLang: FL sends to its own input")
+        )
+    finally:
+        c.close()
+        fl.stop()

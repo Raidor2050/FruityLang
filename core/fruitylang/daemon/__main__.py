@@ -50,6 +50,7 @@ def main(argv: list[str] | None = None) -> None:
     token = secrets.token_urlsafe(24)
     factory = fake_client_factory(args.timeout) if args.fake else real_client_factory(args.timeout)
     engine = Engine(factory, fake=args.fake)
+    engine.start_watcher()
     card = run_file(fake=args.fake)
 
     config = uvicorn.Config(None, host="127.0.0.1", port=port, log_level="warning", lifespan="on")  # type: ignore[arg-type]

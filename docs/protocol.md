@@ -26,7 +26,7 @@ F0 7D 46 4C <ver> <type> <reqId hi> <reqId lo> <chunk> <chunks> <payload…> F7
 | Field | Size | Meaning |
 |---|---|---|
 | `ver` | 1 | Protocol version, currently `1` |
-| `type` | 1 | `01` request · `02` response · `03` event · `04` error · `05` ping (daemon→FL) / pong (FL→daemon) |
+| `type` | 1 | `01` request · `02` response · `03` event · `04` error · `05` ping (daemon→FL) · `06` pong (FL→daemon; scripts before 0.2.1 answered with `05`) |
 | `reqId` | 2 | 14-bit id (two 7-bit bytes). Events use `0`. Ids cycle 1…16383 |
 | `chunk`, `chunks` | 1 + 1 | 0-based index and total count (1…127) |
 | `payload` | ≤ 240 | A slice of the UTF-8 JSON message, **8-to-7 packed** |
@@ -72,6 +72,10 @@ re-handshake first. That's how FL restarts and script reloads recover without re
 - **Retries:** read-only ops (`hello`, `transport.get_state`) are retried once. Writes are never
   re-sent, because FL may already have applied them. A timeout also reopens the MIDI ports.
 - **Heartbeat:** a ping every 1 s. The link is *stale* after 3 missed pongs.
+- **Pacing:** the daemon leaves at least 4 ms between frames it sends. FL 21.2 freezes on
+  back-to-back multi-frame requests (decision D20).
+- **Loops:** the script ignores frame types only FL sends (`02 03 04 06`). If they arrive, FL's
+  output is routed back into its own input, and the hint bar says which port to fix (D21).
 - **State push:** after `OnRefresh`, `OnDirtyMixerTrack`, `OnDirtyChannel`, `OnUpdateBeatIndicator`
   or `OnProjectLoad`, the script marks state dirty. `OnIdle` sends at most one `state` event per 50 ms
   (20 Hz).

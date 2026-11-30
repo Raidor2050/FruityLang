@@ -108,6 +108,7 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         N,
         (
             _c("general.getRecPPQ", 8),
+            _c("arrangement.currentTime", 1),
             _c("transport.getSongPos", 1, needs=4),
             _c("transport.getLoopMode", 1),
             _c("transport.setLoopMode", 1),
@@ -142,12 +143,15 @@ CAPABILITIES: tuple[OpCapability, ...] = (
             _c("transport.isPlaying", 1),
             _c("transport.isRecording", 1),
             _c("transport.getSongPos", 1, needs=4),
+            _c("arrangement.currentTime", 1),
             _c("transport.getLoopMode", 1),
             _c("mixer.getCurrentTempo", 1),
             _c("patterns.patternNumber", 1),
             _c("channels.selectedChannel", 5),
         ),
-        "Read-only snapshot; also used for the throttled state push.",
+        "Read-only snapshot; also used for the throttled state push. In song mode the "
+        "position comes from `arrangement.currentTime`: `getSongPos` is relative to song "
+        "length and reads 0 in an empty song (seen in FL 21.2).",
     ),
     # ── mixer ────────────────────────────────────────────────────────────
     OpCapability(

@@ -92,7 +92,14 @@ def _post(port: int, token: str, body: bytes, timeout: float) -> dict[str, Any]:
     status = int(head.split(b" ", 2)[1]) if head.startswith(b"HTTP/") else 0
     if status == 401:
         raise RpcError("unauthorised", "The daemon refused our token.", "Run `fruity daemon stop`.")
-    reply: Any = json.loads(payload or b"{}")
+    try:
+        reply: Any = json.loads(payload or b"{}")
+    except ValueError:
+        raise RpcError(
+            "daemon_error",
+            f"The daemon sent an unreadable reply (HTTP {status}).",
+            "See ~/FruityLang/run/daemon.log, or run `fruity daemon stop` and try again.",
+        ) from None
     return reply if isinstance(reply, dict) else {}  # pyright: ignore[reportUnknownVariableType]
 
 
@@ -122,7 +129,14 @@ def start_daemon(*, fake: bool) -> dict[str, Any]:
 
     log = daemon_log_str(fake=fake)
     os.makedirs(os.path.dirname(log), exist_ok=True)
-    cmd = [sys.executable, "-m", "fruitylang.daemon", *(["--fake"] if fake else [])]
+    env = dict(os.environ)
+    if getattr(sys, "frozen", False):  # FruityLang.exe runs its own daemon mode
+        cmd = [sys.executable, "--daemon", *(["--fake"] if fake else [])]
+        # A one-file build unpacks to a temp folder that dies with this process. Without
+        # this, the daemon would reuse (and then lose) our folder instead of unpacking its own.
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    else:
+        cmd = [sys.executable, "-m", "fruitylang.daemon", *(["--fake"] if fake else [])]
     kwargs: dict[str, Any] = {}
     if os.name == "nt":
         flags = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED | NEW_GROUP | NO_WINDOW
@@ -131,7 +145,9 @@ def start_daemon(*, fake: bool) -> dict[str, Any]:
         kwargs["start_new_session"] = True
     spawned = time.time() - 1.0  # card clocks are wall time; allow for coarse timers
     with open(log, "ab") as out:
-        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=out, **kwargs)
+        proc = subprocess.Popen(
+            cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=env, **kwargs
+        )
     deadline = time.monotonic() + START_TIMEOUT
     while time.monotonic() < deadline:
         card = _read_card(fake)

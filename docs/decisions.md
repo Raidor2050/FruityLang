@@ -124,3 +124,36 @@ SQLite runs in WAL mode with `synchronous=NORMAL`. **Why:** a full fsync per com
 on Windows, which more than doubled every command. WAL + NORMAL can lose only the very last entry
 on a power cut, never corrupt the file. Losing the record of the last command in that case is
 acceptable; FL's own undo still works.
+
+## D20 · SysEx frames to FL are paced 4 ms apart (real FL, M2.1)
+FL 21.2 froze ("Not Responding", UI thread blocked) when a 10-frame request arrived back to back
+over loopMIDI. Single-frame commands were fine, so the issue only showed with whole plans. With a
+2–5 ms gap, a 128-step plan (39 frames) ran in 294 ms. `RtMidiTransport` keeps at least 4 ms
+between frames, using `perf_counter` because `monotonic` ticks every ~16 ms on Windows.
+Single-frame commands never wait. The 64-step batch from D10 now costs about 80 ms of pacing.
+
+## D21 · Pong has its own message type; the script ignores its own frames (real FL, M2.1)
+When FL routes its output back to its own input (it re-assigned both loopMIDI outputs to the
+same port after loopMIDI restarted), the shared ping/pong type made the script answer its own
+pong forever, and FL hung. Pong is now type 6, and the client still accepts 5 from scripts before
+0.2.1. The script drops any frame type only FL sends (response, event, error, pong) and shows a
+hint naming the misrouted port. FakeFL's `loopback=True` reproduces it in a test.
+
+## D22 · FruityLang watches for FL's process (M2.1)
+`fruitylang.flproc` finds FL64.exe / FL.exe through the Windows Toolhelp API (`ps` on macOS),
+stdlib only. The daemon checks every 2 s: when FL appears, even minimised, it links up by
+itself; when FL quits, it drops the link so the next one is a fresh handshake. Timeouts become
+"FL Studio isn't running" when there's no FL process. **Why:** users start FruityLang and FL in
+either order.
+
+## D23 · One standalone FruityLang.exe (PyInstaller one-file) (M2.1)
+`tools/build_exe.py` builds `dist/FruityLang.exe` (~20 MB):
+- double-click: a console that starts the daemon, waits for FL and offers a `fruity>` prompt
+- with arguments: the `fruity` CLI
+- with `--daemon`: the daemon itself
+
+The FL scripts and the DSL grammar ship inside the exe. A one-file child must not reuse its
+parent's unpack folder, which disappears with the parent, so the daemon is started with
+`PYINSTALLER_RESET_ENVIRONMENT=1`. **Cost:** each one-file run unpacks first, so a command takes
+~1.3 s instead of ~0.3 s from the source install. A one-folder build or an installer (M6) brings
+that back down.

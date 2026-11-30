@@ -10,3 +10,6 @@ build/
 node_modules/
 app/src-tauri/target/
 .env
+
+# third-party tools downloaded for local testing (loopMIDI)
+.vendor/

@@ -77,6 +77,7 @@ _ASCII_TEXT = str.maketrans(  # look-alike characters on purpose (RUF001 off in 
         "”": '"',
         "‘": "'",
         "’": "'",
+        "…": "...",
     }
 )
 

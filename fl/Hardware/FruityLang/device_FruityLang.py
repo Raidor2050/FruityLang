@@ -16,8 +16,6 @@ Install: put this file and fruity_wire.py in
 then pick "FruityLang" as the Controller type in Options > MIDI Settings.
 """
 
-from __future__ import annotations
-
 import time
 
 import arrangement
@@ -37,7 +35,7 @@ try:
 except ImportError:
     wire = None
 
-SCRIPT_VERSION = "0.2.0"
+SCRIPT_VERSION = "0.2.1"
 PUSH_INTERVAL = 0.05  # state events at most 20 Hz
 CONNECTED_HINT = "FruityLang connected"
 MAX_PLAN_STEPS = 128
@@ -144,7 +142,7 @@ def _hello(args):
         )
     _linked = True
     _dirty = True
-    ui.setHintMsg(CONNECTED_HINT)
+    ui.setHintMsg(LOOP_HINT if _loop_warned else CONNECTED_HINT)
     return {
         "script": SCRIPT_VERSION,
         "proto": wire.PROTOCOL_VERSION,
@@ -193,7 +191,7 @@ def _set_tempo(args):
 @op("transport.set_position")
 def _set_position(args):
     before = {
-        "ticks": transport.getSongPos(midi.SONGLENGTH_ABSTICKS),
+        "ticks": _position(),
         "mode": "song" if transport.getLoopMode() == 1 else "pattern",
     }
     if "ticks" in args:
@@ -643,7 +641,7 @@ def _jump_to_marker(args):
             transport.setSongPos(0, midi.SONGLENGTH_ABSTICKS)
             for _ in range(index + 1):
                 arrangement.jumpToMarker(1, False)
-            return {"ticks": transport.getSongPos(midi.SONGLENGTH_ABSTICKS)}
+            return {"ticks": _position()}
     raise OpError("bad_args", "no marker named '%s'" % name)
 
 
@@ -783,6 +781,17 @@ def _snapshot(args):
     }
 
 
+def _position():
+    """Playhead in absolute ticks.
+
+    In song mode, transport.getSongPos() is relative to the song's length, so it reads 0
+    in an empty song (seen in FL 21.2, API 30). arrangement.currentTime() doesn't.
+    """
+    if transport.getLoopMode() == 1:
+        return arrangement.currentTime(False)
+    return transport.getSongPos(midi.SONGLENGTH_ABSTICKS)
+
+
 def _tempo():
     value = mixer.getCurrentTempo()
     # FL's tempo range is 10-522 BPM, so anything >= 1000 is milli-BPM.
@@ -794,7 +803,7 @@ def _state():
         "playing": bool(transport.isPlaying()),
         "recording": bool(transport.isRecording()),
         "tempo": _tempo(),
-        "ticks": transport.getSongPos(midi.SONGLENGTH_ABSTICKS),
+        "ticks": _position(),
         "ppq": general.getRecPPQ(),
         "loop": "song" if transport.getLoopMode() == 1 else "pattern",
         "pattern": patterns.patternNumber(),
@@ -874,14 +883,30 @@ def OnSysEx(event):
     if message is None:
         return  # waiting for more chunks
     version, msg_type, req_id, payload = message
+    if msg_type in wire.FROM_FL:
+        _loop_detected()  # our own output came back in: a MIDI routing loop
+        return
     if msg_type == wire.T_PING:
-        _send(wire.T_PING, req_id)
+        _send(wire.T_PONG, req_id)
         return
     if version != wire.PROTOCOL_VERSION:
         _send(wire.T_ERROR, req_id, {"code": "proto_mismatch", "message": "frame version %d" % version})
         return
     if msg_type == wire.T_REQUEST:
         _dispatch(req_id, payload)
+
+
+_loop_warned = False
+LOOP_HINT = (
+    "FruityLang: FL sends to its own input. In MIDI Settings > Output, set "
+    "'FruityLang Out' to no port; only 'FruityLang In' needs one."
+)
+
+
+def _loop_detected():
+    global _loop_warned
+    _loop_warned = True
+    ui.setHintMsg(LOOP_HINT)  # every echo: the handshake mustn't hide it
 
 
 def OnIdle():

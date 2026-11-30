@@ -30,9 +30,28 @@ After that, commands answer in a few hundred ms. `fruity daemon stop` stops it.
 With FL Studio 21 on Windows:
 
 1. Install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and add two ports
-   named **FruityLang Out** and **FruityLang In**.
-2. Run `uv run fruity setup`. It installs the FL script and prints the three MIDI Settings steps.
-3. Run `uv run fruity status`. FL's hint bar says "FruityLang connected".
+   named **FruityLang Out** and **FruityLang In**. Keep loopMIDI running.
+2. Run `fruity setup` (or `FruityLang.exe setup`). It installs the FL script and prints the
+   MIDI Settings steps.
+3. In FL: **Options ▸ MIDI Settings ▸ Refresh device list**.
+   - Input **FruityLang Out**: enable it, Controller type **FruityLang**, port 1.
+   - Output **FruityLang In**: port 1.
+   - Output **FruityLang Out**: **no port**; if it has one, FL loops its own messages.
+   - Then close FL normally once so it saves these settings.
+4. Run `fruity status`. FL's hint bar says "FruityLang connected".
+
+FruityLang notices FL starting or quitting by itself, even when FL is minimised.
+
+### Standalone exe
+
+```sh
+cd core
+uv run python ../tools/build_exe.py      # -> dist/FruityLang.exe (~20 MB)
+```
+
+Double-click `FruityLang.exe` for a console: it starts the background daemon, waits for FL, and
+gives a `fruity>` prompt. Run it with arguments (`FruityLang.exe run song.fruity`) to use it as
+the CLI.
 
 If anything is off, `uv run fruity doctor` says what and how to fix it.
 

@@ -40,7 +40,7 @@ FL_MODULES = frozenset(
         "utils",
     }
 )
-STDLIB_ALWAYS = frozenset({"__future__", "math", "sys", "time"})
+STDLIB_ALWAYS = frozenset({"math", "sys", "time"})  # FL 21 has no __future__ (seen in real FL)
 STDLIB_GUARDED = frozenset({"json"})  # must sit inside try/except ImportError
 FORBIDDEN_CALLS = frozenset({"eval", "exec", "compile", "__import__"})
 SUFFIXES = (".py", ".pyscript")
@@ -93,6 +93,22 @@ class _Checker(ast.NodeVisitor):
             self._report(node, "relative imports are not allowed in FL-side code")
         elif node.module:
             self._check_module(node, node.module)
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        # FL's Python has no __future__, so annotations run at def time: `X | Y` (3.10+)
+        # raises there. Quote such annotations.
+        args = node.args
+        for a in (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg):
+            if a is not None:
+                self._check_annotation(a.annotation)
+        self._check_annotation(node.returns)
+        self.generic_visit(node)
+
+    def _check_annotation(self, ann: ast.expr | None) -> None:
+        if ann is not None and any(
+            isinstance(n, ast.BinOp) and isinstance(n.op, ast.BitOr) for n in ast.walk(ann)
+        ):
+            self._report(ann, "`X | Y` annotations fail on FL's Python 3.9; quote them")
 
     def visit_Call(self, node: ast.Call) -> None:
         if isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_CALLS:

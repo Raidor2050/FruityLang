@@ -23,6 +23,7 @@ from fruitylang.bridge.client import BridgeClient, BridgeError, BridgeTimeout, U
 from fruitylang.dsl.bind import Snapshot
 from fruitylang.dsl.compiler import check_text, compile_text
 from fruitylang.dsl.parser import DslError
+from fruitylang.flproc import FlProcess, find_fl
 from fruitylang.journal.store import Journal
 from fruitylang.ops.executor import PlanFailed, changed, execute, inverses, run_steps
 from fruitylang.ops.plan import Plan, single
@@ -80,9 +81,15 @@ class Engine:
         fake: bool = False,
         journal: Journal | None = None,
         journal_path: Path | None = None,
+        detect_fl: Callable[[], list[FlProcess]] | None = None,
     ) -> None:
         self.make_client = make_client
         self.fake = fake
+        # FakeFL is always "running"; real mode looks for FL's process.
+        self.detect_fl = detect_fl or ((lambda: [FlProcess(0, "FakeFL")]) if fake else find_fl)
+        self.fl_procs: list[FlProcess] = []
+        self._watch_stop = threading.Event()
+        self._watch_thread: threading.Thread | None = None
         self.journal = journal or Journal(journal_path or journal_file())
         self._client: BridgeClient | None = None
         self._lock = threading.RLock()
@@ -112,7 +119,7 @@ class Engine:
                 client.start_heartbeat()
         except Exception as e:
             self._drop_client()
-            raise _bridge_error(e) from None
+            raise self._explain(_bridge_error(e)) from None
         return client
 
     def _drop_client(self) -> None:
@@ -122,13 +129,75 @@ class Engine:
         self._client = None
 
     def _call(self, op: str, args: dict[str, Any] | None = None) -> Any:
-        client = self.client()
         try:
+            client = self.client()
             return client.call(op, args)
+        except EngineError as e:
+            raise self._explain(e) from None
         except Exception as e:
-            raise _bridge_error(e) from None
+            raise self._explain(_bridge_error(e)) from None
+
+    def _explain(self, e: EngineError) -> EngineError:
+        """A timeout means something else when FL isn't even running."""
+        if e.code == "timeout" and not self.fake and not self.detect_fl():
+            return EngineError(
+                "fl_not_running",
+                "FL Studio isn't running.",
+                "Start FL Studio: FruityLang links up by itself when it starts.",
+            )
+        return e
+
+    # ── FL watcher ───────────────────────────────────────────────────────
+
+    def start_watcher(self, interval: float = 2.0) -> None:
+        """Notice FL starting or quitting (even minimised), and link up on our own."""
+        if self._watch_thread is not None:
+            return
+        self._watch_stop.clear()
+        self._watch_thread = threading.Thread(
+            target=self._watch, args=(interval,), name="fl-watcher", daemon=True
+        )
+        self._watch_thread.start()
+
+    def stop_watcher(self) -> None:
+        self._watch_stop.set()
+        if self._watch_thread is not None:
+            self._watch_thread.join(timeout=3)
+        self._watch_thread = None
+
+    def watch_once(self) -> None:
+        """One watcher tick (the thread calls this; tests call it directly)."""
+        procs = self.detect_fl()
+        was, now = bool(self.fl_procs), bool(procs)
+        self.fl_procs = procs
+        if now and not was:
+            self._emit("fl_started", {"event": "fl_started", "pids": [p.pid for p in procs]})
+        if was and not now:
+            self._emit("fl_stopped", {"event": "fl_stopped"})
+            if self._lock.acquire(timeout=1):
+                try:
+                    self._drop_client()  # next link is a fresh handshake
+                finally:
+                    self._lock.release()
+            return
+        linked = self._client is not None and self._client.link is not None
+        if now and not linked and self._lock.acquire(blocking=False):
+            try:
+                self.client()
+                self._emit("linked", {"event": "linked"})
+            except EngineError:
+                pass  # script not enabled yet, ports missing...: try again next tick
+            finally:
+                self._lock.release()
+
+    def _watch(self, interval: float) -> None:
+        while not self._watch_stop.is_set():
+            with contextlib.suppress(Exception):
+                self.watch_once()
+            self._watch_stop.wait(interval)
 
     def close(self) -> None:
+        self.stop_watcher()
         with self._lock:
             self._drop_client()
             fl = getattr(self.make_client, "fake", None)
@@ -138,8 +207,20 @@ class Engine:
 
     # ── reads ────────────────────────────────────────────────────────────
 
+    def fl_info(self) -> dict[str, Any]:
+        procs = self.detect_fl()
+        self.fl_procs = procs
+        return {
+            "running": bool(procs),
+            "pids": [p.pid for p in procs],
+            "path": next((p.path for p in procs if p.path), ""),
+        }
+
     def status(self) -> dict[str, Any]:
         with self._lock:
+            fl = self.fl_info()
+            if not fl["running"]:
+                return {"link": "down", "fl_running": False, "fake": self.fake, "process": fl}
             state = self._call("transport.get_state")
             client = self.client()
             link = client.link
@@ -150,6 +231,8 @@ class Engine:
                 "script": link.script_version,
                 "fl": link.fl_version,
                 "fake": self.fake,
+                "fl_running": True,
+                "process": fl,
                 "state": state,
             }
 
@@ -382,7 +465,7 @@ class Engine:
                 {"detail": detail},
             ) from None
         except Exception as e:
-            raise _bridge_error(e) from None
+            raise self._explain(_bridge_error(e)) from None
         entry_id = self.journal.add(
             source=source,
             name=plan.name,

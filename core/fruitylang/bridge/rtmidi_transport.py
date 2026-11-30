@@ -13,6 +13,8 @@ python-rtmidi ships no type information, so it's handled as ``Any`` here.
 from __future__ import annotations
 
 import sys
+import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -63,6 +65,15 @@ def list_ports(rtmidi: Any | None = None) -> tuple[list[str], list[str]]:
         midi_out.delete()
 
 
+FRAME_GAP = 0.004
+"""Minimum seconds between SysEx frames sent to FL.
+
+FL 21.2 froze (blocked UI thread, "Not Responding") when a 10-frame request
+arrived back to back over loopMIDI; with a 2-5 ms gap, 128-step plans (39 frames)
+ran fine. 4 ms leaves margin. Single-frame commands never wait.
+"""
+
+
 class RtMidiTransport:
     def __init__(
         self,
@@ -71,7 +82,11 @@ class RtMidiTransport:
         in_name: str = IN_PORT,
         rtmidi: Any | None = None,
         allow_virtual: bool | None = None,
+        frame_gap: float = FRAME_GAP,
     ) -> None:
+        self.frame_gap = frame_gap
+        self._last_send = 0.0
+        self._send_lock = threading.Lock()
         self.out_name = out_name
         self.in_name = in_name
         self._rt = rtmidi
@@ -111,7 +126,14 @@ class RtMidiTransport:
     def send(self, frame: bytes) -> None:
         if self._out is None:
             raise PortsMissing([self.out_name])
-        self._out.send_message(list(frame))
+        with self._send_lock:  # heartbeat and requests share the port: pace them together
+            wait = (
+                self._last_send + self.frame_gap - time.perf_counter()
+            )  # monotonic is ~16 ms on Windows
+            if wait > 0:
+                time.sleep(wait)
+            self._out.send_message(list(frame))
+            self._last_send = time.perf_counter()
 
     def close(self) -> None:
         for port in (self._in, self._out):

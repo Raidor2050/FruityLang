@@ -41,7 +41,7 @@ def _opts(ctx: typer.Context) -> fast.Opts:
 
 
 def _emit_json(data: dict[str, Any]) -> None:
-    sys.stdout.write(json.dumps(data, ensure_ascii=False) + "\n")
+    sys.stdout.write(json.dumps(data) + "\n")  # ASCII-escaped: safe on any console code page
 
 
 def _fail(opts: fast.Opts, code: str, message: str, fix: str | None) -> None:

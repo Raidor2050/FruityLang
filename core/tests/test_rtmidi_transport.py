@@ -166,3 +166,24 @@ def test_real_rtmidi_imports() -> None:
 
     rt: Any = load_rtmidi()
     assert hasattr(rt, "MidiIn") and hasattr(rt, "MidiOut")
+
+
+def test_frames_are_paced() -> None:
+    """FL froze on back-to-back multi-frame requests; frames must be >= frame_gap apart."""
+    import itertools
+    import time
+
+    from fruitylang.bridge.rtmidi_transport import RtMidiTransport
+
+    sent: list[float] = []
+
+    class Out:
+        def send_message(self, _msg: list[int]) -> None:
+            sent.append(time.perf_counter())
+
+    t = RtMidiTransport(frame_gap=0.01)
+    t._out = Out()  # pyright: ignore[reportPrivateUsage]
+    for _ in range(4):
+        t.send(b"\xf0\x7d\xf7")
+    gaps = [b - a for a, b in itertools.pairwise(sent)]
+    assert all(g >= 0.009 for g in gaps), gaps

@@ -35,11 +35,28 @@ def _documents_dirs() -> list[Path]:
     return dirs
 
 
+def _image_line_shared_dir() -> Path | None:
+    """HKCU\\Software\\Image-Line\\Shared\\Paths "Shared data" (e.g. G:\\Image-Line\\)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import winreg
+
+        key = r"Software\Image-Line\Shared\Paths"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            return Path(winreg.QueryValueEx(k, "Shared data")[0])
+    except OSError:
+        return None
+
+
 def candidate_fl_dirs() -> list[Path]:
     override = os.environ.get(ENV_FL_DIR)
     if override:
         return [Path(override)]
     seen: list[Path] = []
+    shared = _image_line_shared_dir()
+    if shared is not None:  # what FL itself recorded; beats guessing from Documents
+        seen.append(shared / "FL Studio")
     for docs in _documents_dirs():
         p = docs / "Image-Line" / "FL Studio"
         if p not in seen:

@@ -22,7 +22,8 @@ from fruitylang.setup import install
 LATENCY_TARGET_MS = 50.0
 
 FL_MIDI_STEPS = (
-    "In FL Studio: Options > MIDI Settings.",
+    "In FL Studio: Options > MIDI Settings, then click 'Refresh device list' (FL only "
+    "lists new scripts after a refresh or a restart).",
     "Input: select 'FruityLang Out', enable it, set Controller type to 'FruityLang', "
     "and give it a port number (e.g. 42).",
     "Output: select 'FruityLang In' and set the same port number.",

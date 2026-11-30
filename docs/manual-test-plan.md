@@ -9,14 +9,14 @@ These can run as part of section 1. Use FL's **View ▸ Script output** window.
 
 | # | Step | Expected | Result |
 |---|---|---|---|
-| 0.1 | After the handshake (1.6), run `fruity --json status` and note `api` and `fl` | The API number and FL version. Record both here and in `docs/fl-api-matrix.md` | |
+| 0.1 | After the handshake (1.6), run `fruity --json status` and note `api` and `fl` | The API number and FL version. Record both here and in `docs/fl-api-matrix.md` | **API 30**, Producer Edition v21.2.2 build 3914 (2026-11-30) |
 | 0.2 | In Script output, select FruityLang and run `import json` | Records whether `json` ships with FL's interpreter. FruityLang works either way | |
-| 0.3 | In Script output, run `import sys; print(sys.version)` | Confirms the embedded Python version (expected ≈3.9) | |
+| 0.3 | In Script output, run `import sys; print(sys.version)` | Confirms the embedded Python version (expected ≈3.9) | No `__future__` module in FL 21.2 (script crashed until removed) |
 | 0.4 | Run `patterns.findFirstNextEmptyPat(midi.FFNEP_FindFirst \| midi.FFNEP_DontPromptName)` | Selects or creates an empty pattern with no name prompt. Also covered by 2.12 | |
 | 0.5 | Run `fruity tempo 142` | FL shows 142.000. Confirms the `REC_Tempo` fallback | |
 | 0.6 | In the piano roll, run a script from Scripts that calls `flpianoroll.score.addNote` | One note appears, and Ctrl+Z removes it (needed in M3) | |
 | 0.7 | Run `mixer.setTrackVolume(1, 0.8)`, then `print(mixer.getTrackVolume(1, 1))` | Prints about 0.0 (dB). Confirms the readback in decision D3 (needed in M2) | |
-| 0.8 | Run `print(mixer.getCurrentTempo())` at 140 BPM | Records whether it returns `140.0` or `140000`. The script handles both | |
+| 0.8 | Run `print(mixer.getCurrentTempo())` at 140 BPM | Records whether it returns `140.0` or `140000`. The script handles both | Read correctly as 130 / 142.5 BPM ✓ |
 
 ## 1 · Bridge (M1)
 
@@ -34,8 +34,8 @@ add two ports named exactly **FruityLang Out** and **FruityLang In**. Leave loop
 | 1.7 | `fruity play`, then `fruity play` again, then `fruity stop` | FL plays, **keeps playing** on the second command (no pause), then stops | |
 | 1.8 | `fruity tempo 142.5` | FL shows 142.500. The status line agrees | |
 | 1.9 | With FL in pattern mode, `fruity goto 17.2` | FL switches to song mode and the playhead sits at bar 17, beat 2 | |
-| 1.10 | `fruity rec`, then `fruity rec --off` | The record button lights, then goes dark | |
-| 1.11 | `fruity doctor` | All ✓. Latency ≤ 50 ms (note the measured value here) | |
+| 1.10 | `fruity rec`, then `fruity rec --off` | The record button lights, then goes dark | FL opens "What would you like to record?", which blocks the script until closed. Tick "Don't ask" once |
+| 1.11 | `fruity doctor` | All ✓. Latency ≤ 50 ms (note the measured value here) | ✓ 0.9–1.0 ms (2026-11-30) |
 | 1.12 | With a real MIDI keyboard also connected, play notes | Notes still work. FruityLang ignores other devices' messages | |
 | 1.13 | **Reload script** (MIDI Settings) or restart FL, then `fruity status` | Works without restarting anything else, and the hint bar shows "connected" again | |
 | 1.14 | Close FL, then `fruity status` | Within about 4 s: "✗ FL isn't answering. Is FruityLang enabled in Options > MIDI Settings?" → "Run `fruity doctor`" | |
@@ -49,6 +49,10 @@ long as `fruityd` runs (`fruity daemon status`). IAC buses with those names also
 From M2 on, the CLI talks to FL through `fruityd`, which any command starts. If something looks
 stale after you reinstall the script, run `fruity daemon stop` and try again.
 
+**Found in real FL (2026-11-30):** after loopMIDI restarts, FL may put *both* outputs on the
+same port. Set output **FruityLang Out** to no port, or FL loops its own messages (the hint bar
+says so from script 0.2.1). A force-closed FL loses MIDI-settings changes, so close it normally once.
+
 ## 2 · Ops, DSL, journal, undo (M2)
 
 Use a scratch project: File ▸ New, then add channels in the Channel rack until there are 10
@@ -59,11 +63,11 @@ Use a scratch project: File ▸ New, then add channels in the Channel rack until
 | 2.1 | `fruity doctor` | All ✓, script 0.2.0. Note the latency | |
 | 2.2 | `fruity run examples/trap-starter.fruity --dry-run` | The plan card lists 63 steps with "bound to FL". Nothing changes in FL | |
 | 2.3 | `fruity run examples/trap-starter.fruity` | Within ~1 s: tempo 140; channels 1-6 orange and routed to inserts 1-6; channels 7-9 renamed 808 / chords / lead; inserts named and coloured; playlist tracks 1-4 named; 6 markers (intro … outro); hint bar "FruityLang: Night Drive is set up". **Record the `ms` from `fruity --json run …`**, which is FL's time inside the batch (decision D10's risk) | |
-| 2.4 | Look at channel 7's colour in FL | **Purple (#C86BFA)**. If it's orange-ish/blue-ish, FL wants 0xBBGGRR: report it, and the fix is one function | |
+| 2.4 | Look at channel 7's colour in FL | **Purple (#C86BFA)**. If it's orange-ish/blue-ish, FL wants 0xBBGGRR: report it, and the fix is one function | ✓ 0xRRGGBB: tangerine, berry and blueberry showed correctly |
 | 2.5 | Insert 1's fader | Reads **-3.0 dB** (±0.1), set by bisection on FL's own dB readback (D3) | |
 | 2.6 | Insert 7 / insert 8 stereo separation | 7 fully centred (mono); 8 at +50% separated | |
 | 2.7 | Ctrl+Z **once** in FL | The whole plan reverts as one step. Record what stays (tempo? markers? routing?); this is what FakeFL's `undo_coverage` models | |
-| 2.8 | Ctrl+Y (redo), then `fruity undo` | "Undid “Night Drive” with FL's undo". Everything is back to 2.2's state, plus a note on any values FruityLang fixed after FL's undo | |
+| 2.8 | Ctrl+Y (redo), then `fruity undo` | "Undid “Night Drive” with FL's undo". Everything is back to 2.2's state, plus a note on any values FruityLang fixed after FL's undo | ✓ with a 4-channel plan: FL's undo, then 20 values fixed; markers removed by FL |
 | 2.9 | Run the plan again, rename a channel by hand in FL, then `fruity undo` | "FL's undo history moved…": your rename **stays**, and FruityLang's changes revert (markers stay) | |
 | 2.10 | `fruity mixer 3 vol -6db`, `fruity mixer 3 pan -20`, `fruity ch kick color lime`, `fruity ch 2 rename "Clap 1"` | Each takes effect. `fruity history` lists them, and `fruity undo` reverts the newest | |
 | 2.11 | `fruity op arrangement.jump_to_marker name=hook` | The playhead jumps to the first "hook" marker (relative-jump fallback) | |

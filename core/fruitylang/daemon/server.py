@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import secrets
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
@@ -20,6 +21,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from fruitylang.daemon.engine import Engine, EngineError
+
+log = logging.getLogger("fruityd")
 
 
 class RpcRequest(BaseModel):
@@ -70,6 +73,16 @@ def create_app(
             return {"ok": True, "result": engine.dispatch(req.method, req.params)}
         except EngineError as e:
             return {"ok": False, "error": e.as_dict()}
+        except Exception as e:  # a bug: still answer in JSON, and keep it in the log
+            log.exception("rpc %s failed", req.method)
+            return {
+                "ok": False,
+                "error": {
+                    "code": "internal",
+                    "message": f"FruityLang hit a bug: {type(e).__name__}: {e}",
+                    "hint": "Details are in ~/FruityLang/run/daemon.log.",
+                },
+            }
 
     @app.websocket("/ws")
     async def ws(
