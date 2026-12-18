@@ -239,6 +239,36 @@ def daemon(
     _hot(ctx, fast.cmd_daemon, action)
 
 
+@app.command()
+def autostart(
+    ctx: typer.Context,
+    action: Annotated[str, typer.Argument(help="on, off or status")] = "status",
+) -> None:
+    """Start FruityLang at login (Windows), so FL links up as soon as it opens."""
+    from fruitylang.setup import autostart as auto
+
+    opts = _opts(ctx)
+    if sys.platform != "win32":
+        _fail(opts, "unsupported", "Start-at-login is Windows-only for now.", None)
+    if action == "on":
+        cmd = auto.enable()
+        message = "FruityLang starts when you log in."
+    elif action == "off":
+        auto.disable()
+        cmd = None
+        message = "FruityLang no longer starts at login."
+    elif action == "status":
+        cmd = auto.enabled()
+        message = "FruityLang starts at login." if cmd else "FruityLang doesn't start at login."
+    else:
+        _fail(opts, "usage", f"unknown action '{action}'", "Use `fruity autostart on|off|status`.")
+        return
+    if opts.json:
+        _emit_json({"ok": True, "enabled": cmd is not None, "command": cmd})
+    else:
+        _console().print(render.result("ok", message))
+
+
 # ── doctor & setup ────────────────────────────────────────────────────────
 
 
@@ -251,7 +281,7 @@ def _print_checks(checks: list[Any]) -> None:
             out.print(render.hint(c.fix))
 
 
-def _doctor(opts: fast.Opts, fl_dir: Path | None) -> bool:
+def _doctor(opts: fast.Opts, fl_dir: Path | None, *, fl_closed_ok: bool = False) -> bool:
     from fruitylang.cli.session import RemoteBridge
     from fruitylang.setup.doctor import CheckStatus, run_checks
 
@@ -261,6 +291,12 @@ def _doctor(opts: fast.Opts, fl_dir: Path | None) -> bool:
         fl_dir=fl_dir,
     )
     healthy = all(c.status is not CheckStatus.FAIL for c in checks)
+    if fl_closed_ok and not healthy and not opts.fake:
+        from fruitylang.flproc import fl_running
+
+        # setup wants FL closed: the handshake failing for that reason alone is fine
+        failed = [c for c in checks if c.status is CheckStatus.FAIL]
+        healthy = all(c.id == "handshake" for c in failed) and not fl_running()
     if opts.json:
         _emit_json({"ok": healthy, "checks": [c.as_dict() for c in checks]})
     else:
@@ -303,6 +339,7 @@ def setup(
         )
         return
     results = install.install(found)
+    wiring = _auto_wire(opts.fake)
     if not opts.json:
         out = _console()
         for r in results:
@@ -310,10 +347,13 @@ def setup(
             if r.backup:
                 line += f" (old copy saved to {r.backup})"
             out.print(render.result("ok", line))
-        out.print()
-        out.print("Now in FL Studio:", style="text")
-        for n, step in enumerate(FL_MIDI_STEPS, 1):
-            out.print(safe(f"  {n}. {step}"), style="muted")
+        for kind, message in wiring["lines"]:
+            out.print(render.result(kind, message))
+        if wiring["manual"]:
+            out.print()
+            out.print("Now in FL Studio:", style="text")
+            for n, step in enumerate(FL_MIDI_STEPS, 1):
+                out.print(safe(f"  {n}. {step}"), style="muted")
         out.print()
     else:
         _emit_json(
@@ -328,16 +368,171 @@ def setup(
                     }
                     for r in results
                 ],
+                "wiring": [m for _k, m in wiring["lines"]],
+                "manual_steps_needed": wiring["manual"],
             }
         )
     deadline = time.monotonic() + max(wait, 0)
     while True:
-        healthy = _doctor(opts, found)
+        healthy = _doctor(opts, found, fl_closed_ok=True)
         if healthy or time.monotonic() >= deadline:
             break
         time.sleep(2)
     if not healthy:
         raise typer.Exit(1)
+
+
+@app.command()
+def connect(
+    ctx: typer.Context,
+    timeout: Annotated[int, typer.Option(help="Seconds to wait for FL Studio (0 = forever).")] = 0,
+    watch: Annotated[
+        bool, typer.Option("--watch", "-w", help="Stay on and show link changes live.")
+    ] = False,
+) -> None:
+    """Connect to FL Studio: ports, daemon, wait for FL, link (one command)."""
+    from fruitylang.cli import remote
+    from fruitylang.cli.ansi import Out
+    from fruitylang.launcher import wait_for_fl
+
+    opts = _opts(ctx)
+    out = Out()
+    wiring = _auto_wire(opts.fake)
+    for kind, text in wiring["lines"]:
+        if kind != "ok" or "loopMIDI" in text:
+            out.result(kind, text)
+    try:
+        remote.ensure_daemon(fake=opts.fake)
+    except remote.RpcError as e:
+        out.result("fail", e.message)
+        raise typer.Exit(1) from None
+    if not wait_for_fl(fake=opts.fake, limit=timeout or None):
+        raise typer.Exit(1)
+    if watch:
+        _watch_link(out, opts.fake)
+
+
+@app.command()
+def studio(
+    ctx: typer.Context,
+    browser: Annotated[
+        bool, typer.Option("--browser", help="Open in the default browser, not an app window.")
+    ] = False,
+) -> None:
+    """Open FruityLang Studio: drag-and-drop arranging and beats, live in FL."""
+    from fruitylang.cli import remote
+
+    opts = _opts(ctx)
+    try:
+        card = remote.ensure_daemon(fake=opts.fake)
+    except remote.RpcError as e:
+        _fail(opts, e.code, e.message, e.hint)
+        return
+    open_studio(f"http://127.0.0.1:{card['port']}/studio#t={card['token']}", browser=browser)
+
+
+@app.command()
+def mcp() -> None:
+    """Serve FruityLang to Claude over MCP (stdio): `claude mcp add fruitylang -- fruity mcp`."""
+    from fruitylang.mcp_server import serve
+
+    serve()
+
+
+def open_studio(url: str, *, browser: bool = False) -> None:
+    """A native window (WebView2) when possible, else the default browser."""
+    if not browser:
+        try:
+            import webview  # pywebview
+
+            webview.create_window(  # pyright: ignore[reportUnknownMemberType]
+                "FruityLang Studio",
+                url,
+                width=1440,
+                height=880,
+                min_size=(980, 600),
+                background_color="#000000",
+                text_select=False,
+            )
+            webview.start()
+            return
+        except Exception as e:  # no WebView2 runtime, or no GUI: fall back
+            print(f"(app window unavailable: {e}; opening your browser)")
+    import webbrowser
+
+    webbrowser.open(url)
+
+
+def _watch_link(out: Any, fake: bool) -> None:
+    """Print the link line whenever it changes, until Ctrl+C."""
+    from fruitylang.cli import fast, remote
+
+    out.hint("Watching the link (Ctrl+C to stop)…")
+    last = None
+    try:
+        while True:
+            try:
+                status = remote.call("status", fake=fake)
+                key = (
+                    status.get("linked"),
+                    status.get("fl_running"),
+                    status.get("playing"),
+                    status.get("tempo"),
+                )
+                if key != last:
+                    fast.status_line(out, status)
+                    last = key
+            except remote.RpcError as e:
+                if last != "err":
+                    out.result("warn", e.message)
+                    last = "err"
+            time.sleep(1)
+    except KeyboardInterrupt:
+        out.plain("")
+
+
+def _auto_wire(fake: bool) -> dict[str, Any]:
+    """loopMIDI ports and FL's MIDI settings, done for the user where possible."""
+    from fruitylang.flproc import fl_running
+    from fruitylang.setup import autoconfig
+
+    lines: list[tuple[str, str]] = []
+    if fake or not autoconfig.supported():
+        return {"lines": lines, "manual": not fake}
+    ports = autoconfig.ensure_ports_live(restart_if_missing=True)
+    port_text = {
+        "ok": ("ok", "loopMIDI ports 'FruityLang Out' and 'FruityLang In' are live"),
+        "started": ("ok", "Started loopMIDI with the FruityLang ports"),
+        "restarted": ("ok", "Added the FruityLang ports to loopMIDI and restarted it"),
+        "not_installed": (
+            "fail",
+            f"loopMIDI isn't installed. Get it from {autoconfig.LOOPMIDI_URL}, "
+            "then run `fruity setup` again",
+        ),
+        "missing": ("warn", "loopMIDI is running but the FruityLang ports didn't appear"),
+    }
+    lines.append(port_text[ports])
+    manual = False
+    try:
+        result = autoconfig.configure_fl(fl_running=fl_running())
+        lines += [("ok", c) for c in result.changed] + [("ok", n) for n in result.notes]
+        if result.backup:
+            lines.append(("ok", f"Previous FL MIDI settings saved to {result.backup}"))
+        if result.changed:
+            lines.append(("ok", "Start FL Studio: FruityLang connects by itself"))
+    except autoconfig.FlIsRunning:
+        manual = True
+        lines.append(
+            (
+                "warn",
+                "FL Studio is open, so its MIDI settings can't be written now (FL rewrites them "
+                "on exit). Close FL and run `fruity setup` again, or set them by hand:",
+            )
+        )
+    except OSError as e:
+        manual = True
+        lines.append(("warn", f"Couldn't write FL's MIDI settings ({e}); set them by hand:"))
+    return {"lines": lines, "manual": manual}
 
 
 def main(argv: list[str] | None = None) -> None:

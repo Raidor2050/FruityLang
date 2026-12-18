@@ -27,6 +27,8 @@ FL_MIDI_STEPS = (
     "Input: select 'FruityLang Out', enable it, set Controller type to 'FruityLang', "
     "and give it a port number (e.g. 42).",
     "Output: select 'FruityLang In' and set the same port number.",
+    "Output: select 'FruityLang Out' and give it its own unused port (e.g. 199); "
+    "with no port FL pairs it with the script and loops its replies.",
 )
 
 
@@ -82,6 +84,7 @@ def run_checks(
         checks.append(port_check)
         ports_ok = port_check.status in (CheckStatus.OK, CheckStatus.WARN)
         checks += _check_install(fl_dir)
+        checks += _check_fl_settings()
 
     if not ports_ok:
         checks.append(
@@ -128,8 +131,8 @@ def _check_ports(rtmidi: Any | None) -> Check:
             "Virtual MIDI ports",
             CheckStatus.FAIL,
             f"{names} not found",
-            "Install loopMIDI (tobias-erichsen.de/software/loopmidi.html) and add two ports "
-            f"named exactly '{OUT_PORT}' and '{IN_PORT}'.",
+            "Run `fruity setup`: it adds the ports and starts loopMIDI (install loopMIDI from "
+            "tobias-erichsen.de/software/loopmidi.html first if you haven't).",
         )
     return Check(
         "ports",
@@ -137,6 +140,29 @@ def _check_ports(rtmidi: Any | None) -> Check:
         CheckStatus.WARN,
         f"{names} not found; FruityLang creates them as virtual ports when it connects",
     )
+
+
+def _check_fl_settings() -> list[Check]:
+    from fruitylang.setup import autoconfig
+
+    if not autoconfig.supported():
+        return []
+    try:
+        settings = autoconfig.fl_midi_settings()
+    except OSError:
+        return []
+    if autoconfig.fl_configured(settings):
+        port = settings["input"]["FruityLang Out"].get("Port")
+        return [Check("fl_midi", "FL MIDI settings", CheckStatus.OK, f"FruityLang on port {port}")]
+    return [
+        Check(
+            "fl_midi",
+            "FL MIDI settings",
+            CheckStatus.WARN,
+            "FL's saved settings don't run the FruityLang script yet (or loop its output)",
+            "Close FL Studio, then run `fruity setup`: it writes them for you.",
+        )
+    ]
 
 
 def _check_install(fl_dir: Path | None) -> list[Check]:

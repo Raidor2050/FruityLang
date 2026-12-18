@@ -15,7 +15,17 @@ from fruitylang.fl_files import DEVICE_SCRIPT, hardware_dir
 from fruitylang.ops.capabilities import CAPABILITIES, Lane, Status
 from fruitylang.ops.executor import changed, inverses, run_steps
 from fruitylang.ops.plan import Plan, single
-from fruitylang.ops.registry import PLUMBING, REGISTRY, Step, UnknownOp, lane_a_ops, spec, step
+from fruitylang.ops.registry import (
+    LIVE_CALLS,
+    LIVE_OPS,
+    PLUMBING,
+    REGISTRY,
+    Step,
+    UnknownOp,
+    lane_a_ops,
+    spec,
+    step,
+)
 
 FL_MODULES = {
     "arrangement",
@@ -49,7 +59,7 @@ def _handlers() -> set[str]:
 
 
 def test_registry_matches_script_handlers() -> None:
-    assert _handlers() == set(REGISTRY) | PLUMBING
+    assert _handlers() == set(REGISTRY) | PLUMBING | LIVE_OPS
 
 
 def test_registry_matches_capability_table() -> None:
@@ -76,7 +86,11 @@ def test_every_fl_call_in_the_script_is_in_the_capability_table() -> None:
         and n.attr[:1].islower()
     }
     missing = (
-        used - listed - {"device.midiOutSysex"} - {"mixer.trackCount", "channels.channelCount"}
+        used
+        - listed
+        - LIVE_CALLS
+        - {"device.midiOutSysex"}
+        - {"mixer.trackCount", "channels.channelCount"}
     )
     assert not missing, sorted(missing)
 

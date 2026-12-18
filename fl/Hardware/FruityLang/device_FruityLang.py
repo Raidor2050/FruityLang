@@ -35,7 +35,7 @@ try:
 except ImportError:
     wire = None
 
-SCRIPT_VERSION = "0.2.1"
+SCRIPT_VERSION = "0.3.0"
 PUSH_INTERVAL = 0.05  # state events at most 20 Hz
 CONNECTED_HINT = "FruityLang connected"
 MAX_PLAN_STEPS = 128
@@ -377,6 +377,8 @@ def _channel_info(i):
         "name": channels.getChannelName(i),
         "color": _rgb(channels.getChannelColor(i)),
         "mixer": channels.getTargetFxTrack(i),
+        "muted": bool(channels.isChannelMuted(i)),
+        "volume": round(channels.getChannelVolume(i), 4),
     }
 
 
@@ -508,6 +510,62 @@ def _trigger_note(args):
     note = _int(args, "note", 0, 127)
     velocity = _int(args, "velocity", 0, 127, 100)
     channels.midiNoteOn(channels.getChannelIndex(i), note, velocity)
+    return None
+
+
+@op("channels.show_editor")
+def _show_editor(args):
+    i = _channel_index(args)
+    channels.selectOneChannel(i)
+    channels.showEditor(i, 1)
+    return None
+
+
+# ── studio (live player): not journaled, the app owns this pattern ─────────
+
+LIVE_NAME = "FruityLang Live"
+
+
+@op("live.prepare")
+def _live_prepare(args):
+    """Find or make the 'FruityLang Live' pattern, select it, pattern mode."""
+    found = 0
+    for n in range(1, patterns.patternCount() + 1):
+        if patterns.getPatternName(n) == LIVE_NAME:
+            found = n
+            break
+    if not found:
+        patterns.findFirstNextEmptyPat(midi.FFNEP_FindFirst | midi.FFNEP_DontPromptName)
+        found = patterns.patternNumber()
+        patterns.setPatternName(found, LIVE_NAME)
+    if patterns.patternNumber() != found:
+        patterns.jumpToPattern(found)
+    if transport.getLoopMode() != 0:
+        transport.setLoopMode()
+    return {"pattern": found}
+
+
+@op("steps.write")
+def _steps_write(args):
+    """rows: [{index, bits, vel?}] written from step `start` in the current pattern."""
+    start = _int(args, "start", 0, 511, 0)
+    rows = args.get("rows")
+    if not isinstance(rows, list):
+        raise OpError("bad_args", "'rows' must be a list")
+    pattern = patterns.patternNumber()
+    count = channels.channelCount()
+    for row in rows:
+        i = int(row.get("index", -1))
+        if i < 0 or i >= count:
+            continue
+        vel = row.get("vel") or []
+        for k, bit in enumerate(row.get("bits") or []):
+            step = start + k
+            on = bool(bit)
+            if bool(channels.getGridBit(i, step)) != on:
+                channels.setGridBit(i, step, on)
+            if on and k < len(vel) and vel[k] is not None:
+                channels.setStepParameterByIndex(i, pattern, step, 1, int(vel[k]))
     return None
 
 
@@ -899,7 +957,7 @@ def OnSysEx(event):
 _loop_warned = False
 LOOP_HINT = (
     "FruityLang: FL sends to its own input. In MIDI Settings > Output, set "
-    "'FruityLang Out' to no port; only 'FruityLang In' needs one."
+    "'FruityLang Out' to its own unused port (e.g. 199), or close FL and run `fruity setup`."
 )
 
 

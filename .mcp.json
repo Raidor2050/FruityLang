@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "fruitylang": {
+      "command": "core/.venv/Scripts/fruity.exe",
+      "args": ["mcp"]
+    }
+  }
+}

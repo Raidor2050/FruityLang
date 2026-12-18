@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FruityLang Studio</title>
+<link rel="stylesheet" href="/studio/style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand"><span class="dot"></span>fruity<b>lang</b></div>
+  <div class="transport">
+    <button id="play" title="Play song (Space)">&#9654;</button>
+    <button id="stop" title="Stop (Space)">&#9632;</button>
+    <div class="seg" id="mode" title="Song / Pattern (Tab)">
+      <button data-mode="song" class="on">Song</button><button data-mode="pattern">Pattern</button>
+    </div>
+    <label class="bpm" title="Drag, scroll or type"><input id="bpm" value="130" inputmode="decimal"><span>BPM</span></label>
+    <div id="pos" class="pos">1 / 1</div>
+  </div>
+  <form id="ask" autocomplete="off"><span>&#10022;</span><input id="ask-in" placeholder="Ask Claude: &quot;trap beat at 140, hats in triplets, add an 808&quot;" spellcheck="false"></form>
+  <div class="right">
+    <button id="loop" class="toggle on" title="Loop the song">Loop</button>
+    <button id="crt-toggle" class="toggle on" title="CRT filter (C)">CRT</button>
+    <span id="link" class="link" title="FL link"><i></i><em>connecting</em></span>
+  </div>
+</header>
+
+<aside id="library">
+  <div class="tabs" id="lib-tabs">
+    <button data-kind="instrument" class="on">Synths</button><button data-kind="preset">Presets</button><button data-kind="sample">Samples</button><button data-kind="vst">VST</button>
+  </div>
+  <input id="lib-search" placeholder="Search sounds" spellcheck="false">
+  <div id="lib-list" class="list"></div>
+  <p class="tip" id="lib-tip">Drag a sound onto the channel rack, or double-click it.</p>
+</aside>
+
+<main>
+  <section id="playlist">
+    <div class="ruler-wrap"><div class="lane-head-spacer">Playlist</div><div id="ruler"></div></div>
+    <div id="lanes"></div>
+  </section>
+
+  <section id="strip">
+    <div id="patterns"></div>
+    <button id="new-pattern" title="New pattern (N)">+ Pattern</button>
+    <div class="bars-pick" title="Pattern length">
+      <button data-bars="1">1</button><button data-bars="2">2</button><button data-bars="4">4</button><span>bars</span>
+    </div>
+  </section>
+
+  <section id="rack">
+    <div id="rows"></div>
+    <div id="drop-hint">Drop to add to FL's channel rack</div>
+  </section>
+</main>
+
+<div id="toast"></div>
+<div id="crt"></div>
+<script src="/studio/app.js"></script>
+</body>
+</html>

@@ -2,6 +2,53 @@
 
 ## [Unreleased]
 
+### 0.4.0 · FruityLang Studio, API v1, Claude integration (2026-12-15)
+
+**Added**
+- **FruityLang Studio** (`fruity studio`; double-clicking `FruityLang.exe` opens it): an
+  AMOLED-black window with an optional CRT filter.
+  - Playlist: drag patterns onto lanes, move, resize, Alt-drag copy, Ctrl+D duplicate.
+  - Step sequencer: click or drag to paint, right-click to erase, scroll to set velocity.
+  - Sound library: FL's synths, about 4,000 channel presets and samples. Drag a sound onto
+    the channel rack, or onto a channel to replace it.
+  - Live in FL: plays through FL as you edit, with a live playhead; tempo, mute, volume,
+    and opening a plugin's window in FL.
+  - Undo/redo.
+- **Live pattern player**: FL plays the arrangement through a double-buffered 2-bar
+  "FruityLang Live" pattern (FL's API can't place playlist clips).
+- **Samples and presets into FL**: a running FL opens channel presets passed to FL64.exe as
+  new channels. Samples get a generated Sampler preset that points at the file.
+- **API v1**: REST under `/api/v1` and a realtime WebSocket `/api/v1/live`. See docs/api.md.
+- **Claude**:
+  - `fruity mcp` is an MCP server with 14 tools over the open FL project; `.mcp.json` is added.
+  - The Studio's "Ask Claude" bar runs your Claude Code session, limited to FruityLang's tools.
+- `fruity connect [--watch]`: ports, daemon, wait for FL and link, in one command.
+- FL script 0.3.0: `live.prepare`, `steps.write`, `channels.show_editor`; `channels.list` now
+  reports `muted` and `volume`.
+
+**Fixed**
+- The daemon's WebSocket never worked: the `websockets` library was missing.
+- The exe's daemon no longer opens a console window.
+
+### 0.3.0 · Production-ready exe, automatic connection to FL 21 (2026-12-15)
+
+**Added**
+- **Zero-touch setup** (`fruity setup`, or the exe's first run): installs the script, adds the
+  loopMIDI ports and starts loopMIDI, and writes FL 21's MIDI settings (backed up first). See D24.
+- **Auto-connect**: start FL and FruityLang links by itself. If the loopMIDI ports vanish, the
+  daemon starts loopMIDI again (at most every 30 s).
+- `fruity autostart on|off|status`: start FruityLang at login.
+- Doctor check "FL MIDI settings", with the exact fix.
+- Exe: icon and version info (product, version, Image-Line disclaimer); `--start-daemon`;
+  single-instance daemon; daemon log rotation (1 MB, one old copy).
+
+**Fixed (found in real FL)**
+- **FL hung on connect.** FL 21 pairs the script's input with the same-named output and gives
+  that output the script's port if it has none, so replies looped into FL's own input and the
+  6-frame hello reply deadlocked FL. Setup now parks that output on its own port (199).
+  Script 0.2.2 gives the matching hint.
+- `fruity setup` no longer fails just because FL is closed (setup needs it closed).
+
 ### M2.1 · Real FL, FL detection, standalone exe (2026-11-30)
 
 First run against real FL Studio 21: Producer Edition v21.2.2 build 3914, **scripting API 30**,

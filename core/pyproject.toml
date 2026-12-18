@@ -1,6 +1,6 @@
 [project]
 name = "fruitylang"
-version = "0.0.1"
+version = "0.4.0"
 description = "Say what you want your track to be, and FruityLang sets up FL Studio for you."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -10,9 +10,11 @@ dependencies = [
     "lark>=1.2",
     "pydantic>=2.9",
     "python-rtmidi>=1.5.8",
+    "pywebview>=6.2.1",
     "rich>=15.0.0",
     "typer>=0.29",
     "uvicorn>=0.32",
+    "websockets>=17.4",
 ]
 
 [project.scripts]

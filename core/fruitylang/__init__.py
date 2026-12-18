@@ -1,3 +1,3 @@
 """FruityLang: natural-language control for FL Studio 21."""
 
-__version__ = "0.0.1"
+__version__ = "0.4.0"

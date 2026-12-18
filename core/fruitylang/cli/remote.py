@@ -129,6 +129,7 @@ def start_daemon(*, fake: bool) -> dict[str, Any]:
 
     log = daemon_log_str(fake=fake)
     os.makedirs(os.path.dirname(log), exist_ok=True)
+    _rotate(log)
     env = dict(os.environ)
     if getattr(sys, "frozen", False):  # FruityLang.exe runs its own daemon mode
         cmd = [sys.executable, "--daemon", *(["--fake"] if fake else [])]
@@ -163,6 +164,18 @@ def start_daemon(*, fake: bool) -> dict[str, Any]:
         "The FruityLang daemon didn't start.",
         f"See {log} for why.",
     )
+
+
+LOG_LIMIT = 1_000_000
+
+
+def _rotate(log: str) -> None:
+    """Keep the daemon log under ~1 MB: the old one becomes daemon.log.1."""
+    try:
+        if os.path.getsize(log) > LOG_LIMIT:
+            os.replace(log, log + ".1")
+    except OSError:
+        pass
 
 
 def ensure_daemon(*, fake: bool) -> dict[str, Any]:

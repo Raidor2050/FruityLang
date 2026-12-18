@@ -157,3 +157,18 @@ parent's unpack folder, which disappears with the parent, so the daemon is start
 `PYINSTALLER_RESET_ENVIRONMENT=1`. **Cost:** each one-file run unpacks first, so a command takes
 ~1.3 s instead of ~0.3 s from the source install. A one-folder build or an installer (M6) brings
 that back down.
+
+## D24 · Zero-touch wiring through the registry (0.3.0)
+`fruity setup` (and the exe's first run) writes the loopMIDI port list
+(`HKCU\Software\Tobias Erichsen\loopMIDI\Ports`) and FL 21's MIDI settings
+(`HKCU\Software\Image-Line\FL Studio 21\Devices\MIDI input|output\<name>`), after backing them up.
+Both programs read these only at start-up, and FL rewrites them on a clean exit. So setup starts
+loopMIDI itself and won't touch FL's settings while FL runs; it prints the manual steps instead.
+
+**Output "FruityLang Out" is parked on its own port (199, or the next free one below), not "none".**
+FL 21 pairs a script's input with the output of the same name. An output with no port gets the
+script's port at start-up, so every reply loops straight back into FL's own input, and a
+multi-frame reply (hello is 6 frames) hangs FL. Found in real-FL testing; a parked port stops it.
+
+The daemon's watcher restarts loopMIDI (at most every 30 s) if the ports vanish, and
+`fruity autostart on` adds an HKCU Run entry so FL links whenever it opens.

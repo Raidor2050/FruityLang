@@ -22,10 +22,98 @@ WORK = ROOT / "build" / "pyinstaller"
 SEP = ";" if sys.platform == "win32" else ":"
 
 
+def _png(size: int) -> bytes:
+    """A Pulp 'juice' disc with a lime dot (the link light), drawn without any image library."""
+    import struct
+    import zlib
+
+    juice, lime = (0xFF, 0x8A, 0x3D), (0xB6, 0xF3, 0x6A)
+    c, r = (size - 1) / 2, size * 0.46
+    rows = bytearray()
+    for y in range(size):
+        rows.append(0)
+        for x in range(size):
+            d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5
+            dot = ((x - size * 0.68) ** 2 + (y - size * 0.32) ** 2) ** 0.5
+            if dot < size * 0.12:
+                rows += bytes((*lime, 255))
+            elif d < r:
+                alpha = 255 if d < r - 1 else int(255 * (r - d))
+                rows += bytes((*juice, max(alpha, 0)))
+            else:
+                rows += b"\0\0\0\0"
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        )
+
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", zlib.compress(bytes(rows)))
+        + chunk(b"IEND", b"")
+    )
+
+
+def write_icon(path: Path) -> Path:
+    """Windows .ico holding PNG frames (16-256 px)."""
+    import struct
+
+    sizes = (16, 32, 48, 256)
+    images = [_png(s) for s in sizes]
+    header = struct.pack("<HHH", 0, 1, len(sizes))
+    offset = 6 + 16 * len(sizes)
+    entries = b""
+    for s, img in zip(sizes, images, strict=True):
+        dim = 0 if s == 256 else s
+        entries += struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(img), offset)
+        offset += len(img)
+    path.write_bytes(header + entries + b"".join(images))
+    return path
+
+
+NOTICE = (
+    "MIT licence. Not affiliated with Image-Line. "
+    "FL Studio is a trademark of Image-Line Software."
+)
+
+
+def write_version_file(path: Path, version: str) -> Path:
+    nums = [*version.split("."), "0", "0", "0"][:4]
+    tup = ", ".join(str(int(n)) for n in nums)
+    path.write_text(
+        f"""VSVersionInfo(
+  ffi=FixedFileInfo(filevers=({tup}), prodvers=({tup}), mask=0x3f, flags=0x0, OS=0x40004,
+                    fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040904B0', [
+      StringStruct('ProductName', 'FruityLang'),
+      StringStruct('FileDescription', 'FruityLang: natural-language companion for FL Studio'),
+      StringStruct('FileVersion', '{version}'),
+      StringStruct('ProductVersion', '{version}'),
+      StringStruct('OriginalFilename', 'FruityLang.exe'),
+      StringStruct('LegalCopyright', '{NOTICE}'),
+    ])]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)
+""",
+        encoding="utf-8",
+    )
+    return path
+
+
 def main() -> int:
     entry = WORK / "fruitylang_entry.py"
     WORK.mkdir(parents=True, exist_ok=True)
     entry.write_text("from fruitylang.launcher import main\n\nmain()\n", encoding="utf-8")
+    sys.path.insert(0, str(CORE))
+    from fruitylang import __version__
+
+    icon = write_icon(WORK / "fruitylang.ico")
+    version_file = write_version_file(WORK / "version_info.txt", __version__)
     fl_dir = ROOT / "fl" / "Hardware" / "FruityLang"
     args = [
         sys.executable,
@@ -37,6 +125,10 @@ def main() -> int:
         "--console",
         "--name",
         "FruityLang",
+        "--icon",
+        str(icon),
+        "--version-file",
+        str(version_file),
         "--distpath",
         str(DIST),
         "--workpath",
@@ -52,11 +144,18 @@ def main() -> int:
         f"{fl_dir / 'fruity_wire.py'}{SEP}fruitylang/_fl",
         "--add-data",
         f"{CORE / 'fruitylang' / 'dsl' / 'grammar.lark'}{SEP}fruitylang/dsl",
+        # the Studio UI (served by the daemon at /studio)
+        "--add-data",
+        f"{CORE / 'fruitylang' / 'studio' / 'web'}{SEP}fruitylang/studio/web",
         # lazily imported modules PyInstaller can't see
         "--collect-submodules",
         "fruitylang",
         "--collect-submodules",
         "uvicorn",
+        "--collect-submodules",
+        "websockets",
+        "--collect-all",
+        "webview",
         "--collect-data",
         "lark",
         "--hidden-import",

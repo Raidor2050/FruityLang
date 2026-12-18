@@ -82,7 +82,13 @@ class Engine:
         journal: Journal | None = None,
         journal_path: Path | None = None,
         detect_fl: Callable[[], list[FlProcess]] | None = None,
+        ensure_ports: Callable[[], str] | None = None,
     ) -> None:
+        self.ensure_ports = (
+            ensure_ports if ensure_ports is not None else _default_ensure_ports(fake)
+        )
+        self._ports_tried = 0.0
+        self._studio: Any = None
         self.make_client = make_client
         self.fake = fake
         # FakeFL is always "running"; real mode looks for FL's process.
@@ -185,10 +191,19 @@ class Engine:
             try:
                 self.client()
                 self._emit("linked", {"event": "linked"})
-            except EngineError:
-                pass  # script not enabled yet, ports missing...: try again next tick
+            except EngineError as e:
+                if e.code == "ports_missing":
+                    self._repair_ports()
             finally:
                 self._lock.release()
+
+    def _repair_ports(self) -> None:
+        """Ports gone (loopMIDI closed?): start loopMIDI, at most every 30 s."""
+        if self.ensure_ports is None or time.monotonic() - self._ports_tried < 30:
+            return
+        self._ports_tried = time.monotonic()
+        outcome = self.ensure_ports()
+        self._emit("ports", {"event": "ports", "outcome": outcome})
 
     def _watch(self, interval: float) -> None:
         while not self._watch_stop.is_set():
@@ -196,7 +211,27 @@ class Engine:
                 self.watch_once()
             self._watch_stop.wait(interval)
 
+    # ── public hooks for the studio and API v1 ─────────────────────────────
+
+    def emit(self, name: str, event: dict[str, Any]) -> None:
+        self._emit(name, event)
+
+    def raw(self, op: str, args: dict[str, Any] | None = None) -> Any:
+        """Call an FL op directly: not journaled (live player, previews, reads)."""
+        with self._lock:
+            return self._call(op, args or {})
+
+    @property
+    def studio(self) -> Any:
+        if self._studio is None:
+            from fruitylang.studio.service import Studio
+
+            self._studio = Studio(self)
+        return self._studio
+
     def close(self) -> None:
+        if self._studio is not None:
+            self._studio.player.stop()
         self.stop_watcher()
         with self._lock:
             self._drop_client()
@@ -515,8 +550,44 @@ class Engine:
                 return self.history(int(p.get("limit", 20)))
             case "ops":
                 return {"ops": _ops_table()}
+            case "fl.channels":
+                return {"channels": self.raw("channels.list", {})}
+            case "studio.get":
+                return self.studio.get()
+            case "studio.put":
+                return self.studio.put(p.get("project") or {})
+            case "studio.play":
+                self.studio.player.play(
+                    str(p.get("mode", "song")), int(p.get("start", 0)), p.get("pattern")
+                )
+                return {"playing": True}
+            case "studio.stop":
+                self.studio.player.stop()
+                return {"playing": False}
+            case "library.search":
+                q = str(p.get("query", "")).lower()
+                kind = p.get("kind")
+                hits = [
+                    s
+                    for s in self.studio.library()
+                    if (not kind or s["kind"] == kind)
+                    and all(w in f"{s['name']} {s['group']}".lower() for w in q.split())
+                ]
+                return {"sounds": hits[: int(p.get("limit", 25))], "total": len(hits)}
+            case "library.load":
+                return self.studio.load(str(p.get("path", "")))
             case _:
                 raise EngineError("unknown_method", f"the daemon doesn't know `{method}`")
+
+
+def _default_ensure_ports(fake: bool) -> Callable[[], str] | None:
+    if fake:
+        return None
+    from fruitylang.setup import autoconfig
+
+    if not autoconfig.supported():
+        return None
+    return autoconfig.ensure_ports_live
 
 
 def local_rpc(engine: Engine) -> Callable[[str, dict[str, Any]], dict[str, Any]]:

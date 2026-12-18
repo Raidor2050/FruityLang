@@ -6,10 +6,35 @@ FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second)
 and lets you control, lay out and arrange your project with natural language, a tiny DSL, a CLI and a
 library of MIDI templates.
 
-> **Status: Milestone 2 (ops, DSL, undo).** FruityLang can lay out a project from a script
-> (tempo, track channels, mixer routing, names and colours, levels, markers), control every v1
-> op, and undo what it did. Writing notes arrives in M3. See [CHANGELOG.md](CHANGELOG.md), the
+> **Status: 0.4.0.** FruityLang Studio (drag-and-drop arranging and beats, live in FL), the
+> FruityLang API v1, and Claude integration (MCP plus natural language in the Studio), on top
+> of the DSL, CLI and undo. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [language](docs/dsl.md) and the [architecture](docs/architecture.md).
+
+## FruityLang Studio
+
+Double-click `FruityLang.exe` (or run `fruity studio`). With FL open:
+
+- **Library** (left): FL's synths, channel presets and samples. Drag a sound onto the channel
+  rack to add it to FL, or onto a channel to replace that channel's sound.
+- **Channel rack** (bottom): the selected pattern's steps.
+  - Click or drag to paint, right-click to erase, scroll a step to set its velocity.
+  - The dot previews the sound; the name opens the plugin in FL.
+- **Playlist** (top): drag patterns from the strip onto tracks.
+  - Drag a clip to move it, drag its edge to resize, Alt-drag to copy, right-click to delete.
+  - Ctrl+scroll zooms; click the ruler to set where playback starts.
+- **Transport**: Space plays or stops, Tab switches Song/Pattern, and the tempo field responds
+  to drag, scroll or typing. FL plays everything live while you edit.
+- **Ask Claude** (top bar): describe a change, for example "trap beat at 140, add an open hat".
+  Your Claude Code session makes it through FruityLang's tools.
+- Other keys: Ctrl+Z/Y undo/redo, N new pattern (Shift+N duplicates it), C toggles the CRT filter.
+
+FL 21's scripting API can't place clips in FL's own playlist, so the Studio's playlist is the
+arrangement. FL plays it through one looping "FruityLang Live" pattern. VSTs load once FL
+has scanned and starred them (Options ▸ Manage plugins); they then show under Synths.
+
+**Claude Code:** `claude mcp add fruitylang -- "<path>\FruityLang.exe" mcp` gives any Claude
+session tools to read and change the open FL project (this repo's `.mcp.json` already does).
 
 ## Try it
 
@@ -29,16 +54,21 @@ After that, commands answer in a few hundred ms. `fruity daemon stop` stops it.
 
 With FL Studio 21 on Windows:
 
-1. Install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and add two ports
-   named **FruityLang Out** and **FruityLang In**. Keep loopMIDI running.
-2. Run `fruity setup` (or `FruityLang.exe setup`). It installs the FL script and prints the
-   MIDI Settings steps.
-3. In FL: **Options ▸ MIDI Settings ▸ Refresh device list**.
-   - Input **FruityLang Out**: enable it, Controller type **FruityLang**, port 1.
-   - Output **FruityLang In**: port 1.
-   - Output **FruityLang Out**: **no port**; if it has one, FL loops its own messages.
-   - Then close FL normally once so it saves these settings.
-4. Run `fruity status`. FL's hint bar says "FruityLang connected".
+1. Install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) (no setup needed in it).
+2. **Close FL Studio**, then double-click `FruityLang.exe` (or run `fruity setup`). On first run it:
+   - installs the FL script,
+   - adds the **FruityLang Out** / **FruityLang In** ports to loopMIDI and starts it (minimised),
+   - writes FL's MIDI settings (old values are backed up to `~/FruityLang/backups/`).
+3. Start FL. FruityLang links by itself; FL's hint bar says "FruityLang connected".
+4. Optional: `fruity autostart on` starts FruityLang at login, so FL links whenever it opens.
+
+If you'd rather set FL up by hand (**Options ▸ MIDI Settings ▸ Refresh device list**):
+- Input **FruityLang Out**: enable it, Controller type **FruityLang**, port 1.
+- Output **FruityLang In**: port 1.
+- Output **FruityLang Out**: its **own unused port** (e.g. 199). With no port, FL 21 gives it
+  the script's port and loops its own replies, which can hang FL.
+
+`fruity doctor` checks every step and says what to fix.
 
 FruityLang notices FL starting or quitting by itself, even when FL is minimised.
 

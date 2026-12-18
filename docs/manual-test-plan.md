@@ -50,7 +50,7 @@ From M2 on, the CLI talks to FL through `fruityd`, which any command starts. If 
 stale after you reinstall the script, run `fruity daemon stop` and try again.
 
 **Found in real FL (2026-11-30):** after loopMIDI restarts, FL may put *both* outputs on the
-same port. Set output **FruityLang Out** to no port, or FL loops its own messages (the hint bar
+same port. Park output **FruityLang Out** on its own unused port (e.g. 199); with no port FL 21 pairs it with the script and loops its own messages (the hint bar
 says so from script 0.2.1). A force-closed FL loses MIDI-settings changes, so close it normally once.
 
 ## 2 · Ops, DSL, journal, undo (M2)

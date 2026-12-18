@@ -43,9 +43,14 @@ def main(argv: list[str] | None = None) -> None:
 
     import uvicorn
 
+    from fruitylang.cli.remote import daemon_info
     from fruitylang.daemon.engine import Engine, fake_client_factory, real_client_factory
     from fruitylang.daemon.server import create_app
 
+    running = daemon_info(fake=args.fake)
+    if running is not None:  # one daemon per mode: a second would fight over the ports
+        print(f"fruityd already running (pid {running.get('pid')})")
+        return
     port = args.port or free_port()
     token = secrets.token_urlsafe(24)
     factory = fake_client_factory(args.timeout) if args.fake else real_client_factory(args.timeout)

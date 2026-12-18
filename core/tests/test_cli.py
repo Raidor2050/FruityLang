@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
+from fruitylang import __version__
 from fruitylang.bridge.client import BridgeClient, FakeTransport
 from fruitylang.bridge.fakefl import FakeFL
 from fruitylang.bridge.rtmidi_transport import PortsMissing
@@ -18,6 +19,7 @@ from fruitylang.cli.ansi import Out
 from fruitylang.cli.app import app
 from fruitylang.cli.theme import ASCII_GLYPHS, GLYPH, choose_glyphs, safe
 from fruitylang.daemon.engine import Engine, local_rpc
+from fruitylang.flproc import FlProcess
 from fruitylang.journal.store import Journal
 
 runner = CliRunner()
@@ -114,7 +116,13 @@ class _NoPorts:
 
 
 def _real(tmp_path: Path, factory: Any) -> Engine:
-    eng = Engine(factory, fake=False, journal=Journal(tmp_path / "real.db"))
+    eng = Engine(
+        factory,
+        fake=False,
+        journal=Journal(tmp_path / "real.db"),
+        detect_fl=lambda: [FlProcess(1, "FL64.exe")],  # as if FL runs, whatever this PC has open
+        ensure_ports=lambda: "ok",  # never touch the real loopMIDI from tests
+    )
     remote.set_rpc(local_rpc(eng), fake=False)
     return eng
 
@@ -161,7 +169,7 @@ def test_setup_installs_and_checks(tmp_path: Path) -> None:
     result = runner.invoke(app, ["--fake", "setup", "--fl-dir", str(fl_dir)])
     assert result.exit_code == 0, result.output
     assert "device_FruityLang.py installed" in result.stdout
-    assert "Options > MIDI Settings" in result.stdout
+    assert "Options > MIDI Settings" not in result.stdout  # FakeFL needs no MIDI wiring
     assert (fl_dir / "Settings" / "Hardware" / "FruityLang" / "fruity_wire.py").is_file()
 
 
@@ -173,9 +181,9 @@ def test_setup_without_fl_dir(tmp_path: Path) -> None:
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
     result = runner.invoke(app, ["version"])
-    assert result.exit_code == 0 and result.stdout.strip() == "0.0.1"
+    assert result.exit_code == 0 and result.stdout.strip() == __version__
     assert fast.run(["version"]) == 0
-    assert capsys.readouterr().out.strip() == "0.0.1"
+    assert capsys.readouterr().out.strip() == __version__
 
 
 # ── run, check, fmt, undo, history ────────────────────────────────────────

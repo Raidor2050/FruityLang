@@ -20,6 +20,7 @@ from fastapi import FastAPI, Header, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from fruitylang.daemon import api_v1
 from fruitylang.daemon.engine import Engine, EngineError
 
 log = logging.getLogger("fruityd")
@@ -28,6 +29,11 @@ log = logging.getLogger("fruityd")
 class RpcRequest(BaseModel):
     method: str
     params: dict[str, Any] = Field(default_factory=dict[str, Any])
+
+
+def _offer(q: asyncio.Queue[dict[str, Any]], event: dict[str, Any]) -> None:
+    if not q.full():  # a slow socket drops events rather than the daemon stalling
+        q.put_nowait(event)
 
 
 def create_app(
@@ -54,7 +60,7 @@ def create_app(
         if loop is None:
             return
         for q in list(sockets):
-            loop.call_soon_threadsafe(q.put_nowait, event)
+            loop.call_soon_threadsafe(_offer, q, event)
 
     engine.on_event(forward)
 
@@ -105,4 +111,11 @@ def create_app(
             with contextlib.suppress(Exception):
                 await socket.close()
 
+    def subscribe() -> asyncio.Queue[dict[str, Any]]:
+        loop_ref["loop"] = asyncio.get_running_loop()
+        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
+        sockets.add(q)
+        return q
+
+    api_v1.mount(app, engine, token, subscribe, sockets.discard)
     return app
