@@ -69,13 +69,27 @@ for (const [k, name] of [["tone", "Tone"], ["space", "Space"], ["drive", "Drive"
   l.append(i, face, name); $("#knobs").append(l); put(Song.knob[k]);
 }
 
-/* the record button, without a microphone */
-let rec = 0, take = null; const say = $("#rec-say"), recBtn = $("#rec");
-recBtn.onclick = () => { if (take) { take = null; recBtn.classList.remove("go"); say.textContent = "Stopped. Press it to go again."; return; } take = { from: Math.ceil(Song.at() / 4) * 4 }; recBtn.classList.add("go"); say.textContent = "Counting in"; };
-Song.onStep((i) => {
-  if (!take) return; const n = i - take.from; if (n < 0) return;
-  if (n < 16) { if (n % 4 === 0) { say.replaceChildren(make("b", "", n / 4 + 1)); } } else if (n === 16) { say.textContent = "Recording. Let it out."; Swarm.pop(.35); } else if (n >= 48) { take = null; recBtn.classList.remove("go"); say.textContent = "That's a take, right on the bar. In the app it's on the playlist now."; Swarm.pop(.8); }
-});
+/* the record button: your microphone, cut on the beat, looping with the song */
+let rec = 0, note = ""; const say = $("#rec-say"), recBtn = $("#rec"), takesBox = $("#takes"), wave = $("#wave"), ink = wave.getContext("2d");
+const WHY = { NotAllowedError: "Your browser blocked the microphone. Allow it for this page, then press again.", NotFoundError: "No microphone found. Plug one in and press again.", NotReadableError: "Another program is using the microphone. Close it and press again.", NotSupportedError: "This browser can't record here. A recent Chrome, Edge, Firefox or Safari can." };
+recBtn.onclick = async () => {
+  if (Song.job) { Song.done(); return; } if (Song.takes.length > 3) { note = "Four takes is the most here. Remove one first."; shown(); return; }
+  mine = true; note = ""; if (!Song.on) sound(true); try { await Song.record(); } catch (e) { note = WHY[e.name] || "The microphone didn't start. Press to try again."; shown(); }
+};
+function shown(what) {
+  const j = Song.job, n = Song.takes.length; recBtn.classList.toggle("go", !!j); recBtn.ariaLabel = j ? "Stop recording" : "Record"; root.classList.toggle("taking", !!j || n > 0);
+  if (what === "kept") { note = "That's you, in the loop. Press again to add another layer."; Swarm.compose(.35); } else if (what === "quiet") note = "It didn't hear anything. Check your microphone and press again."; else if (what === "gone") { note = n ? "Removed." : ""; Swarm.compose(.2); } else if (what === "mute") Swarm.compose(0); else if (j) note = "";
+  say.textContent = j ? { asking: "Allow the microphone to start.", counting: "Get ready", recording: "Recording. Press to stop.", keeping: "Got it" }[j.state] : note || (n ? "Press again to add another layer." : "Press it, then sing, talk or tap the desk.");
+  takesBox.replaceChildren(...Song.takes.map(t => { const w = make("span", t.mute ? "take off" : "take"), b = make("button", "", "Take " + t.id), x = make("button", "", "\u00d7"); b.type = x.type = "button"; b.ariaPressed = !t.mute; b.title = t.mute ? "Bring it back" : "Mute it"; b.onclick = () => Song.hush(t, !t.mute); x.ariaLabel = "Remove take " + t.id; x.onclick = () => Song.drop(t); w.append(b, x); return w; }));
+}
+Song.onTake(shown); shown();
+Song.onStep((i) => { const j = Song.job; if (j?.state === "counting" && i >= j.from - 16 && i < j.from && i % 4 === 0) say.replaceChildren(make("b", "", (i - j.from + 16) / 4 + 1)); });
+/** The take as a waveform, as it's sung and then as it loops. */
+function drawWave() {
+  const j = Song.job, w = wave.width = wave.clientWidth * 2, h = wave.height = wave.clientHeight * 2; if (!w) return; const all = j ? [{ env: j.env, bars: 8, live: true }] : Song.takes, rowH = h / Math.max(1, all.length);
+  all.forEach((t, r) => { const n = t.bars * 32, bw = w / n, mid = rowH * (r + .5), pos = t.live ? -1 : (((Song.at() - t.from) % (t.bars * 16)) + t.bars * 16) % (t.bars * 16) * 2; ink.fillStyle = "#2c1013"; for (let b = 0; b <= t.bars; b++) ink.fillRect(Math.min(w - 2, b * bw * 32), rowH * r, 2, rowH - 4);
+    for (let i = 0; i < n; i++) { const v = t.env[i]; if (v === undefined) continue; const y = Math.max(3, Math.min(1, v * (t.live ? 2.2 : 1)) * rowH * .86); ink.fillStyle = t.mute ? "#51302f" : Math.abs(i - pos) < 1 ? "#fff" : i < pos || t.live ? "#ff5a60" : "#b3252f"; ink.fillRect(i * bw, mid - y / 2, Math.max(1.5, bw * .66), y); } });
+}
 
 /* the tube */
 let tube = false, crt = 0; const crtBtn = $("#crt");
@@ -93,7 +107,7 @@ const gpu = Swarm.init($("#gl")); let last = performance.now(), T = 0, at = null
 function frame(ms) {
   const real = (ms - last) / 1000, dt = clamp(real, .001, .05); last = ms; T += CALM ? 0 : dt; Song.tick(dt); if (CALM) Song.lv.fill(0);
   let want = 0; for (let i = 1; i < tops.length; i++) want += clamp((scrollY - tops[i] + vh) / vh); at = at === null || CALM ? want : at + (want - at) * Math.min(1, dt * 9);
-  const p = part(), inside = clamp(1 - Math.abs(at - 6) * 2.2); crt += ((tube ? 1 : inside) - crt) * Math.min(1, dt * 5); rec += ((take && Song.at() - take.from >= 16 ? 1 : 0) - rec) * Math.min(1, dt * 6);
+  const p = part(), inside = clamp(1 - Math.abs(at - 6) * 2.2); crt += ((tube ? 1 : inside) - crt) * Math.min(1, dt * 5); rec += (Song.loud() * 1.25 - rec) * Math.min(1, dt * 16); if (p === 4 && (Song.job || Song.takes.length)) drawWave();
   if (gpu) Swarm.draw({ at: clamp(at, 0, 6.9999), T, dt, real, rec, crt, dim: 1 - clamp(at - 6.2) * .45 });
   if (p !== on) { on = p; clips.forEach((c, i) => { c.classList.toggle("on", i === p); if (i === p) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current"); }); }
   const end = p + 1 < tops.length ? tops[p + 1] - vh * .5 : root.scrollHeight - vh, start = p ? tops[p] - vh * .5 : 0; head.style.transform = `translateX(${bars[p][0] + bars[p][1] * clamp((scrollY - start) / Math.max(1, end - start))}px)`;
