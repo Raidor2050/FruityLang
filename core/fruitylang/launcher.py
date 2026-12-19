@@ -12,12 +12,15 @@ import os
 import shlex
 import sys
 import time
+from pathlib import Path
 
 from fruitylang import __version__
 
 BANNER = f"FruityLang {__version__}: say what your track should be; FL does the rest."
 NOTICE = "Not affiliated with Image-Line. FL Studio is a trademark of Image-Line Software."
 HELP = """Commands (the same as `fruity <command>`):
+  ask "a dark trap beat" · new trance --key "A minor" · genres · open · export mp3 wav --close
+  key relative · pitch 4 -2 · notes song.mp3 · find "a song" · sounds vinyl · plugins reverb
   status · play · stop · tempo 128 · goto 17.2 · rec [--off]
   run song.fruity [--dry-run] · check song.fruity · fmt song.fruity
   mixer 3 vol -6db · ch kick color tangerine · ch · op <name> key=value · ops
@@ -175,6 +178,19 @@ def _hide_own_console() -> None:
 
 def main(argv: list[str] | None = None) -> None:
     args = list(sys.argv[1:] if argv is None else argv)
+    installing = frozen() and os.path.basename(sys.executable).lower().startswith("install")
+    if args[:1] in (["--install"], ["--uninstall"]) or (installing and not args):
+        from fruitylang.setup import installer
+
+        _hide_own_console()
+        sys.exit(installer.main(args))
+    if args[:1] == ["--after-update"]:  # the new version, just swapped in
+        from fruitylang import update
+
+        _hide_own_console()
+        update.finish()
+        update.tidy(Path(sys.executable))
+        sys.exit(run_cli(["studio"]))
     if args[:1] == ["--start-daemon"]:  # login item: start the daemon detached, then exit
         _hide_own_console()
         from fruitylang.cli import remote
@@ -193,9 +209,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     if args and args[0] == "--console":  # the text console with a `fruity>` prompt
         sys.exit(console(fake="--fake" in args))
-    if not args or args == ["--fake"]:  # double-click: set up if needed, then the Studio window
-        if not args and needs_setup():
-            run_cli(["setup"])
+    if not args or args == ["--fake"]:  # double-click: the Studio, which sets everything up
         _hide_own_console()
         sys.exit(run_cli([*args, "studio"]))
     sys.exit(run_cli(args))

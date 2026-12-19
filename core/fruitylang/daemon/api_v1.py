@@ -10,11 +10,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import secrets
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, WebSocket
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
 
 from fruitylang import __version__
@@ -23,16 +24,29 @@ from fruitylang.daemon.engine import Engine, EngineError
 JsonBody = Annotated[dict[str, Any], Body()]
 OptBody = Annotated[dict[str, Any] | None, Body()]
 
+MAX_UPLOAD = 200_000_000
 WEB = Path(__file__).resolve().parent.parent / "studio" / "web"
 CHANNEL_FIELDS = {
     "name": ("channels.set_name", "name"),
     "color": ("channels.set_color", "color"),
-    "volume": ("channels.set_volume", "volume"),
+    "volume": ("channels.set_volume", "value"),
     "pan": ("channels.set_pan", "pan"),
-    "mute": ("channels.mute", "value"),
-    "solo": ("channels.solo", "value"),
-    "insert": ("channels.route_to_mixer", "insert"),
+    "mute": ("channels.mute", "on"),
+    "solo": ("channels.solo", "on"),
+    "insert": ("channels.route_to_mixer", "mixer"),
 }
+
+
+async def _upload(request: Request) -> bytes:
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_UPLOAD:
+            raise HTTPException(413, "that file is too big")
+    return bytes(data)
+
+
+Upload = Annotated[bytes, Depends(_upload)]
 
 
 def build(
@@ -105,7 +119,7 @@ def build(
 
     @api.post("/transport/tempo")
     def tempo(body: JsonBody) -> Any:
-        return wrap(lambda: engine.op("transport.set_tempo", {"bpm": float(body["bpm"])}))
+        return wrap(lambda: engine.studio.tempo(float(body["bpm"])))
 
     # ── channels ──────────────────────────────────────────────────────────
 
@@ -133,7 +147,17 @@ def build(
     def preview(index: int, body: OptBody = None) -> Any:
         body = body or {}
         args = {"index": index, "note": int(body.get("note", 60)), "velocity": 100}
-        return wrap(lambda: engine.raw("channels.trigger_note", args))
+
+        def release() -> None:  # velocity 0 = note off, or a synth would drone forever
+            with contextlib.suppress(Exception):
+                engine.raw("channels.trigger_note", {**args, "velocity": 0})
+
+        def go() -> Any:
+            engine.raw("channels.trigger_note", args)
+            threading.Timer(0.4, release).start()
+            return {"note": args["note"]}
+
+        return wrap(go)
 
     # ── studio project ────────────────────────────────────────────────────
 
@@ -145,6 +169,87 @@ def build(
     def studio_put(body: JsonBody) -> Any:
         return wrap(lambda: engine.studio.put(body))
 
+    @api.post("/studio/edit")
+    def studio_edit(body: JsonBody) -> Any:
+        """Small edits, all or nothing: {"edits": [{"do": "pattern", ...}, ...]}."""
+        return wrap(lambda: engine.studio.edit(body.get("edits") or []))
+
+    @api.get("/studio/analysis")
+    def studio_analysis() -> Any:
+        """Key, energy per bar, live peaks, and what's worth doing next."""
+        return wrap(engine.studio.analyze)
+
+    @api.post("/studio/midi")
+    def studio_midi(data: Upload, name: str = "MIDI", start: int = 0, lane: int = 0) -> Any:
+        """The body is a .mid file: it becomes patterns and clips from bar `start`."""
+        at, row = max(0, start), max(0, min(lane, 63))
+        return wrap(lambda: engine.studio.import_midi(data, name, at, row))
+
+    @api.post("/studio/key")
+    def studio_key(body: JsonBody) -> Any:
+        """{"to": "F# minor" | "+2" | "-3" | "relative" | "original"}: every part but the drums."""
+        return wrap(lambda: engine.studio.change_key(str(body["to"])))
+
+    @api.post("/rack/{index}/pitch")
+    def rack_pitch(index: int, body: JsonBody) -> Any:
+        """{"semitones"}: re-pitch a channel's sample without changing its length."""
+        return wrap(lambda: engine.studio.pitch(index, int(body["semitones"])))
+
+    @api.get("/songs/find")
+    def songs_find(query: str) -> Any:
+        """The user's own MIDI and audio files for a song."""
+        return wrap(lambda: engine.studio.find_song(query))
+
+    @api.post("/songs/import")
+    def songs_import(body: JsonBody) -> Any:
+        """{"path"}: a MIDI file or a recording on this PC, as editable notes."""
+        return wrap(lambda: engine.studio.import_song(str(body["path"])))
+
+    @api.post("/studio/listen")
+    def studio_listen(data: Upload, name: str = "Song", tempo: float | None = None) -> Any:
+        """The body is a recording: its drums, chords, bass and lead become a new song."""
+        return wrap(lambda: engine.studio.listen(data, name, tempo))
+
+    @api.post("/library/import")
+    def library_import(data: Upload, name: str, replace: int | None = None) -> Any:
+        """The body is an audio file: kept in ~/FruityLang/Samples and added to FL's rack."""
+        return wrap(lambda: engine.studio.import_audio(data, name, replace))
+
+    # ── everything running, from one window ───────────────────────────────
+
+    @api.get("/update")
+    def update_state() -> Any:
+        """This version, the newest one on GitHub, and how an install is going."""
+        return wrap(engine.studio.updates.state)
+
+    @api.post("/update/check")
+    def update_check() -> Any:
+        return wrap(engine.studio.updates.check)
+
+    @api.post("/update/install")
+    def update_install() -> Any:
+        """Download, verify and swap in the new version. Progress arrives as ``update`` events."""
+        return wrap(engine.studio.updates.install)
+
+    @api.get("/settings")
+    def settings() -> Any:
+        return wrap(engine.studio.system.settings)
+
+    @api.patch("/settings")
+    def set_settings(body: JsonBody) -> Any:
+        """{"autostart": bool} or {"fl_exe": "path to FL64.exe or its folder"}."""
+        return wrap(lambda: engine.studio.system.change(body))
+
+    @api.post("/system/start")
+    def system_start() -> Any:
+        """Keep FL's side healthy while a Studio is open; returns the checks."""
+        return wrap(engine.studio.system.start)
+
+    @api.post("/system/{action}")
+    def system_act(action: str) -> Any:
+        """open_fl, get_loopmidi or get_claude."""
+        return wrap(lambda: engine.studio.system.act(action))
+
     # ── sound library ─────────────────────────────────────────────────────
 
     @api.get("/library")
@@ -153,15 +258,156 @@ def build(
 
     @api.post("/assistant")
     def assistant(body: JsonBody) -> Any:
-        """Natural language: {"prompt": "..."} runs your Claude Code session on the project."""
-        from fruitylang.studio.assistant import ask
+        """Natural language: {"prompt", "focus"?, "model"?: "fast"|"deep"}.
 
-        return wrap(lambda: ask(str(body.get("prompt", "")).strip() or "What's in my project?"))
+        Returns at once; progress and the answer arrive as ``assistant`` events.
+        """
+        return wrap(
+            lambda: engine.studio.assistant.ask(
+                str(body.get("prompt", "")),
+                focus=str(body.get("focus", "")),
+                model=str(body.get("model", "fast")),
+                section=str(body.get("section", "playlist")),
+            )
+        )
+
+    @api.post("/assistant/cancel")
+    def assistant_cancel() -> Any:
+        return wrap(engine.studio.assistant.cancel)
+
+    @api.post("/assistant/revert")
+    def assistant_revert() -> Any:
+        """Take back everything the last request did, in the song and in FL."""
+        return wrap(engine.studio.assistant.revert)
+
+    @api.post("/assistant/forget")
+    def assistant_forget() -> Any:
+        return wrap(engine.studio.assistant.forget)
 
     @api.post("/library/load")
     def load(body: JsonBody) -> Any:
         """Add a library sound to FL's channel rack as a new channel."""
-        return wrap(lambda: engine.studio.load(str(body["path"])))
+        return wrap(lambda: engine.studio.load(str(body["path"]), body.get("replace")))
+
+    @api.get("/library/audio")
+    def library_audio(path: str) -> Any:
+        """The audio of a library sample, to preview it (free sounds download on first use)."""
+        try:
+            return FileResponse(engine.studio.sound_file(path))
+        except (ValueError, FileNotFoundError) as e:
+            raise HTTPException(404, str(e)) from None
+
+    # ── projects, templates, export ───────────────────────────────────────
+
+    @api.get("/templates")
+    def templates() -> Any:
+        from fruitylang.studio import genres, pools
+
+        return wrap(lambda: {"genres": genres.listing(), "pools": pools.credits()})
+
+    @api.post("/project/new")
+    def project_new(body: OptBody = None) -> Any:
+        """{"genre"?, "key"?: "A minor", "tempo"?, "chords"?: ["Am", "F"], "name"?, "seed"?}"""
+        b = body or {}
+        return wrap(
+            lambda: engine.studio.new(
+                b.get("genre"),
+                **{k: b[k] for k in ("seed", "key", "tempo", "chords", "name") if b.get(k)},
+            )
+        )
+
+    @api.get("/project")
+    def project_state() -> Any:
+        """Is this song open in FL, and is FL's copy current?"""
+        return wrap(engine.studio.files.state)
+
+    @api.get("/project/list")
+    def project_list() -> Any:
+        return wrap(engine.studio.songs)
+
+    @api.post("/project/load")
+    def project_load(body: JsonBody) -> Any:
+        """Open a kept song or read an .flp: {"path"}. The .flp itself is never changed."""
+        return wrap(lambda: engine.studio.open_song(str(body["path"])))
+
+    @api.post("/project/open")
+    def project_open() -> Any:
+        """Write the song as an FL project (a new file) and open it in FL Studio."""
+        return wrap(engine.studio.files.open)
+
+    @api.post("/project/export")
+    def project_export(body: JsonBody) -> Any:
+        """{"formats": ["mp3", "wav"], "close": true}. Progress comes as ``job`` events."""
+        fmts = [str(f) for f in body.get("formats") or ["mp3"]]
+        return wrap(lambda: engine.studio.files.export(fmts, close=bool(body.get("close"))))
+
+    @api.post("/project/show")
+    def project_show(body: JsonBody) -> Any:
+        return wrap(lambda: engine.studio.files.show(str(body["path"])))
+
+    # ── rack, mixer, plugins ──────────────────────────────────────────────
+
+    @api.get("/rack")
+    def rack() -> Any:
+        return wrap(engine.studio.rack)
+
+    @api.get("/mixer")
+    def mixer() -> Any:
+        return wrap(engine.studio.strips)
+
+    @api.get("/plugins")
+    def plugins(query: str = "", kind: str | None = None, limit: int = 40) -> Any:
+        """Search every effect and instrument preset FL can load."""
+        return wrap(lambda: engine.studio.plugins(query, kind, max(1, min(limit, 1000))))
+
+    @api.get("/plugins/all")
+    def plugins_all(refresh: bool = False) -> Any:
+        """Every plugin once: {plugins: [{kind, name, group, vst, presets, path, art, mine}],
+        unscanned: [...]}. ``art`` is [width, height, version] of its picture, or null."""
+        return wrap(lambda: engine.studio.all_plugins(refresh))
+
+    @api.get("/plugins/art")
+    def plugins_art(name: str, path: str = "") -> Any:
+        """A plugin's picture."""
+        from fruitylang.studio import art, catalog
+
+        ours = path if any(i.path == path for i in catalog.items()) else ""
+        try:
+            pic, mime = art.picture(name, ours)
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e)) from None
+        return FileResponse(pic, media_type=mime)
+
+    @api.post("/plugins/art")
+    def plugins_set_art(data: Upload, name: str) -> Any:
+        """The body is a PNG, JPG, WebP or GIF: this plugin's picture from now on."""
+        from fruitylang.studio import art
+
+        return wrap(lambda: art.choose(name, data))
+
+    @api.delete("/plugins/art")
+    def plugins_drop_art(name: str) -> Any:
+        """Back to the picture its maker gave it."""
+        from fruitylang.studio import art
+
+        return wrap(lambda: art.forget(name))
+
+    @api.post("/plugins/add")
+    def plugins_add(data: Upload, name: str, kind: str = "instrument") -> Any:
+        """The body is a .vst3, .dll, .fst or .zip called `name`: put where FL looks for plugins."""
+        return wrap(lambda: engine.studio.add_plugin(name, data, kind))
+
+    @api.get("/plugins/params")
+    def plugin_params(index: int, slot: int = -1, find: str = "", start: int = 0) -> Any:
+        """A plugin's controls: an effect (insert, slot) or, with slot -1, a channel's synth."""
+        args = {"index": index, "slot": slot, "find": find, "start": start}
+        return wrap(lambda: engine.raw("plugin.params", args))
+
+    @api.post("/plugins/param")
+    def plugin_set(body: JsonBody) -> Any:
+        """{"index", "slot"?, "param", "value": 0..1}"""
+        args = {k: body[k] for k in ("index", "slot", "param", "value") if k in body}
+        return wrap(lambda: engine.raw("plugin.set", args))
 
     return api
 

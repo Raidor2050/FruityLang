@@ -1,0 +1,51 @@
+/* CRT mode (crt.js). Everything here is only for body.crt or the switch itself. */
+#crt-tint, #crt-glass { display: none; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#crt-tint { z-index: 40; background: #17ff6a; mix-blend-mode: color; } #crt-glass { z-index: 41; mix-blend-mode: hard-light; }
+body.crt #crt-tint, body.crt #crt-glass { display: block; }
+
+/* phosphor: surfaces are lit so the code has something to burn on, and text glows */
+body.crt { --ink: #f4fff7; --dim: #bfe9cc; --faint: #8fbf9f; --line: #2f5a3d; --lift: #16241b; padding: 8px 12px; text-shadow: 0 0 7px #4dff8e73, 0 0 1px #4dff8e; background: #000602; }
+body.crt .genre { background: color-mix(in srgb, var(--c) 30%, #04140a); } body.crt .genre:hover { background: color-mix(in srgb, var(--c) 52%, #04140a); }
+body.crt .clip, body.crt .chip:not(.on) { background: color-mix(in srgb, var(--c) 46%, #02100a); } body.crt .clip { color: #fff; } body.crt .auto { background: #2b5238; }
+body.crt .btn:not(.hot), body.crt #play:not(.on), body.crt #key, body.crt #puck, body.crt .seg button.on { background: #3c6b4c; }
+body.crt #views, body.crt .strip, body.crt #fx { background: #1b3325; }
+body.crt #ask, body.crt #panel, body.crt #pop, body.crt #menu, body.crt #switcher { background: #142a1d; box-shadow: 0 0 0 1px #5fae7d, 0 0 34px #2cff7a33, 0 14px 44px 8px #000; }
+body.crt .cell:not(.on) i { background: #12231a; } body.crt .cell.beat:not(.on) i { background: #22402e; } body.crt .cell.on i { background: color-mix(in srgb, #d9ffe6 calc(38% + var(--v) * 62%), #0b3a1e); box-shadow: 0 0 12px #58ff9880; } body.crt .mini-roll { background: #16291d; }
+body.crt .lane-body { background: repeating-linear-gradient(90deg, #3f7653 0 1px, transparent 1px calc(var(--bar) * 4)), repeating-linear-gradient(90deg, #1f3c2a 0 1px, transparent 1px var(--bar)); }
+body.crt #say::placeholder { color: #bfe9cc; } body.crt .eq u, body.crt .btn.hot { box-shadow: 0 0 14px #58ff9870; }
+body.crt .genre b, body.crt .clip span, body.crt .auto span, body.crt .chip:not(.on), body.crt .name, body.crt .pat-name, body.crt .fx { color: #fff; } body.crt .genre small, body.crt .genre span { color: #dcffe6; }
+body.crt .btn.hot, body.crt .chip.on, body.crt .clip.sel, body.crt #play.on, body.crt #pop .chips button.on { text-shadow: none; color: #000; background: #d9ffe6; } body.crt .clip.sel span { color: #000; } body.crt .btn:not(.hot), body.crt #key, body.crt .seg button, body.crt .text, body.crt #views button { color: #f4fff7; }
+body.crt #prompt { bottom: 74px; }
+
+/* ── the switch ─────────────────────────────────────────────────────────── */
+@property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+html.crt-in::view-transition-group(root), html.crt-out::view-transition-group(root) { animation: none; }
+html.crt-in::view-transition-image-pair(root), html.crt-out::view-transition-image-pair(root) { isolation: auto; }
+html.crt-in::view-transition-old(root), html.crt-in::view-transition-new(root), html.crt-out::view-transition-old(root), html.crt-out::view-transition-new(root) { mix-blend-mode: normal; }
+
+/* in: a drop in the middle. The solid disc is followed outwards by three thin rings. */
+html.crt-in::view-transition-old(root) { animation: crt-push 1.5s linear both; }
+html.crt-in::view-transition-new(root) { animation: crt-grow 1.5s linear both;
+  mask-image: radial-gradient(circle at 50% 50%, #000 calc(var(--r) - 190px), transparent calc(var(--r) - 172px) calc(var(--r) - 138px), #000 calc(var(--r) - 126px) calc(var(--r) - 84px), transparent calc(var(--r) - 72px) calc(var(--r) - 44px), #000 calc(var(--r) - 34px) calc(var(--r) - 10px), transparent var(--r)); }
+@keyframes crt-grow { 0% { --r: 0px; } 12% { --r: calc(var(--far) * .028); } 30% { --r: calc(var(--far) * .147); } 50% { --r: calc(var(--far) * .3625); } 70% { --r: calc(var(--far) * .6223); } 85% { --r: calc(var(--far) * .82); } 100% { --r: var(--far); } }
+@keyframes crt-push { 0% { transform: none; filter: none; } 10% { transform: scale(.985); } 24% { transform: scale(1.012); } 40% { transform: scale(.997); } 60%, 100% { transform: none; filter: brightness(.7); } }
+
+/* out: the tube loses power and folds into a line, then a dot. Black. Then the plain interface
+   flickers on, three times at most, as an old tube light does. */
+html.crt-out::view-transition { background: #000; }
+html.crt-out::view-transition-new(root) { animation: crt-back 1.75s linear both; }
+html.crt-out::view-transition-old(root) { z-index: 1; animation: crt-off .8s both; }
+@keyframes crt-off {
+  0% { transform: none; filter: none; opacity: 1; animation-timing-function: cubic-bezier(.6, 0, .9, .4); }
+  48% { transform: scale(1.02, .006); filter: brightness(7) contrast(1.4); opacity: 1; animation-timing-function: cubic-bezier(.5, 0, .7, 1); }
+  82% { transform: scale(.004, .006); filter: brightness(12); opacity: 1; }
+  100% { transform: scale(0, 0); opacity: 0; } }
+@keyframes crt-back {
+  0%, 54% { opacity: 0; filter: brightness(.4); }
+  55%, 59% { opacity: .5; filter: brightness(.7) saturate(.3); }
+  60%, 68% { opacity: .04; }
+  69%, 74% { opacity: .75; filter: brightness(1.15) saturate(.6); }
+  75%, 81% { opacity: .16; }
+  84% { opacity: 1; filter: brightness(1.35); }
+  100% { opacity: 1; filter: none; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

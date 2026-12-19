@@ -221,17 +221,25 @@ class Engine:
         with self._lock:
             return self._call(op, args or {})
 
+    def link(self) -> str | None:
+        """The FL script's version while linked, else None. Never waits for FL."""
+        client = self._client
+        link = client.link if client is not None else None
+        return link.script_version if link is not None else None
+
     @property
     def studio(self) -> Any:
         if self._studio is None:
             from fruitylang.studio.service import Studio
 
-            self._studio = Studio(self)
+            with self._lock:
+                if self._studio is None:
+                    self._studio = Studio(self)
         return self._studio
 
     def close(self) -> None:
         if self._studio is not None:
-            self._studio.player.stop()
+            self._studio.close()
         self.stop_watcher()
         with self._lock:
             self._drop_client()
@@ -441,7 +449,9 @@ class Engine:
         """Undo scope: this daemon instance and the FL project that's open now."""
         try:
             reply: dict[str, Any] = self._call("general.get_project_title") or {}
-            title = str(reply.get("raw", ""))
+            from fruitylang.studio.files import open_title
+
+            title = open_title(self, str(reply.get("raw", "")))
         except EngineError:
             title = ""
         return f"{self.instance}:{title}"
@@ -556,6 +566,10 @@ class Engine:
                 return self.studio.get()
             case "studio.put":
                 return self.studio.put(p.get("project") or {})
+            case "studio.edit":
+                return self.studio.edit(p.get("edits") or [])
+            case "studio.analyze":
+                return self.studio.analyze()
             case "studio.play":
                 self.studio.player.play(
                     str(p.get("mode", "song")), int(p.get("start", 0)), p.get("pattern")
@@ -575,7 +589,48 @@ class Engine:
                 ]
                 return {"sounds": hits[: int(p.get("limit", 25))], "total": len(hits)}
             case "library.load":
-                return self.studio.load(str(p.get("path", "")))
+                return self.studio.load(str(p.get("path", "")), p.get("replace"))
+            case "plugins.search":
+                kind, limit = p.get("kind"), int(p.get("limit", 25))
+                return {"plugins": self.studio.plugins(str(p.get("query", "")), kind, limit)}
+            case "plugins.params":
+                return self.raw("plugin.params", p)
+            case "plugins.set":
+                return self.raw("plugin.set", p)
+            case "studio.mixer":
+                return {"strips": self.studio.strips()}
+            case "project.state":
+                return self.studio.files.state()
+            case "project.new":
+                how = {k: p[k] for k in ("seed", "key", "tempo", "chords", "name") if p.get(k)}
+                return self.studio.new(p.get("genre"), **how)
+            case "song.find":
+                return {"files": self.studio.find_song(str(p.get("query", "")))}
+            case "song.import":
+                at, lane = int(p.get("start", 0)), int(p.get("lane", 0))
+                return self.studio.import_song(str(p.get("path", "")), at, lane)
+            case "song.key":
+                return self.studio.change_key(str(p.get("to", "")))
+            case "song.pitch":
+                return self.studio.pitch(int(p["index"]), int(p["semitones"]))
+            case "project.list":
+                return self.studio.songs()
+            case "project.load":
+                return self.studio.open_song(str(p.get("path", "")))
+            case "project.open":
+                return self.studio.files.open()
+            case "project.export":
+                fmts = [str(f) for f in p.get("formats") or ["mp3"]]
+                return self.studio.files.export(fmts, close=bool(p.get("close")))
+            case "assistant.ask":
+                how = {"model": str(p.get("model", "fast"))}
+                return self.studio.assistant.ask(str(p.get("prompt", "")), **how)
+            case "assistant.result":
+                return self.studio.assistant.answer(int(p.get("turn", 0)))
+            case "templates":
+                from fruitylang.studio import genres, pools
+
+                return {"genres": genres.listing(), "pools": pools.credits()}
             case _:
                 raise EngineError("unknown_method", f"the daemon doesn't know `{method}`")
 

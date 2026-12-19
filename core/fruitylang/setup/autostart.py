@@ -7,13 +7,16 @@ The command starts the daemon detached and exits, so no window stays open.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 VALUE = "FruityLang"
 
 
-def command() -> str:
-    """What Windows runs at login: this exe (or this Python) with --start-daemon."""
+def command(exe: Path | None = None) -> str:
+    """What Windows runs at login: `exe`, or else this program, with --start-daemon."""
+    if exe is not None:
+        return f'"{exe}" --start-daemon'
     if getattr(sys, "frozen", False):
         return f'"{sys.executable}" --start-daemon'
     pythonw = sys.executable.replace("python.exe", "pythonw.exe")
@@ -33,10 +36,10 @@ def enabled() -> str | None:
         return None
 
 
-def enable() -> str:
+def enable(exe: Path | None = None) -> str:
     import winreg
 
-    cmd = command()
+    cmd = command(exe)
     with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
         winreg.SetValueEx(k, VALUE, 0, winreg.REG_SZ, cmd)
     return cmd

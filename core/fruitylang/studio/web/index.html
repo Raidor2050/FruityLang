@@ -4,59 +4,91 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FruityLang Studio</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/studio/style.css">
+<link rel="stylesheet" href="/studio/crt.css">
 </head>
-<body>
+<body data-view="playlist">
 <header id="top">
-  <div class="brand"><span class="dot"></span>fruity<b>lang</b></div>
-  <div class="transport">
-    <button id="play" title="Play song (Space)">&#9654;</button>
-    <button id="stop" title="Stop (Space)">&#9632;</button>
-    <div class="seg" id="mode" title="Song / Pattern (Tab)">
-      <button data-mode="song" class="on">Song</button><button data-mode="pattern">Pattern</button>
-    </div>
-    <label class="bpm" title="Drag, scroll or type"><input id="bpm" value="130" inputmode="decimal"><span>BPM</span></label>
-    <div id="pos" class="pos">1 / 1</div>
-  </div>
-  <form id="ask" autocomplete="off"><span>&#10022;</span><input id="ask-in" placeholder="Ask Claude: &quot;trap beat at 140, hats in triplets, add an 808&quot;" spellcheck="false"></form>
-  <div class="right">
-    <button id="loop" class="toggle on" title="Loop the song">Loop</button>
-    <button id="crt-toggle" class="toggle on" title="CRT filter (C)">CRT</button>
-    <span id="link" class="link" title="FL link"><i></i><em>connecting</em></span>
-  </div>
+  <button id="song" title="Songs: open, rename, start new"><span class="peel"></span><b id="song-name">Untitled</b></button>
+  <button id="play" title="Play or stop (Space)" aria-label="Play or stop"><svg viewBox="0 0 12 12"><path class="i-play" d="M3 1.8v8.4L10 6z"/><rect class="i-stop" x="2" y="2" width="8" height="8" rx="1.6"/></svg></button>
+  <div id="pos" title="Bar and beat">1.1</div>
+  <label id="tempo" title="Drag, scroll or type"><input id="bpm" value="130" inputmode="decimal" aria-label="Tempo"><span>BPM</span></label>
+  <button id="key" title="Change the key (Y)">Key</button>
+  <nav id="views" aria-label="Views" title="Ctrl+Tab, or 1 to 5"><i id="puck"></i><button data-view="playlist">Playlist</button><button data-view="rack">Channel rack</button><button data-view="roll">Piano roll</button><button data-view="mixer">Mixer</button><button data-view="plugins">Plugins/VSTs</button></nav>
+  <span class="grow"></span>
+  <div id="sys"><i></i><span>Connecting</span><button hidden></button></div>
+  <button id="open-fl" class="btn">Open in FL</button>
+  <button id="export" class="btn hot">Export</button>
 </header>
 
-<aside id="library">
-  <div class="tabs" id="lib-tabs">
-    <button data-kind="instrument" class="on">Synths</button><button data-kind="preset">Presets</button><button data-kind="sample">Samples</button><button data-kind="vst">VST</button>
-  </div>
-  <input id="lib-search" placeholder="Search sounds" spellcheck="false">
-  <div id="lib-list" class="list"></div>
-  <p class="tip" id="lib-tip">Drag a sound onto the channel rack, or double-click it.</p>
-</aside>
-
-<main>
-  <section id="playlist">
-    <div class="ruler-wrap"><div class="lane-head-spacer">Playlist</div><div id="ruler"></div></div>
+<main id="main">
+  <section id="stage" class="view" aria-label="Playlist">
+    <div id="ruler-row"><div class="corner"><button id="loop" class="text on" title="Loop the song">Loop</button><span class="grow"></span><button id="magnet" aria-label="Snap to grid"><svg viewBox="0 0 16 16"><path d="M3 2v6a5 5 0 0 0 10 0V2M3 5h3M10 5h3M6 2v6a2 2 0 0 0 4 0V2M3 2h3M10 2h3"/></svg></button><button id="grid-size" class="text" title="Grid size"></button></div><div id="ruler"><canvas id="energy"></canvas><div id="nums"></div></div></div>
     <div id="lanes"></div>
   </section>
-
-  <section id="strip">
-    <div id="patterns"></div>
-    <button id="new-pattern" title="New pattern (N)">+ Pattern</button>
-    <div class="bars-pick" title="Pattern length">
-      <button data-bars="1">1</button><button data-bars="2">2</button><button data-bars="4">4</button><span>bars</span>
-    </div>
-  </section>
-
-  <section id="rack">
+  <section id="rack" class="view" aria-label="Channel rack">
+    <div class="bar-head"><b class="pat-name"></b><div class="seg" id="bars" title="Pattern length in bars"><button data-bars="1">1</button><button data-bars="2">2</button><button data-bars="4">4</button><button data-bars="8">8</button></div><span>bars</span><span class="grow"></span><button class="text" data-hear>Play pattern</button></div>
     <div id="rows"></div>
-    <div id="drop-hint">Drop to add to FL's channel rack</div>
+  </section>
+  <section id="roll" class="view" aria-label="Piano roll">
+    <div class="bar-head"><b class="pat-name"></b><div id="roll-ch"></div><span class="grow"></span><div class="seg" id="snap" title="Snap"><button data-snap="4">1/4</button><button data-snap="2">1/8</button><button data-snap="1">1/16</button><button data-snap="0.5">1/32</button></div><button id="chord" class="text" title="Draw whole chords from the key">Chords</button><button id="scale" class="text" title="Keep notes in the key">In key</button><button class="text" data-hear>Play pattern</button></div>
+    <canvas id="piano" tabindex="0" aria-label="Notes"></canvas>
+  </section>
+  <section id="mixer" class="view" aria-label="Mixer"><div id="strips"></div><aside id="fx" hidden></aside></section>
+  <section id="plugins" class="view" aria-label="Plugins and VSTs">
+    <div id="plug-stage"><div id="stage-glow"></div><div id="stage-pic"><img alt=""></div><div id="stage-info"></div></div>
+    <div id="plug-bar"><div class="seg" id="plug-kind"><button data-plug="all">All</button><button data-plug="instrument">Instruments</button><button data-plug="effect">Effects</button></div><div class="seg" id="plug-from"><button data-from="all">Any maker</button><button data-from="fl">FL Studio's</button><button data-from="vst">VSTs</button></div><span class="grow"></span><input id="plug-find" class="find" placeholder="Search plugins" spellcheck="false" aria-label="Search plugins"><button id="plug-refresh" class="text" title="Look again after scanning in FL">Refresh</button><button id="plug-add" class="btn hot">Add plugin</button></div>
+    <div id="plug-song"></div><div id="plug-groups" class="chips"></div>
+    <div id="plug-list"></div>
   </section>
 </main>
 
-<div id="toast"></div>
-<div id="crt"></div>
+<aside id="browser" aria-label="Sounds">
+  <div class="seg" id="kinds"><button data-kind="genres">Genres</button><button data-kind="free">Free</button><button data-kind="sample">Samples</button><button data-kind="instrument">Synths</button><button data-kind="effect">Effects</button></div>
+  <input id="lib-search" placeholder="Search" spellcheck="false" aria-label="Search">
+  <div id="lib-list"></div>
+  <p id="lib-tip"></p>
+</aside>
+
+<button id="side-toggle" aria-label="Hide the side panel" title="Hide the side panel (B)"><svg viewBox="0 0 10 16"><path d="M2.5 2.5 8 8l-5.5 5.5"/></svg></button>
+
+<section id="strip">
+  <button id="new-pattern" class="text" title="New pattern (N)">New pattern</button>
+  <div id="patterns"></div>
+  <button id="import" class="text" title="MIDI, a recording or a sound. Or drop it anywhere">Import</button>
+  <input type="file" id="file" hidden multiple accept=".mid,.midi,.rmi,.wav,.mp3,.ogg,.flac,.aif,.aiff">
+  <button id="browser-toggle" class="text" title="Genres, sounds, synths, effects (B)">Sounds</button>
+  <button id="crt-toggle" class="text" title="CRT mode (C)">CRT</button>
+  <button id="settings-btn" class="text" title="Settings">Settings</button>
+  <button id="help-btn" class="text" title="Shortcuts (?)" aria-label="Shortcuts">?</button>
+</section>
+
+<section id="prompt" aria-label="Ask Claude">
+  <div id="panel" hidden>
+    <div id="answer" aria-live="polite" hidden></div>
+    <div id="list" role="listbox" hidden></div>
+    <div id="foot" hidden><span>Enter to send, arrows to choose</span><div class="seg" id="model" title="Deep thinks longer and uses more of your Claude plan"><button type="button" data-model="fast" class="on">Fast</button><button type="button" data-model="deep">Deep</button></div></div>
+  </div>
+  <form id="ask" autocomplete="off">
+    <button type="button" id="focus" hidden title="Claude works on this. Click to clear"></button>
+    <textarea id="say" rows="1" spellcheck="false" aria-label="Ask for anything"></textarea>
+    <kbd>Ctrl K</kbd>
+    <button id="go" aria-label="Send"><svg class="i-up" viewBox="0 0 16 16"><path d="M8 14V2M3 7l5-5 5 5"/></svg><svg class="i-halt" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></svg></button>
+  </form>
+</section>
+
+<div id="pop" hidden></div>
+<div id="switcher" hidden></div>
+<div id="menu" hidden></div>
+<div id="help" hidden></div>
+<div id="job" role="status"><i></i><span></span><button hidden></button></div>
+<div id="toast" role="status"></div>
+<div id="crt-tint"></div><canvas id="crt-glass" aria-hidden="true"></canvas>
 <script src="/studio/app.js"></script>
+<script src="/studio/crt.js"></script>
+<script src="/studio/settings.js"></script>
+<script src="/studio/plugins.js"></script>
+<script src="/studio/views.js"></script>
 </body>
 </html>

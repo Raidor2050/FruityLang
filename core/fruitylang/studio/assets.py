@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from fruitylang.paths import fruity_home
+from fruitylang.setup import locate
 
 SAMPLE_EXT = frozenset({".wav", ".mp3", ".ogg", ".flac", ".aif", ".aiff"})
 PRESET_EXT = ".fst"
@@ -66,13 +67,18 @@ def _shared_paths() -> dict[str, str]:
 
 
 def fl_exe() -> Path | None:
-    p = _shared_paths().get("FL Studio")
-    return Path(p) if p and Path(p).is_file() else None
+    return locate.fl_exe()
 
 
 def fl_install_dir() -> Path | None:
     exe = fl_exe()
     return exe.parent if exe else None
+
+
+def extra_vst_folders() -> list[Path]:
+    """The VST folder the person chose in FL."""
+    vst = _shared_paths().get("VST plugins")
+    return [Path(vst)] if vst else []
 
 
 def roots(fl_user_dir: Path | None) -> dict[str, Path]:

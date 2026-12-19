@@ -42,7 +42,7 @@ def test_song_bar_merges_clips_and_honours_mute() -> None:
     p = _project()
     assert p.length() == 4
     assert set(p.song_bar(0)) == {0}
-    assert p.song_bar(3)[1][0] == 90  # second bar of pattern b
+    assert p.song_bar(3)[1][0] == (90, 60)  # second bar of pattern b
     assert set(p.song_bar(2)) == {0}  # b's first bar is empty
     p.lanes[0].mute = True
     assert set(p.song_bar(3)) == {1}

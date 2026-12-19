@@ -1,0 +1,572 @@
+// The piano roll, the mixer, the browser, keys, automation and songs. Loaded after app.js,
+// whose names (P, api, edit, el, btn and so on) it shares.
+"use strict";
+
+// ── motion: one spring, used everywhere ──────────────────────────────────
+const SPRING = "linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1)";
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+function spring(node, frames, { ms = 620, delay = 0 } = {}) {
+  if (!node || still.matches) return;
+  return node.animate(frames, { duration: ms, delay, easing: SPRING, fill: "backwards" });
+}
+const popIn = (node, delay = 0) => spring(node, [{ opacity: 0, transform: "scale(.7, .5) translateY(14px)" }, { opacity: 1, transform: "none" }], { delay });
+const squash = (node) => spring(node, [{ transform: "scale(1.08, .72)" }, { transform: "none" }], { ms: 560 });
+/** Clips that just arrived drop in, from the start of the song to its end. */
+function landClips(ids) {
+  const els = ids.map(id => $(`[data-id="${id}"]`, $("#lanes"))).filter(Boolean);
+  const first = Math.min(...els.map(e => e.offsetLeft));
+  for (const e of els) {
+    spring(e, [{ opacity: 0, transform: "translateY(-46px) scale(.94, 1.16)" }, { opacity: 1, transform: "none" }],
+      { ms: 700, delay: Math.min(700, (e.offsetLeft - first) / 2.2) + 30 * (+e.parentElement.dataset.lane || 0) });
+  }
+}
+
+// ── views ────────────────────────────────────────────────────────────────
+const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins"];
+const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs" };
+const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer" };
+const ASK = {
+  playlist: "Ask for anything: a beat, a remix, a whole song",
+  rack: "Ask for drums, sounds or a groove",
+  roll: "Ask for chords, a melody or a bassline",
+  mixer: "Ask for effects, a mix move or automation",
+  plugins: "Ask for a synth, an effect or a sound",
+};
+const IDEAS = {
+  playlist: [],
+  rack: ["Give the hats more swing and ghost hits", "Layer a clap on the snare", "Make a fill for the last bar"],
+  roll: ["Write a melody over these chords", "Turn the chords into an arpeggio", "Make the bass follow the kick"],
+  mixer: ["Put a big reverb on the lead", "Glue the drums with light compression", "Sweep a filter up into the drop"],
+  plugins: ["Add a warm pad for the chords", "Find a good vocal reverb", "Swap the bass for a growling synth"],
+};
+const drafts = {}, answers = {};
+let lastView = "rack";
+const viewBox = (v) => $(v === "playlist" ? "#stage" : "#" + v);
+function goView(v) {
+  if (v === view) return;
+  const dir = Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(view)), input = $("#say"), box = $("#answer");
+  drafts[view] = input.value; answers[view] = box.hidden ? null : { cls: box.className, nodes: [...box.childNodes] };
+  lastView = view; view = v; document.body.dataset.view = v; localStorage.view = v;
+  input.value = drafts[v] || ""; grow();
+  const old = answers[v]; box.hidden = !old; if (old) { box.className = old.cls; box.replaceChildren(...old.nodes); } showPanel();
+  movePuck(); renderAll(); if (v === "mixer") loadMixer(); if (v === "plugins") loadPlugins();
+  spring(viewBox(v), [{ opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)` }, { opacity: 1, transform: "none" }], { ms: 640 });
+  spring($("#ask"), [{ transform: "scale(.94, .84)" }, { transform: "none" }]);
+}
+function movePuck() {
+  const b = $(`#views [data-view="${view}"]`), p = $("#puck"); p.style.width = b.offsetWidth + "px"; p.style.transform = `translateX(${b.offsetLeft}px)`;
+  $$("#views button").forEach(x => x.classList.toggle("on", x === b));
+}
+// Ctrl+Tab works as Alt+Tab does between apps: a tap flips to the last view, holding Ctrl
+// shows them all. (Windows keeps Alt+Tab itself.)
+let order = null, at_ = 0;
+function switchStep(back) {
+  const box = $("#switcher");
+  if (!order) { order = [view, lastView, ...VIEWS.filter(v => v !== view && v !== lastView)]; at_ = 0; }
+  at_ = (at_ + (back ? -1 : 1) + order.length) % order.length;
+  const was = box.hidden; box.hidden = false;
+  box.replaceChildren(...order.map((v, i) => { const b = btn("", i === at_ ? "on" : "", () => { at_ = i; switchEnd(); }); b.append(el("i", "mini " + v), el("span", "", VIEW_NAME[v])); return b; }));
+  if (was) spring(box, [{ opacity: 0, transform: "translate(-50%,-50%) scale(.8)" }, { opacity: 1, transform: "translate(-50%,-50%)" }], { ms: 420 });
+  squash(box.children[at_]);
+}
+function switchEnd() { if (!order) return; const v = order[at_]; order = null; $("#switcher").hidden = true; goView(v); }
+function togglePill(on = document.body.classList.contains("nopill")) {
+  document.body.classList.toggle("nopill", !on); localStorage.pill = on ? "" : "off"; drawRoll();
+  if (!on) { $("#say").blur(); return; }
+  $("#say").focus(); spring($("#prompt"), [{ opacity: 0, transform: "translateX(-50%) translateY(90px) scale(.8, .6)" }, { opacity: 1, transform: "translateX(-50%)" }]);
+}
+
+// ── listening to sounds without FL ───────────────────────────────────────
+let audio, voice;
+async function hear(path, semis = 0) {
+  audio = audio || new AudioContext();
+  try {
+    const r = await fetch("/api/v1/library/audio?path=" + encodeURIComponent(path), { headers: { "X-Fruity-Token": TOKEN } });
+    if (!r.ok) throw new Error();
+    const buf = await audio.decodeAudioData(await r.arrayBuffer());
+    if (voice) voice.stop();
+    voice = audio.createBufferSource(); voice.buffer = buf; voice.detune.value = semis * 100; voice.connect(audio.destination); voice.start();
+  } catch { toast("That sound can't be previewed here", true); }
+}
+const isSample = (p) => /\.(wav|mp3|ogg|flac|aiff?)$/i.test(p || "");
+function audition(ch, note = ROOT) {
+  const ins = P.rack[ch.index];
+  if (!ch.away) return api("POST", `/channels/${ch.index}/preview`, { note }, { quiet: true }).catch(quietly);
+  if (ins && isSample(ins.sound)) return hear(ins.sound, note - ROOT);
+  toast("Open in FL to hear synths");
+}
+
+// ── piano roll ───────────────────────────────────────────────────────────
+const R = { ch: null, x: 0, top: 84, step: 26, row: 16, snap: 1, len: 2, chord: false, scale: true, sel: new Set(), auto: "", now: 0 };
+const KEYW = 58, VELH = 74;
+const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], mixolydian: [0, 2, 4, 5, 7, 9, 10] };
+const songKey = () => P.key || AN.key || "";
+function scaleNow() { const m = /^(\w#?) (\w+)$/.exec(songKey()); return m && SCALES[m[2]] ? { root: NOTE.indexOf(m[1]), in: SCALES[m[2]] } : null; }
+const inKey = (n, s = scaleNow()) => !s || s.in.includes((n - s.root + 120) % 12);
+/** Every note of a channel as [start, length, pitch, velocity], steps included. */
+function notesOf(p, k) {
+  const out = [...((p.roll || {})[k] || [])];
+  (p.rows[k] || []).forEach((v, i) => { if (v) out.push([i, 1, ((p.notes || {})[k] || [])[i] || ROOT, v]); });
+  return out;
+}
+function rollReady(p) {  // the channel's notes as free notes, ready to change
+  const k = R.ch; p.roll = p.roll || {};
+  if (p.rows[k]) { p.roll[k] = notesOf(p, k); delete p.rows[k]; delete (p.notes || {})[k]; R.sel.clear(); }
+  return (p.roll[k] = p.roll[k] || []);
+}
+const hexOf = (c, p) => c.hex || (c.color ? cssColor(c.color) : p ? p.color : "#b0a899");
+function renderRoll() {
+  if (view !== "roll") return;
+  const p = pat(sel), box = $("#roll-ch"); box.replaceChildren(); if (!p) { drawRoll(); return; }
+  if (!CH.some(c => String(c.index) === R.ch)) R.ch = null;
+  if (R.ch === null) { const c = CH.find(c => isTune(c) && notesOf(p, c.index).length) || CH.find(isTune) || CH[0]; R.ch = c ? String(c.index) : null; }
+  for (const c of CH.filter(c => isTune(c) || String(c.index) === R.ch || notesOf(p, c.index).length)) {
+    const b = btn(c.name, "pick" + (String(c.index) === R.ch ? " on" : "") + (notesOf(p, c.index).length ? " has" : ""), () => { R.ch = String(c.index); R.sel.clear(); renderRoll(); });
+    b.style.setProperty("--c", hexOf(c, p)); box.append(b);
+  }
+  if (R.auto !== sel + R.ch) { R.auto = sel + R.ch; frameRoll(p); }
+  drawRoll();
+}
+function frameRoll(p) {
+  const ns = R.ch === null ? [] : notesOf(p, R.ch), cv = $("#piano"), rows = Math.floor((cv.clientHeight - VELH) / R.row);
+  const mid = ns.length ? (Math.min(...ns.map(n => n[2])) + Math.max(...ns.map(n => n[2]))) / 2 : 64;
+  R.top = Math.min(127, Math.max(rows, Math.round(mid + rows / 2))); R.x = 0;
+  R.step = Math.max(9, Math.min(44, (cv.clientWidth - KEYW) / (p.bars * STEPS)));
+}
+function drawRoll() {
+  const cv = $("#piano"), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  const g = sizeCanvas(cv, w, h), p = pat(sel), body = h - VELH, s = scaleNow(), X = (t) => KEYW + (t - R.x) * R.step, Y = (n) => (R.top - n) * R.row;
+  const block = (x, y, bw, bh, r) => { g.beginPath(); g.roundRect(x, y, bw, bh, r); g.fill(); };
+  g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.font = "11px Bahnschrift, 'Segoe UI'"; g.textBaseline = "middle";
+  for (let n = R.top, y = 0; y < body && n >= 0; n--, y += R.row) {
+    const root = s && (n - s.root + 120) % 12 === 0, black = NOTE[n % 12].includes("#");
+    g.fillStyle = root ? "#1e150c" : inKey(n, s) ? "#13110e" : "#070605"; g.fillRect(KEYW, y, w, R.row - 1);
+    g.fillStyle = black ? "#1b1815" : "#d8d0c2"; block(0, y, KEYW - 6, R.row - 1, [0, 4, 4, 0]);
+    if (root) { g.fillStyle = "#ff8a3d"; g.beginPath(); g.arc(KEYW - 14, y + R.row / 2, 3, 0, 7); g.fill(); }
+    if (root || n % 12 === 0) { g.fillStyle = black ? "#d8d0c2" : "#2a261f"; g.fillText(noteName(n), 6, y + R.row / 2 + 1); }
+  }
+  if (!p || R.ch === null) { g.fillStyle = "#b0a899"; g.fillText(p ? "Add a synth from Sounds, then draw its notes here" : "Make a pattern to start", KEYW + 24, 40); return; }
+  for (let t = Math.floor(R.x); X(t) < w; t++) { if (t % 4 && R.step < 14) continue; g.fillStyle = t % 16 === 0 ? "#4a453c" : t % 4 === 0 ? "#2b2721" : "#15130f"; if (X(t) >= KEYW) g.fillRect(X(t), 0, 1, h); }
+  g.fillStyle = "#000000a6"; g.fillRect(Math.max(KEYW, X(p.bars * STEPS)), 0, w, h);
+  g.save(); g.beginPath(); g.rect(KEYW, 0, w - KEYW, body); g.clip();
+  for (const c of CH) {  // what the other channels play, faintly
+    const k = String(c.index); if (k === R.ch || !isTune(c)) continue;
+    g.fillStyle = hexOf(c, p) + "2e"; for (const n of notesOf(p, k)) block(X(n[0]) + 1, Y(n[2]) + 1, Math.max(3, n[1] * R.step - 2), R.row - 3, 4);
+  }
+  const color = hexOf(CH.find(c => String(c.index) === R.ch) || {}, p), mine = notesOf(p, R.ch);
+  for (const n of mine) {
+    const x = X(n[0]), y = Y(n[2]), nw = Math.max(4, n[1] * R.step - 1);
+    g.globalAlpha = .45 + .55 * n[3] / 127; g.fillStyle = R.sel.has(n) ? "#fbf5ea" : color; block(x, y, nw, R.row - 2, 5); g.globalAlpha = 1;
+    if (nw > 30) { g.fillStyle = "#000"; g.fillText(noteName(n[2]), x + 6, y + R.row / 2); }
+  }
+  if (R.band) { const b = R.band; g.fillStyle = "#ff8a3d22"; g.strokeStyle = "#ff8a3d"; g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h); }
+  if (playing && R.now !== null) { g.fillStyle = "#fbf5ea"; g.fillRect(X(R.now), 0, 2, body); }
+  g.restore();
+  g.fillStyle = "#0a0908"; g.fillRect(0, body, w, VELH); g.fillStyle = "#b0a899"; g.fillText("Velocity", 6, body + 14);
+  for (const n of mine) { const x = X(n[0]), v = (VELH - 12) * n[3] / 127; if (x < KEYW - 2) continue; g.fillStyle = R.sel.has(n) ? "#fbf5ea" : color; block(x, h - v - 4, Math.max(4, Math.min(8, R.step - 2)), v, 3); }
+}
+function wireRoll() {
+  const cv = $("#piano");
+  const spot = (e) => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; return { x, y, t: R.x + (x - KEYW) / R.step, n: R.top - Math.floor(y / R.row), vel: y > b.height - VELH }; };
+  const hit = (s) => { const p = pat(sel); return p && R.ch !== null ? notesOf(p, R.ch).findLast(n => n[2] === s.n && s.t >= n[0] && s.t < n[0] + Math.max(n[1], 5 / R.step)) : null; };
+  const onEdge = (s, n) => s.t > n[0] + n[1] - Math.min(.6, 8 / R.step, n[1] / 2);
+  const snap = (t) => Math.floor(t / R.snap + 1e-6) * R.snap;
+  const fit = (n) => { const s = scaleNow(); if (!R.scale || !s) return n; for (const d of [0, -1, 1]) if (inKey(n + d, s)) return n + d; return n; };
+  cv.onpointermove = (e) => { if (e.buttons) return; const s = spot(e), n = !s.vel && hit(s); cv.style.cursor = s.vel ? "ns-resize" : s.x < KEYW ? "pointer" : n ? (onEdge(s, n) ? "ew-resize" : "grab") : "crosshair"; };
+  cv.onpointerdown = (e) => {
+    const p = pat(sel), ch = CH.find(c => String(c.index) === R.ch); cv.focus(); if (!p || !ch) return; e.preventDefault();
+    const s = spot(e), before = JSON.stringify(P); let changed = false;
+    if (s.x < KEYW) return audition(ch, s.n);
+    let under = hit(s); const notes = rollReady(p), len = p.bars * STEPS;
+    if (under) under = notes.find(n => n.every((v, i) => v === under[i]));
+    const run = (move) => {
+      const up = () => {
+        removeEventListener("pointermove", move); removeEventListener("pointerup", up); R.band = null;
+        if (!(p.roll[R.ch] || []).length) delete p.roll[R.ch];
+        if (changed) { snapshot(before); queueSave(); renderRoll(); } else drawRoll();
+      };
+      addEventListener("pointermove", move); addEventListener("pointerup", up);
+    };
+    if (s.vel) {
+      const set = (ev) => {
+        const q = spot(ev), v = Math.max(1, Math.min(127, Math.round(127 * (cv.clientHeight - 4 - q.y) / (VELH - 12))));
+        for (const n of notes) if (Math.abs(KEYW + (n[0] - R.x) * R.step + 3 - q.x) < Math.max(5, R.step / 2) && (!R.sel.size || R.sel.has(n))) { n[3] = v; changed = true; }
+        drawRoll();
+      };
+      set(e); return run(set);
+    }
+    if (e.button === 2) {
+      const rub = (ev) => { const q = spot(ev), i = notes.findIndex(n => n[2] === q.n && q.t >= n[0] && q.t < n[0] + n[1]); if (i >= 0) { R.sel.delete(notes[i]); notes.splice(i, 1); changed = true; drawRoll(); } };
+      rub(e); return run(rub);
+    }
+    if (e.shiftKey && !under) {
+      R.sel.clear();
+      return run((ev) => {
+        const q = spot(ev); R.band = { x: Math.min(s.x, q.x), y: Math.min(s.y, q.y), w: Math.abs(q.x - s.x), h: Math.abs(q.y - s.y) };
+        R.sel = new Set(notes.filter(n => n[2] <= Math.max(s.n, q.n) && n[2] >= Math.min(s.n, q.n) && n[0] < Math.max(s.t, q.t) && n[0] + n[1] > Math.min(s.t, q.t))); drawRoll();
+      });
+    }
+    let size = false;
+    if (under) { if (!R.sel.has(under)) { if (!e.shiftKey) R.sel.clear(); R.sel.add(under); } size = onEdge(s, under); }
+    else {
+      if (s.t >= len) return; R.sel.clear();
+      const key = scaleNow(), stack = [fit(s.n)];
+      if (R.chord && key) for (let n = stack[0] + 1, d = 0; stack.length < 3 && n < 127; n++) if (inKey(n, key) && ++d % 2 === 0) stack.push(n);
+      for (const n of stack) { const note = [snap(s.t), R.len, n, 100]; notes.push(note); R.sel.add(note); }
+      under = notes[notes.length - 1]; changed = size = true; audition(ch, stack[0]);
+    }
+    const picked = [...R.sel].map(n => [n, [...n]]); let last = under[2]; drawRoll();
+    run((ev) => {
+      const q = spot(ev), dt = snap(q.t) - snap(s.t), dn = q.n - s.n;
+      for (const [n, o] of picked) {
+        if (size) n[1] = Math.max(R.snap, o[1] + dt);
+        else { n[0] = Math.max(0, Math.min(len - R.snap, o[0] + dt)); n[2] = Math.max(0, Math.min(127, dn ? fit(o[2] + dn) : o[2])); }
+        changed = changed || n.some((v, i) => v !== o[i]);
+      }
+      if (size) R.len = under[1]; else if (under[2] !== last) { last = under[2]; if (!playing) audition(ch, last); }
+      drawRoll();
+    });
+  };
+  cv.addEventListener("wheel", (e) => {
+    e.preventDefault(); const s = spot(e);
+    if (e.ctrlKey) { R.step = Math.max(5, Math.min(90, R.step * (e.deltaY < 0 ? 1.15 : .87))); R.x = Math.max(0, s.t - (s.x - KEYW) / R.step); }
+    else if (e.shiftKey) R.x = Math.max(0, R.x + (e.deltaX || e.deltaY) / R.step); else R.top = Math.max(20, Math.min(127, R.top - Math.sign(e.deltaY) * 3));
+    drawRoll();
+  }, { passive: false });
+  const pickSnap = (v) => { R.snap = v; $$("#snap button").forEach(b => b.classList.toggle("on", +b.dataset.snap === v)); }; pickSnap(1);
+  $$("#snap button").forEach(b => (b.onclick = () => pickSnap(+b.dataset.snap)));
+  for (const k of ["chord", "scale"]) { const b = $("#" + k); b.classList.toggle("on", R[k]); b.onclick = () => { R[k] = !R[k]; b.classList.toggle("on", R[k]); }; }
+}
+/** Keys while the piano roll is open. Returns true when it used the key. */
+function rollKey(e) {
+  const p = pat(sel); if (view !== "roll" || !p || R.ch === null) return false;
+  const k = e.key, ctrl = e.ctrlKey;
+  if (ctrl && k.toLowerCase() === "a") { R.sel = new Set(rollReady(p)); drawRoll(); return true; }
+  if (!R.sel.size) return false;
+  const change = (fn) => { snapshot(); fn(p.roll[R.ch]); queueSave(); drawRoll(); return true; };
+  if (k === "Delete" || k === "Backspace") return change(ns => { p.roll[R.ch] = ns.filter(n => !R.sel.has(n)); if (!p.roll[R.ch].length) delete p.roll[R.ch]; R.sel.clear(); });
+  if (k === "Escape") { R.sel.clear(); drawRoll(); return true; }
+  if (k === "ArrowUp" || k === "ArrowDown") return change(() => { const d = (k === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1); for (const n of R.sel) n[2] = Math.max(0, Math.min(127, n[2] + d)); });
+  if (k === "ArrowLeft" || k === "ArrowRight") return change(() => { const d = (k === "ArrowLeft" ? -1 : 1) * R.snap; for (const n of R.sel) n[0] = Math.max(0, n[0] + d); });
+  if (ctrl && k.toLowerCase() === "d") return change(ns => {
+    const s = [...R.sel], a = Math.min(...s.map(n => n[0])), b = Math.max(...s.map(n => n[0] + n[1])), by = Math.ceil((b - a) / 4) * 4;
+    R.sel = new Set(s.map(n => [n[0] + by, n[1], n[2], n[3]]).filter(n => n[0] < p.bars * STEPS)); ns.push(...R.sel);
+  });
+  return false;
+}
+
+// ── mixer ────────────────────────────────────────────────────────────────
+let MX = [], fxAt = null;
+async function loadMixer() { try { MX = await api("GET", "/mixer", undefined, { quiet: true }); } catch { MX = []; } renderMixer(); }
+const strip = (i) => (P.mixer[i] = P.mixer[i] || { name: null, color: "", volume: null, pan: null, effects: {} });
+// FL's fader: 0.8 is 0 dB, the top is +5.6 dB
+const dB = (v) => (v < .005 ? "-inf" : (v >= .8 ? (v - .8) * 28 : 50 * Math.log10(v / .8)).toFixed(1));
+function renderMixer() {
+  if (view !== "mixer") return;
+  const box = $("#strips"), x = box.scrollLeft; box.replaceChildren();
+  for (const m of MX) {
+    const i = String(m.index), c = m.hex || (m.color ? cssColor(m.color) : m.index ? "#b0a899" : "#ff8a3d");
+    const s = el("div", "strip" + (m.index ? "" : " master") + (fxAt && fxAt[0] === i ? " on" : "")); s.dataset.insert = i; s.style.setProperty("--c", c);
+    const name = el("input"); name.value = m.name; name.spellcheck = false; name.ariaLabel = "Insert name"; name.onchange = () => { m.name = name.value; edit(() => (strip(i).name = name.value.trim() || null)); };
+    const slots = el("div", "slots");
+    for (let k = 0; k < 10; k++) {
+      const fx = (m.effects || {})[k], mix = (m.mix || {})[k]; if (!fx) continue;
+      const b = btn(fx, "fx" + (mix && !mix[1] ? " off" : "") + (fxAt && fxAt[0] === i && fxAt[1] === k ? " on" : ""), () => { fxAt = [i, k]; renderMixer(); openFx(); }, fx + ". Right-click for more");
+      b.oncontextmenu = (e) => openMenu(e, [["Remove", () => mixEdit([{ do: "remove_effect", insert: +i, slot: k }]), "danger"]]); slots.append(b);
+    }
+    slots.append(btn("Add effect", "add", (e) => pickEffect(e, +i)));
+    s.append(name, slots, dial(m.pan, (v) => (m.pan = v), (v) => edit(() => (strip(i).pan = v))), fader(m, i));
+    s.oncontextmenu = (e) => openMenu(e, [["Automate volume", () => automate({ on: "mixer", index: +i, param: "volume" }, `${m.name} volume`, m.volume)], ["Automate pan", () => automate({ on: "mixer", index: +i, param: "pan" }, `${m.name} pan`, (m.pan + 1) / 2)]]);
+    box.append(s);
+  }
+  box.scrollLeft = x;
+}
+function fader(m, i) {
+  const f = el("div", "fader"), read = el("small"); f.append(el("div", "level"), el("div", "cap"), read); f.title = "Drag, Shift for fine, double-click for 0 dB";
+  const show = () => { f.style.setProperty("--v", m.volume); read.textContent = dB(m.volume); }; show();
+  const set = (v) => { m.volume = v; show(); edit(() => (strip(i).volume = v)); };
+  f.ondblclick = () => set(.8);
+  drag(f, (dy, start) => { m.volume = Math.max(0, Math.min(1, start + dy / (f.clientHeight - 50))); show(); }, () => m.volume, () => set(+m.volume.toFixed(4)));
+  return f;
+}
+function dial(value, live, done) {
+  const d = el("div", "dial"); d.title = "Pan. Drag up or down, double-click for centre"; let v = value;
+  const show = () => d.style.setProperty("--a", v * 135 + "deg"); show();
+  d.ondblclick = () => { v = 0; show(); live(0); done(0); };
+  drag(d, (dy, s) => { v = Math.max(-1, Math.min(1, s + dy / 90)); if (Math.abs(v) < .04) v = 0; show(); live(v); }, () => v, () => done(+v.toFixed(3)));
+  return d;
+}
+function drag(node, move, start, end) {
+  node.onpointerdown = (e) => {
+    if (e.button) return; e.preventDefault(); const y = e.clientY, s = start(); let moved = false; node.classList.add("held");
+    const mv = (ev) => { if (ev.clientY !== y) moved = true; if (moved) move((y - ev.clientY) * (ev.shiftKey ? .2 : 1), s); };
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); node.classList.remove("held"); if (moved) end(); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up);
+  };
+}
+async function mixEdit(edits) { await save(); try { await api("POST", "/studio/edit", { edits }); } catch { return false; } await pullSong(); await loadMixer(); return true; }
+async function addEffect(insert, effect) {
+  const m = MX.find(x => x.index === insert); let slot = 0; while (m && (m.effects || {})[slot]) slot++;
+  if (slot > 9) return toast("All ten slots are full", true);
+  if (!await mixEdit([{ do: "effect", insert, slot, effect }])) return;
+  popIn($$(`.strip[data-insert="${insert}"] .fx`).at(-1)); toast(PROJ.open ? `${effect} added. Update FL to hear it` : `${effect} added. Open in FL to hear it`);
+  fxAt = [String(insert), slot]; openFx();
+}
+function pickEffect(e, insert) {
+  const find = el("input"), list = el("div", "pick-list"); find.placeholder = "Search effects"; find.spellcheck = false; let t;
+  const look = async () => {
+    let r; try { r = await api("GET", `/plugins?kind=effect&limit=60&query=${encodeURIComponent(find.value)}`); } catch { return; }
+    list.replaceChildren(...r.map(x => btn(x.name, "", () => { closePop(); addEffect(insert, x.name); }))); if (!r.length) list.append(el("p", "", "Nothing by that name"));
+  };
+  find.oninput = () => { clearTimeout(t); t = setTimeout(look, 120); };
+  find.onkeydown = (ev) => { if (ev.key === "Enter") $("button", list)?.click(); if (ev.key === "Escape") closePop(); };
+  openPop(e.currentTarget, [find, list], "picker"); find.focus(); look();
+}
+function openFx() {
+  const box = $("#fx"), [i, k] = fxAt || [], m = fxAt && MX.find(x => String(x.index) === i), name = m && (m.effects || {})[k]; if (!name) { fxAt = null; box.hidden = true; return; }
+  const was = box.hidden, [mix, on] = (m.mix || {})[k] || [1, true]; box.hidden = false;
+  const head = el("div", "fx-head"); head.append(el("b", "", name), btn("Close", "text", () => { fxAt = null; box.hidden = true; renderMixer(); }));
+  const row = el("div", "fx-acts"); row.append(btn(on ? "Bypass" : "Turn on", "btn", () => mixEdit([{ do: "effect", insert: +i, slot: k, on: !on }]).then(openFx)), btn("Remove", "btn", () => { fxAt = null; box.hidden = true; mixEdit([{ do: "remove_effect", insert: +i, slot: k }]); }));
+  const find = el("input", "find"), list = el("div", "params"); find.placeholder = "Find a control"; find.spellcheck = false;
+  box.replaceChildren(head, slider("Mix", mix, (v) => mixEdit([{ do: "effect", insert: +i, slot: k, mix: v }])), row, find, list);
+  if (was) spring(box, [{ transform: "translateX(80px)", opacity: 0 }, { transform: "none", opacity: 1 }]);
+  const look = async () => {
+    let r; try { r = await api("GET", `/plugins/params?index=${i}&slot=${k}&find=${encodeURIComponent(find.value)}`, undefined, { quiet: true }); } catch { list.replaceChildren(el("p", "empty", "Press Open in FL to reach every knob of this effect.")); return; }
+    list.replaceChildren(...r.params.map(q => slider(q.name, q.value, (v) => api("POST", "/plugins/param", { index: +i, slot: k, param: q.param, value: v }).then(look).catch(quietly), q.text,
+      () => automate({ on: "effect", index: +i, slot: k, param: q.param }, `${name.split(":")[0]} ${q.name}`, q.value))));
+  };
+  let t; find.oninput = () => { clearTimeout(t); t = setTimeout(look, 200); }; look();
+}
+function slider(label, value, done, text, auto) {
+  const r = el("label", "knob"), i = el("input"); i.type = "range"; i.min = 0; i.max = 1; i.step = .001; i.value = value; i.style.setProperty("--p", value);
+  const read = el("small", "", text || Math.round(value * 100) + "%");
+  i.oninput = () => { i.style.setProperty("--p", i.value); read.textContent = Math.round(i.value * 100) + "%"; }; i.onchange = () => done(+i.value);
+  r.append(el("span", "", label), read, i); if (auto) r.append(btn("Automate", "text", (e) => { e.preventDefault(); auto(); })); return r;
+}
+
+// ── automation, drawn on the playlist ────────────────────────────────────
+function automate(target, name, value = .5) {
+  const id = uid("a"), lane = freeLane(), v = Math.max(0, Math.min(1, value));
+  edit(() => {
+    while (P.lanes.length <= lane) P.lanes.push({ name: `Track ${P.lanes.length + 1}`, mute: false });
+    P.lanes[lane].name = name.slice(0, 24); P.automation.push({ id, name, target, lane, start: startBar, bars: 8, points: [[0, v, 0], [32, v, 0]] });
+  });
+  goView("playlist"); requestAnimationFrame(() => landClips([id])); toast("Drag the points to shape it. Double-click adds one");
+}
+function autoEl(a) {
+  const box = el("div", "auto"), cv = el("canvas"), grip = el("div", "grip"); box.dataset.id = a.id; box.append(cv, el("span", "", a.name), grip);
+  const w = () => a.bars * barPx - 2, h = () => box.clientHeight, beats = () => a.bars * 4, X = (b) => b / beats() * w(), Y = (v) => 5 + (1 - v) * (h() - 10);
+  const place = () => { box.style.left = a.start * barPx + 1 + "px"; box.style.width = w() + "px"; }; place();
+  const draw = () => {
+    if (!h()) return; const g = sizeCanvas(cv, w(), h()); g.beginPath(); g.moveTo(X(a.points[0][0]), Y(a.points[0][1]));
+    a.points.slice(1).forEach(([b, v], i) => {
+      const [b0, v0, t] = a.points[i];
+      for (let k = 1; k <= 12; k++) { const f = k / 12, c = t > 0 ? f ** (1 + t * 4) : t < 0 ? 1 - (1 - f) ** (1 - t * 4) : f; g.lineTo(X(b0 + (b - b0) * f), Y(v0 + (v - v0) * c)); }
+    });
+    g.strokeStyle = "#fbf5ea"; g.lineWidth = 1.6; g.stroke(); g.lineTo(X(a.points.at(-1)[0]), h()); g.lineTo(X(a.points[0][0]), h()); g.fillStyle = "#fbf5ea1a"; g.fill();
+    g.fillStyle = "#ff8a3d"; for (const [b, v] of a.points) { g.beginPath(); g.arc(X(b), Y(v), 3.6, 0, 7); g.fill(); }
+  };
+  requestAnimationFrame(draw);
+  const at = (e) => { const r = box.getBoundingClientRect(); return [(e.clientX - r.left) / w() * beats(), Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 5) / (h() - 10))), e.clientX - r.left, e.clientY - r.top]; };
+  const near = (e) => { const [, , x, y] = at(e); return a.points.findIndex(([b, v]) => Math.hypot(X(b) - x, Y(v) - y) < 10); };
+  box.title = "Drag points to shape it, double-click to add one, right-click for more";
+  box.ondblclick = (e) => { const [b, v] = at(e); if (near(e) < 0) edit(() => { a.points.push([Math.round(b * 4) / 4, v, 0]); a.points.sort((p, q) => p[0] - q[0]); }); };
+  box.oncontextmenu = (e) => {
+    const i = near(e); openMenu(e, [...(i > 0 && i < a.points.length - 1 ? [["Remove point", () => edit(() => a.points.splice(i, 1))]] : []),
+      ["Flip", () => edit(() => a.points.forEach(p => (p[1] = 1 - p[1])))], ["Delete", () => edit(() => (P.automation = P.automation.filter(x => x !== a))), "danger"]]);
+  };
+  box.onpointerdown = (e) => {
+    if (e.button) return; e.stopPropagation();
+    const size = e.target === grip, i = size ? -1 : near(e), before = JSON.stringify(P), from = { x: e.clientX, y: e.clientY, start: a.start, bars: a.bars, lane: a.lane, points: structuredClone(a.points) }, laneH = box.parentElement.offsetHeight; let moved = false;
+    const mv = (ev) => {
+      if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) > 2) moved = true; if (!moved) return;
+      if (i >= 0) { const [b, v] = at(ev), lo = i ? a.points[i - 1][0] : 0, hi = i < a.points.length - 1 ? a.points[i + 1][0] : beats(); a.points[i][0] = i ? Math.max(lo, Math.min(hi, Math.round(b * 4) / 4)) : 0; a.points[i][1] = v; draw(); return; }
+      const g = gridOf(ev), far = (ev.clientX - from.x) / barPx;
+      if (size) { a.bars = Math.max(g, 1 / 4, toGrid(from.start + from.bars + far, g) - from.start); guide(a.start + a.bars); a.points.forEach((p, n) => (p[0] = from.points[n][0] * a.bars / from.bars)); }
+      else { a.start = Math.abs(far) * barPx < 3 ? from.start : toGrid(from.start + far, g); guide(a.start); a.lane = Math.max(0, Math.min(P.lanes.length - 1, from.lane + Math.round((ev.clientY - from.y) / laneH))); box.style.transform = `translateY(${(a.lane - from.lane) * laneH}px)`; }
+      place(); if (size) draw();
+    };
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); guide(null); if (moved) { snapshot(before); queueSave(); renderPlaylist(); squash($(`.auto[data-id="${a.id}"]`)); } };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up);
+  };
+  return box;
+}
+
+// ── change a channel's sound, from the rack ───────────────────────────────
+const ROLE_WORDS = { kick: ["kick"], snare: ["snare", "rim"], clap: ["clap", "snap"], hat: ["hat", "hh"], openhat: ["open", "oh"], tom: ["tom"], cymbal: ["crash", "ride", "cymbal"], perc: ["perc", "shaker", "conga", "bongo", "cowbell", "rim", "tamb"], bass: ["bass", "808", "sub"] };
+const library = async () => LIB || (LIB = await api("GET", "/library"));
+const soundNow = (ch) => { const i = P.rack[ch.index]; return i ? i.source || i.sound : ""; };
+/** Sounds that could stand in for this channel's: presets of the same synth, or one-shots named like its role. */
+async function likeThis(ch) {
+  const now = soundNow(ch), synth = /[\\/]Generators[\\/]([^\\/]+)/i.exec(now);
+  if (synth && !isSample(now)) { const name = synth[1].replace(/\.fst$/i, ""); return (await api("GET", `/plugins?kind=instrument&limit=1000&query=${encodeURIComponent(name)}`)).filter(s => s.plugin === name && s.preset); }
+  const loop = /loop|\bbpm\b/i, all = (await library()).filter(s => (s.kind === "sample" || s.kind === "free") && (loop.test(now) || !loop.test(`${s.name} ${s.group}`)));
+  const me = all.find(s => s.path === now), words = ROLE_WORDS[(AN.roles || {})[ch.index]] || [];
+  const named = words.length ? all.filter(s => words.some(w => new RegExp(`(^|[^a-z])${w}`, "i").test(`${s.name} ${s.group}`))) : [];
+  return named.length ? named : me ? all.filter(s => s.group === me.group) : [];
+}
+/** The arrows: try the next sound of the same sort, and hear it. */
+async function nextSound(ch, by) {
+  if (nextSound.busy) return; nextSound.busy = true;
+  try {
+    const now = soundNow(ch), list = await likeThis(ch), at = list.findIndex(s => s.path === now || (s.kind === "free" && now.endsWith(s.name)));
+    if (!list.length) { toast("Nothing like it found. Use the swap button to pick one"); return; }
+    const s = list[(at + by + (at < 0 && by < 0 ? 1 : 0) + list.length) % list.length]; if (s.kind !== "instrument") hear(s.path);
+    await addSound(s.path, ch.index);
+  } catch { /* said already */ } finally { nextSound.busy = false; }
+}
+
+// ── popover ──────────────────────────────────────────────────────────────
+function openPop(from, nodes, cls = "") {
+  const p = $("#pop"), r = from.getBoundingClientRect(); p.className = cls; p.replaceChildren(...nodes); p.hidden = false;
+  const x = Math.max(10, Math.min(innerWidth - p.offsetWidth - 10, r.left + r.width / 2 - p.offsetWidth / 2)), down = r.bottom + p.offsetHeight + 12 < innerHeight;
+  p.style.left = x + "px"; p.style.top = Math.max(10, Math.min(innerHeight - p.offsetHeight - 10, down ? r.bottom + 8 : r.top - p.offsetHeight - 8)) + "px"; p.style.transformOrigin = `${r.left + r.width / 2 - x}px ${down ? 0 : "100%"}`;
+  spring(p, [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }], { ms: 520 });
+}
+const closePop = () => { $("#pop").hidden = true; };
+
+// ── keys: the circle of fifths, with the original marked ─────────────────
+function openKeys() {
+  const now = songKey(), orig = P.original_key || now, m = /^(\w#?) (\w+)/.exec(now);
+  if (!m) return toast("Add some notes first, then you can move them to any key");
+  const box = el("div", "circle"), root = NOTE.indexOf(m[1]), rel = m[2] === "major" ? `${NOTE[(root + 9) % 12]} minor` : `${NOTE[(root + 3) % 12]} major`;
+  for (let i = 0; i < 12; i++) for (const [mode, r, off] of [["major", 43, 0], ["minor", 28, 9]]) {
+    const n = NOTE[(i * 7 + off) % 12], k = `${n} ${mode}`, a = i / 12 * 2 * Math.PI - Math.PI / 2;
+    const b = btn(n + (mode === "minor" ? "m" : ""), `${mode}${k === now ? " now" : ""}${k === orig ? " orig" : ""}${k === rel ? " rel" : ""}`, () => setKey(k), k + (k === orig ? ", the original key" : k === rel ? ", the relative key" : ""));
+    b.style.left = 50 + r * Math.cos(a) + "%"; b.style.top = 50 + r * Math.sin(a) + "%"; box.append(b);
+  }
+  box.append(el("div", "hub", now));
+  const note = el("p"), mark = el("b", "orig-mark", orig); note.append("Original key ", mark, ". Chords, bass, melodies and tonal samples move; drums stay.");
+  const row = el("div", "key-acts"); for (const [t, to] of [["Down", "-1"], ["Up", "+1"], ["Relative", "relative"], ["Original", "original"]]) row.append(btn(t, "btn", () => setKey(to)));
+  openPop($("#key"), [box, note, row], "keys-pop");
+  $$(".circle button").forEach((b, i) => spring(b, [{ transform: "translate(-50%,-50%) scale(0)" }, { transform: "translate(-50%,-50%)" }], { delay: i * 12 }));
+}
+async function setKey(to) {
+  await save(); let r; try { r = await api("POST", "/studio/key", { to }); } catch { return; }
+  await pullSong(); openKeys(); squash($("#key")); toast(`Now in ${r.key}`);
+  $$(".clip").forEach((c, i) => spring(c, [{ transform: "translateY(-7px)" }, { transform: "none" }], { delay: Math.min(400, i * 12) }));
+}
+function renderKey() {
+  const k = songKey(), b = $("#key"), moved = !!P.original_key && P.original_key !== k; b.textContent = k || "Key"; b.classList.toggle("moved", moved);
+  b.title = moved ? `Original: ${P.original_key}. Click to change (Y)` : "Change the key (Y)";
+}
+
+// ── songs, FL, export ────────────────────────────────────────────────────
+let PROJ = {};
+async function loadProject() {
+  try { PROJ = await api("GET", "/project", undefined, { quiet: true }); } catch { PROJ = {}; }
+  const b = $("#open-fl"); b.textContent = PROJ.current ? "In FL" : PROJ.open ? "Update FL" : "Open in FL"; b.classList.toggle("done", !!PROJ.current); b.disabled = !!PROJ.busy;
+}
+async function openInFL() {
+  if (PROJ.current) return toast("FL has this song, up to date");
+  await save(); job("working", "Opening in FL Studio");
+  try { const r = await api("POST", "/project/open", undefined, { quiet: true }); job(r.opened ? "done" : "error", r.text); } catch (e) { job("error", e.message); }
+  await pullSong().catch(quietly); loadChannels();
+}
+let jobT;
+function job(phase, text, files = []) {
+  const j = $("#job"), b = $("button", j); clearTimeout(jobT); j.className = "show " + phase; $("span", j).textContent = text; b.hidden = !files.length;
+  if (files.length) { b.textContent = "Show file"; b.onclick = () => api("POST", "/project/show", { path: files[0] }).catch(quietly); }
+  if (phase !== "working") { squash($("span", j)); jobT = setTimeout(() => (j.className = ""), files.length ? 15000 : phase === "error" ? 8000 : 3600); loadProject(); }
+}
+function openExport() {
+  const picks = new Set(["mp3", "wav"]), row = el("div", "formats"), act = btn("Export", "btn hot big"), note = el("p", "", "FL Studio renders it in full quality.");
+  for (const f of ["mp3", "wav", "flac", "ogg"]) { const b = btn(f.toUpperCase(), "fmt" + (picks.has(f) ? " on" : ""), () => { picks.has(f) ? picks.delete(f) : picks.add(f); b.classList.toggle("on", picks.has(f)); }); row.append(b); }
+  const run = async (close) => {
+    if (!picks.size) return toast("Pick a format first", true);
+    await save(); let r; try { r = await api("POST", "/project/export", { formats: [...picks], close }); } catch { return; }
+    if (r.confirm) { note.textContent = r.text; act.textContent = "Close FL and export"; act.onclick = () => run(true); squash(act); } else { closePop(); job("working", "Getting ready"); }
+  };
+  act.onclick = () => run(false); openPop($("#export"), [el("h3", "", "Export the song"), row, note, act], "export-pop");
+}
+async function openSongs() {
+  const name = el("input", "rename"); name.value = P.name; name.spellcheck = false; name.ariaLabel = "Song name";
+  name.onkeydown = (e) => { if (e.key === "Enter") name.blur(); if (e.key === "Escape") closePop(); }; name.onchange = () => { const v = name.value.trim(); if (v) edit(() => (P.name = v)); };
+  const list = el("div", "pick-list"), row = el("div", "fx-acts"); row.append(btn("New blank song", "btn", () => startSong({})), btn("Start from a genre", "btn hot", () => { closePop(); showBrowser("genres"); }));
+  openPop($("#song"), [name, row, list], "songs-pop"); let r; try { r = await api("GET", "/project/list"); } catch { return; }
+  const load = async (s) => { closePop(); await save(); try { await api("POST", "/project/load", { path: s.path }); } catch { return; } arrive(); };
+  const add = (t, xs) => { if (xs.length) list.append(el("p", "", t), ...xs.map(s => btn(s.name, "", () => load(s), s.path))); };
+  add("Your songs", r.songs); add("FL projects, opened as a copy", r.projects);
+}
+async function startSong(body) {
+  closePop(); await save(); job("working", body.genre ? "Cooking it up" : "New song");
+  try { const r = await api("POST", "/project/new", body, { quiet: true }); job("done", r.name); } catch (e) { job("error", e.message); return; }
+  await arrive();
+}
+async function arrive() { selClip = null; sel = null; R.auto = ""; await pullSong().catch(quietly); goView("playlist"); landClips([...P.clips, ...P.automation].map(c => c.id)); await loadChannels(); loadProject(); }
+
+// ── browser: genres, sounds, synths, effects ─────────────────────────────
+let GEN = null, lookT;
+function showBrowser(kind, on = true) {
+  if (kind) { libKind = kind; $("#lib-search").value = ""; } localStorage.kind = libKind;
+  const was = document.body.classList.contains("browse"); document.body.classList.toggle("browse", on); localStorage.browse = on ? "1" : "0"; $("#browser-toggle").classList.toggle("on", on);
+  { const t = $("#side-toggle"); t.title = (on ? "Hide" : "Show") + " the side panel (B)"; t.setAttribute("aria-label", (on ? "Hide" : "Show") + " the side panel"); }
+  if (on && !was) spring($("#browser"), [{ transform: "translateX(120px)", opacity: 0 }, { transform: "none", opacity: 1 }]);
+  if (on) loadLibrary(); if (P && was !== on) renderAll(); movePuck();
+}
+async function loadLibrary() {
+  $$("#kinds button").forEach(b => b.classList.toggle("on", b.dataset.kind === libKind)); $("#lib-search").hidden = libKind === "genres";
+  if (libKind === "genres") { if (!GEN) try { GEN = await api("GET", "/templates"); } catch { return; } }
+  else if ((libKind === "free" || libKind === "sample") && !LIB) { $("#lib-list").replaceChildren(el("div", "empty", "Looking through your sounds")); try { LIB = await api("GET", "/library"); } catch { return; } }
+  renderLibrary();
+}
+const TIP = {
+  genres: "Each brings sounds, beats, chords, bass, a lead, a mix and a full arrangement. Click again for a new take.",
+  free: "Free to use in anything (CC0, from Sonic Pi and VCSL). Click to hear, drag to use.",
+  sample: "Click to hear. Drag onto a track, or onto a channel to swap its sound.",
+  instrument: "Drag into the rack, or onto a channel to swap its sound. VSTs show up once FL has scanned them.",
+  effect: "Drag onto a mixer strip.",
+};
+async function renderLibrary() {
+  const list = $("#lib-list"), q = $("#lib-search").value.trim(), kind = libKind; $("#lib-tip").textContent = TIP[kind]; list.className = kind;
+  if (kind === "genres") {
+    if (!GEN) return;
+    list.replaceChildren(...GEN.genres.map((g, i) => {
+      const b = btn("", "genre", () => startSong({ genre: g.id })), eq = el("i", "eq"); b.style.setProperty("--c", COLORS[i % COLORS.length]); b.style.setProperty("--beat", 60 / g.tempo + "s");
+      eq.append(...Array.from({ length: 5 }, () => el("u"))); b.append(el("b", "", g.name), eq, el("span", "", g.about), el("small", "", `${g.tempo} BPM`)); popIn(b, i * 28); return b;
+    })); return;
+  }
+  const sounds = kind === "free" || kind === "sample"; let items;
+  if (sounds) { const ws = q.toLowerCase().split(/\s+/); items = (LIB || []).filter(s => s.kind === kind && ws.every(w => `${s.name} ${s.group}`.toLowerCase().includes(w))).slice(0, 400); }
+  else try { items = await api("GET", `/plugins?kind=${kind}&limit=200&query=${encodeURIComponent(q)}`); } catch { return; }
+  if (kind !== libKind) return;
+  let group = null; list.replaceChildren();
+  for (const s of items) {
+    if (s.group !== group) list.append(el("div", "group", (group = s.group)));
+    const it = el("div", "item", s.name), what = sounds ? s.path : s.name; it.title = s.path; it.draggable = true;
+    it.ondragstart = (e) => { e.dataTransfer.setData(kind === "effect" ? "text/fl-effect" : "text/fl-sound", what); e.dataTransfer.effectAllowed = "copy"; };
+    if (sounds) it.onclick = () => hear(s.path); it.ondblclick = () => (kind === "effect" ? addEffect(fxAt ? +fxAt[0] : 1, s.name) : addSound(what)); list.append(it);
+  }
+  if (!items.length) list.append(el("div", "empty", "Nothing matches"));
+}
+
+function wireViews() {
+  $$("#views button").forEach(b => (b.onclick = () => goView(b.dataset.view)));
+  $("#key").onclick = () => ($("#pop").className === "keys-pop" && !$("#pop").hidden ? closePop() : openKeys()); $("#song").onclick = openSongs; $("#open-fl").onclick = openInFL; $("#export").onclick = openExport;
+  $("#browser-toggle").onclick = () => showBrowser(null, !document.body.classList.contains("browse")); $$("#kinds button").forEach(b => (b.onclick = () => showBrowser(b.dataset.kind)));
+  $("#lib-search").oninput = () => { clearTimeout(lookT); lookT = setTimeout(renderLibrary, 120); };
+  $$("[data-hear]").forEach(b => (b.onclick = () => { mode = "pattern"; playing ? stop() : play(); }));
+  wireRoll();
+  if (localStorage.pill === "off") document.body.classList.add("nopill");
+  if (VIEWS.includes(localStorage.view)) { view = localStorage.view; document.body.dataset.view = view; }
+  if (TIP[localStorage.kind]) libKind = localStorage.kind;
+  new ResizeObserver(movePuck).observe($("#views"));
+  addEventListener("pointerdown", (e) => { if (!$("#pop").hidden && !e.target.closest("#pop, #key")) closePop(); }, true);
+  // every button gives under the finger and springs back
+  addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("button"); if (!b || b.disabled || still.matches || b.closest(".circle")) return;
+    const a = b.animate([{ transform: "none" }, { transform: "scale(.93, .86)" }], { duration: 90, fill: "forwards", easing: "ease-out" });
+    addEventListener("pointerup", () => { a.cancel(); spring(b, [{ transform: "scale(.93, .86)" }, { transform: "none" }], { ms: 520 }); }, { once: true });
+  }, true);
+  addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey && k === "tab") { e.preventDefault(); e.stopPropagation(); switchStep(e.shiftKey); }
+    else if (e.altKey && "12345".includes(k)) { e.preventDefault(); goView(VIEWS[+k - 1]); }
+    // an app window, so none of the browser's own keys
+    else if (["f3", "f5", "f7"].includes(k) || (e.ctrlKey && k.length === 1 && "rpfgjuos+-=0".includes(k))) e.preventDefault();
+  }, true);
+  addEventListener("keyup", (e) => { if (e.key === "Control") switchEnd(); }, true);
+  addEventListener("blur", switchEnd);
+}
+
+boot().then(() => { movePuck(); if (view === "plugins") loadPlugins(); });

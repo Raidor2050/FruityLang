@@ -18,7 +18,7 @@ import typer
 from rich.console import Console
 
 from fruitylang import __version__
-from fruitylang.cli import fast, render
+from fruitylang.cli import fast, render, studio_cmds
 from fruitylang.cli.theme import THEME, safe
 
 app = typer.Typer(
@@ -269,6 +269,46 @@ def autostart(
         _console().print(render.result("ok", message))
 
 
+@app.command("update")
+def update_command(
+    ctx: typer.Context,
+    file: Annotated[
+        Path | None, typer.Argument(help="A FruityLang.exe to install instead of GitHub's newest.")
+    ] = None,
+    check: Annotated[bool, typer.Option("--check", help="Only look, don't install.")] = False,
+) -> None:
+    """Update FruityLang from GitHub, or straight from a build on this PC."""
+    from fruitylang import update
+
+    opts = _opts(ctx)
+
+    def told(message: str, **extra: Any) -> None:
+        if opts.json:
+            _emit_json({"ok": True, "message": message, **extra})
+        else:
+            _console().print(render.result("ok", message))
+
+    try:
+        if file is not None:
+            version = update.apply_file(file)
+            told(f"FruityLang {version} is in. Restart it to use it.", version=version)
+            return
+        newest = update.fetch_latest()
+        if update.parse(newest["version"]) <= update.parse(__version__):
+            told(f"FruityLang {__version__} is the newest.", version=__version__, newer=False)
+            return
+        if check or not update.frozen():
+            how = "" if update.frozen() else " This copy runs from source: use git pull."
+            told(f"{newest['version']} is out.{how}", version=newest["version"], newer=True)
+            return
+        target = Path(sys.executable)
+        new = update.download(newest, target.with_name("FruityLang.new.exe"), lambda _p: None)
+        update.apply_file(new, target)
+        told(f"Updated to {newest['version']}. Restart FruityLang to use it.", newer=True)
+    except update.UpdateError as e:
+        _fail(opts, "update", str(e), None)
+
+
 # ── doctor & setup ────────────────────────────────────────────────────────
 
 
@@ -323,8 +363,15 @@ def setup(
     wait: Annotated[
         int, typer.Option(help="Seconds to keep trying the handshake after install.")
     ] = 0,
+    repair: Annotated[
+        bool, typer.Option("--repair", help="Restart loopMIDI first: revives a dead port.")
+    ] = False,
 ) -> None:
     """Install the FruityLang script into FL Studio, then check the link."""
+    if repair and sys.platform == "win32":
+        from fruitylang.setup import autoconfig
+
+        autoconfig.restart_loopmidi()
     from fruitylang.setup import install
     from fruitylang.setup.doctor import FL_MIDI_STEPS
 
@@ -423,12 +470,15 @@ def studio(
     from fruitylang.cli import remote
 
     opts = _opts(ctx)
+
+    def url() -> str:
+        card = remote.ensure_daemon(fake=opts.fake, same_version=True)
+        return f"http://127.0.0.1:{card['port']}/studio#t={card['token']}"
+
     try:
-        card = remote.ensure_daemon(fake=opts.fake)
+        open_studio(url, browser=browser)
     except remote.RpcError as e:
         _fail(opts, e.code, e.message, e.hint)
-        return
-    open_studio(f"http://127.0.0.1:{card['port']}/studio#t={card['token']}", browser=browser)
 
 
 @app.command()
@@ -439,28 +489,21 @@ def mcp() -> None:
     serve()
 
 
-def open_studio(url: str, *, browser: bool = False) -> None:
-    """A native window (WebView2) when possible, else the default browser."""
-    if not browser:
-        try:
-            import webview  # pywebview
+SPLASH = """<body style="margin:0;height:100vh;display:grid;place-items:center;background:#000;
+color:#8d877c;font:300 22px Bahnschrift,'Segoe UI',sans-serif;user-select:none"><p id="m"
+style="max-width:34em;padding:2em;text-align:center">Warming up</p></body>"""
 
-            webview.create_window(  # pyright: ignore[reportUnknownMemberType]
-                "FruityLang Studio",
-                url,
-                width=1440,
-                height=880,
-                min_size=(980, 600),
-                background_color="#000000",
-                text_select=False,
-            )
-            webview.start()
-            return
-        except Exception as e:  # no WebView2 runtime, or no GUI: fall back
-            print(f"(app window unavailable: {e}; opening your browser)")
-    import webbrowser
 
-    webbrowser.open(url)
+def open_studio(url: Callable[[], str], *, browser: bool = False) -> None:
+    """The Studio's own window. It shows at once; `url` starts the daemon behind it."""
+    if browser:  # for developing the interface
+        import webbrowser
+
+        webbrowser.open(url())
+        return
+    from fruitylang.studio import window
+
+    window.run(url, SPLASH)
 
 
 def _watch_link(out: Any, fake: bool) -> None:
@@ -533,6 +576,9 @@ def _auto_wire(fake: bool) -> dict[str, Any]:
         manual = True
         lines.append(("warn", f"Couldn't write FL's MIDI settings ({e}); set them by hand:"))
     return {"lines": lines, "manual": manual}
+
+
+studio_cmds.register(app)
 
 
 def main(argv: list[str] | None = None) -> None:

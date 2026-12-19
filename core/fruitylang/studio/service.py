@@ -2,16 +2,35 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
+import re
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fruitylang.paths import fruity_home
-from fruitylang.studio import assets, model
+from fruitylang.studio import analysis, art, assets, catalog, edits, genres, midi, model, pools
+from fruitylang.studio.assistant import Assistant
+from fruitylang.studio.files import Files
 from fruitylang.studio.player import Player
+from fruitylang.studio.system import System
+from fruitylang.update import Updater
 
 if TYPE_CHECKING:
     from fruitylang.daemon.engine import Engine
+
+
+def _channel_op(index: int, field: str, value: Any) -> tuple[str, dict[str, Any]]:
+    op, arg = {
+        "name": ("channels.set_name", "name"), "insert": ("channels.route_to_mixer", "mixer"),
+        "volume": ("channels.set_volume", "value"), "pan": ("channels.set_pan", "pan"),
+    }[field]  # fmt: skip
+    return op, {"index": index, arg: value}
+
+
+MIDI = (".mid", ".midi", ".rmi")
+AUDIO = {".wav", ".mp3", ".ogg", ".flac", ".aif", ".aiff"}
 
 
 class Studio:
@@ -20,9 +39,18 @@ class Studio:
         self.path = path or fruity_home() / "studio" / "current.json"
         self.project = model.load(self.path) if self.path.is_file() else model.starter()
         self._library: list[assets.Sound] | None = None
-        self._lock = threading.RLock()
+        self.lock = threading.RLock()
         self.rev = 0
-        self.player = Player(engine.raw, lambda: self.project, self._emit)
+        self.files = Files(self)
+        self.player = Player(engine.raw, lambda: self.project, self._emit, self._native)
+        self.assistant = Assistant(self)
+        self.system = System(engine)
+        self.updates = Updater(engine.emit)
+
+    def close(self) -> None:
+        self.system.close()
+        self.assistant.cancel()
+        self.player.stop()
 
     def _emit(self, event: dict[str, Any]) -> None:
         self.engine.emit("studio", event)
@@ -34,14 +62,355 @@ class Studio:
 
     def put(self, doc: dict[str, Any]) -> dict[str, Any]:
         project = model.Project.model_validate(doc)
-        with self._lock:
+        with self.lock:
+            old = self.project
+            if project.linked == old.linked:
+                model.mark_changes(old, project)
             self.project = project
             model.save(project, self.path)
             self.rev += 1
             rev = self.rev
         self.player.refresh()
         self._emit({"event": "project", "rev": rev})
-        return {"saved": True, "length": project.length(), "rev": rev}
+        out = {"saved": True, "length": project.length(), "rev": rev}
+        if project.linked and project.linked == old.linked and not self.engine.fake:
+            out["sync"] = self._follow(old, project)
+        return out
+
+    def adopt(self, project: model.Project) -> None:
+        """Take a project the file engine just wrote out, without marking changes."""
+        with self.lock:
+            self.project = project
+            model.save(project, self.path)
+            self.rev += 1
+        self._emit({"event": "project", "rev": self.rev})
+
+    def _native(self) -> bool:
+        """True when FL has exactly this song open, so FL can play its own playlist."""
+        if self.engine.fake or not self.project.linked or not self.files.ours():
+            return False
+        if self.files.stale():
+            if not self._needs_fl(self.project):
+                return False  # plain beats: the live player follows edits while they play
+            self.files.open()
+        return not self.files.stale()
+
+    @staticmethod
+    def _needs_fl(p: model.Project) -> bool:
+        return bool(p.automation) or any(x.roll for x in p.patterns)
+
+    def _follow(self, old: model.Project, new: model.Project) -> bool:
+        """Mirror a mixer or rack change in FL. Levels and names go live; a new sound, effect
+        or automation needs the project reopened (about 2 s). True when that was started."""
+        if old.rack == new.rack and old.mixer == new.mixer and old.automation == new.automation:
+            return False
+        if not self.files.ours():
+            return False
+        reopen = old.automation != new.automation or len(old.rack) != len(new.rack)
+        calls: list[tuple[str, dict[str, Any]]] = []
+        for i, ins in enumerate(new.rack[: len(old.rack)]):
+            was = old.rack[i]
+            if ins.fresh and (ins.sound != was.sound or ins.cut != was.cut or was.fresh):
+                reopen = True
+            elif ins.fresh:
+                for k in ("name", "insert", "volume", "pan"):
+                    v = getattr(ins, k)
+                    if v is not None and v != getattr(was, k):
+                        calls.append(_channel_op(i, k, v))
+        for key, strip in new.mixer.items():
+            before = old.mixer.get(key, model.Strip())
+            if any(
+                (fx is None and before.effects.get(s) is not None) or (fx is not None and fx.fresh)
+                for s, fx in strip.effects.items()
+            ):
+                reopen = True
+            for k, op, arg in (
+                ("volume", "mixer.set_volume", "value"),
+                ("pan", "mixer.set_pan", "pan"),
+                ("name", "mixer.set_name", "name"),
+            ):
+                v = getattr(strip, k)
+                if v is not None and v != getattr(before, k):
+                    calls.append((op, {"index": int(key), arg: v}))
+        if reopen:
+            self.files.sync()
+            return True
+        for op, args in calls:
+            with contextlib.suppress(Exception):
+                self.engine.raw(op, args)
+        for item in (*new.rack, *new.mixer.values()):
+            item.fresh = False
+        return False
+
+    # ── starting points ───────────────────────────────────────────────────
+
+    def new(self, genre: str | None = None, **how: Any) -> dict[str, Any]:
+        """A blank song, or a whole one in a genre (see `genres.compose`), ready to open in FL."""
+        song = model.Project(loop=True)
+        if genre:
+            song = edits.apply(song, genres.compose(genre, **how))
+        self.player.stop()
+        self.keep()
+        self.adopt(song)
+        return {"name": song.name, "length": song.length()}
+
+    def keep(self) -> None:
+        """Put the current song aside before something replaces it."""
+        from fruitylang.studio.files import safe_name
+
+        if not self.project.clips and not self.project.rack:
+            return
+        folder = fruity_home() / "studio" / "songs"
+        stem, n = safe_name(self.project.name), 1
+        doc = self.project.model_dump_json(indent=1)
+        while (f := folder / f"{stem}{'' if n == 1 else f' {n}'}.json").is_file():
+            if f.read_text(encoding="utf-8") == doc:
+                return
+            n += 1
+        model.save(self.project, f)
+
+    def songs(self) -> dict[str, Any]:
+        """What can be opened: kept songs, our projects and FL's recent files."""
+        from fruitylang.studio.files import recent_projects
+
+        kept = sorted(
+            (fruity_home() / "studio" / "songs").glob("*.json"),
+            key=lambda p: p.stat().st_mtime, reverse=True,
+        )  # fmt: skip
+        recent = [] if self.engine.fake else recent_projects()
+        return {
+            "songs": [{"name": p.stem, "path": str(p)} for p in kept[:30]],
+            "projects": [{"name": p.stem, "path": str(p)} for p in recent[:20]],
+        }
+
+    def open_song(self, path: str) -> dict[str, Any]:
+        """Open a kept song, or read an FL project (which is never written to)."""
+        p = Path(path)
+        if p.suffix.lower() == ".json":
+            if (fruity_home() / "studio" / "songs").resolve() not in p.resolve().parents:
+                raise ValueError("that isn't a kept song")
+            song = model.load(p)
+        else:
+            song = self.files.read(p)
+        self.player.stop()
+        self.keep()
+        self.adopt(song)
+        return {"name": song.name, "patterns": len(song.patterns), "clips": len(song.clips),
+                "channels": len(song.rack)}  # fmt: skip
+
+    # ── mixer and plugins ─────────────────────────────────────────────────
+
+    def strips(self) -> list[dict[str, Any]]:
+        """The mixer: FL's live one, with the Studio's effects where FL hasn't caught up."""
+        p = self.project
+        want = max([8, *(int(k) for k in p.mixer), *(r.insert or 0 for r in p.rack)])
+        used = [int(c.get("mixer", 0)) for c in self.channels()]
+        count = min(127, max([want, *used]) + 2)
+        live: list[dict[str, Any]] = []
+        if not p.linked or self.files.ours() or self.engine.fake:
+            with contextlib.suppress(Exception):
+                live = list(self.engine.raw("mixer.strips", {"count": count}) or [])
+        if not live:
+            live = [
+                {"index": i, "name": "Master" if i == 0 else f"Insert {i}", "color": 0,
+                 "volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": {}}
+                for i in range(count)
+            ]  # fmt: skip
+        ours = self.files.ours()
+        for row in live:
+            s = p.mixer.get(str(row["index"]))
+            if s is None:
+                continue
+            if s.name:
+                row["name"] = s.name
+            if s.color:
+                row["hex"] = s.color
+            if not ours:
+                row["volume"] = row["volume"] if s.volume is None else s.volume
+                row["pan"] = row["pan"] if s.pan is None else s.pan
+            for slot, fx in s.effects.items():
+                if fx is None:
+                    row["effects"].pop(slot, None)
+                else:
+                    row["effects"][slot] = fx.name
+                    row.setdefault("mix", {})[slot] = [fx.mix, fx.on]
+        return live
+
+    def plugins(self, query: str, kind: str | None, limit: int) -> list[dict[str, str]]:
+        return catalog.search(query, kind, limit)
+
+    def all_plugins(self, refresh: bool) -> dict[str, Any]:
+        out = catalog.overview(refresh=refresh)
+        art.describe([*out["plugins"], *out["unscanned"]])
+        names = [p["name"] for p in (*out["unscanned"], *out["plugins"])]
+        art.fetch(names, lambda n: self._emit({"event": "art", "name": n}))
+        return out
+
+    def add_plugin(self, filename: str, data: bytes, kind: str) -> dict[str, Any]:
+        from fruitylang.setup.install import find_fl_user_dir
+
+        out = art.add(filename, data, kind, find_fl_user_dir(None))
+        catalog.items(refresh=True)
+        return out
+
+    def edit(self, changes: list[dict[str, Any]]) -> dict[str, Any]:
+        """Apply small edits (see `edits`): all of them, or none if one is wrong."""
+        with self.lock:
+            before = self.project
+            after = edits.apply(before, changes)
+            out = self.put(after.model_dump())
+        return {**out, "changed": edits.diff(before, after)}
+
+    def tempo(self, bpm: float) -> dict[str, Any]:
+        out: dict[str, Any] = {"bpm": bpm}
+        if self.engine.fake or self.engine.detect_fl():  # with FL closed it's kept in the song
+            out = self.engine.op("transport.set_tempo", {"bpm": bpm})
+        with self.lock:
+            self.project = self.project.model_copy(update={"tempo": bpm})
+            model.save(self.project, self.path)
+        return out
+
+    def channels(self) -> list[dict[str, Any]]:
+        """FL's channel rack, or nothing while FL is away."""
+        with contextlib.suppress(Exception):
+            return list(self.engine.raw("channels.list", {}) or [])
+        return []
+
+    def analyze(self) -> dict[str, Any]:
+        return analysis.analyze(self.project, self.channels(), self.player.peaks)
+
+    def import_midi(self, data: bytes, name: str, start: int, lane: int) -> dict[str, Any]:
+        with self.lock:
+            project, report = midi.add_to(
+                self.project, data, self.rack(), name=name, start=start, lane=lane,
+                grow=bool(self.project.rack),
+            )  # fmt: skip
+            return {**self.put(project.model_dump()), **report}
+
+    # ── keys ──────────────────────────────────────────────────────────────
+
+    def key(self) -> str:
+        return self.project.key or str(self.analyze().get("key") or "")
+
+    def change_key(self, to: str) -> dict[str, Any]:
+        """Move the song to another key: 'F# minor', '+2', '-3', 'relative' or 'original'."""
+        from fruitylang.studio import keys
+
+        now = self.key()
+        if not now:
+            raise ValueError("there are no notes yet, so there's no key to change")
+        to = to.strip()
+        if to.lower() == "original":
+            to = self.project.original_key or now
+        elif to.lower() == "relative":
+            to = keys.relative(now)
+        elif re.fullmatch(r"[+-]\d+", to):
+            root, scale = keys.tidy(now)
+            to = keys.spell(root + int(to), scale)
+        names = {int(c["index"]): str(c["name"]) for c in self.rack()}
+        song = keys.change(self.project, to, now, names)
+        with self.lock:
+            out = self.put(song.model_dump())
+        return {**out, "key": song.key, "original": song.original_key}
+
+    def pitch(self, index: int, semitones: int) -> dict[str, Any]:
+        """Re-pitch one channel's sample, keeping its length."""
+        from fruitylang.studio import keys
+
+        song = self.project.model_copy(deep=True)
+        if not 0 <= index < len(song.rack):
+            raise ValueError("Press Open in FL first, then sounds can be re-pitched")
+        keys.repitch(song.rack[index], semitones)
+        with self.lock:
+            return {**self.put(song.model_dump()), "pitch": semitones}
+
+    # ── songs the user has ────────────────────────────────────────────────
+
+    def _media(self) -> list[Path]:
+        """MIDI and audio files on this PC where people keep them."""
+        home = Path.home()
+        roots = [home / n for n in ("Downloads", "Documents", "Music", "Desktop")]
+        fl = assets.fl_install_dir()
+        if fl is not None:
+            roots.append(fl / "Data" / "Patches" / "Scores")
+        out: list[Path] = []
+        for root in (*roots, fruity_home() / "Samples"):
+            for folder, dirs, names in os.walk(root):
+                if folder.count(os.sep) - str(root).count(os.sep) > 6:
+                    dirs.clear()
+                dirs[:] = [d for d in dirs if not d.startswith(".") and d != "node_modules"]
+                out += [Path(folder, n) for n in names if n.lower().endswith((*MIDI, *AUDIO))]
+                if len(out) > 40000:
+                    return out
+        return out
+
+    def find_song(self, query: str) -> list[dict[str, str]]:
+        """The user's own files for a song: MIDI first (exact notes), then recordings."""
+        words = [w for w in re.findall(r"[a-z0-9]+", query.lower()) if w not in ("by", "the")]
+        if not words:
+            return []
+        hits = [
+            p for p in self._media()
+            if sum(w in f"{p.parent.name} {p.stem}".lower() for w in words) >= len(words) // 2 + 1
+            and any(w in p.stem.lower() for w in words)
+        ]  # fmt: skip
+        hits.sort(key=lambda p: (p.suffix.lower() not in MIDI, len(p.stem)))
+        return [
+            {"name": p.name, "path": str(p),
+             "kind": "midi" if p.suffix.lower() in MIDI else "audio"}
+            for p in hits[:20]
+        ]  # fmt: skip
+
+    def import_song(self, path: str, start: int = 0, lane: int = 0) -> dict[str, Any]:
+        """One of the user's files as editable notes: MIDI is read, a recording is listened to."""
+        p = Path(path)
+        if not p.is_file() or p.suffix.lower() not in (*MIDI, *AUDIO):
+            raise ValueError("that isn't a MIDI or audio file on this PC")
+        if p.suffix.lower() in MIDI:
+            return self.import_midi(p.read_bytes(), p.stem, start, lane)
+        return self.listen(p.read_bytes(), p.stem)
+
+    def listen(self, data: bytes, name: str, tempo: float | None = None) -> dict[str, Any]:
+        """Audio -> a new song: drums, chords, bass and lead written out as editable notes."""
+        from fruitylang.studio.listen import listen
+
+        self._emit({"event": "job", "phase": "working", "text": "Listening to the song"})
+        heard = listen(data, tempo)
+        title = re.sub(r"\s*[\[(].*?[\])]", "", name).strip() or "From audio"
+        song = edits.apply(model.Project(), genres.compose(
+            "house", key=heard.key, tempo=heard.tempo, name=title, seed=1))  # fmt: skip
+        song.patterns, song.clips, song.automation = [], [], []
+        drums = {i: {s: (v, 0) for s, v in enumerate(heard.drums[part]) if v}
+                 for i, part in enumerate(("kick", "snare", "hat"))}  # fmt: skip
+        drums = {i: row for i, row in drums.items() if row}
+        parts: list[tuple[str, Any, Any]] = [
+            ("Drums", drums, {}), ("Bass", {}, {5: heard.bass}),
+            ("Chords", {}, {6: heard.chord_notes}), ("Lead", {}, {7: heard.lead}),
+        ]  # fmt: skip
+        for lane, (label, cells, roll) in enumerate(parts):
+            roll = {k: v for k, v in roll.items() if v}
+            if cells or roll:
+                midi.place(song, cells, roll, label, 0, lane)
+        self.player.stop()
+        self.keep()
+        self.adopt(model.Project.model_validate(song.model_dump()))
+        self._emit({"event": "job", "phase": "done", "text": "Written out"})
+        return {"name": title, "tempo": heard.tempo, "key": heard.key, "bars": heard.bars,
+                "chords": heard.chords[:32]}  # fmt: skip
+
+    def import_audio(self, data: bytes, name: str, replace: int | None = None) -> dict[str, Any]:
+        """Keep a dropped audio file in ~/FruityLang/Samples and add it to FL's rack."""
+        p = Path(re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name))
+        if p.suffix.lower() not in AUDIO:
+            raise ValueError("drop a .mid file or a sound (wav, mp3, ogg, flac, aiff)")
+        folder = fruity_home() / "Samples"
+        folder.mkdir(parents=True, exist_ok=True)
+        dst, n = folder / p.name, 2
+        while dst.exists() and dst.read_bytes() != data:
+            dst, n = folder / f"{p.stem} {n}{p.suffix}", n + 1
+        dst.write_bytes(data)
+        self._library = None  # it now shows under Samples too
+        return {**self.load(str(dst), replace), "path": str(dst)}
 
     # ── library ───────────────────────────────────────────────────────────
 
@@ -50,10 +419,54 @@ class Studio:
             from fruitylang.setup.install import find_fl_user_dir
 
             self._library = assets.library(find_fl_user_dir(None))
-        return [s.as_dict() for s in self._library]
+        return [*(s.as_dict() for s in self._library), *pools.listing()]
 
-    def load(self, path: str) -> dict[str, Any]:
+    def rack(self) -> list[dict[str, Any]]:
+        """The channel rack: FL's when it has this song (or any other) open, else the song's."""
+        p = self.project
+        if not p.rack or self.files.ours():
+            live = self.channels()
+            for c, ins in zip(live, p.rack, strict=False):
+                c["hex"] = ins.color
+            if live:
+                return live
+        return [
+            {"index": i, "name": r.name, "hex": r.color, "mixer": r.insert or 0, "muted": False,
+             "volume": 0.78 if r.volume is None else r.volume, "away": True}
+            for i, r in enumerate(p.rack)
+        ]  # fmt: skip
+
+    def sound_file(self, path: str) -> Path:
+        """A library sound as an audio file, to listen to before using it."""
+        if pools.is_free(path):
+            return pools.fetch(path)
+        if self._library is None:
+            self.library()
         p = Path(path)
+        known = {s.path for s in self._library or []} | {r.sound for r in self.project.rack}
+        if p.suffix.lower() not in AUDIO or path not in known:
+            raise ValueError("only samples can be previewed here")
+        return p
+
+    def load(self, path: str, replace: int | None = None) -> dict[str, Any]:
+        """Add a sound as a new channel, or put it in place of channel `replace`."""
+        p = pools.fetch(path) if pools.is_free(path) else Path(path)
+        song = self.project
+        if song.rack or not self.channels():
+            # the song has its own rack: it goes in the project, and FL follows
+            e: dict[str, Any] = {"do": "instrument", "sound": str(p)}
+            if replace is not None and replace < len(song.rack):
+                e["index"] = replace
+            out = self.edit([e])
+            index = e.get("index", len(self.project.rack) - 1)
+            rack: list[Any] = self.project.rack
+            return {**out, "index": index, "name": rack[index].name}
+        if replace is not None:
+            raise ValueError("Press Open in FL first, then sounds can be swapped")
+        if pools.is_free(path):
+            before = len(self.channels())
+            assets.load_into_fl(p)
+            return {"channels_before": before}
         if self._library is not None and str(p) not in {s.path for s in self._library}:
             raise ValueError("that sound isn't in the library")
         before = int(self.engine.raw("transport.get_state", {})["counts"]["channels"])

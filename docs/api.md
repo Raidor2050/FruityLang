@@ -72,3 +72,58 @@ This repository's `.mcp.json` registers it for Claude Code sessions opened here.
 `fl_history`, `studio_get`, `studio_set`, `studio_play`, `studio_stop`, `sounds_search`,
 `sound_load`. Changes go through the journal, so `fl_undo` (or `fruity undo`) reverts them,
 and an open Studio window updates live.
+
+## Added in 0.5.0
+
+| Route | What it does |
+| --- | --- |
+| `POST /studio/edit` | `{"edits": [...]}`: small edits, all or none. Returns `changed` ids. |
+| `GET /studio/analysis` | `key`, `energy` per bar, `peaks_db`, `findings` (`text` and a `prompt` that fixes it). |
+| `POST /studio/midi?name=&start=&lane=` | Body: a `.mid` file. Returns `parts`, `clips`, `tempo`, `unplaced`. |
+| `POST /library/import?name=&replace=` | Body: an audio file. Kept in `~/FruityLang/Samples`, added to FL, or put in place of channel `replace`. |
+| `POST /assistant` | `{"prompt", "focus"?, "model"?: "fast" or "deep"}`. Returns at once; follow the events. |
+| `POST /assistant/cancel`, `/revert`, `/forget` | Stop; take the last request back; new conversation. |
+| `POST /system/start` | Keeps FL's side set up while a Studio is open. Returns `checks` and `next`. |
+| `POST /system/open_fl`, `/get_loopmidi`, `/get_claude` | What the Studio's button does. |
+
+Edits: `{"do": "pattern", "id", "name", "color", "bars", "rows", "notes"}`, `delete_pattern`,
+`{"do": "clip", "id", "pattern", "lane", "start", "bars"}`, `delete_clip`, `clear_clips`,
+`{"do": "lane", "index", "name", "mute"}`, `{"do": "loop", "on"}`. Rows are velocities or text
+(`x` 100, `X` 120, `o` 60, `.` rest). Notes are MIDI numbers or FL names (`C5` = 60). Short rows repeat.
+
+```json
+{"edits": [
+  {"do": "pattern", "id": "b", "name": "Beat", "rows": {"0": "x...x...x...x...", "2": "..x."}},
+  {"do": "clip", "pattern": "b", "lane": 0, "start": 0, "bars": 8}
+]}
+```
+
+New live events: `assistant` (`phase`: `start`, `step`, `done`, `error`), `meter` (`levels` per
+mixer insert, while playing) and `system` (`checks`, `next`).
+
+## Added in 0.6.0
+
+| Route | What it does |
+| --- | --- |
+| `GET /templates` | Genres that write a whole song, and who made the free sounds. |
+| `POST /project/new` | `{"genre"?, "key"?, "tempo"?, "chords"?, "name"?, "seed"?}`: a new song. |
+| `GET /project`, `/project/list` | Is this song open and current in FL; songs you can open. |
+| `POST /project/load` | `{"path"}`: a kept song or an `.flp`, which is read and never changed. |
+| `POST /project/open` | Writes a new `.flp` and opens it in FL. |
+| `POST /project/export` | `{"formats": ["mp3", "wav", "ogg", "flac"], "close": true}`. FL closes to render, then reopens. Without `close` it refuses while FL is open. |
+| `GET /rack`, `GET /mixer` | Instruments; inserts with levels and effects. |
+| `GET /plugins?query=&kind=` | Every effect and instrument FL can load. |
+| `GET /plugins/all?refresh=` | Each plugin once, with its preset count and whether it is a VST, and the VSTs FL has not scanned. |
+| `GET /plugins/art?name=&path=` | A plugin's picture. `POST` one (PNG, JPG, WebP, GIF) to choose your own, `DELETE` to go back. |
+| `POST /plugins/add?name=&kind=` | Body: a .vst3, .dll, .fst or .zip called `name`. Put where FL looks; never replaces a file. |
+| `GET /plugins/params?index=&slot=&find=` | A plugin's controls. `slot` -1 is a channel's synth. |
+| `POST /plugins/param` | `{"index", "slot", "param", "value": 0..1}`. |
+| `POST /studio/key` | `{"to": "F# minor", "+2", "relative" or "original"}`. |
+| `POST /rack/{index}/pitch` | `{"semitones"}`: same length, new pitch. |
+| `GET /songs/find?query=` | Your own MIDI and audio files for a song. |
+| `POST /songs/import` | `{"path"}`: MIDI or a recording, as editable notes. |
+| `POST /studio/listen?name=&tempo=` | Body: a recording. The same, for a dropped file. |
+| `POST /system/repair_ports` | Restarts loopMIDI when a port has stopped passing messages. |
+
+`assistant` events carry no cost: requests run on the user's Claude subscription.
+Each of these has a CLI command (`fruity --help`) and an MCP tool.

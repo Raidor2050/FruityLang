@@ -1,0 +1,147 @@
+"""Publish an update: every installed FruityLang then offers it.
+
+    cd core
+    uv run python ../tools/release.py 0.8.0              # bump, test, build, commit, tag, publish
+    uv run python ../tools/release.py 0.8.0 --dry-run    # everything up to the publishing
+    uv run python ../tools/release.py --folder           # only refresh "Install FruityLang"
+
+The notes are the version's section in CHANGELOG.md (or [Unreleased]'s text). Needs the GitHub
+CLI signed in (`gh auth login`) and a git remote called `origin`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CORE = ROOT / "core"
+EXE = ROOT / "dist" / "FruityLang.exe"
+FOLDER = ROOT / "Install FruityLang"
+LOOPMIDI = ROOT / ".vendor" / "loopMIDI" / "download" / "unzipped" / "loopMIDISetup.exe"
+VERSIONED = {
+    CORE / "fruitylang" / "__init__.py": r'(__version__ = ")[^"]+(")',
+    CORE / "pyproject.toml": r'(?m)(^version = ")[^"]+(")',
+    CORE / "uv.lock": r'(name = "fruitylang"\r?\nversion = ")[^"]+(")',
+}
+
+
+def run(*cmd: str, cwd: Path = ROOT) -> None:
+    print("  " + " ".join(cmd), flush=True)
+    subprocess.run(cmd, cwd=cwd, check=True)
+
+
+def read(*cmd: str) -> str:
+    return subprocess.run(
+        cmd, cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8"
+    ).stdout.strip()
+
+
+def bump(version: str) -> None:
+    for path, pattern in VERSIONED.items():
+        text = path.read_bytes().decode("utf-8")
+        new, n = re.subn(pattern, rf"\g<1>{version}\g<2>", text, count=1)
+        if n != 1:
+            raise SystemExit(f"no version found in {path}")
+        path.write_bytes(new.encode("utf-8"))
+
+
+def notes(version: str) -> str:
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    m = re.search(rf"(?ms)^### {re.escape(version)}\b[^\n]*\n(.*?)(?=^##|\Z)", text)
+    if not m or not m[1].strip():
+        raise SystemExit(
+            f"write a '### {version}' section in CHANGELOG.md first: it is what people see"
+        )
+    return m[1].strip()
+
+
+def make_folder() -> None:
+    """Everything a new computer needs, in one folder to copy."""
+    files = FOLDER / "files"
+    files.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(EXE, FOLDER / "Install FruityLang.exe")
+    if LOOPMIDI.is_file():  # for your own computers; never published (see its licence)
+        shutil.copy2(LOOPMIDI, files / LOOPMIDI.name)
+    digest = hashlib.sha256(EXE.read_bytes()).hexdigest()
+    (FOLDER / "READ ME.txt").write_text(README.format(sha=digest), encoding="utf-8-sig")
+    print(f"ready: {FOLDER}")
+
+
+README = """INSTALL FRUITYLANG
+
+1. Copy this whole folder to the new computer.
+2. Double-click "Install FruityLang.exe" and press Install.
+   If Windows shows "Windows protected your PC", choose More info, then Run anyway.
+   (The app isn't code-signed, so Windows doesn't know it yet.)
+3. If loopMIDI is missing, Windows asks once for permission. Say yes.
+
+It finds FL Studio 21 and Claude Code by itself. If FL Studio is somewhere unusual, press
+"Find it" next to FL Studio.
+
+What it can't do for you:
+ - install FL Studio 21. Install that first, and open it once.
+ - sign in to Claude. Open a terminal, type "claude" and sign in with your own plan. Only the
+   prompt needs it; everything else works without.
+
+It needs the internet only for parts this PC is missing (Claude Code, and WebView2 on a few PCs).
+
+Updates: FruityLang looks at GitHub and offers them under Settings.
+Remove: Windows Settings > Apps > FruityLang. Your songs stay in your user folder.
+
+IN THIS FOLDER
+ Install FruityLang.exe     the program, which installs itself
+                            SHA-256 {sha}
+ files\\loopMIDISetup.exe    loopMIDI by Tobias Erichsen, unchanged and signed by him. It is free
+                            for private use. Please don't pass this file on: send people to
+                            tobias-erichsen.de instead. Without it, the installer gets it there.
+
+Not affiliated with Image-Line. FL Studio is a trademark of Image-Line Software.
+"""
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Publish a FruityLang update on GitHub")
+    ap.add_argument("version", nargs="?", help="e.g. 0.8.0")
+    ap.add_argument("--dry-run", action="store_true", help="stop before anything is published")
+    ap.add_argument("--folder", action="store_true", help="only refresh the install folder")
+    a = ap.parse_args()
+    if a.folder:
+        make_folder()
+        return 0
+    if not a.version or not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
+        ap.error("give a version like 0.8.0")
+    text = notes(a.version)
+    if not a.dry_run:
+        read("git", "remote", "get-url", "origin")
+        read("gh", "auth", "status")
+    bump(a.version)
+    py = sys.executable
+    run(py, "-m", "ruff", "check", ".", cwd=CORE)
+    run(py, "-m", "pytest", "-q", cwd=CORE)
+    run(py, str(ROOT / "tools" / "build_exe.py"), cwd=CORE)
+    if read(str(EXE), "version") != a.version:
+        raise SystemExit("the built exe reports another version")
+    make_folder()
+    if a.dry_run:
+        print(f"\nDry run: {a.version} is built and ready. Nothing was published.\n\n{text}")
+        return 0
+    tag = f"v{a.version}"
+    run("git", "add", "-A")
+    run("git", "commit", "-m", f"{a.version}: release")
+    run("git", "tag", tag)
+    run("git", "push", "origin", "HEAD", tag)
+    installer = ROOT / "build" / "Install.FruityLang.exe"
+    shutil.copy2(EXE, installer)  # the same program: under this name it installs itself
+    run("gh", "release", "create", tag, str(EXE), str(installer), "--title", tag, "--notes", text)
+    print(f"\n{a.version} is out. Installed copies offer it within a few hours.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

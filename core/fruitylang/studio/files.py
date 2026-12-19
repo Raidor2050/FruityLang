@@ -1,0 +1,580 @@
+"""The Studio's song as a real FL Studio project: build it, open it in FL, import, export audio.
+
+FL's scripting can't add clips, effects or automation, so FruityLang writes a project file that
+has them and hands it to FL, which opens it in about two seconds. When FL already has our project
+open we save it there first and build on that file, so knob turns made in FL are kept.
+
+We only ever write new files under ~/FruityLang/Projects. Someone else's .flp is read, never
+written.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import json
+import logging
+import math
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from fruitylang.flp import build as B
+from fruitylang.flp import events as E
+from fruitylang.paths import fruity_home
+from fruitylang.studio import assets, model
+from fruitylang.studio.edits import COLORS
+
+if TYPE_CHECKING:
+    from fruitylang.studio.service import Studio
+
+log = logging.getLogger("fruitylang.studio")
+FORMATS = ("mp3", "wav", "ogg", "flac")
+BLANK = ("Data", "Templates", "Minimal", "Empty", "Empty.flp")
+
+
+ASKING = "FL wants to know if it should save the project it has open. Answer it in FL"
+
+
+def safe_name(name: str) -> str:
+    return re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", name).strip(" .")[:80] or "Untitled"
+
+
+def blank() -> B.Base:
+    fl = assets.fl_install_dir()
+    path = fl.joinpath(*BLANK) if fl else None
+    if path is None or not path.is_file():
+        raise FileNotFoundError(
+            "FL Studio's empty template is missing, so a project can't be built"
+        )
+    return B.take_apart(E.load(path))
+
+
+# Raise this when a fix changes the files we write, so songs already built are built again.
+WRITER = 2
+
+
+def fingerprint(p: model.Project) -> str:
+    """Everything that ends up in the project file, and the version of what writes it."""
+    doc = p.model_dump(exclude={"linked", "built", "base", "loop", "version"})
+    for item in [*doc["rack"], *doc["mixer"].values()]:
+        item.pop("fresh", None)
+    for strip in doc["mixer"].values():
+        for fx in strip["effects"].values():
+            if fx:
+                fx.pop("fresh", None)
+    digest = hashlib.sha1(json.dumps(doc, sort_keys=True).encode()).hexdigest()[:16]
+    return f"{WRITER}-{digest}"
+
+
+# ── song -> FL ─────────────────────────────────────────────────────────────
+
+
+def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
+    ppq = base.file.ppq
+    sixteenth = ppq / 4
+
+    def ticks(x: float) -> int:
+        return round(x * sixteenth)
+
+    song = B.Song(title=p.name, tempo=tempo, tracks=[lane.name for lane in p.lanes])
+    have = len(base.channels)
+    for i, ins in enumerate(p.rack):
+        new = i >= have or ins.fresh
+        if new and not ins.sound and i >= have:
+            raise ValueError(f"channel {i + 1} ({ins.name}) has no sound")
+        c = B.Channel(name=ins.name if new else "")
+        if new:
+            c.sound = Path(ins.sound) if ins.sound else None
+            if c.sound is not None and not c.sound.is_file():
+                raise FileNotFoundError(f"the sound for {ins.name} is gone: {c.sound}")
+            c.color, c.insert, c.volume, c.pan = ins.color, ins.insert, ins.volume, ins.pan
+            c.cut_self = ins.cut
+        song.channels.append(c)
+
+    index: dict[str, int] = {}
+    for pat in p.patterns:
+        part = B.Part(pat.name, pat.color)
+        for key, row in pat.rows.items():
+            pitch = pat.notes.get(key, [])
+            for s, v in enumerate(row[: pat.steps()]):
+                if v > 0:
+                    note = (pitch[s] if s < len(pitch) else 0) or model.ROOT
+                    part.notes.append(B.Note(int(key), ticks(s), ticks(1), note, v))
+        for key, notes in pat.roll.items():
+            for start, length, note, vel in notes:
+                part.notes.append(B.Note(int(key), ticks(start), ticks(length), note, vel))
+        index[pat.id] = len(song.parts)
+        song.parts.append(part)
+
+    for c in p.clips:
+        pat = p.pattern(c.pattern)
+        if pat is None or (c.lane < len(p.lanes) and p.lanes[c.lane].mute):
+            continue
+        # a clip plays its pattern once in FL, so a longer clip becomes several
+        at, end, offset = c.start, c.start + c.bars, c.offset % pat.bars
+        while at < end - 1e-6:
+            n = min(pat.bars - offset, end - at)
+            song.clips.append(
+                B.Placed(
+                    index[pat.id],
+                    c.lane,
+                    ticks(at * 16),
+                    ticks(n * 16),
+                    ticks(offset * 16),
+                    cut=offset + n < pat.bars - 1e-6,
+                )
+            )
+            at, offset = at + n, 0.0
+
+    for key, s in p.mixer.items():
+        ins = B.Insert()
+        if s.fresh:
+            ins = B.Insert(name=s.name, color=s.color, volume=s.volume, pan=s.pan)
+        for slot, fx in s.effects.items():
+            if fx is None:
+                ins.effects[int(slot)] = None
+            elif fx.fresh:
+                ins.effects[int(slot)] = B.Fx(Path(fx.preset), "", fx.mix, fx.on)
+        song.inserts[int(key)] = ins
+    for n, a in enumerate(p.automation):
+        t = a.target
+        if t.on == "mixer":
+            param, dest = B.mixer_target(t.index, str(t.param))
+        elif t.on == "effect":
+            param, dest = B.effect_target(t.index, t.slot or 0, int(t.param))
+        else:
+            param, dest = B.channel_target(t.index, t.param)
+        song.automation.append(B.Automation(a.name, a.points, param, dest))
+        song.clips.append(
+            B.Placed(n, a.lane, ticks(a.start * 16), ticks(a.bars * 16), automation=True)
+        )
+    return song
+
+
+def from_song(song: B.Song, ppq: int, path: Path) -> model.Project:
+    """An FL project as a Studio song. What the Studio can't show stays in the file."""
+    bar = ppq * 4
+    p = model.Project(name=song.title if song.title != "Untitled" else path.stem, base=str(path))
+    p.tempo = max(10.0, min(522.0, song.tempo))
+    for i, c in enumerate(song.channels):
+        p.rack.append(
+            model.Instrument(
+                name=c.name or f"Channel {i + 1}", color=c.color, insert=c.insert, fresh=False
+            )
+        )
+    longest: dict[int, int] = {}
+    for c in song.clips:
+        longest[c.part] = max(longest.get(c.part, 0), c.offset + c.length)
+    for i, part in enumerate(song.parts):
+        end = max([n.start + 1 for n in part.notes] + [longest.get(i, 0)])
+        pat = model.Pattern(
+            id=f"p{i + 1}",
+            name=part.name,
+            color=COLORS[i % len(COLORS)],
+            bars=max(1, min(model.MAX_PATTERN, math.ceil(end / bar))),
+        )
+        for n in part.notes:
+            row = pat.roll.setdefault(str(n.channel), [])
+            length = n.length or ppq / 4  # a step-sequencer step has no length
+            row.append((n.start * 4 / ppq, length * 4 / ppq, n.key, max(1, n.velocity)))
+        p.patterns.append(pat)
+    lanes = max([8, *(c.track + 1 for c in song.clips)])
+    p.lanes = [model.Lane(name=f"Track {i + 1}") for i in range(min(lanes, 500))]
+    for i, c in enumerate(song.clips):
+        p.clips.append(
+            model.Clip(
+                id=f"c{i + 1}",
+                pattern=f"p{c.part + 1}",
+                lane=c.track,
+                start=c.start / bar,
+                bars=c.length / bar,
+                offset=c.offset / bar,
+            )
+        )
+    return model.Project.model_validate(p.model_dump())
+
+
+# ── windows ────────────────────────────────────────────────────────────────
+
+
+def _windows(pid: int) -> list[tuple[int, str]]:
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    from ctypes import wintypes
+
+    u32 = ctypes.WinDLL("user32")
+    found: list[tuple[int, str]] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(hwnd: int, _l: int) -> bool:
+        owner = wintypes.DWORD()
+        u32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid and u32.IsWindowVisible(hwnd):
+            buf = ctypes.create_unicode_buffer(256)
+            u32.GetWindowTextW(hwnd, buf, 256)
+            found.append((hwnd, buf.value))
+        return True
+
+    u32.EnumWindows(each, 0)
+    return found
+
+
+def fl_busy(engine: Any) -> bool:
+    """Is FL's window stuck for now (loading, or waiting for something)?"""
+    if engine.fake or sys.platform != "win32":
+        return False
+    import ctypes
+
+    hung = ctypes.WinDLL("user32").IsHungAppWindow
+    return any(hung(hwnd) for proc in engine.detect_fl() for hwnd, _ in _windows(proc.pid))
+
+
+def open_title(engine: Any, reported: str = "") -> str:
+    """Name of the project open in FL, "" when it has none.
+
+    FL's scripts only ever see "FL Studio 21" as the title, so the name is read off FL's own
+    window. The simulator has no window and reports a full title instead.
+    """
+    titles = [reported]
+    if not engine.fake:
+        titles += [title for proc in engine.detect_fl() for _, title in _windows(proc.pid)]
+    for title in titles:
+        parts = re.split(r" [-\u2013] FL Studio", title)
+        if len(parts) > 1:
+            return parts[0].strip(" *")
+    return ""
+
+
+def _close(hwnd: int) -> None:
+    import ctypes
+
+    ctypes.WinDLL("user32").PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE: FL asks about unsaved work
+
+
+def recent_projects() -> list[Path]:
+    """FL's own recent files, newest first."""
+    if sys.platform != "win32":
+        return []
+    import winreg
+
+    out: list[Path] = []
+    with contextlib.suppress(OSError):
+        key = r"Software\Image-Line\FL Studio 21\MRU"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            for i in range(30):
+                try:
+                    out.append(Path(str(winreg.QueryValueEx(k, str(i))[0])))
+                except OSError:
+                    break
+    return [p for p in out if p.suffix.lower() == ".flp" and p.is_file()]
+
+
+class Files:
+    """Keeps one FL project file and the Studio's song in step."""
+
+    def __init__(self, studio: Studio) -> None:
+        self.studio = studio
+        self._lock = threading.RLock()
+        self.busy = ""
+        self.last: dict[str, Any] = {}
+
+    def _say(self, phase: str, **data: Any) -> None:
+        self.last = {"phase": phase, **data}
+        self.studio.engine.emit("studio", {"event": "job", "phase": phase, **data})
+
+    # ── what FL has open ──────────────────────────────────────────────────
+
+    def info(self) -> dict[str, Any]:
+        with contextlib.suppress(Exception):
+            got = self.studio.engine.raw("project.info", {})
+            if isinstance(got, dict):
+                return dict(got)  # pyright: ignore[reportUnknownArgumentType]
+        return {}
+
+    def ours(self) -> bool:
+        """Does FL have this song's project open?"""
+        p = self.studio.project
+        return bool(p.linked) and self.title() == p.name
+
+    def title(self) -> str:
+        return open_title(self.studio.engine, str(self.info().get("title", "")))
+
+    def stale(self) -> bool:
+        p = self.studio.project
+        return p.built != fingerprint(p)
+
+    def state(self) -> dict[str, Any]:
+        p = self.studio.project
+        ours = self.ours()
+        return {
+            "open": ours,
+            "current": ours and not self.stale(),
+            "linked": p.linked,
+            "name": p.name,
+            "busy": self.busy,
+            "last": self.last,
+            "folder": str(fruity_home() / "Projects"),
+        }
+
+    def current_file(self) -> Path | None:
+        """The saved file of the project open in FL, when it isn't one of ours."""
+        title = self.title()
+        for p in recent_projects()[:5]:
+            if title and title.lower() in (p.stem.lower(), p.name.lower()):
+                return p
+        return None
+
+    # ── building ──────────────────────────────────────────────────────────
+
+    def _save_in_fl(self, path: Path) -> None:
+        """Ask FL to save our own file, so what was changed by hand in FL is kept."""
+        if not self.info().get("changed"):
+            return
+        before = path.stat().st_mtime_ns
+        with contextlib.suppress(Exception):
+            self.studio.engine.raw("project.save", {})
+            for _ in range(60):
+                time.sleep(0.05)
+                if path.stat().st_mtime_ns != before:
+                    time.sleep(0.2)
+                    return
+        log.warning("FL didn't save %s", path)
+
+    def _base(self) -> tuple[B.Base, bool]:
+        p = self.studio.project
+        linked = Path(p.linked) if p.linked else None
+        if linked and linked.is_file():
+            if self.ours():
+                self._save_in_fl(linked)
+            return B.take_apart(E.load(linked)), True
+        if p.base and Path(p.base).is_file():
+            return B.take_apart(E.load(Path(p.base))), True
+        if not p.rack and p.channels():
+            # the song uses the sounds of the project open in FL
+            now = self.current_file()
+            if now is None:
+                raise ValueError(
+                    "This song plays sounds from the project open in FL. Save that project in FL "
+                    "once, then try again, or start from a template."
+                )
+            return B.take_apart(E.load(now)), True
+        return blank(), False
+
+    def build(self) -> Path:
+        """Write the song as a new .flp. Never replaces a file."""
+        studio = self.studio
+        with self._lock, studio.lock:
+            base, real = self._base()
+            p = studio.project.model_copy(deep=True)
+            if real:  # channels added in FL by hand join the rack
+                for c in B.read(base).channels[len(p.rack) :]:
+                    p.rack.append(
+                        model.Instrument(name=c.name, color=c.color, insert=c.insert, fresh=False)
+                    )
+            elif not p.rack:
+                raise ValueError("There's nothing to build yet. Make a beat or pick a template")
+            tempo = p.tempo or 130.0
+            if self.ours():
+                with contextlib.suppress(Exception):
+                    tempo = float(studio.engine.raw("transport.get_state", {})["tempo"])
+            data = B.build(to_song(p, base, tempo), base, blank())
+            folder = fruity_home() / "Projects" / safe_name(p.name)
+            folder.mkdir(parents=True, exist_ok=True)
+            n = 1
+            while (out := folder / f"{safe_name(p.name)} {n}.flp").exists():
+                n += 1
+            out.write_bytes(data)
+            p.tempo, p.linked = tempo, str(out)
+            for item in (*p.rack, *p.mixer.values()):
+                item.fresh = False
+            for strip in p.mixer.values():
+                for fx in strip.effects.values():
+                    if fx:
+                        fx.fresh = False
+            p.built = fingerprint(p)
+            studio.adopt(p)
+        return out
+
+    def open(self, path: Path | None = None) -> dict[str, Any]:
+        """Build if needed and open it in FL. Waits until FL has it."""
+        studio = self.studio
+        if studio.engine.fake:
+            raise ValueError("The simulator can't open projects: use the real FL Studio")
+        exe = assets.fl_exe()
+        if exe is None:
+            raise FileNotFoundError("Can't find FL Studio's program. Open it yourself once")
+        with self._lock:
+            self.busy = "Opening in FL"
+            try:
+                studio.player.stop()
+                if path is None:
+                    linked = studio.project.linked
+                    fresh = self.stale() or not linked or not Path(linked).is_file()
+                    path = self.build() if fresh else Path(linked)
+                self._say("working", text="Opening in FL Studio")
+                before = self.info().get("loads", -1)
+                running = bool(studio.engine.detect_fl())
+                subprocess.Popen([str(exe), str(path)], close_fds=True, cwd=str(exe.parent))
+                ok = self._wait_loaded(before if running else -1, 25 if running else 60)
+            finally:
+                self.busy = ""
+        text = "Open in FL Studio" if ok else self._why_not()
+        self._say("done", text=text, ok=ok)
+        return {"path": str(path), "opened": ok, "text": text}
+
+    def _wait_loaded(self, before: int, seconds: float) -> bool:
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            time.sleep(0.25)
+            got = self.info()
+            if got and int(got.get("loads", -1)) != before and int(got.get("loads", 0)) > 0:
+                return True
+            if self._asking() and self.last.get("text") != ASKING:
+                self._say("working", text=ASKING)
+                end += 60  # the person may need a moment to answer
+        return False
+
+    def _asking(self) -> bool:
+        """Is FL showing its "Save changes?" box?"""
+        fl = self.studio.engine.detect_fl() if not self.studio.engine.fake else []
+        return any(title == "Confirm" for proc in fl for _, title in _windows(proc.pid))
+
+    def _why_not(self) -> str:
+        return ASKING if self._asking() else "FL is still opening it, or is asking you something"
+
+    def sync(self) -> None:
+        """Bring FL up to date in the background (a sound or effect changed)."""
+        if self.busy:
+            return
+
+        def go() -> None:
+            try:
+                self.open()
+            except Exception as e:
+                log.exception("sync")
+                self._say("error", text=str(e)[:300])
+
+        threading.Thread(target=go, name="fruity-sync", daemon=True).start()
+
+    # ── importing ─────────────────────────────────────────────────────────
+
+    def read(self, path: Path) -> model.Project:
+        if path.suffix.lower() != ".flp" or not path.is_file():
+            raise ValueError("that isn't an FL Studio project")
+        base = B.take_apart(E.load(path))
+        return from_song(B.read(base), base.file.ppq, path)
+
+    # ── audio ─────────────────────────────────────────────────────────────
+
+    def export(self, formats: list[str], *, close: bool = False) -> dict[str, Any]:
+        """Render the song to audio. FL can't render while it's open, so `close` allows us to
+        close it for the render and open it again after."""
+        bad = [f for f in formats if f not in FORMATS]
+        if bad or not formats:
+            raise ValueError(f"export to {', '.join(FORMATS)}")
+        studio = self.studio
+        if studio.engine.fake:
+            raise ValueError("The simulator can't render audio: use the real FL Studio")
+        running = bool(studio.engine.detect_fl())
+        if running and not close:
+            return {
+                "confirm": True,
+                "text": "FL Studio has to close while it renders, then it reopens. Go ahead?",
+            }
+        if self.busy:
+            raise ValueError("still busy with the last job")
+        self.busy = "Exporting"
+        threading.Thread(
+            target=self._export, args=(formats, running), name="fruity-export", daemon=True
+        ).start()
+        return {"started": True}
+
+    def _export(self, formats: list[str], running: bool) -> None:
+        try:
+            self.studio.player.stop()
+            linked = self.studio.project.linked
+            if self.ours() or self.stale() or not linked or not Path(linked).is_file():
+                path = self.build()
+            else:
+                path = Path(linked)
+            if running:
+                self._say("working", text="Closing FL for the render")
+                self._close_fl()
+            self._say("working", text="Rendering")
+            out = self._render(path, formats)
+            self._say("done", text=f"Exported {len(out)} file{'s'[: len(out) > 1]}", files=out)
+            if running:
+                exe = assets.fl_exe()
+                subprocess.Popen([str(exe), str(path)], close_fds=True)
+        except Exception as e:
+            log.exception("export")
+            self._say("error", text=str(e)[:300])
+        finally:
+            self.busy = ""
+
+    def _close_fl(self) -> None:
+        for proc in self.studio.engine.detect_fl():
+            for hwnd, title in _windows(proc.pid):
+                if "FL Studio" in title:
+                    _close(hwnd)
+        end = time.monotonic() + 90
+        while self.studio.engine.detect_fl():
+            if time.monotonic() > end:
+                raise TimeoutError("FL didn't close. Answer its question, then export again.")
+            time.sleep(0.3)
+
+    def _render(self, path: Path, formats: list[str]) -> list[str]:
+        exe = assets.fl_exe()
+        if exe is None:
+            raise FileNotFoundError("Can't find FL Studio's program")
+        work = fruity_home() / "cache" / "render"
+        work.mkdir(parents=True, exist_ok=True)
+        for old in work.iterdir():
+            with contextlib.suppress(OSError):
+                old.unlink()
+        src = work / path.name
+        src.write_bytes(path.read_bytes())  # FL writes the audio next to the project
+        proc = subprocess.Popen([str(exe), "/R", f"/E{','.join(formats)}", str(src)])
+        end = time.monotonic() + 1200
+        problem = ""
+        while proc.poll() is None:
+            time.sleep(0.4)
+            for hwnd, title in _windows(proc.pid):
+                if title.startswith(("Problems", "Missing", "Error")):
+                    problem = title  # e.g. a VST that moved: FL goes on without it
+                    _close(hwnd)
+            if time.monotonic() > end:
+                proc.kill()
+                raise TimeoutError("The render took over 20 minutes, so it was stopped.")
+        folder = fruity_home() / "Exports"
+        folder.mkdir(parents=True, exist_ok=True)
+        out: list[str] = []
+        stem, n = safe_name(self.studio.project.name), 1
+        while any((folder / f"{stem}{'' if n == 1 else f' {n}'}.{f}").exists() for f in formats):
+            n += 1
+        for f in formats:
+            made = src.with_suffix(f".{f}")
+            if made.is_file() and made.stat().st_size > 1000:
+                dst = folder / f"{stem}{'' if n == 1 else f' {n}'}.{f}"
+                made.replace(dst)
+                out.append(str(dst))
+        if not out:
+            why = f" FL said: {problem}." if problem else ""
+            raise RuntimeError(f"FL closed without writing any audio.{why}")
+        return out
+
+    def show(self, path: str) -> dict[str, Any]:
+        """Reveal a file we made in Explorer."""
+        p = Path(path).resolve()
+        home = fruity_home().resolve()
+        if home not in p.parents or not p.exists():
+            raise ValueError("that file isn't in the FruityLang folder")
+        if sys.platform == "win32":
+            subprocess.Popen(["explorer", "/select,", str(p)])
+        return {"shown": str(p)}

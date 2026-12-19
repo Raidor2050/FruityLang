@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import secrets
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
@@ -79,6 +80,9 @@ def create_app(
             return {"ok": True, "result": engine.dispatch(req.method, req.params)}
         except EngineError as e:
             return {"ok": False, "error": e.as_dict()}
+        except (ValueError, FileNotFoundError) as e:  # what was asked for doesn't fit: say so
+            message = re.sub(r"^edit 1: ", "", str(e))
+            return {"ok": False, "error": {"code": "bad_args", "message": message}}
         except Exception as e:  # a bug: still answer in JSON, and keep it in the log
             log.exception("rpc %s failed", req.method)
             return {

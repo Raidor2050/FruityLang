@@ -20,6 +20,8 @@ from pathlib import Path
 from fruitylang import __version__
 from fruitylang.paths import run_file
 
+USUAL_PORT = 47821
+
 
 def free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -27,11 +29,29 @@ def free_port() -> int:
         return int(s.getsockname()[1])
 
 
+def usual_port() -> int:
+    """The same port each time, so the Studio window remembers its settings (they are kept per
+    address). Any free one if something else has it."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("127.0.0.1", USUAL_PORT))
+        except OSError:
+            return free_port()
+    return USUAL_PORT
+
+
 def write_run_file(path: Path, data: dict[str, object]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(tmp, path)  # atomic: the CLI never reads half a file
+    for left in range(40, -1, -1):
+        try:
+            os.replace(tmp, path)  # atomic: the CLI never reads half a file
+            return
+        except PermissionError:  # Windows: something is reading the old one right now
+            if not left:
+                raise
+            time.sleep(0.05)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -51,7 +71,7 @@ def main(argv: list[str] | None = None) -> None:
     if running is not None:  # one daemon per mode: a second would fight over the ports
         print(f"fruityd already running (pid {running.get('pid')})")
         return
-    port = args.port or free_port()
+    port = args.port or (free_port() if args.fake else usual_port())
     token = secrets.token_urlsafe(24)
     factory = fake_client_factory(args.timeout) if args.fake else real_client_factory(args.timeout)
     engine = Engine(factory, fake=args.fake)

@@ -113,6 +113,15 @@ def _check_rtmidi(rtmidi: Any | None) -> tuple[Check, Any | None]:
     return Check("rtmidi", "MIDI library", CheckStatus.OK, f"python-rtmidi {version}"), rtmidi
 
 
+def _dead_ports() -> list[str]:
+    from fruitylang.bridge.rtmidi_transport import dead_ports
+
+    try:
+        return dead_ports()
+    except Exception:
+        return []  # another program holds the port: the handshake below will tell
+
+
 def _check_ports(rtmidi: Any | None) -> Check:
     from fruitylang.bridge.rtmidi_transport import IN_PORT, OUT_PORT, find_port, list_ports
 
@@ -123,6 +132,16 @@ def _check_ports(rtmidi: Any | None) -> Check:
         name for name, ports in ((OUT_PORT, outs), (IN_PORT, ins)) if find_port(ports, name) is None
     ]
     if not missing:
+        dead = _dead_ports() if getattr(rtmidi, "__name__", "") == "rtmidi" else []
+        if dead:
+            return Check(
+                "ports",
+                "Virtual MIDI ports",
+                CheckStatus.FAIL,
+                f"{' and '.join(dead)} exists but passes nothing on",
+                "If FL is still loading, wait and check again. Otherwise press Repair in the "
+                "Studio, or run `fruity setup --repair`, then restart FL.",
+            )
         return Check("ports", "Virtual MIDI ports", CheckStatus.OK, f"'{OUT_PORT}' and '{IN_PORT}'")
     names = " and ".join(f"'{m}'" for m in missing)
     if sys.platform == "win32":

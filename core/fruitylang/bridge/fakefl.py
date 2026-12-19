@@ -511,6 +511,7 @@ class FakeFL:
             getTrackColor=lambda index: t(index).color,
             setTrackColor=setter("color", int),
             getTrackVolume=getTrackVolume,
+            getTrackPeaks=lambda index, mode: t(index).volume if p.playing else 0.0,
             setTrackVolume=setter("volume", float),
             getTrackPan=lambda index: t(index).pan,
             setTrackPan=setter("pan", float),

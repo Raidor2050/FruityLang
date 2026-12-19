@@ -13,3 +13,6 @@ app/src-tauri/target/
 
 # third-party tools downloaded for local testing (loopMIDI)
 .vendor/
+
+# made by tools/release.py: the exe goes out as a GitHub release, loopMIDI isn't ours to share
+Install FruityLang/

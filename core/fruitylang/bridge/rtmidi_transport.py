@@ -65,6 +65,42 @@ def list_ports(rtmidi: Any | None = None) -> tuple[list[str], list[str]]:
         midi_out.delete()
 
 
+def dead_ports(wait: float = 0.6) -> list[str]:
+    """Our loopMIDI ports that exist but pass nothing on.
+
+    loopMIDI can cut a port off (it shows no sign of it), and everything then looks connected
+    while FL hears nothing. Each port should hand back what's written to it, so write a tiny
+    SysEx nobody acts on and see if it returns.
+    """
+    rt = load_rtmidi()
+    dead: list[str] = []
+    for name in (OUT_PORT, IN_PORT):
+        midi_in, midi_out = rt.MidiIn(), rt.MidiOut()
+        heard = threading.Event()
+
+        def back(_event: Any, _data: Any, heard: threading.Event = heard) -> None:
+            heard.set()
+
+        try:
+            source = find_port(midi_in.get_ports(), name)
+            sink = find_port(midi_out.get_ports(), name)
+            if source is None or sink is None:
+                continue  # missing, not dead
+            midi_in.ignore_types(False, False, False)
+            midi_in.set_callback(back)
+            midi_in.open_port(source)
+            midi_out.open_port(sink)
+            midi_out.send_message([0xF0, 0x7D, 0x00, 0xF7])
+            if not heard.wait(wait):
+                dead.append(name)
+        finally:
+            midi_in.close_port()
+            midi_out.close_port()
+            midi_in.delete()
+            midi_out.delete()
+    return dead
+
+
 FRAME_GAP = 0.004
 """Minimum seconds between SysEx frames sent to FL.
 

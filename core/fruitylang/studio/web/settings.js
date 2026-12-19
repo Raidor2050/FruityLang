@@ -1,0 +1,53 @@
+// Settings: updates from GitHub, start with Windows, where FL is, what's connected.
+"use strict";
+
+let UPD = null;  // the newest update state
+const mb = (n) => `${Math.round(n / 1e6)} MB`;
+
+function toggle(text, on, change) {
+  const l = el("label", "switch"), box = el("input"); box.type = "checkbox"; box.checked = on; box.setAttribute("role", "switch");
+  box.onchange = () => change(box.checked, box); l.append(el("span", "", text), box, el("i")); return l;
+}
+
+function updateCard() {
+  const u = UPD, card = el("section", "upd" + (u.newer ? " new" : "")), head = el("div", "upd-head"); card.id = "upd";
+  const title = u.busy ? `${u.busy}${u.busy === "Downloading" ? ` ${Math.round(u.progress * 100)}%` : ""}` : u.newer ? `FruityLang ${u.latest} is here` : `FruityLang ${u.version}`;
+  head.append(el("b", "", title)); card.append(head);
+  if (u.busy) { const bar = el("div", "bar"); bar.append(el("i")); bar.style.setProperty("--p", u.busy === "Downloading" ? u.progress : 1); card.append(bar, el("p", "", "Your song is saved. FruityLang closes and reopens by itself.")); return card; }
+  if (u.error) card.append(el("p", "bad", u.error));
+  else if (u.newer) card.append(el("p", "", `You have ${u.version}. ${mb(u.size)}`));
+  else card.append(el("p", "", u.checked ? "You're up to date" : "Looking for updates"));
+  if (u.newer && u.notes) card.append(el("div", "notes", u.notes.replace(/[*`]/g, "")));
+  if (u.newer && u.source) card.append(el("p", "", "This copy runs from source. Update it with git pull."));
+  else if (u.ready) card.append(btn("Update now", "btn hot big", async () => { await save(); takeUpdate(await api("POST", "/update/install")); }));
+  if (!u.newer) head.append(btn("Check now", "btn", async (e) => { e.target.disabled = true; e.target.textContent = "Checking"; takeUpdate(await api("POST", "/update/check")); }));
+  return card;
+}
+
+function takeUpdate(u) {
+  const was = UPD; UPD = u; $("#settings-btn").classList.toggle("new", u.newer); $("#settings-btn").title = u.newer ? `Settings: FruityLang ${u.latest} is ready` : "Settings";
+  $("#upd")?.replaceWith(updateCard());
+  if (u.newer && !was?.newer && !u.busy && $("#pop").hidden) toast(`FruityLang ${u.latest} is ready in Settings`);
+  if (u.busy === "Restarting") job("working", "Restarting into the new version");
+}
+
+async function openSettings() {
+  const s = await api("GET", "/settings"); UPD = s.update;
+  const fl = s.checks.map(c => { const r = el("div", "check" + (c.ok ? " ok" : "")); r.append(el("i"), el("span", "", c.text)); return r; });
+  const path = el("input", "rename"); path.value = s.fl_exe || ""; path.placeholder = "Path to FL64.exe"; path.spellcheck = false; path.setAttribute("aria-label", "FL Studio program");
+  const keep = async () => { if (path.value.trim() && path.value.trim() !== s.fl_exe) try { const r = await api("PATCH", "/settings", { fl_exe: path.value.trim().replace(/^"|"$/g, "") }); path.value = s.fl_exe = r.fl_exe; toast("FL Studio found"); } catch { path.value = s.fl_exe || ""; } };
+  path.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") path.blur(); }; path.onblur = keep;
+  const links = el("div", "checks"); links.append(...fl);
+  openPop($("#settings-btn"), [el("h3", "", "Settings"), updateCard(), links, el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
+    toggle("Start with Windows", s.autostart, (v, box) => api("PATCH", "/settings", { autostart: v }).catch(() => (box.checked = !v))),
+    toggle("Side panel", document.body.classList.contains("browse"), (v) => showBrowser(null, v)),
+    toggle("CRT mode", CRT.on, () => { closePop(); CRT.toggle(); })], "settings-pop");
+  if (!UPD.checked) api("POST", "/update/check", undefined, { quiet: true }).then(takeUpdate).catch(quietly);
+}
+
+function wireSettings() {
+  $("#settings-btn").onclick = () => openSettings().catch(quietly);
+  $("#side-toggle").onclick = () => showBrowser(null, !document.body.classList.contains("browse"));
+  $("#crt-toggle").onclick = () => CRT.toggle();
+  if (localStorage.crtMode === "1") CRT.set(true, false);
+}

@@ -6,32 +6,55 @@ FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second)
 and lets you control, lay out and arrange your project with natural language, a tiny DSL, a CLI and a
 library of MIDI templates.
 
-> **Status: 0.4.0.** FruityLang Studio (drag-and-drop arranging and beats, live in FL), the
-> FruityLang API v1, and Claude integration (MCP plus natural language in the Studio), on top
-> of the DSL, CLI and undo. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
-> [language](docs/dsl.md) and the [architecture](docs/architecture.md).
+> **Status: 0.7.0.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
+> FL Studio 21, export it. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
+> [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
+
+## Install
+
+Run **Install FruityLang.exe** (in the [latest release](https://github.com/Raidor2050/FruityLang/releases/latest)).
+It finds FL Studio 21 and Claude Code, installs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html)
+from its maker if it's missing (Windows asks first), and connects FL. No admin rights otherwise.
+The app isn't code-signed: if Windows warns, choose **More info**, then **Run anyway**.
+
+Updates come from this repo's releases, under **Settings** in the Studio. To publish one, write its
+section in CHANGELOG.md and run `uv run python ../tools/release.py 0.8.0` in `core/`;
+`--folder` only refreshes the local "Install FruityLang" folder.
 
 ## FruityLang Studio
 
-Double-click `FruityLang.exe` (or run `fruity studio`). With FL open:
+Double-click `FruityLang.exe`. That's all: it starts its own server, loopMIDI and the link to FL,
+installs its FL script, and says in one line if it needs you (with an **Open FL Studio** button).
+It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
+[Claude Code](https://claude.com/claude-code) signed in for natural language.
 
-- **Library** (left): FL's synths, channel presets and samples. Drag a sound onto the channel
-  rack to add it to FL, or onto a channel to replace that channel's sound.
-- **Channel rack** (bottom): the selected pattern's steps.
-  - Click or drag to paint, right-click to erase, scroll a step to set its velocity.
-  - The dot previews the sound; the name opens the plugin in FL.
-- **Playlist** (top): drag patterns from the strip onto tracks.
-  - Drag a clip to move it, drag its edge to resize, Alt-drag to copy, right-click to delete.
-  - Ctrl+scroll zooms; click the ruler to set where playback starts.
-- **Transport**: Space plays or stops, Tab switches Song/Pattern, and the tempo field responds
-  to drag, scroll or typing. FL plays everything live while you edit.
-- **Ask Claude** (top bar): describe a change, for example "trap beat at 140, add an open hat".
-  Your Claude Code session makes it through FruityLang's tools.
-- Other keys: Ctrl+Z/Y undo/redo, N new pattern (Shift+N duplicates it), C toggles the CRT filter.
+- **Prompt** (open by default, Ctrl+K hides it): "trap beat at 140 with a dark bassline", "make
+  bars 5 to 8 a breakdown", "remix ... as trance in the same key". The playlist's prompt works on
+  the whole song; the rack, piano roll and mixer each have their own. **Take it back** reverses
+  the whole request. "tempo 128" or "change the key to F minor" run at once, without Claude.
+- **Views** (Ctrl+Tab, or 1 to 5): Playlist, Channel rack, Piano roll (chords, long notes,
+  velocity, stays in key), Mixer (effects, every plugin control, automation) and Plugins/VSTs.
+- **Sounds** (B): 13 genres that write a whole song, free sample pools, your own samples, synths
+  and effects. Drag them in.
+- **Add channel** under the rack: audio clips, instruments, VSTs or your own file, with filters.
+- **Right-click a channel or step** to fill every 2, 4, 8... steps from there.
+- **Snap** (G): the magnet above the tracks, from 32 bars down to 1/64. Shift drags freely.
+- **Swap sounds**: in the rack, the arrows try similar sounds and the swap button lists them.
+- **Key** (Y): move the whole song to another key or its relative. The original key is ringed.
+- **Open in FL** writes an FL project and loads it. **Export** gives MP3 and WAV.
 
-FL 21's scripting API can't place clips in FL's own playlist, so the Studio's playlist is the
-arrangement. FL plays it through one looping "FruityLang Live" pattern. VSTs load once FL
-has scanned and starred them (Options ▸ Manage plugins); they then show under Synths.
+Good to know:
+
+- Changes to notes and sounds reach FL when you press **Open in FL** or play; FL's API can't edit
+  its playlist live, so FruityLang writes a new numbered project file and never touches yours.
+- FL can only render when it isn't already open, so exporting closes and reopens it.
+- FruityLang doesn't download songs. It works from a MIDI file or recording you have. Listening to
+  a recording gets the tempo right and the notes roughly right: treat them as a draft.
+- Plugin pictures belong to their makers, so none are in this repo: the Studio saves them once from
+  image-line.com and cymatics.fm's shop to `~/FruityLang/Plugin images`. A new VST file goes into
+  your own VST folder, and nothing there is ever replaced or removed.
+- Only the prompt uses Claude Code. The rest of the Studio, the CLI and the API run without it.
+- VSTs load once FL has scanned and starred them (Options ▸ Manage plugins).
 
 **Claude Code:** `claude mcp add fruitylang -- "<path>\FruityLang.exe" mcp` gives any Claude
 session tools to read and change the open FL project (this repo's `.mcp.json` already does).
@@ -76,7 +99,7 @@ FruityLang notices FL starting or quitting by itself, even when FL is minimised.
 
 ```sh
 cd core
-uv run python ../tools/build_exe.py      # -> dist/FruityLang.exe (~20 MB)
+uv run python ../tools/build_exe.py      # -> dist/FruityLang.exe (~35 MB)
 ```
 
 Double-click `FruityLang.exe` for a console: it starts the background daemon, waits for FL, and

@@ -75,8 +75,7 @@ def write_icon(path: Path) -> Path:
 
 
 NOTICE = (
-    "MIT licence. Not affiliated with Image-Line. "
-    "FL Studio is a trademark of Image-Line Software."
+    "MIT licence. Not affiliated with Image-Line. FL Studio is a trademark of Image-Line Software."
 )
 
 
@@ -147,6 +146,12 @@ def main() -> int:
         # the Studio UI (served by the daemon at /studio)
         "--add-data",
         f"{CORE / 'fruitylang' / 'studio' / 'web'}{SEP}fruitylang/studio/web",
+        "--add-data",
+        f"{CORE / 'fruitylang' / 'studio' / 'pools.json'}{SEP}fruitylang/studio",
+        "--add-data",
+        f"{CORE / 'fruitylang' / 'studio' / 'art.json'}{SEP}fruitylang/studio",
+        "--collect-all",
+        "soundfile",
         # lazily imported modules PyInstaller can't see
         "--collect-submodules",
         "fruitylang",
@@ -169,6 +174,17 @@ def main() -> int:
         "build_lib",
         str(entry),
     ]
+    made = DIST / "FruityLang.exe"
+    if sys.platform == "win32" and made.exists():
+        # it may be running: Windows lets a running exe be renamed, just not replaced
+        for n in range(9):
+            aside = DIST / f"FruityLang.old{n or ''}.exe"
+            try:
+                aside.unlink(missing_ok=True)
+                made.rename(aside)
+                break
+            except OSError:
+                continue
     print("building FruityLang.exe ...", flush=True)
     result = subprocess.run(args, cwd=CORE, check=False)
     if result.returncode:

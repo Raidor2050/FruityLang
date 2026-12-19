@@ -620,8 +620,18 @@ REGISTRY: dict[str, OpSpec] = {s.name: s for s in SPECS}
 PLUMBING = frozenset({"hello", "plan.run"})  # handled by the bridge itself
 # Studio ops the daemon calls directly (engine.raw): the live player's buffer and plugin
 # windows. Not journaled, not in plans; the studio keeps its own undo.
-LIVE_OPS = frozenset({"live.prepare", "steps.write", "channels.show_editor"})
-LIVE_CALLS = frozenset({"channels.showEditor"})  # FL calls only the live ops make
+LIVE_OPS = frozenset(
+    {
+        "live.prepare", "steps.write", "channels.show_editor", "mixer.peaks", "mixer.strips",
+        "plugin.params", "plugin.set", "project.info", "project.save",
+    }
+)  # fmt: skip
+LIVE_CALLS = frozenset(  # FL calls only those ops make
+    {
+        "channels.showEditor", "mixer.getTrackPeaks", "plugins.getPluginName",
+        "plugins.getParamValueString", "general.getChangedFlag", "transport.globalTransport",
+    }
+)  # fmt: skip
 
 
 class UnknownOp(KeyError):

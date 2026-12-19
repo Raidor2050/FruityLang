@@ -155,6 +155,14 @@ def stop_loopmidi() -> None:
     )
 
 
+def restart_loopmidi() -> str:
+    """Restart loopMIDI to revive a dead port. Every loopMIDI port drops for a moment, and FL
+    has to be restarted after, so this only runs when the user asks for it."""
+    stop_loopmidi()
+    time.sleep(1)
+    return ensure_ports_live()
+
+
 def ensure_ports_live(*, restart_if_missing: bool = False, wait: float = 6.0) -> str:
     """Make sure both FruityLang ports exist right now.
 
@@ -310,6 +318,10 @@ def _processes() -> list[_Proc]:
         if len(parts) >= 2 and parts[1].isdigit():
             procs.append(_Proc(int(parts[1]), parts[0]))
     return procs
+
+
+def fl_running() -> bool:
+    return any(p.name.lower() in ("fl64.exe", "fl.exe") for p in _processes())
 
 
 def open_download_page() -> None:

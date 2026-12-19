@@ -1,0 +1,80 @@
+"""The Studio's window: a native app window, not a browser tab.
+
+pywebview draws the interface with Windows' own WebView2; there is no address bar, no browser
+menu, no browser shortcuts and no fallback to a browser.
+"""
+
+# pyright: basic
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Callable
+from typing import Any
+
+from fruitylang.update import note_window
+
+TITLE = "FruityLang Studio"
+
+
+def _message(text: str) -> None:
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(0, text, TITLE, 0x30)
+    else:
+        print(text)
+
+
+def _dress(hwnd: int) -> None:
+    """A black title bar, and the app's own icon."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    dwm, user = ctypes.windll.dwmapi, ctypes.windll.user32
+    on, black = ctypes.c_int(1), ctypes.c_int(0)
+    for attribute in (20, 19):  # dark mode: Windows 10 20H1 on, and before
+        dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(on), 4)
+    dwm.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(black), 4)  # caption colour, Windows 11
+    user.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x27)  # redraw the frame
+
+
+def run(url: Callable[[], str], splash: str) -> None:
+    if sys.platform == "win32":
+        import ctypes
+
+        # its own taskbar button, not Python's
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("FruityLang.Studio")
+    try:
+        import webview
+    except Exception as e:
+        _message(f"The Studio's window can't start here: {e}")
+        return
+
+    def load() -> None:
+        from fruitylang.cli.remote import RpcError
+
+        native = getattr(window, "native", None)
+        if native is not None and sys.platform == "win32":
+            _dress(int(native.Handle.ToInt64()))
+        try:
+            window.load_url(url())
+        except RpcError as e:
+            text = json.dumps(f"{e.message} {e.hint or ''}")
+            window.evaluate_js(f"document.getElementById('m').textContent = {text}")
+
+    webview.settings["ALLOW_DOWNLOADS"] = False
+    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+    window: Any = webview.create_window(
+        TITLE, html=splash, width=1480, height=900, min_size=(1000, 620),
+        background_color="#000000", text_select=False,
+    )  # fmt: skip
+    note_window()
+    try:
+        webview.start(load, debug=False, private_mode=False)
+    except Exception as e:
+        _message(
+            "The Studio needs Microsoft's WebView2 runtime, which Windows normally has.\n"
+            f"Get it from microsoft.com/edge/webview2, then start FruityLang again.\n\n{e}"
+        )

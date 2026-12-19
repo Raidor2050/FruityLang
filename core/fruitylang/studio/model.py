@@ -2,24 +2,40 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import math
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 STEPS_PER_BAR = 16
 MAX_BARS = 512
+MAX_PATTERN = 64  # bars
+ROOT = 60  # FL's C5: what a step plays when it has no note of its own
+
+Cell = tuple[int, int]  # (velocity, note); velocity 0 = rest
+RollNote = tuple[float, float, int, int]  # (start, length) in 16ths, note, velocity
+REST: Cell = (0, ROOT)
+
+
+def _midi(v: int) -> int:
+    return max(0, min(127, int(v)))
 
 
 class Pattern(BaseModel):
     id: str
     name: str = "Pattern"
     color: str = "#8cff5a"
-    bars: int = Field(1, ge=1, le=8)
+    bars: int = Field(1, ge=1, le=MAX_PATTERN)
     # FL channel index (as text, JSON keys) -> velocity per step (0 = off, 1-127 = on)
     rows: dict[str, list[int]] = Field(default_factory=dict)
+    # FL channel index -> MIDI note per step (0 = the channel's root, C5 = 60). One voice.
+    notes: dict[str, list[int]] = Field(default_factory=dict)
+    # FL channel index -> free notes: chords, any start and length (the piano roll)
+    roll: dict[str, list[RollNote]] = Field(default_factory=dict)
 
     @field_validator("color")
     @classmethod
@@ -31,15 +47,32 @@ class Pattern(BaseModel):
     def steps(self) -> int:
         return self.bars * STEPS_PER_BAR
 
-    def bar(self, offset: int) -> dict[int, list[int]]:
-        """Velocities of one bar of this pattern, per channel."""
+    def bar(self, offset: int) -> dict[int, list[Cell]]:
+        """(velocity, note) per step for one bar of this pattern, per channel."""
         lo = (offset % self.bars) * STEPS_PER_BAR
-        out: dict[int, list[int]] = {}
+        pad = [0] * self.steps()
+        out: dict[int, list[Cell]] = {}
         for key, row in self.rows.items():
-            cells = (row + [0] * self.steps())[lo : lo + STEPS_PER_BAR]
-            if any(cells):
-                out[int(key)] = [max(0, min(127, int(v))) for v in cells]
+            vel = (row + pad)[lo : lo + STEPS_PER_BAR]
+            if any(vel):
+                pitch = (self.notes.get(key, []) + pad)[lo : lo + STEPS_PER_BAR]
+                out[int(key)] = [
+                    (_midi(v), _midi(n) or ROOT) if v > 0 else REST
+                    for v, n in zip(vel, pitch, strict=True)
+                ]
+        # the live player has one voice per step: a chord sounds its top note there
+        for key, notes in self.roll.items():
+            row = out.get(int(key), [REST] * STEPS_PER_BAR)
+            for start, _len, note, vel in notes:
+                at = round(start) - lo
+                if 0 <= at < STEPS_PER_BAR and (row[at][0] == 0 or note > row[at][1]):
+                    row[at] = (_midi(vel), _midi(note))
+            if any(v for v, _ in row):
+                out[int(key)] = row
         return out
+
+    def channels(self) -> set[int]:
+        return {int(k) for k in (*self.rows, *self.roll)}
 
 
 class Lane(BaseModel):
@@ -51,8 +84,62 @@ class Clip(BaseModel):
     id: str
     pattern: str
     lane: int = Field(ge=0)
-    start: int = Field(ge=0, lt=MAX_BARS)  # bar
-    bars: int = Field(1, ge=1, le=MAX_BARS)
+    start: float = Field(ge=0, lt=MAX_BARS)  # bar
+    bars: float = Field(1, gt=0, le=MAX_BARS)
+    offset: float = Field(default=0, ge=0)  # bars into the pattern where it begins
+
+
+class Instrument(BaseModel):
+    """One channel of FL's rack, as the Studio built it. Its position is its number."""
+
+    name: str
+    sound: str = ""  # a sample or plugin preset; empty = whatever the project already has there
+    color: str = ""
+    insert: int | None = Field(default=None, ge=0, le=126)
+    volume: float | None = Field(default=None, ge=0, le=1)
+    pan: float | None = Field(default=None, ge=-1, le=1)
+    source: str = ""  # the recording as it was, when `sound` is a re-pitched copy
+    pitch: int = Field(default=0, ge=-24, le=24)
+    cut: bool = False  # a new note stops the last one (808s, hats)
+    fresh: bool = True  # changed since FL last opened the project
+
+
+class Effect(BaseModel):
+    name: str
+    preset: str
+    mix: float = Field(default=1.0, ge=0, le=1)
+    on: bool = True
+    fresh: bool = True
+
+
+class Strip(BaseModel):
+    """A mixer insert: 0 is the master."""
+
+    name: str | None = None
+    color: str = ""
+    volume: float | None = Field(default=None, ge=0, le=1)  # 0.8 = 0 dB
+    pan: float | None = Field(default=None, ge=-1, le=1)
+    effects: dict[str, Effect | None] = Field(default_factory=dict)  # slot "0"-"9"
+    fresh: bool = True
+
+
+class Target(BaseModel):
+    """What an automation clip moves."""
+
+    on: Literal["mixer", "channel", "effect"]
+    index: int = Field(ge=0)
+    slot: int | None = Field(default=None, ge=0, le=9)
+    param: str | int
+
+
+class Automation(BaseModel):
+    id: str
+    name: str = "Automation"
+    target: Target
+    points: list[tuple[float, float, float]]  # (beat, value 0..1, tension -1..1)
+    lane: int = Field(default=0, ge=0)
+    start: float = Field(default=0, ge=0, lt=MAX_BARS)
+    bars: float = Field(default=4, gt=0, le=MAX_BARS)
 
 
 def _lanes(n: int) -> list[Lane]:
@@ -66,32 +153,78 @@ class Project(BaseModel):
     lanes: list[Lane] = Field(default_factory=lambda: _lanes(8))
     clips: list[Clip] = Field(default_factory=list[Clip])
     loop: bool = True
+    tempo: float | None = Field(default=None, ge=10, le=522)
+    key: str = ""
+    original_key: str = ""  # the key it was in before it was moved
+    rack: list[Instrument] = Field(default_factory=list[Instrument])
+    mixer: dict[str, Strip] = Field(default_factory=dict)
+    automation: list[Automation] = Field(default_factory=list[Automation])
+    base: str = ""  # the .flp this song is built on ("" = a blank project)
+    linked: str = ""  # the .flp FruityLang last wrote and opened in FL
+    built: str = ""  # what it held, to tell whether FL is up to date
 
     def pattern(self, pid: str) -> Pattern | None:
         return next((p for p in self.patterns if p.id == pid), None)
 
     def length(self) -> int:
         """Song length in bars (at least 1)."""
-        return max([c.start + c.bars for c in self.clips] or [1])
+        return math.ceil(max([x.start + x.bars for x in (*self.clips, *self.automation)] or [1]))
 
     def channels(self) -> set[int]:
-        return {int(k) for p in self.patterns for k in p.rows}
+        return {c for p in self.patterns for c in p.channels()}
 
-    def song_bar(self, bar: int) -> dict[int, list[int]]:
+    def song_bar(self, bar: int) -> dict[int, list[Cell]]:
         """Everything that sounds in one song bar, merged per channel (loudest step wins)."""
-        merged: dict[int, list[int]] = {}
+        merged: dict[int, list[Cell]] = {}
         for clip in self.clips:
-            if not clip.start <= bar < clip.start + clip.bars:
+            if not clip.start < bar + 1 or clip.start + clip.bars <= bar:
                 continue
             if clip.lane < len(self.lanes) and self.lanes[clip.lane].mute:
                 continue
             pat = self.pattern(clip.pattern)
             if pat is None:
                 continue
-            for ch, cells in pat.bar(bar - clip.start).items():
-                row = merged.setdefault(ch, [0] * STEPS_PER_BAR)
-                merged[ch] = [max(a, b) for a, b in zip(row, cells, strict=True)]
+            for ch, cells in _sounding(pat, clip, bar).items():
+                row = merged.setdefault(ch, [REST] * STEPS_PER_BAR)
+                merged[ch] = [a if a[0] >= b[0] else b for a, b in zip(row, cells, strict=True)]
         return merged
+
+
+def _sounding(pat: Pattern, clip: Clip, bar: int) -> dict[int, list[Cell]]:
+    """One song bar of a clip."""
+    first = bar - clip.start + clip.offset
+    if first == int(first) and first >= 0 and clip.start + clip.bars >= bar + 1:
+        return pat.bar(int(first))
+    out: dict[int, list[Cell]] = {}  # starts or ends inside the bar: step by step
+    whole = [pat.bar(i) for i in range(pat.bars)]
+    for s in range(STEPS_PER_BAR):
+        at = bar + s / STEPS_PER_BAR - clip.start
+        if not -1e-6 <= at < clip.bars - 1e-6:
+            continue
+        step = round((at + clip.offset) * STEPS_PER_BAR) % pat.steps()
+        for ch, cells in whole[step // STEPS_PER_BAR].items():
+            out.setdefault(ch, [REST] * STEPS_PER_BAR)[s] = cells[step % STEPS_PER_BAR]
+    return out
+
+
+def mark_changes(old: Project, new: Project) -> None:
+    """Note what FL's copy of the project lacks (`fresh`), so the next build writes only that."""
+    skip = {"fresh"}
+    for i, ins in enumerate(new.rack):
+        was = old.rack[i] if i < len(old.rack) else None
+        same = was is not None and was.model_dump(exclude=skip) == ins.model_dump(exclude=skip)
+        ins.fresh = was.fresh if same and was is not None else True
+    for key in {*old.mixer, *new.mixer}:
+        a, b = old.mixer.get(key, Strip(fresh=False)), new.mixer.setdefault(key, Strip(fresh=False))
+        levels = {"fresh", "effects"}
+        b.fresh = a.fresh or a.model_dump(exclude=levels) != b.model_dump(exclude=levels)
+        for slot in {*a.effects, *b.effects}:
+            x, y = a.effects.get(slot), b.effects.get(slot)
+            if y is None:
+                b.effects[slot] = None  # gone here: take it out of FL too
+            else:
+                alike = x is not None and x.model_dump(exclude=skip) == y.model_dump(exclude=skip)
+                y.fresh = x.fresh if alike and x is not None else True
 
 
 def starter() -> Project:
@@ -106,7 +239,11 @@ def starter() -> Project:
 def load(path: Path) -> Project:
     try:
         return Project.model_validate(json.loads(path.read_text(encoding="utf-8")))
-    except (OSError, ValueError):
+    except OSError:
+        return starter()
+    except ValueError:  # damaged: keep it aside, never overwrite someone's work
+        with contextlib.suppress(OSError):
+            path.replace(path.with_suffix(".damaged.json"))
         return starter()
 
 

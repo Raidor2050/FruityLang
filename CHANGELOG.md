@@ -2,6 +2,90 @@
 
 ## [Unreleased]
 
+### 0.7.0 · Updates, an installer, and the tube (2026-12-19)
+
+- **Updates** in Settings. FruityLang looks at its GitHub releases when it opens and every few
+  hours, and offers a newer one. It downloads it, checks its fingerprint, makes sure it starts,
+  swaps it in and reopens with your song. `fruity update` does the same; `fruity update
+  <FruityLang.exe>` installs a build straight from a file. `tools/release.py` publishes one.
+- **Installer.** The "Install FruityLang" folder has everything for a new PC. It finds FL Studio on
+  any drive and Claude Code however it was installed, adds what's missing, and connects FL. Remove
+  it from Windows' own app list.
+- **Settings**: updates, start with Windows, where FL is, what's connected.
+- **Hide the side panel** with the tab on its edge (or B).
+- **CRT mode** is now a whole tube: a ripple from the middle turns the interface into small falling
+  green code, with scanlines, a vignette and curved glass. Everything keeps its place and works.
+  The rain lands on each panel, runs along its outline and drips off the bottom; a panel that opens
+  or moves draws its outline again. Switching it off folds the picture into a dot, leaves black,
+  and the plain interface flickers back on.
+- **Plugins/VSTs** is a fifth view: a wall of every instrument and effect you have, each shown as its
+  real front panel. Pick one and it goes on the stage with its presets; add it, or drag it. The
+  pictures come from FL's own files and the makers' sites, and are saved once on your PC.
+- **Add plugin**: drop in a .vst3, .dll, .fst or .zip, with a picture if you like. Any plugin's
+  picture can be changed. VSTs that FL hasn't scanned yet are shown, with a button to FL's scanner.
+- **Add channel** under the last channel: audio clips (filter by kicks, snares, 808s, loops...),
+  instruments, VSTs, or a file from your PC. Changing a sound uses the same picker.
+- **Fill every x steps**: right-click a channel, or the step to start from. Shift left and right too.
+  A right-click on a step used to erase it; now a click does that.
+- **More grid sizes**: 1 to 32 bars, and 1/2 to 1/64 notes.
+- The Studio now remembers its view settings between runs.
+- Fixed: the background service could fail to start if something was reading its address file.
+
+### 0.6.0 · Whole songs, in FL's own playlist (2026-12-18)
+
+- **Real FL projects.** FruityLang now writes `.flp` files itself (docs/flp-format.md), which gets
+  round what FL's scripting API can't do: playlist clips, chords and long notes, adding
+  instruments and effects, automation clips. **Open in FL** loads the song, and it plays from FL's
+  own playlist.
+- **Export** MP3, WAV, OGG and FLAC, rendered by FL. FL has to close while it renders; it asks
+  first and reopens after.
+- **Four views** with their own prompt: Playlist (for the whole song), Channel rack, Piano roll
+  and Mixer. Ctrl+Tab flips between them (Windows keeps Alt+Tab for itself), or press 1 to 4.
+- **13 genres** that write a whole song: drums, bass, chords, lead, a mix and an arrangement.
+- **Snap to grid** in the playlist: a magnet (G) with bar, half bar, beat, half beat and step
+  grids. Shift while dragging does the opposite, and one button snaps every clip.
+- **Change any channel's sound** from the rack: arrows step through similar sounds or the synth's
+  presets, the swap button opens a list to hear and pick from. `fruity load <sound> -c 2`.
+- **Claude is only for the prompt.** Everything else works without Claude Code, and so do prompts
+  like "make a trance song in A minor at 138". A missing Claude no longer reads as a setup problem,
+  and tempo changes are kept while FL is closed.
+- **Effects, VSTs and automation**: add, remove and turn any control of any plugin.
+- **Key**: move the song to any key, or its relative, on a circle of fifths that rings the
+  original in green. Notes move, tonal samples are re-pitched at the same length, drums stay.
+- **Songs**: "recreate ..." looks for your own MIDI or recording and turns it into editable notes.
+  Without one, Claude looks up key, tempo and chords and writes its own melody over them.
+- **Free sounds**: CC0 pools that download when you use them.
+- **CLI**: `ask, new, genres, open, export, songs, key, pitch, find, notes, plugins, params, edit,
+  sounds, load`. API and MCP have the same.
+- The Studio is its own window only: it never falls back to a browser.
+- Claude always runs on your Claude subscription. API keys in the environment are ignored, and no
+  cost is shown.
+- FL script 0.6.0: plugin controls, mixer strips, project info and save.
+- Fixed: a clip cut short at its end played its whole pattern in FL; it now stops where you cut it.
+- Fixed: the rack follows when a song changes from outside the window; FL asking whether to save
+  is now explained; a loopMIDI port that silently stops passing messages is found, with a Repair button
+  (`fruity setup --repair`); undo can tell FL projects apart (FL scripts never see the project's
+  name, so it's read from FL's window); a wrong name no longer reads as a bug.
+
+### 0.5.0 · Say it, see it, hear it (2026-12-18)
+
+- **Prompt** (Ctrl+K): a single box hovering over the playlist, with suggestions and commands.
+  Progress streams in, changed clips light up, and "Take it back" reverses a whole request.
+  Follow-ups keep the conversation. Simple commands run instantly, without Claude.
+- **One exe, no commands**: the Studio window opens at once, starts the daemon and loopMIDI,
+  installs the FL script, wires FL's settings, and replaces a daemon left from an older version.
+- **Notes**: patterns hold a pitch per step, with a note editor. MIDI files become patterns and
+  clips, matched to FL channels by name. Audio files dropped from Explorer load into FL.
+- **Analysis**: key, energy per bar, live mixer levels, and what the song needs next.
+- **API**: `studio/edit`, `studio/analysis`, `studio/midi`, `library/import`, `system/*`,
+  `assistant/cancel|revert|forget`. MCP: `studio_edit`, `studio_analyze`.
+- FL script 0.5.0: step pitches and live mixer levels.
+- Claude runs with FruityLang's tools only (no files, shell or plugins), gets the song with the
+  request, and is sent your words on stdin, not the command line.
+- Fixed: channel mute, solo, volume and mixer insert from the Studio never reached FL; dragging a
+  clip lost the drag after one step; previewing a synth left its note ringing; a damaged song file
+  was silently overwritten.
+
 ### 0.4.0 · FruityLang Studio, API v1, Claude integration (2026-12-15)
 
 **Added**

@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from fruitylang.studio.model import STEPS_PER_BAR, Project
+from fruitylang.studio.model import REST, STEPS_PER_BAR, Cell, Project
 
 log = logging.getLogger("fruitylang.studio")
 
@@ -29,10 +29,13 @@ class Player:
         raw: Raw,
         project: Callable[[], Project],
         emit: Callable[[dict[str, Any]], None],
+        native: Callable[[], bool] = lambda: False,
     ) -> None:
         self.raw = raw
         self.project = project
         self.emit = emit
+        self.native = native  # FL has this exact song: let it play its own playlist
+        self.in_fl = False
         self.mode = "song"  # or "pattern"
         self.pattern_id: str | None = None
         self.playing = False
@@ -42,6 +45,8 @@ class Player:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._lock = threading.RLock()
+        self.peaks: dict[int, float] = {}  # loudest level per mixer insert since play
+        self._inserts: list[int] = [0]
 
     # ── what to play ──────────────────────────────────────────────────────
 
@@ -51,7 +56,7 @@ class Player:
             return pat.bars if pat else 1
         return self.project().length()
 
-    def _content(self, bar: int) -> dict[int, list[int]]:
+    def _content(self, bar: int) -> dict[int, list[Cell]]:
         proj = self.project()
         if self.mode == "pattern":
             pat = proj.pattern(self.pattern_id or "")
@@ -67,14 +72,17 @@ class Player:
     def _write(self, half: int, bar: int | None) -> None:
         content = self._content(bar) if bar is not None else {}
         channels = set(content) | self._written
-        rows = [
-            {
-                "index": ch,
-                "bits": [1 if v else 0 for v in content.get(ch, [0] * STEPS_PER_BAR)],
-                "vel": [v or None for v in content.get(ch, [0] * STEPS_PER_BAR)],
-            }
-            for ch in sorted(channels)
-        ]
+        rows: list[dict[str, Any]] = []
+        for ch in sorted(channels):
+            cells = content.get(ch, [REST] * STEPS_PER_BAR)
+            rows.append(
+                {
+                    "index": ch,
+                    "bits": [1 if v else 0 for v, _ in cells],
+                    "vel": [v or None for v, _ in cells],
+                    "pitch": [n if v else None for v, n in cells],
+                }
+            )
         if rows:
             self.raw("steps.write", {"start": half * STEPS_PER_BAR, "rows": rows})
         self._written = channels
@@ -83,15 +91,20 @@ class Player:
 
     def play(self, mode: str = "song", start: int = 0, pattern: str | None = None) -> None:
         self.stop()
+        self.in_fl = mode != "pattern" and self.native()
         with self._lock:
             self.mode = "pattern" if mode == "pattern" else "song"
             self.pattern_id = pattern
             self.bar = max(0, min(start, self._length() - 1))
+            if self.in_fl:
+                self._start_native()
+                return
             self.raw("live.prepare", {})
             self._written = self.project().channels()
             self._half = 0
             self._write(0, self.bar)
             self._write(1, self._next(self.bar))
+            self._find_inserts()
             self.raw("transport.set_position", {"ticks": 0, "mode": "pattern"})
             self.raw("transport.play", {})
             self.playing = True
@@ -99,6 +112,53 @@ class Player:
             self._thread = threading.Thread(target=self._run, name="fruity-player", daemon=True)
             self._thread.start()
         self._announce()
+
+    def _find_inserts(self) -> None:
+        self.peaks = {}
+        with contextlib.suppress(Exception):
+            rack: list[dict[str, Any]] = self.raw("channels.list", {}) or []
+            used = {int(c.get("mixer", 0)) for c in rack}
+            self._inserts = sorted({0} | {i for i in used if i > 0})[:32]
+
+    def _start_native(self) -> None:
+        self._find_inserts()
+        ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
+        self.raw("transport.set_position", {"ticks": self.bar * ppq * 4, "mode": "song"})
+        self.raw("transport.play", {})
+        self.playing = True
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._follow, name="fruity-player", daemon=True)
+        self._thread.start()
+        self._announce()
+
+    def _follow(self) -> None:
+        """FL plays its own playlist; we report where it is."""
+        polls, metering = 0, True
+        while not self._stop.wait(POLL):
+            try:
+                state = self.raw("transport.get_state", {})
+                bar_ticks = int(state.get("ppq", 96)) * 4
+                at = int(state.get("ticks", 0)) / bar_ticks
+                over = at >= self._length()
+                if over and self.project().loop and state.get("playing"):
+                    self.raw("transport.set_position", {"ticks": 0, "mode": "song"})
+                    at = 0.0
+                elif over or not state.get("playing"):
+                    if state.get("playing"):
+                        self.raw("transport.stop", {})
+                    self.playing = False
+                    self._announce()
+                    return
+                if int(at) != self.bar:
+                    self.bar = int(at)
+                    self._announce()
+                self.emit({"event": "tick", "bar": int(at), "frac": round(at % 1, 3)})
+                polls += 1
+                if metering and polls % 3 == 0:
+                    metering = self._meter()
+            except Exception as e:
+                log.warning("player: %s", e)
+                time.sleep(0.2)
 
     def stop(self) -> None:
         thread = self._thread
@@ -114,11 +174,26 @@ class Player:
 
     def refresh(self) -> None:
         """The project changed: rewrite what's sounding now and next."""
-        if not self.playing:
+        if not self.playing or self.in_fl:  # FL's own playlist catches up on the next play
             return
         with self._lock:
             self._write(self._half, self.bar)
             self._write(1 - self._half, self._next(self.bar))
+
+    def _meter(self) -> bool:
+        """Read FL's live levels. False when the script in FL is too old to have them."""
+        try:
+            levels: Any = self.raw("mixer.peaks", {"tracks": self._inserts})
+        except Exception as e:
+            log.info("no meters: %s", e)
+            return False
+        if not isinstance(levels, list):
+            return False
+        now: dict[int, float] = dict(zip(self._inserts, map(float, levels), strict=False))  # pyright: ignore[reportUnknownArgumentType]
+        for i, v in now.items():
+            self.peaks[i] = max(v, self.peaks.get(i, 0.0))
+        self.emit({"event": "meter", "levels": {str(i): round(v, 3) for i, v in now.items()}})
+        return True
 
     def _announce(self) -> None:
         self.emit(
@@ -134,6 +209,7 @@ class Player:
 
     def _run(self) -> None:
         bar_ticks = None
+        polls, metering = 0, True
         while not self._stop.wait(POLL):
             try:
                 state = self.raw("transport.get_state", {})
@@ -158,6 +234,9 @@ class Player:
                         self._write(1 - half, self._next(self.bar))
                     self._announce()
                 self.emit({"event": "tick", "bar": self.bar, "frac": round(frac, 3)})
+                polls += 1
+                if metering and polls % 4 == 0:
+                    metering = self._meter()
             except Exception as e:  # a hiccup on the link: keep going, FL keeps looping
                 log.warning("player: %s", e)
                 time.sleep(0.2)

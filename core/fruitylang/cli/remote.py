@@ -15,6 +15,7 @@ import sys
 import time
 from typing import TYPE_CHECKING, Any
 
+from fruitylang import __version__
 from fruitylang.paths import daemon_log_str, run_file_str
 
 if TYPE_CHECKING:
@@ -159,6 +160,9 @@ def start_daemon(*, fake: bool) -> dict[str, Any]:
         if proc.poll() is not None:
             break
         time.sleep(0.05)
+    card = _read_card(fake)  # ours stepped aside for one that was started at the same moment
+    if card and _alive(card, 2.0):
+        return card
     raise RpcError(
         "daemon_start",
         "The FruityLang daemon didn't start.",
@@ -178,10 +182,16 @@ def _rotate(log: str) -> None:
         pass
 
 
-def ensure_daemon(*, fake: bool) -> dict[str, Any]:
+def ensure_daemon(*, fake: bool, same_version: bool = False) -> dict[str, Any]:
+    """The running daemon's card, starting one if needed.
+
+    `same_version` (the Studio) replaces a daemon left over from before an update.
+    """
     card = _read_card(fake)
     if card and _alive(card):
-        return card
+        if not same_version or card.get("version") == __version__:
+            return card
+        stop_daemon(fake=fake)
     return start_daemon(fake=fake)
 
 

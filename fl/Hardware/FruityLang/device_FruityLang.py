@@ -35,7 +35,7 @@ try:
 except ImportError:
     wire = None
 
-SCRIPT_VERSION = "0.3.0"
+SCRIPT_VERSION = "0.6.0"
 PUSH_INTERVAL = 0.05  # state events at most 20 Hz
 CONNECTED_HINT = "FruityLang connected"
 MAX_PLAN_STEPS = 128
@@ -55,6 +55,7 @@ _reasm = wire.Reassembler() if wire else None
 _linked = False
 _dirty = False
 _last_push = 0.0
+_loads = 1  # projects FL has finished loading since the script started
 
 
 def op(name):
@@ -547,7 +548,7 @@ def _live_prepare(args):
 
 @op("steps.write")
 def _steps_write(args):
-    """rows: [{index, bits, vel?}] written from step `start` in the current pattern."""
+    """rows: [{index, bits, vel?, pitch?}] written from step `start` in the current pattern."""
     start = _int(args, "start", 0, 511, 0)
     rows = args.get("rows")
     if not isinstance(rows, list):
@@ -559,6 +560,7 @@ def _steps_write(args):
         if i < 0 or i >= count:
             continue
         vel = row.get("vel") or []
+        pitch = row.get("pitch") or []
         for k, bit in enumerate(row.get("bits") or []):
             step = start + k
             on = bool(bit)
@@ -566,7 +568,112 @@ def _steps_write(args):
                 channels.setGridBit(i, step, on)
             if on and k < len(vel) and vel[k] is not None:
                 channels.setStepParameterByIndex(i, pattern, step, 1, int(vel[k]))
+            if on and k < len(pitch) and pitch[k] is not None:
+                if channels.getCurrentStepParam(i, step, 0) != int(pitch[k]):
+                    channels.setStepParameterByIndex(i, pattern, step, 0, int(pitch[k]))
     return None
+
+
+@op("mixer.peaks")
+def _mixer_peaks(args):
+    """Live level (0..1+, louder side) of each insert in `tracks`."""
+    tracks = args.get("tracks")
+    if not isinstance(tracks, list) or len(tracks) > 64:
+        raise OpError("bad_args", "'tracks' must be a list of up to 64 inserts")
+    count = mixer.trackCount()
+    out = []
+    for t in tracks:
+        t = int(t)
+        if t < 0 or t >= count:
+            out.append(0.0)
+        else:
+            out.append(round(max(mixer.getTrackPeaks(t, 0), mixer.getTrackPeaks(t, 1)), 3))
+    return out
+
+
+# ── plugins ───────────────────────────────────────────────────────────────
+
+
+@op("mixer.strips")
+def _mixer_strips(args):
+    """Every insert worth showing up to `count`: levels, name, and the plugin in each slot."""
+    count = min(_int(args, "count", 1, 127, 16), mixer.trackCount() - 1)
+    out = []
+    for i in range(count):
+        effects = {}
+        for slot in range(10):
+            if plugins.isValid(i, slot):
+                effects[str(slot)] = plugins.getPluginName(i, slot)
+        out.append(
+            {
+                "index": i,
+                "name": mixer.getTrackName(i),
+                "color": _rgb(mixer.getTrackColor(i)),
+                "volume": round(mixer.getTrackVolume(i), 4),
+                "pan": round(mixer.getTrackPan(i), 3),
+                "muted": bool(mixer.isTrackMuted(i)),
+                "solo": bool(mixer.isTrackSolo(i)),
+                "effects": effects,
+            }
+        )
+    return out
+
+
+def _plugin_at(args):
+    """(index, slot): a mixer insert's slot, or with slot -1 a channel's own plugin."""
+    slot = _int(args, "slot", -1, 9, -1)
+    i = _channel_index(args) if slot < 0 else _mixer_index(args)
+    if not plugins.isValid(i, slot):
+        raise OpError("bad_args", "there's no plugin there")
+    return i, slot
+
+
+@op("plugin.params")
+def _plugin_params(args):
+    """Named controls of a plugin, `limit` from `start`, filtered by `find`."""
+    i, slot = _plugin_at(args)
+    find = _text(args, "find").lower() if args.get("find") else ""
+    start = _int(args, "start", 0, 1 << 20, 0)
+    limit = _int(args, "limit", 1, 64, 32)
+    count = plugins.getParamCount(i, slot)
+    out, n = [], start
+    stop = min(count, start + 600)  # a VST reports 4240 slots: look through a few at a time
+    while n < stop and len(out) < limit:
+        name = plugins.getParamName(n, i, slot)
+        if name and find in name.lower() and not name.startswith("MIDI CC"):
+            value = round(plugins.getParamValue(n, i, slot), 4)
+            try:
+                shown = plugins.getParamValueString(n, i, slot)
+            except Exception:
+                shown = ""
+            out.append({"param": n, "name": name, "value": value, "text": str(shown)})
+        n += 1
+    more = n if n < count else None
+    return {"plugin": plugins.getPluginName(i, slot), "count": count, "params": out, "more": more}
+
+
+@op("plugin.set")
+def _plugin_set(args):
+    """Turn one control of any plugin: `value` 0..1."""
+    i, slot = _plugin_at(args)
+    param = _int(args, "param", 0, plugins.getParamCount(i, slot) - 1)
+    value = _num(args, "value", 0.0, 1.0)
+    before = plugins.getParamValue(param, i, slot)
+    if not _same(before, value):
+        plugins.setParamValue(value, param, i, slot)
+    return {"before": {"value": before}, "value": plugins.getParamValue(param, i, slot)}
+
+
+@op("project.info")
+def _project_info(args):
+    return {"title": ui.getProgTitle(), "changed": general.getChangedFlag(), "loads": _loads}
+
+
+@op("project.save")
+def _project_save(args):
+    """FL's own Save. The app only sends this for a project that already has a file."""
+    transport.globalTransport(midi.FPT_Save, 1)
+    return {"saved": True}
 
 
 # ── patterns ──────────────────────────────────────────────────────────────
@@ -1000,6 +1107,9 @@ def OnDirtyChannel(index, flag=0):  # stubs document one arg; tolerate a second
 
 
 def OnProjectLoad(status):
+    global _loads
+    if status >= 100:  # finished (100) or finished with errors (101)
+        _loads += 1
     _mark_dirty()
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import sys
 from collections.abc import Callable
 from typing import Any
@@ -21,21 +22,27 @@ INSTRUCTIONS = """\
 FruityLang controls the FL Studio 21 project that is open right now, live.
 Start with fl_status, then fl_snapshot (FL's channels, mixer, patterns) and studio_get
 (FruityLang's arrangement: patterns as 16-step grids per FL channel, clips on lanes in bars).
-Beats: edit studio patterns (rows keyed by FL channel index as text, velocity 0-127 per step,
-16 steps per bar) and clips with studio_set, then studio_play. FL plays it live.
+Beats, melodies and arrangements: studio_edit changes just the patterns, clips and tracks you
+name. studio_analyze gives the key, energy per bar, peaks and gaps. studio_play plays it in FL.
 Project layout (tempo, names, colours, mixer routing, levels, markers): fl_run_script with
 FruityLang DSL, or fl_op for one op (fl_ops lists them). Both are undoable with fl_undo.
 New sounds: sounds_search, then sound_load adds the sound to FL's channel rack as a new channel.
-FL can't place clips in its own playlist from scripts; the studio arrangement is the playlist.
+The Studio's song is written to FL as a real project (project_open): instruments, effects,
+playlist clips and automation included. song_new starts one from a genre; project_export renders
+it to mp3 or wav. plugins_search, plugin_params and plugin_set reach every effect and synth.
 Say what you changed in plain words."""
 
 Handler = Callable[[dict[str, Any]], Any]
 
 
+def _fake() -> bool:
+    return os.environ.get("FRUITY_MCP_FAKE") == "1"  # the simulator, for tests and demos
+
+
 def _rpc(method: str, params: dict[str, Any] | None = None) -> Any:
     from fruitylang.cli import remote
 
-    return remote.call(method, params or {}, fake=False)
+    return remote.call(method, params or {}, fake=_fake())
 
 
 def _schema(props: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
@@ -72,7 +79,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
     ),
     (
         "fl_op",
-        "Run one FL op, e.g. op='mixer.set_volume', args={'index':3,'volume':0.6}.",
+        "Run one FL op, e.g. op='mixer.set_volume', args={'index':3,'value':0.6}.",
         _schema({"op": STR, "args": OBJ}, ["op"]),
         lambda a: _rpc("op", {"op": a["op"], "args": a.get("args") or {}}),
     ),
@@ -96,10 +103,133 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
         lambda a: _rpc("studio.get"),
     ),
     (
+        "studio_edit",
+        "Change the song: all edits apply, or none. Bars, lanes, channels count from 0; insert 0 "
+        "is "
+        "the master. Each edit is one of:\n"
+        "{do:'pattern', id?, name, color:'#rrggbb', bars:1-64, rows:{'<channel>':'x...x...' or "
+        "[velocity per 16th]}, roll:{'<channel>':[[start, length, note or [notes], velocity]]}} "
+        "start and length in 16ths, notes 60 or 'C5'. rows for drums, roll for chords, bass and "
+        "melody. x=100 X=120 o=60 .=rest; short rows repeat; null clears a channel.\n"
+        "{do:'clip', id?, pattern, lane, start, bars}, {do:'delete_clip', id}, {do:'clear_clips'}, "
+        "{do:'delete_pattern', id}, {do:'lane', index, name, mute}, {do:'loop', on}, "
+        "{do:'song', name, tempo, key}\n"
+        "{do:'instrument', index?, sound, name, color, insert, volume:0-1, pan:-1..1, cut} adds a "
+        "channel (or changes channel `index`); sound is a plugin ('Sytrus: Sub bass', 'FL Keys') "
+        "or a sample path\n"
+        "{do:'strip', insert, name, color, volume:0-1 (0.8 = 0 dB), pan:-1..1}\n"
+        "{do:'effect', insert, slot?:0-9, effect:'Fruity Reeverb 2: Large Hall' or 'reverb', "
+        "mix:0-1, on}, {do:'remove_effect', insert, slot}\n"
+        "{do:'automation', id?, name, lane, start, bars, target:{on:'mixer', index, param:'volume'"
+        "|'pan'|'stereo'} or {on:'channel', index, param:'volume'|'pan'|'cutoff'|'resonance'|"
+        "'pitch'} or {on:'effect', index:<insert>, slot, param:<number>}, points:[[beat, "
+        "value 0-1, "
+        "tension -1..1]]}, {do:'delete_automation', id}\n"
+        "Give a new pattern your own id to place clips of it in the same call.",
+        _schema({"edits": {"type": "array", "items": OBJ}}, ["edits"]),
+        lambda a: _rpc("studio.edit", {"edits": a["edits"]}),
+    ),
+    (
+        "song_new",
+        "Start a new song (the old one is kept). genre: trap, drill, house, trance, techno, dnb, "
+        "lofi, boombap, futurebass, synthwave, reggaeton, afrobeats, amapiano: gives sounds, "
+        "beats, "
+        "chords, bass, lead, mix and a 36-bar arrangement. key 'A minor', tempo and chords (names, "
+        "one per bar, up to 16, e.g. ['Am','F','C','G']) override the genre's. No genre = blank.",
+        _schema(
+            {
+                "genre": STR,
+                "key": STR,
+                "tempo": {"type": "number"},
+                "name": STR,
+                "chords": {"type": "array", "items": STR},
+            }
+        ),
+        lambda a: _rpc("project.new", a),
+    ),
+    (
+        "plugins_search",
+        "Search the effects and synths FL has, presets included: kind 'effect' or 'instrument'. "
+        "Use a result's name as `effect` or `sound` in studio_edit.",
+        _schema({"query": STR, "kind": STR, "limit": INT}, ["query"]),
+        lambda a: {"plugins": [p["name"] for p in _rpc("plugins.search", a)["plugins"]]},
+    ),
+    (
+        "plugin_params",
+        "The controls of a loaded plugin with their values: index = mixer insert and slot 0-9, or "
+        "index = channel and slot -1 for its synth. `find` filters by name. Works on VSTs.",
+        _schema({"index": INT, "slot": INT, "find": STR, "start": INT}, ["index", "slot"]),
+        lambda a: _rpc("plugins.params", a),
+    ),
+    (
+        "plugin_set",
+        "Turn one control of a loaded plugin live: param from plugin_params, value 0-1.",
+        _schema(
+            {"index": INT, "slot": INT, "param": INT, "value": {"type": "number"}},
+            ["index", "slot", "param", "value"],
+        ),
+        lambda a: _rpc("plugins.set", a),
+    ),
+    (
+        "mixer_get",
+        "Mixer inserts: levels and the effects in each slot.",
+        _schema({}),
+        lambda a: _rpc("studio.mixer"),
+    ),
+    (
+        "project_open",
+        "Open this song in FL Studio as a real project (a new .flp file): instruments, effects, "
+        "playlist and automation all in place.",
+        _schema({}),
+        lambda a: _rpc("project.open"),
+    ),
+    (
+        "project_export",
+        "Render the song to audio: formats from mp3, wav, ogg, flac. FL closes while it renders "
+        "and reopens, so set close=true only when the user asked to export.",
+        _schema({"formats": {"type": "array", "items": STR}, "close": BOOL}, ["formats"]),
+        lambda a: _rpc("project.export", a),
+    ),
+    (
+        "song_find",
+        "Look on the user's PC for a song they have, by title and artist: MIDI (exact notes) and "
+        "audio files.",
+        _schema({"query": STR}, ["query"]),
+        lambda a: _rpc("song.find", a),
+    ),
+    (
+        "song_import",
+        "Turn a file from song_find into editable notes. MIDI adds its parts as patterns and clips "
+        "from bar `start`. Audio becomes a new song: tempo, key, chords, bass, lead and drums as "
+        "heard (the lead is a sketch).",
+        _schema({"path": STR, "start": INT, "lane": INT}, ["path"]),
+        lambda a: _rpc("song.import", a),
+    ),
+    (
+        "song_key",
+        "Move the whole song to another key, drums untouched: to = 'F# minor', '+2', '-3', "
+        "'relative' or 'original'. Samples are re-pitched at the same length.",
+        _schema({"to": STR}, ["to"]),
+        lambda a: _rpc("song.key", a),
+    ),
+    (
+        "sound_pitch",
+        "Re-pitch one channel's sample by semitones (-24 to 24) from the recording, same length.",
+        _schema({"index": INT, "semitones": INT}, ["index", "semitones"]),
+        lambda a: _rpc("song.pitch", a),
+    ),
+    (
+        "studio_analyze",
+        "What a producer would notice: key, energy per bar, peak levels, gaps, repetition.",
+        _schema({}),
+        lambda a: _rpc("studio.analyze"),
+    ),
+    (
         "studio_set",
         "Replace the studio arrangement (send the whole project from studio_get, edited). "
         "Pattern rows: {'<FL channel index>': [velocity per step]}; clips: {id, pattern, lane, "
-        "start (bar, 0-based), bars}. The open Studio window and FL (if playing) update live.",
+        "start (bar, 0-based), bars}. Prefer studio_edit. "
+        "The open Studio window and FL (if playing) update live.",
         _schema({"project": OBJ}, ["project"]),
         lambda a: _rpc("studio.put", {"project": a["project"]}),
     ),
@@ -183,7 +313,7 @@ def serve(stdin: Any = None, stdout: Any = None) -> None:
     stdin = stdin or sys.stdin
     stdout = stdout or sys.stdout
     with contextlib.suppress(remote.RpcError):  # tools report it when called
-        remote.ensure_daemon(fake=False)
+        remote.ensure_daemon(fake=_fake())
     for line in stdin:
         line = line.strip()
         if not line:
