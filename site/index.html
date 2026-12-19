@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FruityLang: say the song, get it in FL Studio</title>
+<meta name="description" content="A free studio for Windows that works with FL Studio 21. Say what you want, and it lands on the playlist as notes you can move.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="FruityLang">
+<meta property="og:description" content="Say the song. Get it in FL Studio.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raidor2050.github.io/FruityLang/">
+<meta property="og:image" content="https://raidor2050.github.io/FruityLang/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='17' r='13' fill='%23ff8a3d'/%3E%3Cpath d='M16 5c1-4 5-4 7-3-1 3-4 4-7 3' fill='%23a6f04f'/%3E%3C/svg%3E">
+<link rel="preload" href="anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#get">Skip to the download</a>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header>
+  <a class="logo" href="#top" aria-label="FruityLang, back to the top"><i></i><span>FruityLang</span></a>
+  <button id="sound" type="button" aria-pressed="false" aria-label="Sound"><span class="bars" aria-hidden="true"><u></u><u></u><u></u><u></u></span><b>Turn sound on</b></button>
+  <a class="get small" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe">Download</a>
+</header>
+
+<main id="top">
+  <section data-name="Hello" data-c="#ff8a3d">
+    <div class="pin hero">
+      <h1 id="word" aria-label="FruityLang"></h1>
+      <div class="under">
+        <p class="lead">Say the song. Watch it land in FL&nbsp;Studio, with every note yours to move.</p>
+        <div class="cta">
+          <a class="get" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Windows</a>
+          <small>Free. <span class="version">Latest version</span>. Works with FL Studio 21.</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section data-name="Playlist" data-c="#ffd84a">
+    <div class="pin">
+      <div class="copy">
+        <h2>One sentence. A whole song.</h2>
+        <p class="ask" aria-hidden="true"><span id="typed"></span><i></i><b><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></b></p>
+        <p>Drums, bass, chords, a lead and a mix, laid out on the playlist. If you don't like it, take it back with one click.</p>
+        <div id="genres" role="group" aria-label="Try a genre"></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-name="Steps" data-c="#ff6370">
+    <div class="pin">
+      <div class="copy wide">
+        <h2>Put the kick where you want it.</h2>
+        <p>These steps are live. Click some, then turn the sound on. The app has a full channel rack and a piano roll, with snap from 32 bars down to 1/64.</p>
+        <div id="steps" role="group" aria-label="Step sequencer"></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-name="Mixer" data-c="#a6f04f">
+    <div class="pin">
+      <div class="copy">
+        <h2>Your VSTs. Your faders.</h2>
+        <p>Load the instruments and effects FL Studio has scanned, turn their knobs, draw the automation and hear it in FL.</p>
+        <div id="knobs" role="group" aria-label="Try the knobs"></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-name="Record" data-c="#ff2a38">
+    <div class="pin">
+      <div class="copy">
+        <h2>Sing it once. It's on the beat.</h2>
+        <p>A count-in, one red button, and your voice or your playing lands on the playlist with its own mixer track.</p>
+        <div class="rec"><button id="rec" type="button" aria-label="Try the record button"><i></i></button><p id="rec-say" aria-live="polite">Press it. This demo doesn't use your microphone.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-name="FL Studio" data-c="#4ad8ff">
+    <div class="pin">
+      <div class="copy">
+        <h2>Change it here. Or change it there.</h2>
+        <p>Drag a clip in FL Studio and it moves in FruityLang a moment later. Notes, steps, levels, names and automation follow too.</p>
+        <p>Songs open as real FL projects, and FruityLang never writes over a project of yours. When it's done, export an MP3 or a WAV.</p>
+      </div>
+    </div>
+  </section>
+
+  <section data-name="CRT" data-c="#3dff8a">
+    <div class="pin">
+      <div class="copy">
+        <h2>Press C for the tube.</h2>
+        <p>CRT mode drops the whole studio into falling green code, and every button still works. Try it here: press C on your keyboard, or use the button.</p>
+        <button id="crt" class="ghost" type="button" aria-pressed="false">Keep CRT on</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="get" data-name="Download" data-c="#ff8a3d">
+    <div class="pin last">
+      <h2>Go make something.</h2>
+      <a class="get big" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download the installer</a>
+      <small><span class="version">Latest version</span>, <span id="size">about 36 MB</span>. Windows 10 and 11.</small>
+      <ol id="next">
+        <li><b>Open the file.</b> The app isn't code-signed yet, so Windows may stop it. Choose More info, then Run anyway.</li>
+        <li><b>Press Install.</b> It finds FL Studio 21, and gets loopMIDI from its maker if you don't have it.</li>
+        <li><b>Open FL Studio.</b> FruityLang links to it by itself, and offers updates under Settings.</li>
+      </ol>
+      <p class="fine">You need FL Studio 21. Writing a song from a sentence also needs Claude Code, signed in with your own Claude plan. Everything else works without it.</p>
+      <footer>
+        <a href="https://github.com/Raidor2050/FruityLang">Source on GitHub</a>
+        <a href="https://github.com/Raidor2050/FruityLang/releases">All versions</a>
+        <a href="https://github.com/Raidor2050/FruityLang/blob/main/CHANGELOG.md">What's new</a>
+        <span>Not affiliated with Image-Line. FL Studio is a trademark of Image-Line Software.</span>
+      </footer>
+    </div>
+  </section>
+</main>
+
+<nav id="line" aria-label="Parts of this page"></nav>
+<div id="tint" aria-hidden="true"></div>
+<script src="song.js"></script>
+<script src="swarm.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

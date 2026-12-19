@@ -1,5 +1,7 @@
 # FruityLang
 
+**[See it move and download it](https://raidor2050.github.io/FruityLang/)** · the page's source is in `site/`.
+
 *Say what you want your track to be, and FruityLang sets up FL Studio for you, then gets out of the way.*
 
 FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second). It runs next to FL
