@@ -23,6 +23,8 @@ const Swarm = (() => {
     const g = Song.now, rows = [g.kick, g.clap, g.hat, g.perc, g.bass, null, g.lead, g.lead], from = [0, 2, 1, 4, 2, 0, 4, 8], notes = [];
     rows.forEach((r, t) => { for (let b = from[t]; b < 16; b++) { if ((t < 4 && b === 7) || (t === 7 && b > 13)) continue; for (let s = 0; s < 16; s++) {
       if (t === 5) { if (s % 8 === 0) for (const n of g.chords[b % 4]) notes.push([t, b, s, (n % 12) / 12, 7]); } else if (t < 4 ? r[s] : r[s] >= 0) notes.push([t, b, s, t < 4 ? .5 : (r[s] % 13) / 13, t === 4 ? 1.6 : 1]); } } });
+    // what the visitor recorded takes over the last track
+    const own = Song.takes.filter(t => !t.mute); if (own.length) { from[7] = 0; for (let i = notes.length; i--;) if (notes[i][0] === 7) notes.splice(i, 1); for (let b = 0; b < 16; b++) for (let s = 0; s < 16; s++) { const v = Math.max(...own.map(t => t.env[((b * 16 + s - t.from) % (t.bars * 16) + t.bars * 16) % (t.bars * 16) * 2] || 0)); notes.push([7, b, s, .5 + v * .5, .6], [7, b, s, .5 - v * .5, .6]); } }
     const W = 9.6, X = (b, s) => (b + s / 16) / 16 * W - W / 2, Y = (t) => 2.35 - t * .67, slabs = 8 * 16;
     return make(i => {
       if (i < slabs) { const t = i >> 4, b = i & 15; return b < from[t] ? OFF : [[X(b, 8), Y(t), -.12], [W / 32 - .012, .29, .02], ROW[t].map(v => v * .26), [t, 1, X(b, 8), 0]]; }
@@ -46,7 +48,7 @@ const Swarm = (() => {
   // how each is seen: turn, tilt, size, where on the screen (wide, then tall)
   const VIEW = [
     { yaw: .4, spin: .16, pitch: .25, size: 1.02, at: [0, .12], tall: [0, .26] }, { yaw: -.5, sway: .07, pitch: .3, size: .94, at: [.46, .04], tall: [0, .42] }, { yaw: -.55, sway: .12, pitch: .62, size: .78, at: [.5, .02], tall: [0, .5] }, { yaw: -.5, sway: .14, pitch: .12, size: .74, at: [.46, .05], tall: [0, .45] },
-    { yaw: -.35, sway: .12, pitch: .1, size: .86, at: [.45, .05], tall: [0, .45] }, { yaw: -.25, sway: .16, pitch: .22, size: .76, at: [.46, .03], tall: [0, .46] }, { yaw: 0, sway: .04, pitch: 0, size: 1.15, at: [0, 0], tall: [0, 0] }, { yaw: .2, spin: .2, pitch: .34, size: .8, at: [0, .34], tall: [0, .56] },
+    { yaw: -.35, sway: .12, pitch: .1, size: .86, at: [.45, .05], tall: [0, .56] }, { yaw: -.25, sway: .16, pitch: .22, size: .76, at: [.46, .03], tall: [0, .46] }, { yaw: 0, sway: .04, pitch: 0, size: 1.15, at: [0, 0], tall: [0, 0] }, { yaw: .2, spin: .2, pitch: .34, size: .8, at: [0, .34], tall: [0, .56] },
   ];
 
   const VS = `#version 300 es
@@ -137,6 +139,6 @@ void main(){ vec2 q=u-.5; vec2 v=.5+q*(1.+crt*dot(q,q)*.16); float a=.0011+crt*.
     // a slow graphics card gets fewer pixels, not fewer frames
     frames++; if (frames > 40 && o.real < .2) { slow = slow * .95 + o.real * .05; if (slow > .024 && dpr > .75) { dpr = Math.max(.75, dpr * .8); slow = 0; frames = 0; } }
   }
-  function compose() { if (!gl) return; gl.bindBuffer(gl.ARRAY_BUFFER, bufs[1]); gl.bufferData(gl.ARRAY_BUFFER, playlist(), gl.STATIC_DRAW); burst = 1; }
+  function compose(b = 1) { if (!gl) return; gl.bindBuffer(gl.ARRAY_BUFFER, bufs[1]); gl.bufferData(gl.ARRAY_BUFFER, playlist(), gl.STATIC_DRAW); burst = b; }
   return { init, draw, compose, mouse, pop: (v = 1) => { burst = v; }, get scale() { return dpr; } };
 })();
