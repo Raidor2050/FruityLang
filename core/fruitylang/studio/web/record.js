@@ -102,7 +102,7 @@ function hush() { RC.playing.forEach(s => { try { s.stop(); } catch { /* ended *
 function songEvents(from) {
   const out = [];
   for (const c of P.clips) {
-    const p = pat(c.pattern); if (!p || (P.lanes[c.lane] || {}).mute) continue;
+    const p = pat(c.pattern); if (!p || c.mute || (P.lanes[c.lane] || {}).mute) continue;
     const len = p.bars * STEPS, off = (c.offset || 0) * STEPS, all = [];
     for (const [k, row] of Object.entries(p.rows)) row.forEach((v, i) => { if (v) all.push([k, i, ((p.notes || {})[k] || [])[i] || ROOT, v]); });
     for (const [k, ns] of Object.entries(p.roll || {})) ns.forEach(n => all.push([k, n[0], n[2], n[3]]));

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### 0.8.1 · Right-click to mute (2026-12-19)
+
+- **Right-click a clip** or automation on the playlist to mute it, and again to bring it back.
+  **Hold** the right button for its menu. Muted clips are left out of FL's copy and of exports, and
+  Claude can mute them too. Muting a track now silences its automation as well.
+- `fruity update` no longer ends with an error after it has installed the update. Updating to this
+  version from an older one with that command can still show it once; the update is in all the same.
+
 ### 0.8.0 · Record, and a smooth side panel (2026-12-19)
 
 - **Record** is a sixth view with one big button. Sing or play, stop, and the take is on the

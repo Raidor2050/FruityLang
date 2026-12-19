@@ -141,21 +141,39 @@ function placeClip(pid, lane, start) {
   const id = uid("c"); selClip = id; sel = pid;
   edit(() => P.clips.push({ id, pattern: pid, lane, start, bars: p.bars })); landClips([id]);
 }
+/** On the playlist: a right-click does `tap`, holding the button opens the menu. */
+let pressed = "";  // shared: muting redraws the clip before its menu event arrives
+function rightClick(box, tap, menu) {
+  let timer = 0;
+  const done = () => { clearTimeout(timer); box.classList.remove("holding"); };
+  box.addEventListener("pointerdown", (e) => {
+    if (e.button !== 2) return; pressed = "down"; box.classList.add("holding");
+    timer = setTimeout(() => { pressed = "held"; done(); menu(e); }, 330);
+    // letting go anywhere ends it; only on the clip does it count
+    addEventListener("pointerup", (u) => { done(); if (pressed === "down" && u.button === 2 && box.contains(document.elementFromPoint(u.clientX, u.clientY))) tap(); }, { once: true });
+  });
+  // the system's own menu event: the hand has been served already, the menu key and touch have not
+  box.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); if (!pressed) menu(e); pressed = ""; };
+}
+function muteItem(c) {
+  edit(() => (c.mute = !c.mute)); const b = $(`#lanes [data-id="${c.id}"]`); if (b) squash(b);
+}
 function clipEl(c) {
   const p = pat(c.pattern) || { name: "?", color: "#666666", bars: 1, rows: {}, notes: {} };
-  const box = el("div", "clip" + (c.id === selClip ? " sel" : "")); box.dataset.id = c.id; box.style.setProperty("--c", p.color);
+  const box = el("div", "clip" + (c.id === selClip ? " sel" : "") + (c.mute ? " mute" : "")); box.dataset.id = c.id; box.style.setProperty("--c", p.color);
   const place = () => { box.style.left = c.start * barPx + 1 + "px"; box.style.width = c.bars * barPx - 2 + "px"; };
-  place(); box.title = "Drag to move, drag the edge to resize, Alt-drag to copy, double-click to edit";
+  place(); box.title = "Drag to move, drag the edge to resize, Alt-drag to copy, double-click to edit. Right-click mutes, hold it for the menu";
   const cv = el("canvas"), grip = el("div", "grip"); box.append(el("span", "", p.name), cv, grip);
   requestAnimationFrame(() => drawClip(cv, p, c));
   box.ondblclick = () => openPattern(c.pattern);
-  box.oncontextmenu = (e) => openMenu(e, [
+  rightClick(box, () => muteItem(c), (e) => openMenu(e, [
+    [c.mute ? "Unmute" : "Mute", () => muteItem(c)],
     ["Edit steps", () => { sel = c.pattern; goView("rack"); }],
     ["Edit notes", () => { sel = c.pattern; goView("roll"); }],
     ["Duplicate", () => duplicate(c)],
     ["Make unique", () => edit(() => { const n = { ...structuredClone(p), id: uid("p"), name: p.name + " 2" }; P.patterns.push(n); c.pattern = sel = n.id; })],
     ["Delete", () => removeClip(c.id), "danger"],
-  ]);
+  ]));
   box.onpointerdown = (e) => {
     if (e.button !== 0) return; e.stopPropagation();
     const resize = e.target === grip, copy = e.altKey && !resize, before = JSON.stringify(P);
@@ -563,7 +581,7 @@ function openMenu(e, items) {
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
 const KEYS = [["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play notes on Record. Left and right arrows change octave"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 5", "Playlist, channel rack, piano roll, mixer, plugins"], ["Space", "Play or stop"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
-  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"]];
+  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"]];
 function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
 function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (view === "mixer") renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); }
 
@@ -639,6 +657,7 @@ function wire() {
     barPx = Math.max(14, Math.min(320, Math.round(barPx * (e.deltaY < 0 ? 1.18 : 0.85)))); renderPlaylist(); s.scrollLeft = at * barPx - x;
   }, { passive: false });
   let rs; addEventListener("resize", () => { clearTimeout(rs); rs = setTimeout(() => { if (P) renderAll(); }, 100); });
+  $("#menu").oncontextmenu = (e) => e.preventDefault();  // the button that held it open, let go
   addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu")) $("#menu").hidden = true; }, true);
   document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); });
   addEventListener("beforeunload", () => { if (dirty) save(); });

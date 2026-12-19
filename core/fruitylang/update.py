@@ -149,7 +149,17 @@ def swap(target: Path, new: Path) -> Path:
             raise
     except OSError as e:
         raise UpdateError(f"Windows wouldn't replace FruityLang.exe ({e.strerror})") from None
+    if frozen() and target.resolve() == Path(sys.executable).resolve():
+        _read_from(old)
     return old
+
+
+def _read_from(exe: Path) -> None:
+    """This program still loads parts of itself from its own file, which just moved."""
+    with contextlib.suppress(Exception):
+        import pyimod02_importers as loader  # pyright: ignore
+
+        loader.pyz_archive._filename = str(exe)  # pyright: ignore
 
 
 def tidy(target: Path) -> None:

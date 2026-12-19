@@ -97,6 +97,7 @@ class AutomationEdit(BaseModel):
     lane: int | None = Field(default=None, ge=0, le=63)
     start: float | None = Field(default=None, ge=0)
     bars: float | None = Field(default=None, gt=0)
+    mute: bool | None = None
 
 
 class ClipEdit(BaseModel):
@@ -108,6 +109,7 @@ class ClipEdit(BaseModel):
     start: float | None = Field(default=None, ge=0)
     bars: float | None = Field(default=None, gt=0)
     offset: float | None = Field(default=None, ge=0)
+    mute: bool | None = None
 
 
 def new_id(prefix: str) -> str:
@@ -286,7 +288,7 @@ def _automation(proj: Project, e: AutomationEdit) -> None:
         a.bars = max(1, round(points[-1][0] / 4 + 0.49))
         a.lane = len(proj.lanes) if e.lane is None else e.lane
         proj.automation.append(a)
-    for key in ("name", "target", "lane", "start", "bars"):
+    for key in ("name", "target", "lane", "start", "bars", "mute"):
         v = getattr(e, key)
         if v is not None:
             setattr(a, key, v)
@@ -316,10 +318,11 @@ def _clip(proj: Project, e: ClipEdit) -> None:
             start=e.start or 0,
             bars=e.bars or pat.bars,
             offset=e.offset or 0,
+            mute=bool(e.mute),
         )
         proj.clips.append(c)
     else:
-        for key in ("pattern", "lane", "start", "bars", "offset"):
+        for key in ("pattern", "lane", "start", "bars", "offset", "mute"):
             v = getattr(e, key)
             if v is not None:
                 setattr(c, key, v)

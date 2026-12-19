@@ -357,7 +357,7 @@ function automate(target, name, value = .5) {
   goView("playlist"); requestAnimationFrame(() => landClips([id])); toast("Drag the points to shape it. Double-click adds one");
 }
 function autoEl(a) {
-  const box = el("div", "auto"), cv = el("canvas"), grip = el("div", "grip"); box.dataset.id = a.id; box.append(cv, el("span", "", a.name), grip);
+  const box = el("div", "auto" + (a.mute ? " mute" : "")), cv = el("canvas"), grip = el("div", "grip"); box.dataset.id = a.id; box.append(cv, el("span", "", a.name), grip);
   const w = () => a.bars * barPx - 2, h = () => box.clientHeight, beats = () => a.bars * 4, X = (b) => b / beats() * w(), Y = (v) => 5 + (1 - v) * (h() - 10);
   const place = () => { box.style.left = a.start * barPx + 1 + "px"; box.style.width = w() + "px"; }; place();
   const draw = () => {
@@ -372,12 +372,12 @@ function autoEl(a) {
   requestAnimationFrame(draw);
   const at = (e) => { const r = box.getBoundingClientRect(); return [(e.clientX - r.left) / w() * beats(), Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 5) / (h() - 10))), e.clientX - r.left, e.clientY - r.top]; };
   const near = (e) => { const [, , x, y] = at(e); return a.points.findIndex(([b, v]) => Math.hypot(X(b) - x, Y(v) - y) < 10); };
-  box.title = "Drag points to shape it, double-click to add one, right-click for more";
+  box.title = "Drag points to shape it, double-click to add one. Right-click mutes, hold it for the menu";
   box.ondblclick = (e) => { const [b, v] = at(e); if (near(e) < 0) edit(() => { a.points.push([Math.round(b * 4) / 4, v, 0]); a.points.sort((p, q) => p[0] - q[0]); }); };
-  box.oncontextmenu = (e) => {
-    const i = near(e); openMenu(e, [...(i > 0 && i < a.points.length - 1 ? [["Remove point", () => edit(() => a.points.splice(i, 1))]] : []),
+  rightClick(box, () => muteItem(a), (e) => {
+    const i = near(e); openMenu(e, [[a.mute ? "Unmute" : "Mute", () => muteItem(a)], ...(i > 0 && i < a.points.length - 1 ? [["Remove point", () => edit(() => a.points.splice(i, 1))]] : []),
       ["Flip", () => edit(() => a.points.forEach(p => (p[1] = 1 - p[1])))], ["Delete", () => edit(() => (P.automation = P.automation.filter(x => x !== a))), "danger"]]);
-  };
+  });
   box.onpointerdown = (e) => {
     if (e.button) return; e.stopPropagation();
     const size = e.target === grip, i = size ? -1 : near(e), before = JSON.stringify(P), from = { x: e.clientX, y: e.clientY, start: a.start, bars: a.bars, lane: a.lane, points: structuredClone(a.points) }, laneH = box.parentElement.offsetHeight; let moved = false;

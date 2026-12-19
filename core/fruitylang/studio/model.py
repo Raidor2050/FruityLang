@@ -87,6 +87,7 @@ class Clip(BaseModel):
     start: float = Field(ge=0, lt=MAX_BARS)  # bar
     bars: float = Field(1, gt=0, le=MAX_BARS)
     offset: float = Field(default=0, ge=0)  # bars into the pattern where it begins
+    mute: bool = False
 
 
 class Instrument(BaseModel):
@@ -140,6 +141,7 @@ class Automation(BaseModel):
     lane: int = Field(default=0, ge=0)
     start: float = Field(default=0, ge=0, lt=MAX_BARS)
     bars: float = Field(default=4, gt=0, le=MAX_BARS)
+    mute: bool = False
 
 
 def _lanes(n: int) -> list[Lane]:
@@ -177,7 +179,7 @@ class Project(BaseModel):
         """Everything that sounds in one song bar, merged per channel (loudest step wins)."""
         merged: dict[int, list[Cell]] = {}
         for clip in self.clips:
-            if not clip.start < bar + 1 or clip.start + clip.bars <= bar:
+            if clip.mute or not clip.start < bar + 1 or clip.start + clip.bars <= bar:
                 continue
             if clip.lane < len(self.lanes) and self.lanes[clip.lane].mute:
                 continue

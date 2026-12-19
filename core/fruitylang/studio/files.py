@@ -113,7 +113,7 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
 
     for c in p.clips:
         pat = p.pattern(c.pattern)
-        if pat is None or (c.lane < len(p.lanes) and p.lanes[c.lane].mute):
+        if pat is None or c.mute or (c.lane < len(p.lanes) and p.lanes[c.lane].mute):
             continue
         # a clip plays its pattern once in FL, so a longer clip becomes several
         at, end, offset = c.start, c.start + c.bars, c.offset % pat.bars
@@ -141,7 +141,9 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
             elif fx.fresh:
                 ins.effects[int(slot)] = B.Fx(Path(fx.preset), "", fx.mix, fx.on)
         song.inserts[int(key)] = ins
-    for n, a in enumerate(p.automation):
+    for a in p.automation:
+        if a.mute or (a.lane < len(p.lanes) and p.lanes[a.lane].mute):
+            continue
         t = a.target
         if t.on == "mixer":
             param, dest = B.mixer_target(t.index, str(t.param))
@@ -149,6 +151,7 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
             param, dest = B.effect_target(t.index, t.slot or 0, int(t.param))
         else:
             param, dest = B.channel_target(t.index, t.param)
+        n = len(song.automation)
         song.automation.append(B.Automation(a.name, a.points, param, dest))
         song.clips.append(
             B.Placed(n, a.lane, ticks(a.start * 16), ticks(a.bars * 16), automation=True)

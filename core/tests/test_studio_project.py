@@ -156,3 +156,22 @@ def test_a_better_writer_rebuilds_old_songs(monkeypatch: pytest.MonkeyPatch) -> 
     assert files.fingerprint(song) == before
     monkeypatch.setattr(files, "WRITER", files.WRITER + 1)
     assert files.fingerprint(song) != before
+
+
+BASE = flp.Base(events.File(0, 1, 96, []), [], {}, [], [], [], [], [])
+
+
+def test_muted_clips_and_automation_stay_out_of_the_song() -> None:
+    target = {"on": "mixer", "index": 0, "param": "volume"}
+    auto = {"do": "automation", "points": [[0, 0], [4, 1]], "target": target}
+    song = edits.apply(
+        _tune(), [{**auto, "id": "a", "mute": True}, {**auto, "id": "b", "name": "B"}]
+    )
+    clip = song.clips[0].id
+    made = files.to_song(song, BASE, 120)
+    assert [a.name for a in made.automation] == ["B"]
+    assert [(c.part, c.automation) for c in made.clips if c.automation] == [(0, True)]
+    quiet = edits.apply(song, [{"do": "clip", "id": clip, "mute": True}])
+    assert song.song_bar(0) and not quiet.song_bar(0) and quiet.length() == song.length()
+    assert not [c for c in files.to_song(quiet, BASE, 120).clips if not c.automation]
+    assert edits.apply(quiet, [{"do": "clip", "id": clip, "mute": False}]).song_bar(0)
