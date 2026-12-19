@@ -16,6 +16,7 @@ body.crt #say::placeholder { color: #bfe9cc; } body.crt .eq u, body.crt .btn.hot
 body.crt .genre b, body.crt .clip span, body.crt .auto span, body.crt .chip:not(.on), body.crt .name, body.crt .pat-name, body.crt .fx { color: #fff; } body.crt .genre small, body.crt .genre span { color: #dcffe6; }
 body.crt .btn.hot, body.crt .chip.on, body.crt .clip.sel, body.crt #play.on, body.crt #pop .chips button.on { text-shadow: none; color: #000; background: #d9ffe6; } body.crt .clip.sel span { color: #000; } body.crt .btn:not(.hot), body.crt #key, body.crt .seg button, body.crt .text, body.crt #views button { color: #f4fff7; }
 body.crt #prompt { bottom: 74px; }
+body.crt .rmx { background: #1b3325; } body.crt .rmx.on { background: #2f5a3d; } body.crt #rec-mixer { background: #000602; } body.crt #rec-src { background: #1b3325; } body.crt .rc { background: color-mix(in srgb, var(--c) 46%, #02100a); } body.crt .armed .rb { background-color: #1c3b28; } body.crt #rec-go { background: radial-gradient(circle at 38% 26%, #f0fff5, #7dffac 46%, #1c8f4b); box-shadow: 0 0 60px #58ff9880; } body.crt #rec-go i { background: #06210f; } body.crt #rec-go b { color: #03150a; text-shadow: none; }
 
 /* ── the switch ─────────────────────────────────────────────────────────── */
 @property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }

@@ -39,6 +39,8 @@ class Player:
         self.mode = "song"  # or "pattern"
         self.pattern_id: str | None = None
         self.playing = False
+        self._armed: Callable[[], None] | None = None  # ready to start: see `go`
+        self.once = False  # recording: stop at the end, even when the song loops
         self.bar = 0  # song bar now sounding
         self._half = 0
         self._written: set[int] = set()  # channels with steps in the live pattern
@@ -67,6 +69,8 @@ class Player:
         n = bar + 1
         if n < self._length():
             return n
+        if self.once:
+            return None
         return 0 if (self.mode == "pattern" or self.project().loop) else None
 
     def _write(self, half: int, bar: int | None) -> None:
@@ -89,15 +93,26 @@ class Player:
 
     # ── control ───────────────────────────────────────────────────────────
 
-    def play(self, mode: str = "song", start: int = 0, pattern: str | None = None) -> None:
+    def play(
+        self,
+        mode: str = "song",
+        start: int = 0,
+        pattern: str | None = None,
+        *,
+        once: bool = False,
+        hold: bool = False,
+    ) -> None:
+        """With `hold`, everything is made ready and `go` starts it: one message, so on time."""
         self.stop()
+        self.once = once
         self.in_fl = mode != "pattern" and self.native()
         with self._lock:
             self.mode = "pattern" if mode == "pattern" else "song"
             self.pattern_id = pattern
             self.bar = max(0, min(start, self._length() - 1))
             if self.in_fl:
-                self._start_native()
+                self._ready_native()
+                self._begin(self._follow, hold)
                 return
             self.raw("live.prepare", {})
             self._written = self.project().channels()
@@ -106,12 +121,29 @@ class Player:
             self._write(1, self._next(self.bar))
             self._find_inserts()
             self.raw("transport.set_position", {"ticks": 0, "mode": "pattern"})
+            self._begin(self._run, hold)
+
+    def _begin(self, follow: Callable[[], None], hold: bool) -> None:
+        def start() -> None:
             self.raw("transport.play", {})
             self.playing = True
             self._stop.clear()
-            self._thread = threading.Thread(target=self._run, name="fruity-player", daemon=True)
+            self._thread = threading.Thread(target=follow, name="fruity-player", daemon=True)
             self._thread.start()
-        self._announce()
+            self._announce()
+
+        if hold:
+            self._armed = start
+        else:
+            start()
+
+    def go(self) -> None:
+        """Start what `play(hold=True)` made ready."""
+        with self._lock:
+            start, self._armed = self._armed, None
+            if start is None:
+                raise ValueError("nothing is ready to play")
+            start()
 
     def _find_inserts(self) -> None:
         self.peaks = {}
@@ -120,16 +152,10 @@ class Player:
             used = {int(c.get("mixer", 0)) for c in rack}
             self._inserts = sorted({0} | {i for i in used if i > 0})[:32]
 
-    def _start_native(self) -> None:
+    def _ready_native(self) -> None:
         self._find_inserts()
         ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
         self.raw("transport.set_position", {"ticks": self.bar * ppq * 4, "mode": "song"})
-        self.raw("transport.play", {})
-        self.playing = True
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._follow, name="fruity-player", daemon=True)
-        self._thread.start()
-        self._announce()
 
     def _follow(self) -> None:
         """FL plays its own playlist; we report where it is."""
@@ -140,7 +166,9 @@ class Player:
                 bar_ticks = int(state.get("ppq", 96)) * 4
                 at = int(state.get("ticks", 0)) / bar_ticks
                 over = at >= self._length()
-                if over and self.project().loop and state.get("playing"):
+                if self.once:  # a little early, or FL's own loop starts the song again
+                    over = at >= self._length() - 0.03 or at < self.bar - 1
+                if over and not self.once and self.project().loop and state.get("playing"):
                     self.raw("transport.set_position", {"ticks": 0, "mode": "song"})
                     at = 0.0
                 elif over or not state.get("playing"):
@@ -161,6 +189,7 @@ class Player:
                 time.sleep(0.2)
 
     def stop(self) -> None:
+        self._armed = None
         thread = self._thread
         if thread is not None:
             self._stop.set()

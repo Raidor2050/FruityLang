@@ -15,11 +15,12 @@
   <div id="pos" title="Bar and beat">1.1</div>
   <label id="tempo" title="Drag, scroll or type"><input id="bpm" value="130" inputmode="decimal" aria-label="Tempo"><span>BPM</span></label>
   <button id="key" title="Change the key (Y)">Key</button>
-  <nav id="views" aria-label="Views" title="Ctrl+Tab, or 1 to 5"><i id="puck"></i><button data-view="playlist">Playlist</button><button data-view="rack">Channel rack</button><button data-view="roll">Piano roll</button><button data-view="mixer">Mixer</button><button data-view="plugins">Plugins/VSTs</button></nav>
+  <nav id="views" aria-label="Views" title="Ctrl+Tab, or 1 to 6"><i id="puck"></i><button data-view="playlist">Playlist</button><button data-view="rack">Channel rack</button><button data-view="roll">Piano roll</button><button data-view="mixer">Mixer</button><button data-view="plugins">Plugins/VSTs</button><button data-view="record">Record</button></nav>
   <span class="grow"></span>
   <div id="sys"><i></i><span>Connecting</span><button hidden></button></div>
   <button id="open-fl" class="btn">Open in FL</button>
   <button id="export" class="btn hot">Export</button>
+  <button id="full" aria-label="Full screen" title="Full screen (F11)"><svg viewBox="0 0 18 18"><g class="tl"><path d="M2.5 7V2.5H7"/></g><g class="tr"><path d="M11 2.5h4.5V7"/></g><g class="br"><path d="M15.5 11v4.5H11"/></g><g class="bl"><path d="M7 15.5H2.5V11"/></g></svg></button>
 </header>
 
 <main id="main">
@@ -41,6 +42,22 @@
     <div id="plug-bar"><div class="seg" id="plug-kind"><button data-plug="all">All</button><button data-plug="instrument">Instruments</button><button data-plug="effect">Effects</button></div><div class="seg" id="plug-from"><button data-from="all">Any maker</button><button data-from="fl">FL Studio's</button><button data-from="vst">VSTs</button></div><span class="grow"></span><input id="plug-find" class="find" placeholder="Search plugins" spellcheck="false" aria-label="Search plugins"><button id="plug-refresh" class="text" title="Look again after scanning in FL">Refresh</button><button id="plug-add" class="btn hot">Add plugin</button></div>
     <div id="plug-song"></div><div id="plug-groups" class="chips"></div>
     <div id="plug-list"></div>
+  </section>
+  <section id="record" class="view" aria-label="Record">
+    <div id="rec-top"><div class="seg" id="rec-src"><button data-src="mic">Microphone</button><button data-src="keys">Instrument</button></div>
+      <div id="rec-chain"><button id="rec-in" title="What to record"></button><svg viewBox="0 0 22 8"><path d="M1 4h18M16 1l3 3-3 3"/></svg><button id="rec-track" title="The track it goes on. Pick one below"></button><svg viewBox="0 0 22 8"><path d="M1 4h18M16 1l3 3-3 3"/></svg><button id="rec-mix" title="Its mixer track. Click to choose another"></button></div></div>
+    <div id="rec-mid">
+      <div class="rec-side left"><button id="rec-metro" aria-label="Metronome" title="Click along while recording"><svg viewBox="0 0 24 24"><path d="M8.2 3h7.6L20 21H4z"/><path class="arm" d="M12 18V5"/></svg><span>Metronome</span></button></div>
+      <div id="rec-heart"><canvas id="rec-aura"></canvas><button id="rec-go" aria-label="Record"><i></i><b></b></button></div>
+      <div class="rec-side right"><div class="seg" id="rec-count" title="Beats to get ready before recording starts"><button data-n="0">Off</button><button data-n="1">1 bar</button><button data-n="2">2 bars</button></div><span>Count-in</span></div>
+    </div>
+    <div id="rec-say" aria-live="polite"></div>
+    <div id="rec-piano" hidden></div>
+    <div id="rec-under">
+      <div id="rec-lanes"></div>
+      <div id="rec-mixer" aria-label="Choose a mixer track"></div>
+      <div id="rec-tabs" class="seg"><button data-under="tracks">Tracks</button><button data-under="mix">Mixer</button></div>
+    </div>
   </section>
 </main>
 
@@ -89,6 +106,7 @@
 <script src="/studio/crt.js"></script>
 <script src="/studio/settings.js"></script>
 <script src="/studio/plugins.js"></script>
+<script src="/studio/record.js"></script>
 <script src="/studio/views.js"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ import secrets
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
@@ -47,6 +47,43 @@ async def _upload(request: Request) -> bytes:
 
 
 Upload = Annotated[bytes, Depends(_upload)]
+
+
+async def _play_notes(socket: WebSocket, engine: Engine) -> None:
+    """{"do": "note", "index", "note", "velocity"}: keys played on the Record page, in order.
+
+    Velocity 0 lets go. What is still held when the page goes away is let go too, or a synth
+    would drone on.
+    """
+    held: set[tuple[int, int]] = set()
+
+    async def send(index: int, note: int, velocity: int) -> None:
+        with contextlib.suppress(Exception):  # FL away: the key is still shown and recorded
+            args = {"index": index, "note": note, "velocity": velocity}
+            await asyncio.to_thread(engine.raw, "channels.trigger_note", args)
+
+    try:
+        while True:
+            raw: Any = await socket.receive_json()
+            m = cast("dict[str, Any]", raw if isinstance(raw, dict) else {})
+            if m.get("do") != "note":
+                continue
+            key = (int(m["index"]), max(0, min(127, int(m["note"]))))
+            velocity = max(0, min(127, int(m.get("velocity", 100))))
+            held.add(key) if velocity else held.discard(key)
+            await send(*key, velocity)
+    except Exception:  # closed, or not JSON: no more keys from this page
+        pass
+    finally:
+        left = [{"index": i, "note": n, "velocity": 0} for i, n in held]
+        if left:
+            threading.Thread(target=_let_go, args=(engine, left), daemon=True).start()
+
+
+def _let_go(engine: Engine, notes: list[dict[str, int]]) -> None:
+    for args in notes:
+        with contextlib.suppress(Exception):
+            engine.raw("channels.trigger_note", args)
 
 
 def build(
@@ -107,11 +144,20 @@ def build(
 
         def go() -> dict[str, Any]:
             engine.studio.player.play(
-                str(body.get("mode", "song")), int(body.get("start", 0)), body.get("pattern")
+                str(body.get("mode", "song")),
+                int(body.get("start", 0)),
+                body.get("pattern"),
+                once=bool(body.get("once")),
+                hold=bool(body.get("hold")),
             )
-            return {"playing": True}
+            return {"playing": not body.get("hold")}
 
         return wrap(go)
+
+    @api.post("/transport/go")
+    def go_now() -> Any:
+        """Start what was played with {"hold": true}: at once, and on time."""
+        return wrap(lambda: engine.studio.player.go() or {"playing": True})
 
     @api.post("/transport/stop")
     def stop() -> Any:
@@ -214,6 +260,34 @@ def build(
     def library_import(data: Upload, name: str, replace: int | None = None) -> Any:
         """The body is an audio file: kept in ~/FruityLang/Samples and added to FL's rack."""
         return wrap(lambda: engine.studio.import_audio(data, name, replace))
+
+    # ── recording ─────────────────────────────────────────────────────────
+
+    @api.post("/record/ready")
+    def record_ready(body: OptBody = None) -> Any:
+        """{"start": bar}: bring FL up to date and say what can play behind the take."""
+        return wrap(lambda: engine.studio.recorder.ready(int((body or {}).get("start", 0))))
+
+    @api.post("/record/audio")
+    def record_audio(
+        data: Upload, lane: int, start: float, bars: float, insert: int | None = None
+    ) -> Any:
+        """The body is a WAV: a channel, a mixer track and a clip are made for it."""
+        return wrap(lambda: engine.studio.recorder.audio(data, lane, start, bars, insert))
+
+    @api.post("/record/notes")
+    def record_notes(body: JsonBody) -> Any:
+        """{"channel", "notes": [[step, length, note, velocity]], "lane", "start", "bars"}."""
+        return wrap(
+            lambda: engine.studio.recorder.notes(
+                int(body["channel"]),
+                body["notes"],
+                int(body["lane"]),
+                float(body["start"]),
+                float(body["bars"]),
+                body.get("insert"),
+            )
+        )
 
     # ── everything running, from one window ───────────────────────────────
 
@@ -425,6 +499,7 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
             return
         await socket.accept()
         q = subscribe()
+        playing = asyncio.create_task(_play_notes(socket, engine))
         try:
             await socket.send_json({"event": "hello", "api": "v1", "version": __version__})
             while True:
@@ -432,6 +507,7 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
         except Exception:
             pass
         finally:
+            playing.cancel()
             unsubscribe(q)
             with contextlib.suppress(Exception):
                 await socket.close()

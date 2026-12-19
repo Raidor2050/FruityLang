@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import re
 import subprocess
+import sys
 import threading
 import time
 from typing import TYPE_CHECKING, Any
@@ -215,6 +217,9 @@ class System:
             if not tool or not tool.is_file():
                 raise FileNotFoundError("In FL, open Options > Manage plugins and scan there")
             subprocess.Popen([str(tool)], close_fds=True, cwd=str(tool.parent))
+        elif action == "mic_settings":
+            if sys.platform == "win32":
+                os.startfile("ms-settings:privacy-microphone")
         elif action == "get_loopmidi":
             from fruitylang.setup import autoconfig
 

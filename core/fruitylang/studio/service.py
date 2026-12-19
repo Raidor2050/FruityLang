@@ -14,6 +14,7 @@ from fruitylang.studio import analysis, art, assets, catalog, edits, genres, mid
 from fruitylang.studio.assistant import Assistant
 from fruitylang.studio.files import Files
 from fruitylang.studio.player import Player
+from fruitylang.studio.record import Recorder
 from fruitylang.studio.system import System
 from fruitylang.update import Updater
 
@@ -43,6 +44,7 @@ class Studio:
         self.rev = 0
         self.files = Files(self)
         self.player = Player(engine.raw, lambda: self.project, self._emit, self._native)
+        self.recorder = Recorder(self)
         self.assistant = Assistant(self)
         self.system = System(engine)
         self.updates = Updater(engine.emit)
@@ -413,6 +415,10 @@ class Studio:
         return {**self.load(str(dst), replace), "path": str(dst)}
 
     # ── library ───────────────────────────────────────────────────────────
+
+    def forget_library(self) -> None:
+        """A file was added: look again next time."""
+        self._library = None
 
     def library(self, *, refresh: bool = False) -> list[dict[str, Any]]:
         if self._library is None or refresh:

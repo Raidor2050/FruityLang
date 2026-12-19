@@ -22,34 +22,36 @@ function landClips(ids) {
 }
 
 // ── views ────────────────────────────────────────────────────────────────
-const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins"];
-const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs" };
-const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer" };
+const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins", "record"];
+const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs", record: "Record" };
+const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer", record: "playlist" };
 const ASK = {
   playlist: "Ask for anything: a beat, a remix, a whole song",
   rack: "Ask for drums, sounds or a groove",
   roll: "Ask for chords, a melody or a bassline",
   mixer: "Ask for effects, a mix move or automation",
   plugins: "Ask for a synth, an effect or a sound",
+  record: "Ask for something to record over",
 };
 const IDEAS = {
   playlist: [],
   rack: ["Give the hats more swing and ghost hits", "Layer a clap on the snare", "Make a fill for the last bar"],
   roll: ["Write a melody over these chords", "Turn the chords into an arpeggio", "Make the bass follow the kick"],
   mixer: ["Put a big reverb on the lead", "Glue the drums with light compression", "Sweep a filter up into the drop"],
+  record: ["Make a simple beat to sing over", "Write four bars of soft chords", "Add reverb to my last recording"],
   plugins: ["Add a warm pad for the chords", "Find a good vocal reverb", "Swap the bass for a growling synth"],
 };
 const drafts = {}, answers = {};
 let lastView = "rack";
 const viewBox = (v) => $(v === "playlist" ? "#stage" : "#" + v);
 function goView(v) {
-  if (v === view) return;
+  if (v === view) return; const left = view;
   const dir = Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(view)), input = $("#say"), box = $("#answer");
   drafts[view] = input.value; answers[view] = box.hidden ? null : { cls: box.className, nodes: [...box.childNodes] };
   lastView = view; view = v; document.body.dataset.view = v; localStorage.view = v;
   input.value = drafts[v] || ""; grow();
   const old = answers[v]; box.hidden = !old; if (old) { box.className = old.cls; box.replaceChildren(...old.nodes); } showPanel();
-  movePuck(); renderAll(); if (v === "mixer") loadMixer(); if (v === "plugins") loadPlugins();
+  movePuck(); renderAll(); if (v === "mixer") loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord();
   spring(viewBox(v), [{ opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)` }, { opacity: 1, transform: "none" }], { ms: 640 });
   spring($("#ask"), [{ transform: "scale(.94, .84)" }, { transform: "none" }]);
 }
@@ -70,7 +72,8 @@ function switchStep(back) {
   squash(box.children[at_]);
 }
 function switchEnd() { if (!order) return; const v = order[at_]; order = null; $("#switcher").hidden = true; goView(v); }
-function togglePill(on = document.body.classList.contains("nopill")) {
+function togglePill(on = view === "record" ? !document.body.classList.contains("asking") : document.body.classList.contains("nopill")) {
+  if (view === "record") document.body.classList.toggle("asking", on);  // it covers the tracks there, so only when asked for
   document.body.classList.toggle("nopill", !on); localStorage.pill = on ? "" : "off"; drawRoll();
   if (!on) { $("#say").blur(); return; }
   $("#say").focus(); spring($("#prompt"), [{ opacity: 0, transform: "translateX(-50%) translateY(90px) scale(.8, .6)" }, { opacity: 1, transform: "translateX(-50%)" }]);
@@ -257,7 +260,7 @@ function rollKey(e) {
 
 // ── mixer ────────────────────────────────────────────────────────────────
 let MX = [], fxAt = null;
-async function loadMixer() { try { MX = await api("GET", "/mixer", undefined, { quiet: true }); } catch { MX = []; } renderMixer(); }
+async function loadMixer() { try { MX = await api("GET", "/mixer", undefined, { quiet: true }); } catch { MX = []; } renderMixer(); renderRecMix(); }
 const strip = (i) => (P.mixer[i] = P.mixer[i] || { name: null, color: "", volume: null, pan: null, effects: {} });
 // FL's fader: 0.8 is 0 dB, the top is +5.6 dB
 const dB = (v) => (v < .005 ? "-inf" : (v >= .8 ? (v - .8) * 28 : 50 * Math.log10(v / .8)).toFixed(1));
@@ -501,8 +504,29 @@ function showBrowser(kind, on = true) {
   if (kind) { libKind = kind; $("#lib-search").value = ""; } localStorage.kind = libKind;
   const was = document.body.classList.contains("browse"); document.body.classList.toggle("browse", on); localStorage.browse = on ? "1" : "0"; $("#browser-toggle").classList.toggle("on", on);
   { const t = $("#side-toggle"); t.title = (on ? "Hide" : "Show") + " the side panel (B)"; t.setAttribute("aria-label", (on ? "Hide" : "Show") + " the side panel"); }
-  if (on && !was) spring($("#browser"), [{ transform: "translateX(120px)", opacity: 0 }, { transform: "none", opacity: 1 }]);
-  if (on) loadLibrary(); if (P && was !== on) renderAll(); movePuck();
+  if (on) loadLibrary(); if (!P || was === on) return;
+  // The panel slides and the page follows it, in one movement (style.css). What is drawn to
+  // measure keeps up by itself (wireWidths) and gets its final drawing when it has settled.
+  const p = pat(sel); if (view === "rack" && p) $("#rows").style.setProperty("--cell", Math.max(18, Math.min(46, Math.floor((mainWide() - 385) / Math.min(p.bars * STEPS, 32)))) + "px");
+  document.body.classList.add("sliding"); clearTimeout(slideT); slideT = setTimeout(() => { document.body.classList.remove("sliding"); if (view !== "plugins") renderAll(); }, still.matches ? 0 : 400);
+}
+let slideT;
+/** The whole screen, and back. The app's own window does it; in a browser, the page does. */
+async function fullScreen() {
+  const own = window.pywebview && window.pywebview.api && window.pywebview.api.fullscreen; let on;
+  try {
+    if (own) on = await own();
+    else { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); on = !!document.fullscreenElement; }
+  } catch { return; }
+  fullNow(on);
+}
+function fullNow(on) { document.body.classList.toggle("full", on); const b = $("#full"); b.title = (on ? "Leave full screen" : "Full screen") + " (F11)"; b.ariaLabel = on ? "Leave full screen" : "Full screen"; }
+document.addEventListener("fullscreenchange", () => fullNow(!!document.fullscreenElement));
+/** How wide the main area is, or will be once the side panel has finished moving. */
+const mainWide = () => innerWidth - (parseFloat(getComputedStyle(document.body).getPropertyValue("--side")) || 0);
+function wireWidths() {
+  new ResizeObserver(() => { if (view === "roll" && P) drawRoll(); }).observe($("#piano"));
+  new ResizeObserver(() => { if (view === "record" && P) fitSong(); }).observe($("#rec-lanes"));
 }
 async function loadLibrary() {
   $$("#kinds button").forEach(b => b.classList.toggle("on", b.dataset.kind === libKind)); $("#lib-search").hidden = libKind === "genres";
@@ -542,15 +566,15 @@ async function renderLibrary() {
 
 function wireViews() {
   $$("#views button").forEach(b => (b.onclick = () => goView(b.dataset.view)));
-  $("#key").onclick = () => ($("#pop").className === "keys-pop" && !$("#pop").hidden ? closePop() : openKeys()); $("#song").onclick = openSongs; $("#open-fl").onclick = openInFL; $("#export").onclick = openExport;
+  $("#key").onclick = () => ($("#pop").className === "keys-pop" && !$("#pop").hidden ? closePop() : openKeys()); $("#song").onclick = openSongs; $("#open-fl").onclick = openInFL; $("#export").onclick = openExport; $("#full").onclick = fullScreen;
   $("#browser-toggle").onclick = () => showBrowser(null, !document.body.classList.contains("browse")); $$("#kinds button").forEach(b => (b.onclick = () => showBrowser(b.dataset.kind)));
   $("#lib-search").oninput = () => { clearTimeout(lookT); lookT = setTimeout(renderLibrary, 120); };
   $$("[data-hear]").forEach(b => (b.onclick = () => { mode = "pattern"; playing ? stop() : play(); }));
-  wireRoll();
+  wireRoll(); wireRecord();
   if (localStorage.pill === "off") document.body.classList.add("nopill");
   if (VIEWS.includes(localStorage.view)) { view = localStorage.view; document.body.dataset.view = view; }
   if (TIP[localStorage.kind]) libKind = localStorage.kind;
-  new ResizeObserver(movePuck).observe($("#views"));
+  new ResizeObserver(movePuck).observe($("#views")); wireWidths();
   addEventListener("pointerdown", (e) => { if (!$("#pop").hidden && !e.target.closest("#pop, #key")) closePop(); }, true);
   // every button gives under the finger and springs back
   addEventListener("pointerdown", (e) => {
@@ -561,7 +585,8 @@ function wireViews() {
   addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     if (e.ctrlKey && k === "tab") { e.preventDefault(); e.stopPropagation(); switchStep(e.shiftKey); }
-    else if (e.altKey && "12345".includes(k)) { e.preventDefault(); goView(VIEWS[+k - 1]); }
+    else if (e.altKey && "123456".includes(k)) { e.preventDefault(); goView(VIEWS[+k - 1]); }
+    else if (k === "f11") { e.preventDefault(); if (!e.repeat) fullScreen(); }
     // an app window, so none of the browser's own keys
     else if (["f3", "f5", "f7"].includes(k) || (e.ctrlKey && k.length === 1 && "rpfgjuos+-=0".includes(k))) e.preventDefault();
   }, true);
@@ -569,4 +594,4 @@ function wireViews() {
   addEventListener("blur", switchEnd);
 }
 
-boot().then(() => { movePuck(); if (view === "plugins") loadPlugins(); });
+boot().then(() => { movePuck(); if (view === "plugins") loadPlugins(); if (view === "record") enterRecord(); });

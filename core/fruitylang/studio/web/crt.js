@@ -155,14 +155,15 @@ void main() {
 
   // The shapes of the interface, redrawn a few times a second when something moved: outlines in
   // red for the code to run along, filled panels in green so text inside them stays calm.
-  const PANELS = "#top, #strip, #browser, #views, .genre, .plug, #stage-pic, .strip, #fx, #ask, #panel, #pop, #menu, #switcher > button, .btn, #play, #key, .clip, .auto, .chip, .add-row, .upd, .mini-roll, .lane, .lane-head, .row, .bar-head, #side-toggle, .scan, #toast.show, #job.show";
-  const HOLDERS = ["#stage", "#rack", "#strips", "#lib-list", "#plugins", "#patterns", "#pop"], BARE = new Set(["top", "strip", "browser"]), THIN = /^lane( |$)/, CALM = /lane-head|^row|bar-head/;
+  const PANELS = "#top, #strip, #browser, #views, .genre, .plug, #stage-pic, .strip, #fx, #ask, #panel, #pop, #menu, #switcher > button, .btn, #play, #key, .clip, .auto, .chip, .add-row, .upd, .mini-roll, .lane, .lane-head, .row, .bar-head, #rec-go, #rec-zone, .rc, .pk, .rl.armed, .rmx, #rec-metro, #side-toggle, .scan, #toast.show, #job.show";
+  const HOLDERS = ["#stage", "#rack", "#strips", "#lib-list", "#plugins", "#rec-lanes", "#rec-mixer", "#patterns", "#pop"], BARE = new Set(["top", "strip", "browser"]), THIN = /^lane( |$)/, CALM = /lane-head|^row|bar-head/;
   let seen = "", shapeAt = 0, lit = [], known = new WeakMap(); const pad = document.createElement("canvas"), g = pad.getContext("2d", { alpha: false });
   function shapes(now) {
     if (now - shapeAt < 30) return; shapeAt = now;
     const clip = new Map(HOLDERS.map(s => [document.querySelector(s), null])), list = [];
     for (const k of clip.keys()) if (k) clip.set(k, k.getBoundingClientRect());
     for (const e of document.querySelectorAll(PANELS)) {
+      if (e.closest(".mix > #rec-lanes, #rec-under:not(.mix) > #rec-mixer")) continue;  // the one that is tucked away
       const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue;
       let box = null; for (const [k, b] of clip) if (k && k !== e && k.contains(e)) { box = b; if (k.id !== "pop") break; }
       if (box && (r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom)) continue;

@@ -127,3 +127,19 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 
 `assistant` events carry no cost: requests run on the user's Claude subscription.
 Each of these has a CLI command (`fruity --help`) and an MCP tool.
+
+## Added in 0.8.0
+
+| Route | What it does |
+| --- | --- |
+| `POST /record/ready` | `{"start": bar}`. Brings FL up to date and its tempo to the song's. Returns `backing` (`fl`, `studio` or `none`), `fl` (can FL sound this song's channels) and `tempo`. |
+| `POST /record/audio?lane=&start=&bars=&insert=` | Body: a WAV that starts on its first beat. Makes a channel, a mixer track (the next free one without `insert`), a pattern and a clip. |
+| `POST /record/notes` | `{"channel", "notes": [[step, length, note, velocity]], "lane", "start", "bars", "insert"?}`: a pattern and a clip. |
+| `POST /transport/play` | Also takes `"once": true`: stop at the end even if the song loops. With `"hold": true` it only gets ready, and `POST /transport/go` starts it on time. |
+| `POST /system/mic_settings` | Opens Windows' microphone privacy page. |
+
+Both return `clip`, `pattern`, `lane`, `name`, `channel` and `insert`. If the track has a clip there,
+the next free one is used.
+
+The live socket also listens: `{"do": "note", "index", "note", "velocity"}` plays a channel in FL,
+and velocity 0 lets the key go. Keys still held when the socket closes are let go.

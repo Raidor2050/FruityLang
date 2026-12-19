@@ -6,7 +6,7 @@ FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second)
 and lets you control, lay out and arrange your project with natural language, a tiny DSL, a CLI and a
 library of MIDI templates.
 
-> **Status: 0.7.0.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
+> **Status: 0.8.0.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
 > FL Studio 21, export it. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
@@ -18,7 +18,7 @@ from its maker if it's missing (Windows asks first), and connects FL. No admin r
 The app isn't code-signed: if Windows warns, choose **More info**, then **Run anyway**.
 
 Updates come from this repo's releases, under **Settings** in the Studio. To publish one, write its
-section in CHANGELOG.md and run `uv run python ../tools/release.py 0.8.0` in `core/`;
+section in CHANGELOG.md and run `uv run python ../tools/release.py 0.9.0` in `core/`;
 `--folder` only refreshes the local "Install FruityLang" folder.
 
 ## FruityLang Studio
@@ -32,8 +32,10 @@ It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
   bars 5 to 8 a breakdown", "remix ... as trance in the same key". The playlist's prompt works on
   the whole song; the rack, piano roll and mixer each have their own. **Take it back** reverses
   the whole request. "tempo 128" or "change the key to F minor" run at once, without Claude.
-- **Views** (Ctrl+Tab, or 1 to 5): Playlist, Channel rack, Piano roll (chords, long notes,
-  velocity, stays in key), Mixer (effects, every plugin control, automation) and Plugins/VSTs.
+- **Views** (Ctrl+Tab, or 1 to 6): Playlist, Channel rack, Piano roll (chords, long notes,
+  velocity, stays in key), Mixer (effects, every plugin control, automation), Plugins/VSTs and Record.
+- **Record**: your microphone, or an instrument played with your keys or a MIDI keyboard. Pick a
+  track at the bottom, press the button (Space), and it lands there with its own mixer track.
 - **Sounds** (B): 13 genres that write a whole song, free sample pools, your own samples, synths
   and effects. Drag them in.
 - **Add channel** under the rack: audio clips, instruments, VSTs or your own file, with filters.

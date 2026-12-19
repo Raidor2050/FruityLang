@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 STEPS_PER_BAR = 16
 MAX_BARS = 512
-MAX_PATTERN = 64  # bars
+MAX_PATTERN = 256  # bars: a whole song sung in one go
 ROOT = 60  # FL's C5: what a step plays when it has no note of its own
 
 Cell = tuple[int, int]  # (velocity, note); velocity 0 = rest

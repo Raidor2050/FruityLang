@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### 0.8.0 · Record, and a smooth side panel (2026-12-19)
+
+- **Record** is a sixth view with one big button. Sing or play, stop, and the take is on the
+  playlist with its own mixer track. Space records and stops. Play it, record it again or undo it
+  from the line under the button.
+  - **Microphone**: takes are cut exactly on the beat, allowing for how late your speakers and
+    microphone are. **Match timing** measures that once. Quiet takes are brought up, and it says
+    when you're too loud. Kept as WAV files in `~/FruityLang/Samples/Recordings`.
+  - **Instrument**: play any channel in FL with your computer's keys (FL's own layout), a MIDI
+    keyboard or the mouse. It lands as notes you can edit, tidied to 1/16, 1/8 or as you played.
+    If you weren't recording, **Keep what you just played** still has it.
+  - **Metronome** and a **count-in** of one or two bars, with the song playing behind you.
+  - **The song along the bottom**: click a track to record from that bar, or drag over bars to
+    record exactly those. A take never covers a clip: it moves to the next free track.
+  - **The mixer comes up from below** in place of the tracks: pick a strip and the sound goes
+    there. It works for the instrument, the next take, or the take that just landed.
+- **Full screen** beside Export, or F11.
+- **The side panel** slides in and out in one smooth movement and the page follows it, without
+  jumps or redraws halfway.
+- The song's tempo is set in FL before recording. Patterns can be up to 256 bars long.
+
 ### 0.7.0 · Updates, an installer, and the tube (2026-12-19)
 
 - **Updates** in Settings. FruityLang looks at its GitHub releases when it opens and every few

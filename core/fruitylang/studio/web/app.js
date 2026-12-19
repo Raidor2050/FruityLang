@@ -16,7 +16,7 @@ let AN = { energy: [], findings: [], roles: {} };
 let sel = null, selClip = null;
 let mode = "song", playing = false, bar = 0, frac = 0, startBar = 0;
 let barPx = 72, model = localStorage.model || "fast";
-let LIB = null, libKind = "genres", view = "playlist";
+let LIB = null, libKind = "genres", view = "playlist", LIVE = null;
 const undo = [], redo = [], myRevs = new Set();
 
 // ── API ──────────────────────────────────────────────────────────────────
@@ -78,7 +78,7 @@ function analyzeSoon(wait = 400) {
 }
 
 // ── playlist ─────────────────────────────────────────────────────────────
-function bars() { return Math.max(songLen() + 8, Math.floor(($("#stage").clientWidth - HEAD) / barPx)); }
+function bars() { return Math.max(songLen() + 8, Math.ceil((innerWidth - HEAD) / barPx)); }
 function renderPlaylist() {
   if (view !== "playlist") return;
   const n = bars(), w = n * barPx, root = document.documentElement.style;
@@ -191,7 +191,7 @@ function sizeCanvas(cv, w, h) {
   const g = cv.getContext("2d"); g.scale(cv.width / w, cv.height / h); return g;
 }
 function drawClip(cv, p, c) {
-  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || drawWave(cv, p, c)) return;
   const g = sizeCanvas(cv, w, h), n = STEPS * c.bars, len = p.bars * STEPS, sw = w / n;
   g.fillStyle = c.id === selClip ? "#000" : p.color;
   const drums = Object.keys(p.rows).filter(k => !(p.notes || {})[k]), tunes = [...Object.keys(p.rows).filter(k => (p.notes || {})[k]), ...Object.keys(p.roll || {})];
@@ -262,7 +262,7 @@ function renderRack() {
   if (!CH.length) { rows.append(el("div", "empty", "No channels yet. Add one, drag a sound in from the right, or pick a genre."), more); return; }
   if (!p) { rows.append(el("div", "empty", "Make a pattern to start."), more); return; }
   p.notes = p.notes || {}; p.roll = p.roll || {};
-  const n = p.bars * STEPS, size = Math.max(18, Math.min(46, Math.floor(($("#rack").clientWidth - 385) / Math.min(n, 32))));
+  const n = Math.min(p.bars, 64) * STEPS, size = Math.max(18, Math.min(46, Math.floor((mainWide() - 385) / Math.min(n, 32))));
   rows.style.setProperty("--cell", size + "px");
   for (const ch of CH) rows.append(rowEl(ch, p, n, size));
   rows.append(more);
@@ -387,7 +387,7 @@ async function transcribe(f) {
 async function loadChannels() {
   try { CH = await api("GET", "/rack", undefined, { quiet: true }); } catch { CH = []; }
   if (!P.tempo) try { setTempo((await api("GET", "/fl", undefined, { quiet: true })).state.tempo); } catch { /* FL is away */ }
-  renderRack(); renderRoll(); analyzeSoon(0); loadProject();
+  renderRack(); renderRoll(); if (view === "record") renderRecord(); analyzeSoon(0); loadProject();
 }
 function setTempo(t) { if (t && document.activeElement !== $("#bpm")) $("#bpm").value = +(+t).toFixed(2); }
 const sendTempo = (v) => api("POST", "/transport/tempo", { bpm: Math.max(10, Math.min(522, +v || 120)) }).then(() => { P.tempo = Math.max(10, Math.min(522, +v || 120)); setTempo(v); }).catch(quietly);
@@ -410,10 +410,11 @@ async function pullSong(litClips = [], litPatterns = []) {
 
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/api/v1/live?token=${encodeURIComponent(TOKEN)}`);
+  LIVE = ws;
   ws.onopen = () => { api("POST", "/system/start", undefined, { quiet: true }).then(showSystem).catch(quietly); loadChannels(); };
   ws.onmessage = (m) => {
     const e = JSON.parse(m.data);
-    if (e.event === "tick") { bar = e.bar; frac = e.frac; movePlayhead(); onStep(); }
+    if (e.event === "tick") { bar = e.bar; frac = e.frac; movePlayhead(); onStep(); recTick(e); }
     else if (e.event === "meter") meters(e.levels);
     else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; setPlaying(); }
     else if (e.event === "system") { showSystem(e); if (e.ready && !CH.length) loadChannels(); }
@@ -543,7 +544,7 @@ function onStep() {
   if (c) $$(`.cell[data-i="${(bar - c.start) % p.bars * STEPS + s}"]`).forEach(x => x.classList.add("now"));
 }
 function meters(levels) {
-  $$(view === "mixer" ? ".strip" : ".led").forEach(l => l.style.setProperty("--lv", Math.min(1, levels[l.dataset.insert] || 0)));
+  $$(view === "mixer" ? ".strip" : view === "record" ? ".rmx" : ".led").forEach(l => l.style.setProperty("--lv", Math.min(1, levels[l.dataset.insert] || 0)));
 }
 
 // ── transport ────────────────────────────────────────────────────────────
@@ -561,10 +562,10 @@ function openMenu(e, items) {
   m.hidden = false; m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + "px";
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
-const KEYS = [["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 5", "Playlist, channel rack, piano roll, mixer, plugins"], ["Space", "Play or stop"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
+const KEYS = [["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play notes on Record. Left and right arrows change octave"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 5", "Playlist, channel rack, piano roll, mixer, plugins"], ["Space", "Play or stop"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
   ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"]];
 function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
-function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (view === "mixer") renderMixer(); renderFocus(); renderKey(); }
+function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (view === "mixer") renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); }
 
 // ── drag and drop, one handler for the whole window ──────────────────────
 function dropTarget(e) {
@@ -654,8 +655,8 @@ function wire() {
     else if (ctrl && k === "d") { if (clip) duplicate(clip); }
     else if (ctrl || e.altKey) hit = false;
     else if (k === " ") playing ? stop() : play();
-    else if ("12345".includes(k)) goView(VIEWS[+k - 1]);
-    else if (k === "/") { if (document.body.classList.contains("nopill")) togglePill(true); else input.focus(); }
+    else if ("123456".includes(k)) goView(VIEWS[+k - 1]);
+    else if (k === "/") { if (document.body.classList.contains("nopill") || view === "record") togglePill(true); else input.focus(); }
     else if (k === "y") openKeys();
     else if (k === "b") showBrowser(null, !document.body.classList.contains("browse"));
     else if (k === "g" && view === "playlist") { setGrid(0, !snapOn); squash($("#magnet")); toast(snapOn ? "Snap to grid on" : "Snap to grid off"); }
