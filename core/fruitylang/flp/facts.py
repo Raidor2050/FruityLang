@@ -88,6 +88,52 @@ def _levels(data: bytes) -> dict[int, dict[str, float]]:
     return out
 
 
+def _arrangement(events: list[E.Event], size: int, bar: float) -> dict[str, Any]:
+    clips: list[list[Any]] = []
+    tracks: list[dict[str, Any]] = []
+    marks: list[list[Any]] = []
+    for e in events:
+        if e.id == B.TRACK:
+            on = e.data[12] if len(e.data) > 12 else 1
+            tracks.append({"name": "", "on": bool(on)})
+        elif e.id == B.TRACK_NAME and tracks:
+            tracks[-1]["name"] = e.text
+        elif e.id == B.MARK:
+            marks.append([e.int, ""])
+        elif e.id == B.MARK_NAME and marks:
+            marks[-1][1] = e.text
+        elif e.id == B.CLIPS:
+            for i in range(0, len(e.data) // size * size, size):
+                start, _b, item, length, row, _g, _x, flags, _y, lo, _hi = B.CLIP.unpack_from(
+                    e.data, i
+                )
+                offset = lo if 0 < lo < 1 << 28 else 0
+                kind, number = (
+                    ("p", item - B.PATTERN_BASE) if item > B.PATTERN_BASE else ("c", item)
+                )
+                clips.append(
+                    [
+                        kind, number, max(0, B.TRACKS - 1 - row), round(start / bar, 4),
+                        round(length / bar, 4), round(offset / bar, 4), bool(flags & MUTED),
+                    ]
+                )  # fmt: skip
+    while tracks and not tracks[-1]["name"] and tracks[-1]["on"]:
+        tracks.pop()
+    return {
+        "id": events[0].int,
+        "name": _text(events, B.ARR_NAME),
+        "clips": sorted(clips),
+        "tracks": tracks,
+        "marks": sorted([round(at / bar, 4), name] for at, name in marks if at < B.SIGNATURE),
+    }
+
+
+def view(facts: Facts, aid: int) -> Facts:
+    """The same facts with another arrangement's playlist (an empty one when FL hasn't it)."""
+    arr = next((a for a in facts["arrangements"] if a["id"] == aid), None)
+    return {**facts, "clips": arr["clips"] if arr else [], "tracks": arr["tracks"] if arr else []}
+
+
 def facts(base: B.Base) -> Facts:
     step, bar = base.file.ppq / 4, base.file.ppq * 4
     patterns: dict[str, Any] = {}
@@ -109,31 +155,8 @@ def facts(base: B.Base) -> Facts:
         }
 
     size = B._clip_size(base)  # pyright: ignore[reportPrivateUsage]
-    clips: list[list[Any]] = []
-    tracks: list[dict[str, Any]] = []
-    for e in base.tail:
-        if e.id == B.ARRANGEMENT and tracks:
-            break  # only the first arrangement
-        if e.id == B.TRACK:
-            on = e.data[12] if len(e.data) > 12 else 1
-            tracks.append({"name": "", "on": bool(on)})
-        elif e.id == B.TRACK_NAME and tracks:
-            tracks[-1]["name"] = e.text
-        elif e.id == B.CLIPS:
-            for i in range(0, len(e.data) // size * size, size):
-                start, _b, item, length, row, _g, _x, flags, _y, lo, _hi = B.CLIP.unpack_from(
-                    e.data, i
-                )
-                offset = lo if 0 < lo < 1 << 28 else 0
-                kind, number = (
-                    ("p", item - B.PATTERN_BASE) if item > B.PATTERN_BASE else ("c", item)
-                )
-                clips.append(
-                    [
-                        kind, number, max(0, B.TRACKS - 1 - row), round(start / bar, 4),
-                        round(length / bar, 4), round(offset / bar, 4), bool(flags & MUTED),
-                    ]
-                )  # fmt: skip
+    arrs = [_arrangement(a, size, bar) for a in base.arrs]
+    now = next(a for a in arrs if a["id"] == base.now)
 
     params = next((e.data for e in base.end if e.id == B.MIX_PARAMS), b"")
     levels = _levels(params)
@@ -147,14 +170,14 @@ def facts(base: B.Base) -> Facts:
             "pan": levels.get(i, {}).get("pan", 0.0),
             "effects": _effects(events),
         }
-    while tracks and not tracks[-1]["name"] and tracks[-1]["on"]:
-        tracks.pop()
     return {
         "tempo": next((e.int / 1000 for e in base.head if e.id == B.TEMPO), 130.0),
         "channels": [_channel(c) for c in base.channels],
         "patterns": patterns,
-        "clips": sorted(clips),
-        "tracks": tracks,
+        "clips": now["clips"],  # of the open arrangement
+        "tracks": now["tracks"],
+        "arrangements": arrs,
+        "arrangement": now["id"],
         "inserts": inserts,
     }
 

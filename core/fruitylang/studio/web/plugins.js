@@ -104,7 +104,7 @@ async function loadPlugins(again) {
 function inSong() {
   const out = [];
   (P.rack || []).forEach((ins, i) => { if (ins.sound && !isSample(ins.sound)) out.push([ins.name, "#a6f04f", () => { goView("rack"); arriveRow(i); }]); });
-  for (const [i, s] of Object.entries(P.mixer || {})) for (const [k, fx] of Object.entries(s.effects || {})) if (fx) { const name = (fx.preset || "").split(/[\\/]/).pop().replace(/\.fst$/i, ""); if (name) out.push([`${name}, ${s.name || (i === "0" ? "Master" : "Insert " + i)}`, "#4fd8ff", async () => { goView("mixer"); await loadMixer(); fxAt = [i, +k]; renderMixer(); openFx(); }]); }
+  for (const [i, s] of Object.entries(P.mixer || {})) for (const [k, fx] of Object.entries(s.effects || {})) if (fx) { const name = (fx.preset || "").split(/[\\/]/).pop().replace(/\.fst$/i, ""); if (name) out.push([`${name}, ${s.name || (i === "0" ? "Master" : "Insert " + i)}`, "#4fd8ff", async () => { goView("mixer"); await loadMixer(); openEffect(+i, k); }]); }
   return out;
 }
 function shown() {

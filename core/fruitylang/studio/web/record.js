@@ -20,6 +20,7 @@ const PIANO = { KeyZ: 0, KeyS: 1, KeyX: 2, KeyD: 3, KeyC: 4, KeyV: 5, KeyG: 6, K
 const CAPS = {}; for (const [code, n] of Object.entries(PIANO)) if (/^(Key|Digit)/.test(code)) CAPS[n] = code.replace(/Key|Digit/, "");
 const lowNote = () => 48 + 12 * RC.oct, barLen = () => 240 / (+$("#bpm").value || 120);
 const isTake = (p) => /[\\/]Samples[\\/]Recordings[\\/][^\\/]+$/i.test(p || "");
+const inLoop = () => RC.phase === "loop";
 const hidden = () => view !== "record" || document.hidden;
 
 // ── the clock, the microphone, sounds ────────────────────────────────────
@@ -99,7 +100,7 @@ function sound(buf, at, { semis = 0, vel = 100, gain = .78, skip = 0, cut = null
 }
 function hush() { RC.playing.forEach(s => { try { s.stop(); } catch { /* ended */ } }); RC.voices.clear(); }
 /** The song's own samples from bar `from`, for when FL isn't the one playing it. */
-function songEvents(from) {
+function songEvents(from, most = Infinity) {
   const out = [];
   for (const c of P.clips) {
     const p = pat(c.pattern); if (!p || c.mute || (P.lanes[c.lane] || {}).mute) continue;
@@ -109,7 +110,7 @@ function songEvents(from) {
     for (const [k, st, note, vel] of all) {
       const ins = P.rack[+k]; if (!ins || !isSample(ins.sound)) continue;
       for (let t = st - off; t < c.bars * STEPS; t += len) {
-        const at = c.start + t / STEPS - from; if (t < 0 || (at < -1e-6 && !isTake(ins.sound))) continue;
+        const at = c.start + t / STEPS - from; if (t < 0 || at >= most - 1e-6 || (at < -1e-6 && !isTake(ins.sound))) continue;
         out.push({ at: Math.max(0, at), skip: Math.max(0, -at) * barLen(), path: ins.sound, semis: note - ROOT, vel, gain: ins.volume ?? .78, cut: ins.cut ? k : null });
       }
     }
@@ -117,8 +118,8 @@ function songEvents(from) {
   return out.sort((a, b) => a.at - b.at);
 }
 /** Loads them, and gives back a function that plays them from a moment on the audio clock. */
-async function playSamples(from) {
-  ctx(); const ev = songEvents(from), paths = [...new Set(ev.map(e => e.path))], got = new Map();
+async function playSamples(from, most) {
+  ctx(); const ev = songEvents(from, most), paths = [...new Set(ev.map(e => e.path))], got = new Map();
   await Promise.all(paths.map(async p => got.set(p, await loadBuf(p))));
   return (zero) => { for (const e of ev) { const b = got.get(e.path); if (b && e.skip < b.duration) sound(b, zero + e.at * barLen(), e); } };
 }
@@ -134,12 +135,13 @@ function sendNote(ch, note, velocity) {
   const ins = P.rack[ch.index];
   if (!ch.away) { if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "note", index: ch.index, note, velocity })); }
   else if (velocity && ins && isSample(ins.sound)) loadBuf(ins.sound).then(b => b && sound(b, 0, { semis: note - ROOT, vel: velocity, gain: ins.volume ?? .78, cut: ins.cut ? "k" + ch.index : null }));
-  else if (velocity && RC.phase === "idle") silent(ch);
+  else if (velocity) view === "record" && RC.phase === "idle" && !loopMode() ? silent(ch) : toast(`${ch.name} is a synth, so it sounds in FL Studio. Press Open in FL`);
 }
 const silent = (ch) => recNote(`${ch.name} is a synth, so it sounds in FL Studio`, [["Open in FL", () => openInFL().then(() => { recNote(null); renderRecord(); })]]);
 const addOne = () => { RC.adding = CH.length; openPicker($("#rec-in")); };
 function noteOn(note, velocity = 100, ms = performance.now()) {
   const ch = chan(); if (note < 0 || note > 127 || RC.held.has(note) || RC.phase === "landing") return;
+  if (!ch && view !== "record") return toast("Add a sound to play");
   if (!ch) return recNote("Add an instrument to play", [["Add one", addOne]]);
   ctx(); clearTimeout(RC.lastT);
   const e = { note, vel: velocity, on: ctxNow(ms), off: null, ch: ch.index }; RC.held.set(note, e); RC.log.push(e); if (RC.log.length > 8000) RC.log.shift();
@@ -149,7 +151,7 @@ function noteOn(note, velocity = 100, ms = performance.now()) {
 }
 function noteOff(note, ms = performance.now()) {
   const e = RC.held.get(note); if (!e) return; RC.held.delete(note); e.off = Math.max(e.on + .01, ctxNow(ms));
-  const ch = CH.find(c => c.index === e.ch); if (ch && !ch.away) sendNote(ch, note, 0);
+  const ch = CH.find(c => c.index === e.ch); if (ch && !ch.away) sendNote(ch, note, 0); loopNote(e);
   $(`#rec-piano [data-n="${note}"]`)?.classList.remove("down");
   if (RC.phase === "idle" && RC.log.length > 2) { clearTimeout(RC.lastT); RC.lastT = setTimeout(() => { if (RC.phase === "idle" && !RC.note) { RC.take = null; renderSay(); } }, 900); }
 }
@@ -163,7 +165,7 @@ async function findKeyboards() {
       if (/fruitylang|loopmidi|through/i.test(i.name)) continue;  // our own link to FL isn't a keyboard
       RC.keysName = i.name;
       i.onmidimessage = (m) => {
-        if (view !== "record" || RC.src !== "keys") return;
+        if (view === "record" ? RC.src !== "keys" : !typing) return;
         const [s, n, v] = m.data, kind = s & 240;
         if (kind === 144 && v) noteOn(n, v, m.timeStamp); else if (kind === 128 || kind === 144) noteOff(n, m.timeStamp);
       };
@@ -177,6 +179,7 @@ async function findKeyboards() {
 const heardAt = () => RC.T.zero + RC.T.out;                  // when the take's first beat is heard
 const posNow = () => (ctxNow() - heardAt()) / RC.T.bar;       // bars into the take
 async function recStart() {
+  if (loopMode()) return LS.on ? toggleRec() : loopStart();
   if (RC.phase !== "idle") return;
   ctx(); closePop(); letGo(); clearTimeout(RC.lastT); RC.note = null; RC.take = null; RC.heard = null; RC.phase = "ready"; showMix(false); renderRecord(); squash($("#rec-go"));
   const run = (RC.run = {}), gone = () => run !== RC.run || RC.phase !== "ready"; let play = null, r;
@@ -215,6 +218,7 @@ function recTick(e) {
 function endRun() { const T = RC.T; if (!T) return; clearInterval(T.tick); clearTimeout(T.go); if (T.fl) stop(); hush(); }
 function recCancel() { RC.run = null; endRun(); RC.tape = null; RC.T = null; RC.wave = []; RC.log = []; RC.phase = "idle"; renderRecord(); }
 async function recStop() {
+  if (inLoop()) return toggleRec();
   if (RC.phase === "ready" || RC.phase === "count") return recCancel();
   if (RC.phase !== "rec") return;
   letGo(); const T = RC.T, size = RC.end ? RC.end - RC.start : 0, secs = Math.min(posNow(), size || MOST) * T.bar;
@@ -250,7 +254,7 @@ async function landed(made, size) {
     }
   }
   if (made.lane !== was) toast(`Track ${was + 1} has a clip there, so it went on track ${made.lane + 1}`);
-  RC.lane = nextLane(made.lane); RC.insert = null;
+  RC.lane = nextLane(made.lane); if (RC.src === "keys") RC.insert = null; renderChips(); loadMixer();  // a mixer you picked for your voice stays picked
 }
 /** The take, starting exactly on its first beat: 24-bit, and quiet takes are brought up. */
 function cutTape(from, secs) {
@@ -327,6 +331,7 @@ const mixName = (n) => { const s = (P.mixer || {})[n]; return s && s.name ? `${s
 function mixerFor() {
   if (RC.src === "keys") { const ch = chan(), n = RC.insert ?? ((ch && (P.rack[ch.index] || {}).insert) || (ch && ch.mixer) || null); return { insert: n, text: n ? mixName(n) : "Master" }; }
   if (RC.insert) return { insert: RC.insert, text: mixName(RC.insert) };
+  if (RC.insert === 0) return { insert: null, text: "New mixer track" };  // asked for
   for (const c of P.clips) if (c.lane === RC.lane) for (const k of Object.keys((pat(c.pattern) || { rows: {} }).rows)) { const i = P.rack[+k]; if (i && isTake(i.sound) && i.insert) return { insert: i.insert, text: mixName(i.insert) }; }
   return { insert: null, text: "New mixer track" };
 }
@@ -346,7 +351,7 @@ function renderSay() {
   if (view !== "record") return; const box = $("#rec-say"), t = RC.take; box.replaceChildren(); box.className = RC.phase;
   const put = (...x) => { box.append(...x); };
   if (RC.note) return put(el("b", "", RC.note.text), ...RC.note.acts.map(([n, f]) => btn(n, "btn", f)));
-  if (RC.phase === "ready") return put(el("b", "", "Getting ready"));
+  if (inLoop()) return; if (RC.phase === "ready") return put(el("b", "", "Getting ready"));
   if (RC.phase === "landing") return put(el("b", "", "Putting it on the playlist"));
   if (RC.phase !== "idle") return put(el("b", "time", "0:00"), el("span", "", "Get ready"));
   if (t) return put(el("b", "", t.name), el("span", "", `${t.bars === 1 ? `bar ${t.start + 1}` : `bars ${t.start + 1} to ${t.start + t.bars}`}, track ${t.lane + 1}${t.insert ? `, mixer ${t.insert}` : ""}`), btn(playing || RC.heard ? "Stop" : "Play it", "btn", hearTake), btn("Again", "btn", redoTake, "Remove this take and record it again"), btn("Undo", "btn", undoTake, "Remove this take"));
@@ -422,11 +427,11 @@ function drawZone(len) {
 }
 function renderRecord() {
   if (view !== "record" || !P) return; const go = $("#rec-go"), on = RC.phase !== "idle", page = $("#record"); if (RC.lane === null) RC.lane = nextLane();
-  if (RC.adding !== undefined && CH.length > RC.adding) { RC.ch = CH[CH.length - 1].index; RC.adding = undefined; RC.note = null; }
+  if (RC.adding !== undefined && CH.length > RC.adding) { playWith(CH[CH.length - 1].index); RC.adding = undefined; RC.note = null; }
   page.dataset.phase = RC.phase; page.dataset.src = RC.src; go.ariaLabel = on ? "Stop" : "Record"; go.title = on ? "Stop (Space)" : "Record (Space)"; $("b", go).textContent = "";
   const m = $("#rec-metro"); m.classList.toggle("on", RC.metro); m.ariaPressed = RC.metro; m.style.setProperty("--beat", barLen() / 2 + "s");
   $$("#rec-count button").forEach(b => b.classList.toggle("on", +b.dataset.n === RC.count));
-  renderSong(); renderChips(); renderSay(); renderPiano(); loop();
+  renderSong(); renderChips(); renderSay(); renderPiano(); renderLoop(); loop();
 }
 
 // one picture a frame, only while the page is open
@@ -436,7 +441,8 @@ function frame() {
   if (hidden()) { looping = false; return; } requestAnimationFrame(frame);
   const T = RC.T, now = RC.ctx ? ctxNow() : 0, face = $("#rec-go b"); let part = null;
   if (wasPlaying !== playing) { wasPlaying = playing; if (RC.take) renderSay(); }
-  if (T && (RC.phase === "count" || RC.phase === "rec")) {
+  if (inLoop()) part = loopFrame(now);
+  else if (T && (RC.phase === "count" || RC.phase === "rec")) {
     const at = (now - heardAt()) / T.bar;
     if (at < 0) {
       const show = T.beats ? String(Math.min(T.beats, Math.max(1, Math.ceil(-at * 4 - 1e-3)))) : "";
@@ -457,7 +463,7 @@ function lineAt(b) { const l = $("#rec-line"); if (!l) return; l.hidden = b === 
 /** Round the button: the last seconds of sound, ripples on the beat, and how far the bar is. */
 function aura(part, now) {
   const cv = $("#rec-aura"), w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
-  const g = sizeCanvas(cv, w, h), r = $("#rec-go").offsetWidth / 2, t = performance.now() / 1000, room = Math.min(w, h) / 2 - r - 22, ch = RC.src === "keys" && chan(), live = RC.phase === "rec" || RC.phase === "count";
+  const g = sizeCanvas(cv, w, h), r = $("#rec-go").offsetWidth / 2, t = performance.now() / 1000, room = Math.min(w, h) / 2 - r - 22, ch = RC.src === "keys" && chan(), live = RC.phase === "rec" || RC.phase === "count" || (inLoop() && LS.rec);
   const tint = live ? "#ff2a30" : ch ? hexOf(ch, null) : "#ff8a3d"; g.translate(w / 2, h / 2);
   if (RC.src === "keys" || !RC.stream) for (let i = 0; i < 120; i++) RC.ring[i] *= .94;
   g.strokeStyle = tint; RC.ripples = still.matches ? [] : RC.ripples.filter(p => now - p.t < .8);
@@ -475,7 +481,7 @@ function aura(part, now) {
 async function openInputs(b) {
   if (RC.phase !== "idle") return; const list = el("div", "pick-list");
   if (RC.src === "keys") {
-    for (const c of CH) { const x = btn(c.name, chan() && c.index === chan().index ? "on" : "", () => { closePop(); letGo(); RC.ch = c.index; RC.insert = null; RC.log = []; RC.take = null; RC.note = null; renderRecord(); }); x.style.setProperty("--c", hexOf(c, null)); x.classList.add("dot"); list.append(x); }
+    for (const c of CH) { const x = btn(c.name, chan() && c.index === chan().index ? "on" : "", () => { closePop(); playWith(c.index); RC.take = null; RC.note = null; renderRecord(); }); x.style.setProperty("--c", hexOf(c, null)); x.classList.add("dot"); list.append(x); }
     return openPop(b, [el("h3", "", "What do you want to play?"), ...(CH.length ? [list] : []), btn("Add an instrument", "btn hot big", addOne)], "picker rec-pop");
   }
   await openMic(); const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && !["default", "communications"].includes(d.deviceId));
@@ -489,37 +495,41 @@ function showMix(on) {
   RC.mixing = on; $("#rec-under").classList.toggle("mix", on); $$("#rec-tabs button").forEach(b => b.classList.toggle("on", (b.dataset.under === "mix") === on)); $("#rec-mix").classList.toggle("on", on);
   if (!on) return; renderRecMix(); loadMixer(); $$("#rec-mixer > *").forEach((s, i) => { if (i < 16) spring(s, [{ transform: "translateY(90px) scale(.9)", opacity: 0 }, { transform: "none", opacity: 1 }], { delay: i * 22 }); });
 }
-/** The channel a strip is for: the instrument, or the take that just landed. A new voice has none yet. */
-const mixWho = () => (RC.src === "keys" ? chan() && chan().index : RC.take ? RC.take.channel : undefined);
-function mixNow() { const who = mixWho(); return RC.src === "mic" && RC.take ? RC.take.insert : RC.src === "mic" || who !== undefined ? mixerFor().insert : null; }
+/** The channel a strip is for: the instrument. A voice gets its own with every take. */
+const mixWho = () => (RC.src === "keys" ? chan() && chan().index : undefined);
+function mixNow() { return RC.src === "mic" || mixWho() !== undefined ? mixerFor().insert : null; }
+/** What plays into a mixer track, by name. */
+const feeds = (n) => (P.rack.length ? P.rack.filter(r => (r.insert || 0) === n) : CH.filter(c => c.mixer === n && c.kind !== "automation")).map(r => r.name);
 function renderRecMix() {
-  if (view !== "record" || !RC.mixing) return; const box = $("#rec-mixer"), keep = box.scrollLeft, now = mixNow(), plus = btn("", "rmx new" + (RC.src === "mic" && !RC.take && !now ? " on" : ""), () => assign(null));
+  if (view !== "record" || !RC.mixing) return; const box = $("#rec-mixer"), keep = box.scrollLeft, now = mixNow(), plus = btn("", "rmx new" + (RC.src === "mic" && !now ? " on" : ""), () => assign(null));
   plus.innerHTML = '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>'; plus.append(el("b", "", "New track")); const out = [plus];
   for (const m of MX) {
-    if (!m.index) continue; const i = String(m.index), s = el("div", "rmx" + (m.index === now ? " on" : "")), head = btn("", "", () => assign(m.index), `Send it to ${m.name}`), plain = /^Insert \d+$/.test(m.name); s.dataset.insert = i; s.style.setProperty("--c", m.hex || (m.color ? cssColor(m.color) : "#b0a899"));
-    head.append(el("i"), el("b", "", plain ? "Empty" : m.name), el("small", "", i)); if (plain) s.classList.add("free"); s.append(head, fader(m, i)); out.push(s);
+    if (!m.index) continue; const i = String(m.index), s = el("div", "rmx" + (m.index === now ? " on" : "")), head = btn("", "", () => assign(m.index), `Send it to ${m.name}`), into = feeds(m.index), plain = /^Insert \d+$/.test(m.name) && !into.length, title = /^Insert \d+$/.test(m.name) && into.length ? into[0] : m.name; s.dataset.insert = i; s.style.setProperty("--c", m.hex || (m.color ? cssColor(m.color) : "#b0a899"));
+    head.append(el("i"), el("b", "", plain ? "Empty" : title), el("small", "", i)); if (into.length) { if (into.length > 1 || into[0] !== title) head.append(el("em", "", into.length > 1 ? `${into.length} sounds` : into[0])); head.title = `${into.join(", ")} ${into.length > 1 ? "go" : "goes"} here. Click to send the next take here too`; } if (plain) s.classList.add("free"); s.append(head, fader(m, i)); out.push(s);
   }
   box.replaceChildren(...out); box.scrollLeft = keep;
 }
 async function assign(n) {
   if (RC.phase !== "idle") return; const who = mixWho();
   if (n === null && who !== undefined) { const used = new Set([0, ...P.rack.map(r => r.insert), ...CH.map(c => c.mixer), ...Object.entries(P.mixer || {}).filter(([, s]) => s.name).map(([k]) => +k)]); n = 1; while (used.has(n)) n++; }
-  if (who === undefined) RC.insert = n;
+  if (who === undefined) { RC.insert = n ?? 0; toast(n ? `Takes go to ${mixName(n)} until you pick another` : "Each take gets a mixer track of its own"); }
   else {
     const name = (P.rack[who] || CH.find(c => c.index === who) || {}).name || "";
     if (P.rack.length) { const own = (P.mixer[n] || {}).name; if (!(await mixEdit([{ do: "instrument", index: who, insert: n }, ...(own ? [] : [{ do: "strip", insert: n, name }])]))) return; }
     else try { await api("PATCH", `/channels/${who}`, { insert: n }); await loadChannels(); } catch { return; }
-    RC.insert = null; if (RC.take && RC.take.channel === who) RC.take.insert = n; toast(`${name} goes to mixer ${n}`);
+    RC.insert = null; toast(`${name} goes to mixer ${n}`);
   }
   renderChips(); renderSay(); renderRecMix(); squash($("#rec-mixer .on")); clearTimeout(RC.mixT); RC.mixT = setTimeout(() => showMix(false), 620);
 }
 function enterRecord() {
+  if (RC.song !== P.name) { RC.song = P.name; RC.insert = null; }
   if (RC.lane !== null && RC.lane > P.lanes.length) RC.lane = null; renderRecord();
   if (RC.src === "mic") { if (localStorage.micOk) openMic(); } else findKeyboards();
 }
-async function leaveRecord() { letGo(); if (RC.phase === "rec") await recStop(); else if (RC.phase === "ready" || RC.phase === "count") recCancel(); hush(); RC.heard = null; if (view !== "record") closeMic(); }
+async function leaveRecord() { letGo(); if (inLoop()) loopStop(); if (RC.phase === "rec") await recStop(); else if (RC.phase === "ready" || RC.phase === "count") recCancel(); hush(); RC.heard = null; if (view !== "record") closeMic(); }
 function recordKey(e) {
   if (view !== "record" || !P || /INPUT|TEXTAREA/.test(e.target.tagName) || !$("#help").hidden) return false;
+  if (loopKey(e)) return true;
   const down = e.type === "keydown", n = PIANO[e.code];
   if (!down && RC.src === "keys" && n !== undefined) { noteOff(lowNote() + n, e.timeStamp); return true; }
   if (e.ctrlKey || e.metaKey || e.altKey) return false;

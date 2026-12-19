@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+### 0.9.0 · Arrangements, devices and a loop session (2026-12-20)
+
+- **Every genre click makes a different arrangement.** The new Arrange page in the side panel has
+  shuffle (any, short, medium or long), forms to copy, and sections you can drag, repeat, double,
+  halve, shuffle, rename, remove or loop. A song can hold several arrangements, like FL's own:
+  open, copy, new, rename, delete.
+  - **Hear five new ones** loads five arrangements into FL together, so you jump between them
+    instantly. Then press **Use** on the one you like.
+  - Claude can arrange too, with a new `song_arrange` tool.
+- **How released tracks are really arranged**, for all 13 genres. House, techno, trance, drum and
+  bass, rap, dancehall and synth-pop are measured on over 1,300 released tracks whose sections were
+  marked by hand: how many are built each way, section lengths in bars, and a track to listen to.
+  Click one to arrange your song like it. Where nobody has measured a genre (drill, lo-fi,
+  afrobeats, amapiano) it says so and shows what producers' guides say.
+- **A tempo dial.** Click the BPM: turn it, scroll, type, tap it in (T), or pick a genre's tempo. A
+  light goes round once a bar. It clicks like a good knob (Settings, Dial clicks, to turn it off).
+- **VST windows, effects and audio clips open inside FruityLang**, live, and take the mouse. They
+  slide in from the left and minimize to a tab in the side panel or into the bottom rack.
+- **Devices**: a rack along the bottom (D) shows a sound's instrument and effects left to right,
+  with knobs, on/off, presets, fold and add effect, plus the opened sounds you pick and play.
+- **Play any sound with the computer's keyboard** in every view. The icon is top left.
+- **Loop 4, 8, 16, 32 or 64 bars** on the playlist, or drag the loop on the ruler.
+- **Loop session** on the Record tab: a loop of 1 to 16 bars where each go becomes a layer (keys,
+  MIDI keyboard or microphone). The side panel becomes pads of the channel rack. Put it on the
+  playlist when it's good.
+- **The Record tab's mixer remembers.** The track you pick stays picked for the next take, the last
+  take isn't moved along with it, and each strip says which sounds go there. A moment of FL being
+  busy no longer empties the list.
+- Fixed: mixer names read from a project saved in FL landed one track too low.
+- Fixed: the top bar and side panel fit the smallest window again.
+- No more command windows left open by background processes.
+
 ### 0.8.2 · What you change in FL changes here (2026-12-19)
 
 - **FL Studio and FruityLang stay in step, both ways.** Rename a channel, move a fader, change the

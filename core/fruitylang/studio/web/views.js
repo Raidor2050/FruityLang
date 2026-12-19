@@ -93,7 +93,7 @@ async function hear(path, semis = 0) {
 }
 const isSample = (p) => /\.(wav|mp3|ogg|flac|aiff?)$/i.test(p || "");
 function audition(ch, note = ROOT) {
-  const ins = P.rack[ch.index];
+  if (!ch) return; const ins = P.rack[ch.index];
   if (!ch.away) return api("POST", `/channels/${ch.index}/preview`, { note }, { quiet: true }).catch(quietly);
   if (ins && isSample(ins.sound)) return hear(ins.sound, note - ROOT);
   toast("Open in FL to hear synths");
@@ -117,7 +117,9 @@ function rollReady(p) {  // the channel's notes as free notes, ready to change
   if (p.rows[k]) { p.roll[k] = notesOf(p, k); delete p.rows[k]; delete (p.notes || {})[k]; R.sel.clear(); }
   return (p.roll[k] = p.roll[k] || []);
 }
-const hexOf = (c, p) => c.hex || (c.color ? cssColor(c.color) : p ? p.color : "#b0a899");
+/** FL's untouched channels are near black, which says nothing here: those get one of our colours. */
+const bright = (hex) => Math.max(...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) || 0)) > 90;
+const hexOf = (c, p) => { const h = c.hex || (c.color ? cssColor(c.color) : ""); return h && bright(h) ? h : COLORS[c.index % COLORS.length] || (p && p.color); };
 function renderRoll() {
   if (view !== "roll") return;
   const p = pat(sel), box = $("#roll-ch"); box.replaceChildren(); if (!p) { drawRoll(); return; }
@@ -260,7 +262,9 @@ function rollKey(e) {
 
 // ── mixer ────────────────────────────────────────────────────────────────
 let MX = [], fxAt = null;
-async function loadMixer() { try { MX = await api("GET", "/mixer", undefined, { quiet: true }); } catch { MX = []; } renderMixer(); renderRecMix(); }
+/** FL may be busy for a moment: what was shown stays, and it's asked again. */
+let mxT = 0;
+async function loadMixer(tries = 3) { clearTimeout(mxT); try { const got = await api("GET", "/mixer", undefined, { quiet: true }); if (got.length) MX = got; } catch { if (tries) mxT = setTimeout(() => loadMixer(tries - 1), 900); } renderMixer(); renderRecMix(); refreshBoxes(); renderDeck(); }
 const strip = (i) => (P.mixer[i] = P.mixer[i] || { name: null, color: "", volume: null, pan: null, effects: {} });
 // FL's fader: 0.8 is 0 dB, the top is +5.6 dB
 const dB = (v) => (v < .005 ? "-inf" : (v >= .8 ? (v - .8) * 28 : 50 * Math.log10(v / .8)).toFixed(1));
@@ -274,12 +278,12 @@ function renderMixer() {
     const slots = el("div", "slots");
     for (let k = 0; k < 10; k++) {
       const fx = (m.effects || {})[k], mix = (m.mix || {})[k]; if (!fx) continue;
-      const b = btn(fx, "fx" + (mix && !mix[1] ? " off" : "") + (fxAt && fxAt[0] === i && fxAt[1] === k ? " on" : ""), () => { fxAt = [i, k]; renderMixer(); openFx(); }, fx + ". Right-click for more");
+      const b = btn(fx, "fx" + (mix && !mix[1] ? " off" : "") + (fxAt && fxAt[0] === i && fxAt[1] === k ? " on" : ""), () => { fxAt = [i, k]; renderMixer(); openEffect(i, k); }, fx + ". Right-click for more");
       b.oncontextmenu = (e) => openMenu(e, [["Remove", () => mixEdit([{ do: "remove_effect", insert: +i, slot: k }]), "danger"]]); slots.append(b);
     }
     slots.append(btn("Add effect", "add", (e) => pickEffect(e, +i)));
     s.append(name, slots, dial(m.pan, (v) => (m.pan = v), (v) => edit(() => (strip(i).pan = v))), fader(m, i));
-    s.oncontextmenu = (e) => openMenu(e, [["Automate volume", () => automate({ on: "mixer", index: +i, param: "volume" }, `${m.name} volume`, m.volume)], ["Automate pan", () => automate({ on: "mixer", index: +i, param: "pan" }, `${m.name} pan`, (m.pan + 1) / 2)]]);
+    s.oncontextmenu = (e) => openMenu(e, [["Show its devices", () => deckTo(+i)], ["Automate volume", () => automate({ on: "mixer", index: +i, param: "volume" }, `${m.name} volume`, m.volume)], ["Automate pan", () => automate({ on: "mixer", index: +i, param: "pan" }, `${m.name} pan`, (m.pan + 1) / 2)]]);
     box.append(s);
   }
   box.scrollLeft = x;
@@ -313,7 +317,7 @@ async function addEffect(insert, effect) {
   if (slot > 9) return toast("All ten slots are full", true);
   if (!await mixEdit([{ do: "effect", insert, slot, effect }])) return;
   popIn($$(`.strip[data-insert="${insert}"] .fx`).at(-1)); toast(PROJ.open ? `${effect} added. Update FL to hear it` : `${effect} added. Open in FL to hear it`);
-  fxAt = [String(insert), slot]; openFx();
+  fxAt = [String(insert), slot]; renderMixer(); if (!DECK.on || !deckNow() || deckNow().insert !== insert) openEffect(insert, slot);
 }
 function pickEffect(e, insert) {
   const find = el("input"), list = el("div", "pick-list"); find.placeholder = "Search effects"; find.spellcheck = false; let t;
@@ -324,21 +328,6 @@ function pickEffect(e, insert) {
   find.oninput = () => { clearTimeout(t); t = setTimeout(look, 120); };
   find.onkeydown = (ev) => { if (ev.key === "Enter") $("button", list)?.click(); if (ev.key === "Escape") closePop(); };
   openPop(e.currentTarget, [find, list], "picker"); find.focus(); look();
-}
-function openFx() {
-  const box = $("#fx"), [i, k] = fxAt || [], m = fxAt && MX.find(x => String(x.index) === i), name = m && (m.effects || {})[k]; if (!name) { fxAt = null; box.hidden = true; return; }
-  const was = box.hidden, [mix, on] = (m.mix || {})[k] || [1, true]; box.hidden = false;
-  const head = el("div", "fx-head"); head.append(el("b", "", name), btn("Close", "text", () => { fxAt = null; box.hidden = true; renderMixer(); }));
-  const row = el("div", "fx-acts"); row.append(btn(on ? "Bypass" : "Turn on", "btn", () => mixEdit([{ do: "effect", insert: +i, slot: k, on: !on }]).then(openFx)), btn("Remove", "btn", () => { fxAt = null; box.hidden = true; mixEdit([{ do: "remove_effect", insert: +i, slot: k }]); }));
-  const find = el("input", "find"), list = el("div", "params"); find.placeholder = "Find a control"; find.spellcheck = false;
-  box.replaceChildren(head, slider("Mix", mix, (v) => mixEdit([{ do: "effect", insert: +i, slot: k, mix: v }])), row, find, list);
-  if (was) spring(box, [{ transform: "translateX(80px)", opacity: 0 }, { transform: "none", opacity: 1 }]);
-  const look = async () => {
-    let r; try { r = await api("GET", `/plugins/params?index=${i}&slot=${k}&find=${encodeURIComponent(find.value)}`, undefined, { quiet: true }); } catch { list.replaceChildren(el("p", "empty", "Press Open in FL to reach every knob of this effect.")); return; }
-    list.replaceChildren(...r.params.map(q => slider(q.name, q.value, (v) => api("POST", "/plugins/param", { index: +i, slot: k, param: q.param, value: v }).then(look).catch(quietly), q.text,
-      () => automate({ on: "effect", index: +i, slot: k, param: q.param }, `${name.split(":")[0]} ${q.name}`, q.value))));
-  };
-  let t; find.oninput = () => { clearTimeout(t); t = setTimeout(look, 200); }; look();
 }
 function slider(label, value, done, text, auto) {
   const r = el("label", "knob"), i = el("input"); i.type = "range"; i.min = 0; i.max = 1; i.step = .001; i.value = value; i.style.setProperty("--p", value);
@@ -485,7 +474,7 @@ function openExport() {
 async function openSongs() {
   const name = el("input", "rename"); name.value = P.name; name.spellcheck = false; name.ariaLabel = "Song name";
   name.onkeydown = (e) => { if (e.key === "Enter") name.blur(); if (e.key === "Escape") closePop(); }; name.onchange = () => { const v = name.value.trim(); if (v) edit(() => (P.name = v)); };
-  const list = el("div", "pick-list"), row = el("div", "fx-acts"); row.append(btn("New blank song", "btn", () => startSong({})), btn("Start from a genre", "btn hot", () => { closePop(); showBrowser("genres"); }));
+  const list = el("div", "pick-list"), row = el("div", "fx-acts"); row.append(btn("New blank song", "btn", () => startSong({})), btn("Start from a genre", "btn hot", () => { closePop(); showSide("sounds"); showBrowser("genres"); }));
   openPop($("#song"), [name, row, list], "songs-pop"); let r; try { r = await api("GET", "/project/list"); } catch { return; }
   const load = async (s) => { closePop(); await save(); try { await api("POST", "/project/load", { path: s.path }); } catch { return; } arrive(); };
   const add = (t, xs) => { if (xs.length) list.append(el("p", "", t), ...xs.map(s => btn(s.name, "", () => load(s), s.path))); };
@@ -535,7 +524,7 @@ async function loadLibrary() {
   renderLibrary();
 }
 const TIP = {
-  genres: "Each brings sounds, beats, chords, bass, a lead, a mix and a full arrangement. Click again for a new take.",
+  genres: "Each brings sounds, beats, chords, bass, a lead, a mix and a full arrangement. Click again for another arrangement and new notes.",
   free: "Free to use in anything (CC0, from Sonic Pi and VCSL). Click to hear, drag to use.",
   sample: "Click to hear. Drag onto a track, or onto a channel to swap its sound.",
   instrument: "Drag into the rack, or onto a channel to swap its sound. VSTs show up once FL has scanned them.",
@@ -567,7 +556,7 @@ async function renderLibrary() {
 function wireViews() {
   $$("#views button").forEach(b => (b.onclick = () => goView(b.dataset.view)));
   $("#key").onclick = () => ($("#pop").className === "keys-pop" && !$("#pop").hidden ? closePop() : openKeys()); $("#song").onclick = openSongs; $("#open-fl").onclick = openInFL; $("#export").onclick = openExport; $("#full").onclick = fullScreen;
-  $("#browser-toggle").onclick = () => showBrowser(null, !document.body.classList.contains("browse")); $$("#kinds button").forEach(b => (b.onclick = () => showBrowser(b.dataset.kind)));
+  $("#browser-toggle").onclick = () => showBrowser(null, !document.body.classList.contains("browse")); $$("#kinds button").forEach(b => (b.onclick = () => showBrowser(b.dataset.kind))); if (localStorage.side === "loop") localStorage.side = "sounds";
   $("#lib-search").oninput = () => { clearTimeout(lookT); lookT = setTimeout(renderLibrary, 120); };
   $$("[data-hear]").forEach(b => (b.onclick = () => { mode = "pattern"; playing ? stop() : play(); }));
   wireRoll(); wireRecord();
@@ -575,7 +564,7 @@ function wireViews() {
   if (VIEWS.includes(localStorage.view)) { view = localStorage.view; document.body.dataset.view = view; }
   if (TIP[localStorage.kind]) libKind = localStorage.kind;
   new ResizeObserver(movePuck).observe($("#views")); wireWidths();
-  addEventListener("pointerdown", (e) => { if (!$("#pop").hidden && !e.target.closest("#pop, #key")) closePop(); }, true);
+  addEventListener("pointerdown", (e) => { if (!$("#pop").hidden && !e.target.closest("#pop, #key, #tempo")) closePop(); }, true);
   // every button gives under the finger and springs back
   addEventListener("pointerdown", (e) => {
     const b = e.target.closest("button"); if (!b || b.disabled || still.matches || b.closest(".circle")) return;

@@ -26,11 +26,17 @@ PATTERN, PATTERN_NAME, PATTERN_COLOR, NOTES, REMOTE = 65, 193, 150, 224, 227
 CHANNEL, CHAN_TYPE, CHAN_ON, PLUGIN, WRAPPER, NAME, COLOR = 64, 21, 0, 201, 212, 203, 128
 STATE, LEVELS, INSERT, SAMPLE, POINTS, CUT = 213, 219, 22, 196, 234, 132
 ARRANGEMENT, ARR_NAME, CLIPS, TRACK, TRACK_NAME = 99, 241, 233, 238, 239
+MIX_BEFORE = (204, 149, 147, 95, 42)  # name, colour and icon
 MIX_HEAD, SLOT, MIX_ROUTE, MIX_NAME, MIX_COLOR, MIX_PARAMS = 236, 98, 235, 204, 149, 225
 
 SAMPLER, NATIVE, AUTOMATION = 0, 2, 5
 CLIP = struct.Struct("<IHHIHHHHIii")  # 32 bytes; FL 21 adds 28 more
 NOTE = struct.Struct("<IHHIHHBBBBBBBB")
+MARK, MARK_TOP, MARK_BOTTOM, MARK_NAME, ARR_NOW = 148, 33, 34, 205, 100
+MARK_MORE = (46, 45, 168, 101)  # FL 21.2 adds these to each marker when it saves
+SIGNATURE = 0x08000000  # a marker at or past this changes the time signature
+PLAYLIST = {ARRANGEMENT, ARR_NAME, 36, CLIPS, MARK, MARK_TOP, MARK_BOTTOM, MARK_NAME, TRACK, 43,
+            TRACK_NAME, *MARK_MORE}  # what belongs to one arrangement  # fmt: skip
 TRACKS = 500
 PATTERN_BASE = 20480
 LIVE_PATTERN = "FruityLang Live"
@@ -108,14 +114,25 @@ class Automation:
 
 
 @dataclass
+class Arr:
+    """One arrangement: a playlist of its own over the song's channels, patterns and mixer."""
+
+    name: str = ""  # "" keeps the base's
+    clips: list[Placed] = field(default_factory=list[Placed])
+    tracks: list[str] = field(default_factory=list[str])
+    off: set[int] = field(default_factory=set[int])  # muted playlist tracks
+    marks: list[tuple[int, str]] = field(default_factory=list[tuple[int, str]])
+    base: int | None = None  # FL's id of the arrangement it was, if FL has it
+
+
+@dataclass
 class Song:
     title: str = "Untitled"
     tempo: float = 130.0
     channels: list[Channel] = field(default_factory=list[Channel])
     parts: list[Part] = field(default_factory=list[Part])
-    clips: list[Placed] = field(default_factory=list[Placed])
-    tracks: list[str] = field(default_factory=list[str])
-    off: set[int] = field(default_factory=set[int])  # muted playlist tracks
+    arrs: list[Arr] = field(default_factory=lambda: [Arr()])
+    now: int = 0  # which of them is open
     dropped: set[int] = field(default_factory=set[int])  # ids of automation that was deleted
     inserts: dict[int, Insert] = field(default_factory=dict[int, Insert])
     automation: list[Automation] = field(default_factory=list[Automation])
@@ -158,9 +175,35 @@ class Base:
     end: list[Event]
 
     @property
+    def arrs(self) -> list[list[Event]]:
+        return split(self.tail)[1]
+
+    @property
+    def now(self) -> int:
+        """FL's id of the open arrangement."""
+        ids = [a[0].int for a in self.arrs]
+        at = next((e.int for e in self.tail if e.id == ARR_NOW), 0)
+        return at if at in ids else ids[0]
+
+    @property
     def ids(self) -> list[int]:
         """FL's id of each channel, in rack order."""
         return [c[0].int for c in self.channels]
+
+
+def split(tail: list[Event]) -> tuple[list[Event], list[list[Event]], list[Event]]:
+    """What comes before the arrangements, each arrangement, and what comes after."""
+    before: list[Event] = []
+    arrs: list[list[Event]] = []
+    after: list[Event] = []
+    for e in tail:
+        if e.id == ARRANGEMENT and not after:
+            arrs.append([e])
+        elif arrs and not after and e.id in PLAYLIST:
+            arrs[-1].append(e)
+        else:
+            (after if arrs else before).append(e)
+    return before, arrs, after
 
 
 def take_apart(f: File) -> Base:
@@ -186,9 +229,13 @@ def take_apart(f: File) -> Base:
             links.append(e)
         else:
             current.append(e)
-    # mixer: each insert runs from its flags (236) to the next one's; 42 and the few project-wide
-    # events before the first 236 stay with the arrangement
+    # mixer: each insert runs from its flags (236), and the name and colour FL puts just before
+    # them, to the next one's; the few project-wide events before the first stay behind
     heads = [i for i, e in enumerate(ev) if e.id == MIX_HEAD and i > arr]
+    for n, i in enumerate(heads):
+        while ev[i - 1].id in MIX_BEFORE:
+            i -= 1
+        heads[n] = i
     end = next(i for i, e in enumerate(ev) if e.id == MIX_PARAMS)
     cuts = [*heads, end]
     inserts = [ev[a:b] for a, b in pairwise(cuts)]
@@ -359,7 +406,7 @@ def _insert(events: list[Event], want: Insert, number: int) -> list[Event]:
         if e.id == SLOT:
             slots[min(seen, 9)] = pending
             pending, seen = [], seen + 1
-        elif seen >= 10 or (seen == 0 and e.id in (MIX_HEAD, MIX_NAME, MIX_COLOR, 95, 42)):
+        elif seen >= 10 or (seen == 0 and e.id in (MIX_HEAD, *MIX_BEFORE)):
             (rest if seen else head).append(e)
         else:
             pending.append(e)
@@ -414,6 +461,71 @@ def _mix_params(data: bytes, inserts: dict[int, Insert]) -> bytes:
                 put(0, dest | slot, int(fx.on))
                 put(1, dest | slot, round(max(0.0, min(1.0, fx.mix)) * 12800))
     return bytes(out)
+
+
+def _arrangements(
+    song: Song, base: Base, blank: Base, autos: list[int], gone: set[int]
+) -> list[Event]:
+    """Every arrangement: our clips, plus what isn't a pattern or ours in the base."""
+    before, theirs, after = split(base.tail)
+    there = {a[0].int: a for a in theirs}
+    plain = split(blank.tail)[1][0]
+    new_size = _clip_size(base)
+    home: dict[int, set[int]] = {}  # our automation -> the arrangements it's placed in
+    for n, arr in enumerate(song.arrs):
+        for c in arr.clips:
+            if c.automation:
+                home.setdefault(autos[c.part], set()).add(n)
+    out = list(before)
+    for n, arr in enumerate(song.arrs):
+        own = there.get(arr.base) if arr.base is not None else None
+        # FL wants them numbered 0, 1, 2 in order: with a gap it won't open the project
+        fl_id = n
+        events = own or plain
+        old = next((e.data for e in events if e.id == CLIPS), b"") if own else b""
+        kept: list[bytes] = []
+        for i in range(0, len(old), new_size):
+            item = struct.unpack_from("<H", old, i + 6)[0]
+            # automation of ours is placed again below, but FL may also have it elsewhere
+            copied = item in home and n not in home[item]
+            if item <= PATTERN_BASE and (item not in gone or copied):
+                kept.append(old[i : i + new_size])
+        placed = [
+            _clip(c, autos[c.part] if c.automation else PATTERN_BASE + 1 + c.part, k, new_size)
+            for k, c in enumerate(arr.clips, len(kept) + 1)
+        ]
+        clips = sorted([*kept, *placed], key=lambda b: struct.unpack_from("<I", b)[0])
+        out.append(E.word(ARRANGEMENT, fl_id))
+        track, named, marking = 0, False, False
+        for e in events[1:]:
+            if e.id == MARK:  # time signatures stay, names are ours
+                marking = e.int < SIGNATURE
+            if e.id in (MARK, MARK_TOP, MARK_BOTTOM, MARK_NAME, *MARK_MORE):
+                if not marking:
+                    out.append(e)
+                continue
+            if e.id == ARR_NAME and arr.name:
+                e = E.text(ARR_NAME, arr.name)
+            elif e.id == CLIPS:
+                out.append(Event(CLIPS, b"".join(clips)))
+                for at, name in arr.marks:
+                    out += [E.dword(MARK, at), E.byte(MARK_TOP, 4), E.byte(MARK_BOTTOM, 4),
+                            E.text(MARK_NAME, name)]  # fmt: skip
+                continue
+            elif e.id == TRACK:
+                named = track < len(arr.tracks) and bool(arr.tracks[track])
+                if track < len(arr.tracks) and len(e.data) > 12:
+                    e = Event(TRACK, e.data[:12] + bytes([track not in arr.off]) + e.data[13:])
+                out.append(e)
+                if named:
+                    out.append(E.text(TRACK_NAME, arr.tracks[track]))
+                track += 1
+                continue
+            elif e.id == TRACK_NAME and named:
+                continue
+            out.append(e)
+    now = E.word(ARR_NOW, song.now)
+    return [*out, *(now if e.id == ARR_NOW else e for e in after)]
 
 
 # ── putting it together ────────────────────────────────────────────────────
@@ -507,41 +619,7 @@ def build(song: Song, base: Base, blank: Base) -> bytes:
         if p.color:
             names.append(E.dword(PATTERN_COLOR, _bgr(p.color)))
 
-    # playlist: our clips, plus what isn't a pattern or ours in the base
-    old = next((e.data for e in base.tail if e.id == CLIPS), b"")
-    size = 60 if _clip_size(base) == 60 else 32
-    kept = [
-        old[i : i + size]
-        for i in range(0, len(old), size)
-        if struct.unpack_from("<H", old, i + 6)[0] <= PATTERN_BASE
-        and struct.unpack_from("<H", old, i + 6)[0] not in gone
-    ]
-    placed = [
-        _clip(c, autos[c.part] if c.automation else PATTERN_BASE + 1 + c.part, n, size)
-        for n, c in enumerate(song.clips, len(kept) + 1)
-    ]
-    playlist = sorted([*kept, *placed], key=lambda b: struct.unpack_from("<I", b)[0])
-    tail: list[Event] = []
-    track = 0
-    skip = False
-    for e in base.tail:
-        if e.id == CLIPS:
-            tail.append(Event(CLIPS, b"".join(playlist)))
-            continue
-        if e.id == TRACK:
-            skip = track < len(song.tracks) and bool(song.tracks[track])
-            if track < len(song.tracks) and len(e.data) > 12:
-                on = bytes([track not in song.off])
-                e = Event(TRACK, e.data[:12] + on + e.data[13:])
-            tail.append(e)
-            if skip:
-                tail.append(E.text(TRACK_NAME, song.tracks[track]))
-            track += 1
-            continue
-        if e.id == TRACK_NAME and skip:
-            continue
-        tail.append(e)
-
+    tail = _arrangements(song, base, blank, autos, gone)
     inserts = [
         _insert(ev, song.inserts[i], i) if i in song.inserts else ev
         for i, ev in enumerate(base.inserts)
@@ -604,14 +682,20 @@ def read(base: Base) -> Song:
                     if chan in ids:
                         p.notes.append(Note(ids[chan], pos, length, key, e.data[i + 21]))
         song.parts.append(p)
-    data = next((e.data for e in base.tail if e.id == CLIPS), b"")
-    for i in range(0, len(data) // size * size, size):
-        start, _b, item, length, row, *_x = CLIP.unpack_from(data, i)
-        n = item - PATTERN_BASE
-        if n in order:
-            lo = _x[-2]
-            offset = lo if 0 < lo < 1 << 28 else 0
-            song.clips.append(Placed(order[n], max(0, TRACKS - 1 - row), start, length, offset))
+    song.arrs = []
+    for k, events in enumerate(base.arrs):
+        arr = Arr(next((e.text for e in events if e.id == ARR_NAME), ""), base=events[0].int)
+        song.now = k if events[0].int == base.now else song.now
+        data = next((e.data for e in events if e.id == CLIPS), b"")
+        for i in range(0, len(data) // size * size, size):
+            start, _b, item, length, row, *_x = CLIP.unpack_from(data, i)
+            n = item - PATTERN_BASE
+            if n in order:
+                lo = _x[-2]
+                offset = lo if 0 < lo < 1 << 28 else 0
+                track = max(0, TRACKS - 1 - row)
+                arr.clips.append(Placed(order[n], track, start, length, offset))
+        song.arrs.append(arr)
     for i, ins in enumerate(base.inserts):
         name = next((e.text for e in ins if e.id == MIX_NAME), None)
         if name:

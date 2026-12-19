@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 STEPS_PER_BAR = 16
 MAX_BARS = 512
@@ -36,6 +36,7 @@ class Pattern(BaseModel):
     notes: dict[str, list[int]] = Field(default_factory=dict)
     # FL channel index -> free notes: chords, any start and length (the piano roll)
     roll: dict[str, list[RollNote]] = Field(default_factory=dict)
+    made: str = ""  # set on patterns the arranger made: what they held then
 
     @field_validator("color")
     @classmethod
@@ -160,6 +161,31 @@ def _lanes(n: int) -> list[Lane]:
     return [Lane(name=f"Track {i + 1}") for i in range(n)]
 
 
+class Section(BaseModel):
+    """A named stretch of an arrangement. FL shows it as a time marker."""
+
+    name: str = Field(default="Part", max_length=40)
+    start: float = Field(ge=0, lt=MAX_BARS)
+    bars: float = Field(gt=0, le=MAX_BARS)
+
+
+HELD = ("lanes", "clips", "automation", "outside", "sections", "take")
+
+
+class Arrangement(BaseModel):
+    """One of the song's playlists, like FL's arrangements. The open one's content lives in the
+    project itself, so its entry here holds only the name."""
+
+    id: str
+    name: str = Field(default="Arrangement", max_length=60)
+    lanes: list[Lane] = Field(default_factory=list[Lane])
+    clips: list[Clip] = Field(default_factory=list[Clip])
+    automation: list[Automation] = Field(default_factory=list[Automation])
+    outside: list[Outside] = Field(default_factory=list[Outside])
+    sections: list[Section] = Field(default_factory=list[Section])
+    take: str = ""  # what the shuffler made: it only writes over its own, untouched work
+
+
 class Project(BaseModel):
     version: int = 1
     name: str = "Untitled"
@@ -167,6 +193,7 @@ class Project(BaseModel):
     lanes: list[Lane] = Field(default_factory=lambda: _lanes(8))
     clips: list[Clip] = Field(default_factory=list[Clip])
     loop: bool = True
+    span: tuple[int, int] | None = None  # the bars that loop: (first, how many). None: all
     tempo: float | None = Field(default=None, ge=10, le=522)
     key: str = ""
     original_key: str = ""  # the key it was in before it was moved
@@ -174,12 +201,58 @@ class Project(BaseModel):
     mixer: dict[str, Strip] = Field(default_factory=dict)
     automation: list[Automation] = Field(default_factory=list[Automation])
     outside: list[Outside] = Field(default_factory=list[Outside])
+    sections: list[Section] = Field(default_factory=list[Section])
+    take: str = ""
+    genre: str = ""  # whose arrangements suit it
+    arrangements: list[Arrangement] = Field(default_factory=list[Arrangement])
+    arrangement: str = ""  # the open one
     base: str = ""  # the .flp this song is built on ("" = a blank project)
     linked: str = ""  # the .flp FruityLang last wrote and opened in FL
     built: str = ""  # what it held, to tell whether FL is up to date
 
+    @model_validator(mode="after")
+    def _one_is_open(self) -> Project:
+        if not self.arrangements:
+            self.arrangements = [Arrangement(id="arr1", name="Arrangement 1")]
+        if all(a.id != self.arrangement for a in self.arrangements):
+            self.arrangement = self.arrangements[0].id
+        return self
+
+    def every(self) -> list[Arrangement]:
+        """All arrangements with their content, the open one included."""
+        return [
+            a.model_copy(update={k: getattr(self, k) for k in HELD})
+            if a.id == self.arrangement else a
+            for a in self.arrangements
+        ]  # fmt: skip
+
+    def show(self, aid: str) -> None:
+        """Open another arrangement; the one that was open is put back as it is."""
+        if aid == self.arrangement:
+            return
+        there = next((a for a in self.arrangements if a.id == aid), None)
+        if there is None:
+            raise ValueError(f"there's no arrangement '{aid}'")
+        self.arrangements = self.every()
+        for k in HELD:
+            setattr(self, k, getattr(there, k))
+        self.lanes = self.lanes or _lanes(8)
+        self.arrangement = aid
+        i = next(i for i, a in enumerate(self.arrangements) if a.id == aid)
+        self.arrangements[i] = Arrangement(id=aid, name=there.name)
+
+    def all_automation(self) -> list[Automation]:
+        return [x for a in self.every() for x in a.automation]
+
     def pattern(self, pid: str) -> Pattern | None:
         return next((p for p in self.patterns if p.id == pid), None)
+
+    def looped(self) -> tuple[int, int]:
+        """The bars that repeat: from, up to (and without)."""
+        if self.span and self.span[0] < self.length():  # a shorter song may have left it behind
+            first, n = self.span
+            return first, first + max(1, n)
+        return 0, self.length()
 
     def length(self) -> int:
         """Song length in bars (at least 1)."""

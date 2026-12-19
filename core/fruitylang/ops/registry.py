@@ -623,13 +623,17 @@ PLUMBING = frozenset({"hello", "plan.run"})  # handled by the bridge itself
 LIVE_OPS = frozenset(
     {
         "live.prepare", "steps.write", "channels.show_editor", "mixer.peaks", "mixer.strips",
-        "plugin.params", "plugin.set", "project.info", "project.save",
+        "plugin.params", "plugin.set", "project.info", "project.save", "mixer.show_editor",
+        "plugin.preset", "arrangement.loop", "channels.play_notes",
     }
 )  # fmt: skip
 LIVE_CALLS = frozenset(  # FL calls only those ops make
     {
-        "channels.showEditor", "mixer.getTrackPeaks", "plugins.getPluginName",
+        "channels.showCSForm", "mixer.getTrackPeaks", "plugins.getPluginName",
         "plugins.getParamValueString", "general.getChangedFlag", "transport.globalTransport",
+        "arrangement.liveSelection", "arrangement.liveSelectionStart", "arrangement.selectionEnd",
+        "arrangement.selectionStart", "mixer.focusEditor", "mixer.setTrackNumber",
+        "plugins.nextPreset", "plugins.prevPreset",
     }
 )  # fmt: skip
 

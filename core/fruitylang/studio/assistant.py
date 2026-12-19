@@ -42,7 +42,11 @@ takes many edits at once and covers everything: patterns, chords and melodies (r
 instruments, mixer strips, effects, automation, song name and tempo. Vary velocities so parts \
 feel played; one track (lane) per kind of part. C5 = 60 is FL's middle C.
 
-A whole song in a genre: song_new, then adjust it with studio_edit. Find exact effect and synth \
+A whole song in a genre: song_new, then adjust it with studio_edit. \
+To change how the song is laid out (another arrangement, shuffle, \
+repeat, double or halve a section), use song_arrange instead of rebuilding clips; each song can \
+hold several arrangements. For a loop on the playlist, studio_edit {do:'loop', on, start, bars}. \
+Find exact effect and synth \
 names with plugins_search. To turn a plugin's knob, plugin_params then plugin_set. Automation of \
 an effect needs that param number. When the song isn't open in FL yet and the user wants to hear \
 it or use its effects, finish with project_open. Don't play or export unless asked.
@@ -80,7 +84,8 @@ STEPS = {
     "studio_set": "writing the song", "studio_edit": "writing the song",
     "studio_analyze": "listening", "studio_play": "pressing play", "studio_stop": "stopping",
     "sounds_search": "digging for sounds", "sound_load": "loading a sound",
-    "song_new": "cooking up a song", "plugins_search": "looking through plugins",
+    "song_new": "cooking up a song", "song_arrange": "arranging",
+    "plugins_search": "looking through plugins",
     "plugin_params": "reading the plugin", "plugin_set": "turning knobs",
     "mixer_get": "reading the mixer", "project_open": "opening it in FL",
     "project_export": "exporting", "song_find": "looking for the song",

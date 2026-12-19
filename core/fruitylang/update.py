@@ -243,7 +243,10 @@ def finish() -> None:
         for force in ([], ["/F"]):
             if os.name == "nt" and is_ours(pid, here.parent):
                 subprocess.run(
-                    ["taskkill", "/PID", str(pid), *force], capture_output=True, check=False
+                    ["taskkill", "/PID", str(pid), *force],
+                    capture_output=True,
+                    check=False,
+                    creationflags=_NO_WINDOW,
                 )
                 time.sleep(1.2)
     remote.stop_daemon(fake=False)

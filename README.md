@@ -8,7 +8,7 @@ FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second)
 and lets you control, lay out and arrange your project with natural language, a tiny DSL, a CLI and a
 library of MIDI templates.
 
-> **Status: 0.8.2.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
+> **Status: 0.9.0.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
 > FL Studio 21, export it. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
@@ -38,6 +38,20 @@ It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
   velocity, stays in key), Mixer (effects, every plugin control, automation), Plugins/VSTs and Record.
 - **Record**: your microphone, or an instrument played with your keys or a MIDI keyboard. Pick a
   track at the bottom, press the button (Space), and it lands there with its own mixer track.
+- **Arrange** (side panel): every click on a genre makes a different arrangement. Shuffle (any,
+  short, medium or long), pick a form to copy, and edit the sections: drag, repeat, double, halve,
+  shuffle, rename, remove or loop them. A song can hold several arrangements like FL's own (open,
+  copy, new, rename, delete). **Hear five new ones** loads five into FL together so you can jump
+  between them, then **Use** keeps one.
+- **Windows and devices**: VST windows, effects and audio clips open inside FruityLang, live, and
+  take the mouse. They slide in from the left and minimize to a tab in the side panel or into the
+  rack along the bottom (D). The rack shows a sound's instrument and effects left to right, with
+  knobs, on/off, presets, fold and add effect, and the sounds you opened to pick and play.
+- **Play with the computer keyboard** in every view (icon top left).
+- **Loop** 4, 8, 16, 32 or 64 bars on the playlist, or drag the loop on the ruler.
+- **Loop session** (Record tab): a loop of 1 to 16 bars where each go becomes a layer, from keys,
+  a MIDI keyboard or the microphone. The side panel becomes pads of the channel rack. Put it on
+  the playlist when it's good.
 - **Sounds** (B): 13 genres that write a whole song, free sample pools, your own samples, synths
   and effects. Drag them in.
 - **Add channel** under the rack: audio clips, instruments, VSTs or your own file, with filters.
@@ -140,5 +154,9 @@ FRUITY_UPDATE_GOLDEN=1 uv run pytest tests/test_golden.py   # accept an intended
 ```
 
 ---
+
+How released tracks are arranged is measured from [Raveform](https://mir-aidj.github.io/raveform/)
+(Kim et al., CC BY 4.0) and the [Harmonix Set](https://github.com/urinieto/harmonixset) (Nieto et al.,
+MIT), by `tools/measure_forms.py`.
 
 Not affiliated with Image-Line. FL Studio is a trademark of Image-Line Software.

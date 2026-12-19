@@ -28,8 +28,9 @@ Project layout (tempo, names, colours, mixer routing, levels, markers): fl_run_s
 FruityLang DSL, or fl_op for one op (fl_ops lists them). Both are undoable with fl_undo.
 New sounds: sounds_search, then sound_load adds the sound to FL's channel rack as a new channel.
 The Studio's song is written to FL as a real project (project_open): instruments, effects,
-playlist clips and automation included. song_new starts one from a genre; project_export renders
-it to mp3 or wav. plugins_search, plugin_params and plugin_set reach every effect and synth.
+playlist clips and automation included. song_new starts one from a genre; song_arrange changes its
+arrangement; project_export renders it to mp3 or wav.
+plugins_search, plugin_params and plugin_set reach every effect and synth.
 Say what you changed in plain words."""
 
 Handler = Callable[[dict[str, Any]], Any]
@@ -112,7 +113,8 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
         "start and length in 16ths, notes 60 or 'C5'. rows for drums, roll for chords, bass and "
         "melody. x=100 X=120 o=60 .=rest; short rows repeat; null clears a channel.\n"
         "{do:'clip', id?, pattern, lane, start, bars}, {do:'delete_clip', id}, {do:'clear_clips'}, "
-        "{do:'delete_pattern', id}, {do:'lane', index, name, mute}, {do:'loop', on}, "
+        "{do:'delete_pattern', id}, {do:'lane', index, name, mute}, {do:'loop', on, start, bars} "
+        "(on:false turns the loop off; start is the bar, bars how long), "
         "{do:'song', name, tempo, key}\n"
         "{do:'instrument', index?, sound, name, color, insert, volume:0-1, pan:-1..1, cut} adds a "
         "channel (or changes channel `index`); sound is a plugin ('Sytrus: Sub bass', 'FL Keys') "
@@ -130,11 +132,34 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
         lambda a: _rpc("studio.edit", {"edits": a["edits"]}),
     ),
     (
+        "song_arrange",
+        "Make or change the song's arrangement (a song can hold several, like FL's own). "
+        "{how:'shuffle', form?, genre?, length?:'short'|'medium'|'long'} builds a different one "
+        "from the patterns; {how:'new'|'copy'|'keep'}; {how:'open'|'rename'|'delete', id, name?}; "
+        "with `section` {how:'move'|'repeat'|'double'|'halve'|'remove'|'rename'|'shuffle', "
+        "section (from 0), to?, name?}. Try another arrangement without rebuilding clips.",
+        _schema(
+            {
+                "how": STR,
+                "id": STR,
+                "name": STR,
+                "form": STR,
+                "genre": STR,
+                "length": STR,
+                "section": INT,
+                "to": INT,
+            },
+            ["how"],
+        ),
+        lambda a: _rpc("studio.arrange", a),
+    ),
+    (
         "song_new",
         "Start a new song (the old one is kept). genre: trap, drill, house, trance, techno, dnb, "
         "lofi, boombap, futurebass, synthwave, reggaeton, afrobeats, amapiano: gives sounds, "
         "beats, "
-        "chords, bass, lead, mix and a 36-bar arrangement. key 'A minor', tempo and chords (names, "
+        "chords, bass, lead, mix and an arrangement (each song gets a different one). "
+        "key 'A minor', tempo and chords (names, "
         "one per bar, up to 16, e.g. ['Am','F','C','G']) override the genre's. No genre = blank.",
         _schema(
             {

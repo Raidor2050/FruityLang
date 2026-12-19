@@ -35,7 +35,7 @@ try:
 except ImportError:
     wire = None
 
-SCRIPT_VERSION = "0.6.0"
+SCRIPT_VERSION = "0.7.0"
 PUSH_INTERVAL = 0.05  # state events at most 20 Hz
 CONNECTED_HINT = "FruityLang connected"
 MAX_PLAN_STEPS = 128
@@ -514,11 +514,25 @@ def _trigger_note(args):
     return None
 
 
+@op("channels.play_notes")
+def _play_notes(args):
+    """Several notes at the same moment: [[channel, note, velocity], ...]; velocity 0 lets go."""
+    notes = args.get("notes")
+    if not isinstance(notes, list) or len(notes) > 64:
+        raise OpError("bad_args", "notes is a list of up to 64 [channel, note, velocity]")
+    count = channels.channelCount()
+    for i, note, velocity in notes:
+        if 0 <= int(i) < count:
+            at = channels.getChannelIndex(int(i))
+            channels.midiNoteOn(at, max(0, min(127, int(note))), max(0, min(127, int(velocity))))
+    return None
+
+
 @op("channels.show_editor")
 def _show_editor(args):
     i = _channel_index(args)
     channels.selectOneChannel(i)
-    channels.showEditor(i, 1)
+    channels.showCSForm(i, 1)  # showEditor does nothing for a sampler
     return None
 
 
@@ -662,6 +676,42 @@ def _plugin_set(args):
     if not _same(before, value):
         plugins.setParamValue(value, param, i, slot)
     return {"before": {"value": before}, "value": plugins.getParamValue(param, i, slot)}
+
+
+@op("mixer.show_editor")
+def _show_effect(args):
+    """Open an effect's window, or bring it to the front."""
+    i, slot = _plugin_at(args)
+    if slot < 0:
+        raise OpError("bad_args", "'slot' must be 0 or more")
+    mixer.setTrackNumber(i, 0)
+    mixer.focusEditor(i, slot)
+    return {"plugin": plugins.getPluginName(i, slot)}
+
+
+@op("plugin.preset")
+def _plugin_preset(args):
+    """The next preset of a plugin, or the one before (`by` -1)."""
+    i, slot = _plugin_at(args)
+    if _int(args, "by", -1, 1, 1) < 0:
+        plugins.prevPreset(i, slot)
+    else:
+        plugins.nextPreset(i, slot)
+    return None
+
+
+@op("arrangement.loop")
+def _loop_range(args):
+    """Loop song ticks `start` to `end` in the playlist; without them, loop all of it."""
+    start = _int(args, "start", 0, 1 << 30, 0)
+    end = _int(args, "end", 0, 1 << 30, 0)
+    arrangement.liveSelection(start, False)
+    arrangement.liveSelection(max(start, end), True)
+    return {
+        "start": arrangement.selectionStart(),
+        "end": arrangement.selectionEnd(),
+        "live": arrangement.liveSelectionStart(),
+    }
 
 
 @op("project.info")
@@ -916,7 +966,11 @@ def _plan_run(args):
             failed = {"index": index, "code": e.code, "message": e.message}
             break
         except Exception as e:  # report, don't crash the batch
-            failed = {"index": index, "code": "fl_error", "message": "%s: %s" % (type(e).__name__, e)}
+            failed = {
+                "index": index,
+                "code": "fl_error",
+                "message": "%s: %s" % (type(e).__name__, e),
+            }
             break
     return {
         "results": results,
@@ -1008,7 +1062,9 @@ def _dispatch(req_id, payload):
         _send(wire.T_ERROR, req_id, {"code": e.code, "message": e.message})
         return
     except Exception as e:  # never let one bad op take the script down
-        _send(wire.T_ERROR, req_id, {"code": "fl_error", "message": "%s: %s" % (type(e).__name__, e)})
+        _send(
+            wire.T_ERROR, req_id, {"code": "fl_error", "message": "%s: %s" % (type(e).__name__, e)}
+        )
         return
     _send(wire.T_RESPONSE, req_id, {"result": result})
 
@@ -1055,7 +1111,11 @@ def OnSysEx(event):
         _send(wire.T_PONG, req_id)
         return
     if version != wire.PROTOCOL_VERSION:
-        _send(wire.T_ERROR, req_id, {"code": "proto_mismatch", "message": "frame version %d" % version})
+        _send(
+            wire.T_ERROR,
+            req_id,
+            {"code": "proto_mismatch", "message": "frame version %d" % version},
+        )
         return
     if msg_type == wire.T_REQUEST:
         _dispatch(req_id, payload)

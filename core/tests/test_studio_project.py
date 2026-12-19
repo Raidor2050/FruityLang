@@ -146,7 +146,7 @@ def test_a_clip_cut_short_stays_short_in_fl() -> None:
     song = edits.apply(model.Project(), genres.compose("house", seed=1))
     pat = song.patterns[0]
     song.clips = [model.Clip(id="c1", pattern=pat.id, lane=0, start=1.25, bars=pat.bars + 0.5)]
-    made = files.to_song(song, files.blank(), 120).clips
+    made = files.to_song(song, files.blank(), 120).arrs[0].clips
     assert [c.cut for c in made if not c.automation] == [False, True]
 
 
@@ -168,5 +168,5 @@ def test_muted_clips_are_silent_here_and_muted_in_fl() -> None:
     clip = song.clips[0].id
     quiet = edits.apply(song, [{"do": "clip", "id": clip, "mute": True}])
     assert song.song_bar(0) and not quiet.song_bar(0) and quiet.length() == song.length()
-    assert all(c.mute for c in files.to_song(quiet, BASE, 120).clips)
+    assert all(c.mute for c in files.to_song(quiet, BASE, 120).arrs[0].clips)
     assert edits.apply(quiet, [{"do": "clip", "id": clip, "mute": False}]).song_bar(0)

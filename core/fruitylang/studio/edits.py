@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from fruitylang.studio import catalog
+from fruitylang.studio import arrange, catalog
 from fruitylang.studio.model import (
     Automation,
     Clip,
@@ -282,7 +282,7 @@ def _automation(proj: Project, e: AutomationEdit) -> None:
         if e.target is None or points is None:
             raise ValueError("new automation needs a target and points")
         a = Automation(id=e.id or new_id("a"), target=e.target, points=points)
-        names = {x.name for x in proj.automation}
+        names = {x.name for x in proj.all_automation()}
         base = e.name or f"{e.target.on} {e.target.index} {e.target.param}"
         a.name = next(n for n in (base, *(f"{base} {i}" for i in range(2, 999))) if n not in names)
         a.bars = max(1, round(points[-1][0] / 4 + 0.49))
@@ -345,7 +345,8 @@ def _one(proj: Project, e: dict[str, Any]) -> None:
             _clip(proj, ClipEdit.model_validate(e))
         case "delete_pattern":
             _drop(proj.patterns, e.get("id"), "pattern")
-            proj.clips = [c for c in proj.clips if c.pattern != e.get("id")]
+            for holder in (proj, *proj.arrangements):
+                holder.clips = [c for c in holder.clips if c.pattern != e.get("id")]
         case "delete_clip":
             _drop(proj.clips, e.get("id"), "clip")
         case "clear_clips":
@@ -358,6 +359,9 @@ def _one(proj: Project, e: dict[str, Any]) -> None:
             proj.lanes[i].mute = bool(e.get("mute", proj.lanes[i].mute))
         case "loop":
             proj.loop = bool(e.get("on", True))
+            if "bars" in e:  # 0 bars: the whole song again
+                n = int(e["bars"] or 0)
+                proj.span = (max(0, int(e.get("start", 0))), n) if n > 0 else None
         case "instrument":
             _instrument(proj, InstrumentEdit.model_validate(e))
         case "strip":
@@ -375,11 +379,14 @@ def _one(proj: Project, e: dict[str, Any]) -> None:
             proj.name = str(e.get("name") or proj.name)
             proj.tempo = float(e["tempo"]) if e.get("tempo") else proj.tempo
             proj.key = str(e.get("key") or proj.key)
+            proj.genre = str(e.get("genre") or proj.genre)
+        case "arrange":
+            arrange.act(proj, e, lambda: {str(i): r.name for i, r in enumerate(proj.rack)})
         case other:
             raise ValueError(
                 f"unknown edit '{other}': use pattern, delete_pattern, clip, delete_clip, "
                 "clear_clips, lane, loop, song, instrument, strip, effect, remove_effect, "
-                "automation or delete_automation"
+                "automation, delete_automation or arrange"
             )
 
 

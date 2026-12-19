@@ -20,6 +20,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -56,12 +57,13 @@ def blank() -> B.Base:
 
 
 # Raise this when a fix changes the files we write, so songs already built are built again.
-WRITER = 3
+WRITER = 4
 
 
 def fingerprint(p: model.Project) -> str:
     """Everything that ends up in the project file, and the version of what writes it."""
-    doc = p.model_dump(exclude={"linked", "built", "base", "loop", "version", "outside"})
+    ours = {"linked", "built", "base", "loop", "span", "version", "outside", "take", "genre"}
+    doc = p.model_dump(exclude={**dict.fromkeys(ours, True), "arrangements": {"__all__": {"take"}}})
     for item in [*doc["rack"], *doc["mixer"].values()]:
         item.pop("fresh", None)
     for strip in doc["mixer"].values():
@@ -75,15 +77,17 @@ def fingerprint(p: model.Project) -> str:
 # ── song -> FL ─────────────────────────────────────────────────────────────
 
 
-def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
+def to_song(
+    p: model.Project, base: B.Base, tempo: float, known: dict[str, int] | None = None
+) -> B.Song:
+    """`known`: FL's ids of the arrangements it has. Without it, they're matched in order."""
     ppq = base.file.ppq
     sixteenth = ppq / 4
 
     def ticks(x: float) -> int:
         return round(x * sixteenth)
 
-    song = B.Song(title=p.name, tempo=tempo, tracks=[lane.name for lane in p.lanes])
-    song.off = {i for i, lane in enumerate(p.lanes) if lane.mute}
+    song = B.Song(title=p.name, tempo=tempo, arrs=[])
     have = len(base.channels)
     for i, ins in enumerate(p.rack):
         new = i >= have or ins.fresh
@@ -113,7 +117,35 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
         index[pat.id] = len(song.parts)
         song.parts.append(part)
 
-    for c in p.clips:
+    for key, s in p.mixer.items():
+        ins = B.Insert()
+        if s.fresh:
+            ins = B.Insert(name=s.name, color=s.color, volume=s.volume, pan=s.pan)
+        for slot, fx in s.effects.items():
+            if fx is None:
+                ins.effects[int(slot)] = None
+            elif fx.fresh:
+                ins.effects[int(slot)] = B.Fx(Path(fx.preset), "", fx.mix, fx.on)
+        song.inserts[int(key)] = ins
+    if known is None:
+        known = {a.id: b[0].int for a, b in zip(p.arrangements, base.arrs, strict=False)}
+    for n, a in enumerate(p.every()):
+        arr = B.Arr(a.name, tracks=[lane.name for lane in a.lanes], base=known.get(a.id))
+        arr.off = {i for i, lane in enumerate(a.lanes) if lane.mute}
+        arr.marks = [(ticks(x.start * 16), x.name) for x in a.sections]
+        arr.clips = _placed(p, a, index, ticks, song)
+        song.arrs.append(arr)
+        song.now = n if a.id == p.arrangement else song.now
+    return song
+
+
+def _placed(
+    p: model.Project, arr: model.Arrangement, index: dict[str, int],
+    ticks: Callable[[float], int], song: B.Song,
+) -> list[B.Placed]:  # fmt: skip
+    """An arrangement's clips. Its automation is added to the song on the way."""
+    out: list[B.Placed] = []
+    for c in arr.clips:
         pat = p.pattern(c.pattern)
         if pat is None:
             continue
@@ -121,7 +153,7 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
         at, end, offset = c.start, c.start + c.bars, c.offset % pat.bars
         while at < end - 1e-6:
             n = min(pat.bars - offset, end - at)
-            song.clips.append(
+            out.append(
                 B.Placed(
                     index[pat.id],
                     c.lane,
@@ -134,17 +166,7 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
             )
             at, offset = at + n, 0.0
 
-    for key, s in p.mixer.items():
-        ins = B.Insert()
-        if s.fresh:
-            ins = B.Insert(name=s.name, color=s.color, volume=s.volume, pan=s.pan)
-        for slot, fx in s.effects.items():
-            if fx is None:
-                ins.effects[int(slot)] = None
-            elif fx.fresh:
-                ins.effects[int(slot)] = B.Fx(Path(fx.preset), "", fx.mix, fx.on)
-        song.inserts[int(key)] = ins
-    for a in p.automation:
+    for a in arr.automation:
         t = a.target
         if t.on == "mixer":
             param, dest = B.mixer_target(t.index, str(t.param))
@@ -154,12 +176,12 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
             param, dest = B.channel_target(t.index, t.param)
         n = len(song.automation)
         song.automation.append(B.Automation(a.name, a.points, param, dest))
-        song.clips.append(
+        out.append(
             B.Placed(
                 n, a.lane, ticks(a.start * 16), ticks(a.bars * 16), automation=True, mute=a.mute
             )
         )
-    return song
+    return out
 
 
 def from_song(song: B.Song, ppq: int, path: Path) -> model.Project:
@@ -174,7 +196,7 @@ def from_song(song: B.Song, ppq: int, path: Path) -> model.Project:
             )
         )
     longest: dict[int, int] = {}
-    for c in song.clips:
+    for c in (c for a in song.arrs for c in a.clips):
         longest[c.part] = max(longest.get(c.part, 0), c.offset + c.length)
     for i, part in enumerate(song.parts):
         end = max([n.start + 1 for n in part.notes] + [longest.get(i, 0)])
@@ -189,19 +211,27 @@ def from_song(song: B.Song, ppq: int, path: Path) -> model.Project:
             length = n.length or ppq / 4  # a step-sequencer step has no length
             row.append((n.start * 4 / ppq, length * 4 / ppq, n.key, max(1, n.velocity)))
         p.patterns.append(pat)
-    lanes = max([8, *(c.track + 1 for c in song.clips)])
-    p.lanes = [model.Lane(name=f"Track {i + 1}") for i in range(min(lanes, 500))]
-    for i, c in enumerate(song.clips):
-        p.clips.append(
+    p.arrangements = []
+    for k, arr in enumerate(song.arrs, 1):
+        lanes = max([8, *(c.track + 1 for c in arr.clips)])
+        a = model.Arrangement(id=f"arr{k}", name=arr.name[:60] or f"Arrangement {k}")
+        a.lanes = [model.Lane(name=f"Track {i + 1}") for i in range(min(lanes, 500))]
+        a.clips = [
             model.Clip(
-                id=f"c{i + 1}",
+                id=f"c{k}-{i}" if k > 1 else f"c{i}",
                 pattern=f"p{c.part + 1}",
                 lane=c.track,
                 start=c.start / bar,
                 bars=c.length / bar,
                 offset=c.offset / bar,
             )
-        )
+            for i, c in enumerate(arr.clips, 1)
+        ]
+        p.arrangements.append(a)
+    first = p.arrangements[0]
+    p.arrangement, p.lanes, p.clips = first.id, first.lanes, first.clips
+    p.arrangements[0] = model.Arrangement(id=first.id, name=first.name)
+    p.show(p.arrangements[song.now].id)
     return model.Project.model_validate(p.model_dump())
 
 
@@ -341,6 +371,10 @@ class Files:
     def fingerprint(self, p: model.Project) -> str:
         return fingerprint(p)
 
+    to_song = staticmethod(to_song)
+    blank = staticmethod(blank)
+    safe_name = staticmethod(safe_name)
+
     def save_in_fl(self, path: Path) -> bool:
         """Ask FL to save our own file, so what was changed by hand in FL is kept."""
         if not self.info().get("changed"):
@@ -356,7 +390,7 @@ class Files:
         log.warning("FL didn't save %s", path)
         return False
 
-    def _base(self) -> tuple[B.Base, bool]:
+    def base(self) -> tuple[B.Base, bool]:
         p = self.studio.project
         linked = Path(p.linked) if p.linked else None
         if linked and linked.is_file():
@@ -381,7 +415,7 @@ class Files:
         studio = self.studio
         with self._lock, studio.lock:
             studio.mirror.pull()  # first what was made in FL since
-            base, real = self._base()
+            base, real = self.base()
             p = studio.project.model_copy(deep=True)
             if real:  # channels added in FL by hand join the rack
                 there = F.facts(base)["channels"]
@@ -397,7 +431,7 @@ class Files:
             if self.ours():
                 with contextlib.suppress(Exception):
                     tempo = float(studio.engine.raw("transport.get_state", {})["tempo"])
-            song = to_song(p, base, tempo)
+            song = to_song(p, base, tempo, studio.mirror.arrangements(p) if real else None)
             song.dropped = studio.mirror.dropped(p)
             data = B.build(song, base, blank())
             folder = fruity_home() / "Projects" / safe_name(p.name)

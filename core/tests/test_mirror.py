@@ -38,8 +38,7 @@ def _written(song: model.Project) -> tuple[F.Facts, dict[str, Any]]:
     data = B.build(files.to_song(song, files.blank(), 120), files.blank(), files.blank())
     facts = F.parse(data)
     ids = mirror.ids_of(song, facts)
-    numbers = {pid: n for n, pid in ids["patterns"].items()}
-    ids["tiles"] = {"|".join(map(str, k)): v for k, v in mirror._tiles(song, numbers).items()}
+    ids["tiles"] = mirror.tiles_of(song, facts, ids)
     return facts, ids
 
 
@@ -86,7 +85,7 @@ def test_clips_move_mute_and_go_and_our_own_edits_stay() -> None:
     (drawn,) = [c for c in after.clips if c.id not in ("c1", "c2")]
     assert (drawn.pattern, drawn.lane, drawn.mute) == ("a", 3, True)
     gone = copy.deepcopy(new)
-    gone["clips"] = [c for c in gone["clips"] if not (c[0] == "p" and c[1] == 2)]
+    gone["clips"][:] = [c for c in gone["clips"] if not (c[0] == "p" and c[1] == 2)]
     last, _, _ = mirror.merge(after, new, gone, ids)
     assert "c2" not in {c.id for c in last.clips} and "c1" in {c.id for c in last.clips}
 
@@ -95,7 +94,7 @@ def test_shortening_one_repeat_keeps_the_rest_together() -> None:
     song = _song()
     old, ids = _written(song)
     new = copy.deepcopy(old)
-    new["clips"] = [c for c in new["clips"] if not (c[0] == "p" and c[1] == 1 and c[3] == 3.0)]
+    new["clips"][:] = [c for c in new["clips"] if not (c[0] == "p" and c[1] == 1 and c[3] == 3.0)]
     after, _, _ = mirror.merge(song, old, new, ids)
     (beat,) = [c for c in after.clips if c.pattern == "a"]
     assert (beat.id, beat.start, beat.bars) == ("c1", 0, 3)
@@ -110,7 +109,7 @@ def test_channels_tracks_automation_and_mixer() -> None:
     added = {**kick, "id": 40, "name": "Clap", "sample": "C:\\clap.wav"}
     new["channels"] = [lead, kick, fade, added]  # moved up, and one new at the end
     new["clips"].append(["c", 40, 6, 1.0, 3.0, 0.0, False])
-    new["tracks"] = [{"name": "Drums", "on": False}]
+    new["tracks"][:] = [{"name": "Drums", "on": False}]
     new["inserts"]["1"]["volume"] = 0.5
     after, _, what = mirror.merge(song, old, new, ids)
     assert [r.name for r in after.rack] == ["Pluck", "Kick", "Fade", "Clap"]

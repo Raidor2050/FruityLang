@@ -234,7 +234,12 @@ def stop_running(folder: Path) -> None:
     with contextlib.suppress(OSError, ValueError, KeyError):
         pid = int(json.loads(update.window_file().read_text(encoding="utf-8"))["pid"])
         if update.is_ours(pid, folder):
-            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, check=False)
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/F"],
+                capture_output=True,
+                check=False,
+                creationflags=_NO_WINDOW,
+            )
             time.sleep(0.5)
 
 

@@ -141,7 +141,9 @@ def start_daemon(*, fake: bool) -> dict[str, Any]:
         cmd = [sys.executable, "-m", "fruitylang.daemon", *(["--fake"] if fake else [])]
     kwargs: dict[str, Any] = {}
     if os.name == "nt":
-        flags = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED | NEW_GROUP | NO_WINDOW
+        # Not DETACHED_PROCESS: with it a venv's python.exe, which starts the real one as a
+        # child, would give that child a command window of its own.
+        flags = 0x00000200 | 0x08000000  # NEW_GROUP | NO_WINDOW
         kwargs["creationflags"] = flags
     else:
         kwargs["start_new_session"] = True

@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import contextlib
+import json
+import os
+import signal
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -11,6 +15,8 @@ from fruitylang.cli import remote
 from fruitylang.cli.theme import choose_glyphs
 from fruitylang.daemon.engine import Engine, local_rpc
 from fruitylang.journal.store import Journal
+
+LEFT: list[str] = []
 
 
 @pytest.fixture
@@ -34,12 +40,22 @@ def _unicode_glyphs() -> None:
 
 
 @pytest.fixture(autouse=True)
-def _home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Every test gets its own ~/FruityLang (journal, run files, backups)."""
+def _home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """Every test gets its own ~/FruityLang (journal, run files, backups).
+
+    A daemon the test started, on purpose or not, is stopped with it.
+    """
     home = tmp_path / "fruity-home"
     monkeypatch.setenv("FRUITY_HOME", str(home))
     monkeypatch.delenv("FRUITY_FAKE", raising=False)
-    return home
+    yield home
+    monkeypatch.setenv("FRUITY_HOME", str(home))
+    for card in (home / "run").glob("*.json"):
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            pid = int(json.loads(card.read_text(encoding="utf-8"))["pid"])
+            if pid != os.getpid() and card.name.startswith("daemon"):
+                LEFT.append(os.environ.get("PYTEST_CURRENT_TEST", "?"))
+                os.kill(pid, signal.SIGTERM)
 
 
 def make_engine(fl: FakeFL, *, fake: bool, tmp: Path, timeout: float = 0.5) -> Engine:
@@ -65,3 +81,9 @@ def engine(demo_fl: FakeFL, tmp_path: Path) -> Iterator[Engine]:
     yield eng
     remote.set_rpc(None, fake=True)
     eng.close()
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    """Say which tests left a daemon behind (it has been stopped)."""
+    for name in LEFT:
+        terminalreporter.write_line(f"left a daemon running: {name}")

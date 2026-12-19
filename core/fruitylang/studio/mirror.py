@@ -45,7 +45,7 @@ Row = dict[str, Any]
 def ids_of(song: model.Project, facts: F.Facts, numbers: list[str] | None = None) -> Row:
     """Which of the song's patterns and automations are which in the file just written."""
     numbers = numbers or [str(i + 1) for i in range(len(song.patterns))]
-    autos = {a.name: a.id for a in song.automation}
+    autos = {a.name: a.id for a in song.all_automation()}
     return {
         "patterns": {n: p.id for n, p in zip(numbers, song.patterns, strict=False)},
         "autos": {
@@ -53,7 +53,25 @@ def ids_of(song: model.Project, facts: F.Facts, numbers: list[str] | None = None
             for c in facts["channels"]
             if c["kind"] == B.AUTOMATION and c["name"] in autos
         },
+        "arrs": {
+            str(b["id"]): a.id
+            for a, b in zip(song.arrangements, facts["arrangements"], strict=False)
+        },
     }
+
+
+def tiles_of(song: model.Project, facts: F.Facts, ids: Row) -> dict[str, dict[str, str]]:
+    """Per arrangement: FL's playlist items -> the song's clips."""
+    numbers = {pid: n for n, pid in ids["patterns"].items()}
+    ours = {a.id: a for a in song.every()}
+    out: dict[str, dict[str, str]] = {}
+    for b in facts["arrangements"]:
+        arr = ours.get(ids["arrs"].get(str(b["id"]), ""))
+        if arr is not None:
+            here = {_key(c) for c in b["clips"] if c[0] == "p"}
+            tiles = _tiles(song, arr.clips, numbers)
+            out[arr.id] = {"|".join(map(str, k)): v for k, v in tiles.items() if k in here}
+    return out
 
 
 # ── one state of FL to the next ────────────────────────────────────────────
@@ -69,10 +87,12 @@ def _same(a: Any, b: Any) -> bool:
     return a == b
 
 
-def _tiles(song: model.Project, numbers: dict[str, str]) -> dict[tuple[Any, ...], str]:
-    """FL's playlist items for the song's clips, as the writer lays them out -> clip id."""
+def _tiles(
+    song: model.Project, clips: list[model.Clip], numbers: dict[str, str]
+) -> dict[tuple[Any, ...], str]:
+    """FL's playlist items for these clips, as the writer lays them out -> clip id."""
     out: dict[tuple[Any, ...], str] = {}
-    for c in song.clips:
+    for c in clips:
         pat, n = song.pattern(c.pattern), numbers.get(c.pattern)
         if pat is None or n is None:
             continue
@@ -126,14 +146,15 @@ def _channels(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) 
                 rest = {moved[k]: v for k, v in part.items() if k in moved}  # pyright: ignore
                 part.clear()  # pyright: ignore[reportUnknownMemberType]
                 part.update(rest)  # pyright: ignore
-        kept: list[model.Automation] = []
-        for a in song.automation:
-            if a.target.on == "channel":
-                if str(a.target.index) not in moved:
-                    continue
-                a.target.index = int(moved[str(a.target.index)])
-            kept.append(a)
-        song.automation = kept
+        for holder in (song, *song.arrangements):
+            kept: list[model.Automation] = []
+            for a in holder.automation:
+                if a.target.on == "channel":
+                    if str(a.target.index) not in moved:
+                        continue
+                    a.target.index = int(moved[str(a.target.index)])
+                kept.append(a)
+            holder.automation = kept
         rack: dict[int, model.Instrument] = {}
         for i, ins in enumerate(song.rack):
             to = moved.get(str(i))
@@ -183,7 +204,8 @@ def _patterns(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: l
         if b is None or b["name"] == B.LIVE_PATTERN:
             if b is None and pat is not None:
                 song.patterns.remove(pat)
-                song.clips = [c for c in song.clips if c.pattern != pat.id]
+                for holder in (song, *song.arrangements):
+                    holder.clips = [c for c in holder.clips if c.pattern != pat.id]
                 what.append(pat.name)
             continue
         if a is None or (pat is None and n not in names):
@@ -216,11 +238,10 @@ def _patterns(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: l
 
 def _clips(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: list[str]) -> None:
     names: dict[str, str] = ids["patterns"]
-    numbers = {pid: n for n, pid in names.items()}
     was = [c for c in old["clips"] if c[0] == "p"]
     now = [c for c in new["clips"] if c[0] == "p"]
     if sorted(map(tuple, was)) != sorted(map(tuple, now)):  # pyright: ignore
-        owner = {tuple(k.split("|")): v for k, v in ids.get("tiles", {}).items()}
+        owner = {tuple(k.split("|")): v for k, v in ids["tiles"].get(song.arrangement, {}).items()}
         a, b = {_key(c): c for c in was}, {_key(c): c for c in now}
         touched = {owner.get(tuple(map(str, k))) for k in a if k not in b or a[k][6] != b[k][6]} - {
             None
@@ -260,11 +281,6 @@ def _clips(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: list
         song.clips += runs
         what.append("Playlist")
     _tracks(song, old, new, what)
-    ids["tiles"] = {
-        "|".join(map(str, k)): v
-        for k, v in _tiles(song, numbers).items()
-        if any(_key(c) == k for c in now)
-    }
 
 
 def _tracks(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> None:
@@ -297,6 +313,8 @@ def _automation(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what:
         there = spots(new, cid) if cid in now else []
         if not there and spots(old, cid):
             song.automation.remove(a)
+            if any(spots(F.view(new, x["id"]), cid) for x in new["arrangements"]):
+                del ids["autos"][cid]  # it moved to another arrangement: FL's own from now on
             what.append(a.name)
             continue
         if cid not in now:
@@ -315,13 +333,15 @@ def _automation(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what:
             what.append(a.name)
 
 
-def outside(facts: F.Facts, ids: Row) -> list[model.Outside]:
+def outside(song: model.Project, facts: F.Facts, ids: Row) -> list[model.Outside]:
     """What's on FL's playlist that this song doesn't hold: audio clips, FL's own automation."""
+    here = {a.id for a in song.automation}
+    ours = {cid for cid, aid in ids["autos"].items() if aid in here}
     chans = {c["id"]: c for c in facts["channels"]}
     out: list[model.Outside] = []
     for kind, number, lane, start, bars, _offset, mute in facts["clips"]:
         c = chans.get(number)
-        if kind != "c" or c is None or str(number) in ids["autos"] or bars <= 0:
+        if kind != "c" or c is None or str(number) in ours or bars <= 0:
             continue
         out.append(
             model.Outside(name=c["name"], color=c["color"], lane=lane, start=start, bars=bars,
@@ -345,25 +365,76 @@ def _mixer(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> 
         what.append(b["name"] or ("Master" if i == "0" else f"Insert {i}"))
 
 
+def _arrangements(
+    song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: list[str]
+) -> None:
+    """Each of FL's arrangements in turn: what's on it, its name, and which one is open."""
+    was = {a["id"]: a for a in old["arrangements"]}
+    now = {a["id"]: a for a in new["arrangements"]}
+    names: dict[str, str] = ids["arrs"]
+    shown = song.arrangement
+    for aid, b in now.items():
+        a, ours = was.get(aid), names.get(str(aid))
+        if a is None:  # made in FL
+            ours = new_id("arr")
+            row = model.Arrangement(id=ours, name=b["name"][:60] or "Arrangement")
+            song.arrangements.append(row)
+            names[str(aid)] = ours
+            what.append(row.name)
+        row = next((x for x in song.arrangements if x.id == ours), None)
+        if row is None or ours is None:
+            continue  # deleted here, FL doesn't know yet
+        if a is not None and a["name"] and a["name"] != b["name"] and b["name"]:
+            row.name = b["name"][:60]
+            what.append(row.name)
+        song.show(ours)
+        one, two = F.view(old, aid), F.view(new, aid)
+        _automation(song, one, two, ids, what)
+        _clips(song, one, two, ids, what)
+        extra = outside(song, two, ids)
+        if extra != song.outside:
+            song.outside = extra
+            what.append("Playlist")
+        if (a or {}).get("marks", []) != b["marks"]:
+            end = max(song.length(), 1)
+            ends = [m[0] for m in b["marks"][1:]] + [end]
+            song.sections = [
+                model.Section(name=name[:40] or "Part", start=at, bars=max(1.0, to - at))
+                for (at, name), to in zip(b["marks"], ends, strict=True) if at < model.MAX_BARS
+            ]  # fmt: skip
+            what.append("Sections")
+    for aid in was.keys() - now.keys():
+        ours = names.pop(str(aid), None)
+        gone = next((x for x in song.arrangements if x.id == ours), None)
+        if gone is None or len(song.arrangements) < 2:
+            continue
+        rest = next(x.id for x in song.arrangements if x is not gone)
+        if song.arrangement == gone.id:
+            song.show(rest)
+        song.arrangements = [x for x in song.arrangements if x.id != gone.id]
+        what.append(gone.name)
+    if old["arrangement"] != new["arrangement"]:
+        shown = names.get(str(new["arrangement"]), shown)
+        what.extend(x.name for x in song.arrangements if x.id == shown)
+    if any(x.id == shown for x in song.arrangements):
+        song.show(shown)
+
+
 def merge(
     song: model.Project, old: F.Facts, new: F.Facts, ids: Row
 ) -> tuple[model.Project, Row, list[str]]:
     """`song` with what changed in FL between `old` and `new`, and the names of what did."""
     song = song.model_copy(deep=True)
-    ids = {**ids, "patterns": dict(ids["patterns"]), "autos": dict(ids["autos"])}
+    ids = {**ids, **{k: dict(ids[k]) for k in ("patterns", "autos", "arrs", "tiles")}}
     what: list[str] = []
     if abs(old["tempo"] - new["tempo"]) > 0.001:
         song.tempo = max(10.0, min(522.0, new["tempo"]))
         what.append("Tempo")
     _channels(song, old, new, what)
     _patterns(song, old, new, ids, what)
-    _automation(song, old, new, ids, what)
-    _clips(song, old, new, ids, what)
     _mixer(song, old, new, what)
-    extra = outside(new, ids)
-    if extra != song.outside:
-        song.outside = extra
-        what.append("Playlist")
+    _arrangements(song, old, new, ids, what)
+    ids["tiles"] = tiles_of(song, new, ids)
     return model.Project.model_validate(song.model_dump()), ids, list(dict.fromkeys(what))
 
 
@@ -408,13 +479,7 @@ class Mirror:
 
     def remember(self, song: model.Project, path: Path, facts: F.Facts, ids: Row) -> None:
         with self._lock:
-            numbers = {pid: n for n, pid in ids["patterns"].items()}
-            here = {_key(c) for c in facts["clips"] if c[0] == "p"}
-            ids = dict(ids)
-            ids["tiles"] = {
-                "|".join(map(str, k)): v for k, v in _tiles(song, numbers).items() if k in here
-            }
-            self._keep(path, facts, ids)
+            self._keep(path, facts, {**ids, "tiles": tiles_of(song, facts, ids)})
 
     def wrote(self, song: model.Project, path: Path, data: bytes) -> None:
         """This song was just written to `path`: that's where both are in step."""
@@ -429,9 +494,18 @@ class Mirror:
         ids: Row = {
             "patterns": dict(zip(numbers, [p.id for p in song.patterns], strict=False)),
             "autos": {},
+            "arrs": {
+                str(b["id"]): a.id
+                for a, b in zip(song.arrangements, facts["arrangements"], strict=True)
+            },
         }
-        _tracks(song, {**facts, "tracks": []}, facts, [])
-        song.outside = outside(facts, ids)
+        shown = song.arrangement
+        for b in facts["arrangements"]:
+            song.show(ids["arrs"][str(b["id"])])
+            there = F.view(facts, b["id"])
+            _tracks(song, {**there, "tracks": []}, there, [])
+            song.outside = outside(song, there, ids)
+        song.show(shown)
         self.remember(song, path, facts, ids)
         return song
 
@@ -439,12 +513,21 @@ class Mirror:
         """Automation that was deleted here and is still in FL's copy."""
         path = self.path()
         last = self._last(path) if path else None
-        here = {a.id for a in song.automation}
+        here = {a.id for a in song.all_automation()}
         return (
             {int(n) for n, aid in last["ids"]["autos"].items() if aid not in here}
             if last
             else set()
         )
+
+    def arrangements(self, song: model.Project) -> dict[str, int] | None:
+        """Which of FL's arrangements is which of the song's, when that's known."""
+        path = self.path()
+        last = self._last(path) if path else None
+        if last is None:
+            return None
+        here = {a.id for a in song.arrangements}
+        return {aid: int(n) for n, aid in last["ids"]["arrs"].items() if aid in here}
 
     def _keep(self, path: Path, facts: F.Facts, ids: Row) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
@@ -459,8 +542,18 @@ class Mirror:
         with contextlib.suppress(OSError, ValueError):
             doc = json.loads(self.file.read_text(encoding="utf-8"))
             if Path(doc["path"]) == path:
-                return doc
+                return self._upgraded(doc)
         return None
+
+    def _upgraded(self, doc: Row) -> Row:
+        """Notes from before songs had more than one arrangement."""
+        facts, ids = doc["facts"], doc["ids"]
+        if "arrs" not in ids:
+            arr = {k: facts[k] for k in ("clips", "tracks")}
+            facts.update(arrangement=0, arrangements=[{"id": 0, "name": "", "marks": [], **arr}])
+            now = self.studio.project.arrangements[0].id
+            ids.update(arrs={"0": now}, tiles={now: ids.get("tiles", {})})
+        return doc
 
     # ── from the project file ─────────────────────────────────────────────
 
@@ -685,7 +778,7 @@ class Mirror:
 
     def _other(self, title: str) -> None:
         """FL has a different project open: offer to bring it in, once."""
-        if title == self._told:
+        if title == self._told or title == self.studio.tryouts.tape.name:
             return
         self._told = title
         path = self.studio.files.current_file() if title else None

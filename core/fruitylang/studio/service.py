@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import os
 import re
 import threading
@@ -11,13 +12,26 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fruitylang.paths import fruity_home
-from fruitylang.studio import analysis, art, assets, catalog, edits, genres, midi, model, pools
+from fruitylang.studio import (
+    analysis,
+    arrange,
+    art,
+    assets,
+    catalog,
+    edits,
+    genres,
+    midi,
+    model,
+    pools,
+)
 from fruitylang.studio.assistant import Assistant
+from fruitylang.studio.faces import Faces
 from fruitylang.studio.files import Files
 from fruitylang.studio.mirror import Mirror
 from fruitylang.studio.player import Player
 from fruitylang.studio.record import Recorder
 from fruitylang.studio.system import System
+from fruitylang.studio.tryouts import Tryouts
 from fruitylang.update import Updater
 
 if TYPE_CHECKING:
@@ -44,8 +58,12 @@ class Studio:
         self._library: list[assets.Sound] | None = None
         self.lock = threading.RLock()
         self.rev = 0
+        self._last_form: dict[str, str] = {}  # so a genre's next song is laid out differently
         self.files = Files(self)
-        self.player = Player(engine.raw, lambda: self.project, self._emit, self._native)
+        self.faces = Faces(self)
+        self.player = Player(engine.raw, lambda: self.project, self.emit, self._native)
+        self.tryouts = Tryouts(self)
+        self._strips: tuple[str, list[dict[str, Any]]] = ("", [])  # the mixer when last seen
         self.recorder = Recorder(self)
         self.mirror = Mirror(self)
         self.assistant = Assistant(self)
@@ -58,7 +76,7 @@ class Studio:
         self.assistant.cancel()
         self.player.stop()
 
-    def _emit(self, event: dict[str, Any]) -> None:
+    def emit(self, event: dict[str, Any]) -> None:
         self.engine.emit("studio", event)
 
     # ── project ───────────────────────────────────────────────────────────
@@ -66,7 +84,7 @@ class Studio:
     def get(self) -> dict[str, Any]:
         return model.as_json(self.project)
 
-    def put(self, doc: dict[str, Any]) -> dict[str, Any]:
+    def put(self, doc: dict[str, Any], *, follow: bool = True) -> dict[str, Any]:
         project = model.Project.model_validate(doc)
         self.mirror.touched = time.monotonic()
         with self.lock:
@@ -78,9 +96,9 @@ class Studio:
             self.rev += 1
             rev = self.rev
         self.player.refresh()
-        self._emit({"event": "project", "rev": rev})
+        self.emit({"event": "project", "rev": rev})
         out = {"saved": True, "length": project.length(), "rev": rev}
-        if project.linked and project.linked == old.linked and not self.engine.fake:
+        if follow and project.linked and project.linked == old.linked and not self.engine.fake:
             out["sync"] = self._follow(old, project)
         return out
 
@@ -90,11 +108,15 @@ class Studio:
             self.project = project
             model.save(project, self.path)
             self.rev += 1
-        self._emit({"event": "project", "rev": self.rev})
+        self.emit({"event": "project", "rev": self.rev})
 
     def _native(self) -> bool:
         """True when FL has exactly this song open, so FL can play its own playlist."""
-        if self.engine.fake or not self.project.linked or not self.files.ours():
+        if self.engine.fake or not self.project.linked:
+            return False
+        if self.tryouts.showing():  # FL still has those: the song itself again
+            return bool(self.files.open()["opened"])
+        if not self.files.ours():
             return False
         if self.files.stale():
             if not self._needs_fl(self.project):
@@ -155,7 +177,9 @@ class Studio:
         """A blank song, or a whole one in a genre (see `genres.compose`), ready to open in FL."""
         song = model.Project(loop=True)
         if genre:
-            song = edits.apply(song, genres.compose(genre, **how))
+            last = self._last_form.get(genre, "")
+            song = edits.apply(song, genres.compose(genre, avoid=last, **how))
+            self._last_form[genre] = song.arrangements[0].name
         self.player.stop()
         self.keep()
         self.adopt(song)
@@ -217,6 +241,10 @@ class Studio:
         if not p.linked or self.files.ours() or self.engine.fake:
             with contextlib.suppress(Exception):
                 live = list(self.engine.raw("mixer.strips", {"count": count}) or [])
+            if live:
+                self._strips = (p.name, copy.deepcopy(live))
+            elif self._strips[0] == p.name:  # FL is busy: as it was a moment ago
+                live = copy.deepcopy(self._strips[1])
         if not live:
             live = [
                 {"index": i, "name": "Master" if i == 0 else f"Insert {i}", "color": 0,
@@ -250,7 +278,7 @@ class Studio:
         out = catalog.overview(refresh=refresh)
         art.describe([*out["plugins"], *out["unscanned"]])
         names = [p["name"] for p in (*out["unscanned"], *out["plugins"])]
-        art.fetch(names, lambda n: self._emit({"event": "art", "name": n}))
+        art.fetch(names, lambda n: self.emit({"event": "art", "name": n}))
         return out
 
     def add_plugin(self, filename: str, data: bytes, kind: str) -> dict[str, Any]:
@@ -267,6 +295,30 @@ class Studio:
             after = edits.apply(before, changes)
             out = self.put(after.model_dump())
         return {**out, "changed": edits.diff(before, after)}
+
+    def arrange(self, e: dict[str, Any]) -> dict[str, Any]:
+        """Shuffle, open, copy or cut up arrangements (see `arrange.act`). FL gets it on play."""
+        with self.lock:
+            before = self.project
+            song = before.model_copy(deep=True)
+            arrange.act(song, e, self.names)
+            out = self.put(song.model_dump(), follow=False)
+        return {**out, "changed": edits.diff(before, self.project), **self.forms()}
+
+    def names(self) -> dict[str, str]:
+        return {str(c["index"]): str(c["name"]) for c in self.rack()}
+
+    def forms(self, genre: str = "") -> dict[str, Any]:
+        """What the arrangement helper shows: the open arrangement, its sections, forms to try."""
+        song = self.project
+        name = next(a.name for a in song.arrangements if a.id == song.arrangement)
+        return {
+            "name": name,
+            "sections": [s.model_dump() for s in arrange.sections(song)],
+            **arrange.listing(genre or song.genre),
+            "genres": sorted(arrange.FORMS),
+            "shuffled": bool(song.take) and song.take == arrange.signature(song),
+        }
 
     def tempo(self, bpm: float) -> dict[str, Any]:
         out: dict[str, Any] = {"bpm": bpm}
@@ -382,12 +434,13 @@ class Studio:
         """Audio -> a new song: drums, chords, bass and lead written out as editable notes."""
         from fruitylang.studio.listen import listen
 
-        self._emit({"event": "job", "phase": "working", "text": "Listening to the song"})
+        self.emit({"event": "job", "phase": "working", "text": "Listening to the song"})
         heard = listen(data, tempo)
         title = re.sub(r"\s*[\[(].*?[\])]", "", name).strip() or "From audio"
         song = edits.apply(model.Project(), genres.compose(
             "house", key=heard.key, tempo=heard.tempo, name=title, seed=1))  # fmt: skip
-        song.patterns, song.clips, song.automation = [], [], []
+        song.patterns, song.clips, song.automation, song.sections = [], [], [], []
+        song.genre, song.arrangements[0].name = "", "Arrangement 1"
         drums = {i: {s: (v, 0) for s, v in enumerate(heard.drums[part]) if v}
                  for i, part in enumerate(("kick", "snare", "hat"))}  # fmt: skip
         drums = {i: row for i, row in drums.items() if row}
@@ -402,7 +455,7 @@ class Studio:
         self.player.stop()
         self.keep()
         self.adopt(model.Project.model_validate(song.model_dump()))
-        self._emit({"event": "job", "phase": "done", "text": "Written out"})
+        self.emit({"event": "job", "phase": "done", "text": "Written out"})
         return {"name": title, "tempo": heard.tempo, "key": heard.key, "bars": heard.bars,
                 "chords": heard.chords[:32]}  # fmt: skip
 

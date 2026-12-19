@@ -413,11 +413,13 @@ def compose(
     tempo: float | None = None,
     chords: list[str] | None = None,
     name: str | None = None,
+    avoid: str = "",
 ) -> list[dict[str, Any]]:
     """A whole song as edits for a blank project.
 
     `key` ("A minor"), `tempo` and `chords` (names, one per bar, up to 16) carry another song's
-    harmony into this genre; without them they're chosen here.
+    harmony into this genre; without them they're chosen here. `avoid` names the arrangement
+    that came out last time.
     """
     from fruitylang.studio.edits import row_cells
 
@@ -438,7 +440,7 @@ def compose(
     samples = _samples()
     name = name or f"{g.name} {KEYS[tone]} {mode}"
     edits: list[dict[str, Any]] = [
-        {"do": "song", "name": name, "tempo": bpm, "key": f"{KEYS[tone]} {mode}"}
+        {"do": "song", "name": name, "tempo": bpm, "key": f"{KEYS[tone]} {mode}", "genre": genre}
     ]
 
     # rack: five drums, then bass, chords, lead. Each gets its own insert.
@@ -514,30 +516,6 @@ def compose(
         edits.append({"do": "pattern", "id": part, "name": part.title(), "color": COLOR[part],
                       "bars": len(prog), "roll": {ch[part]: notes}})  # fmt: skip
 
-    # arrangement: intro 4, verse 8, drop 8, break 4, drop 8, outro 4
-    for i, label in enumerate(["Drums", "Bass", "Chords", "Lead", "Automation", "Track 6"]):
-        edits.append({"do": "lane", "index": i, "name": label})
-
-    def place(pattern: str, lane: int, start: int, bars: int) -> None:
-        edits.append({"do": "clip", "pattern": pattern, "lane": lane, "start": start, "bars": bars})
-
-    place("light", 0, 4, 8)
-    for at in (12, 24):
-        place("beat", 0, at, 6)
-        place("fill", 0, at + 6, 2)
-    place("light", 0, 32, 4)
-    place("bass", 1, 8, 12)
-    place("bass", 1, 24, 8)
-    place("chords", 2, 0, 36)
-    place("lead", 3, 12, 8)
-    place("lead", 3, 20, 4)
-    place("lead", 3, 24, 8)
-    # the filter opens into each drop (Fruity Filter's first control is its cutoff)
-    sweep = [[0, 0.5, 0], [16, 0.6, 0], [47.5, 0.9, 0.3], [48, 1, 0], [80, 1, 0], [80.1, 0.55, 0],
-             [95.5, 0.95, 0.3], [96, 1, 0], [128, 1, 0], [144, 0.45, 0]]  # fmt: skip
-    edits.append(
-        {"do": "automation", "name": "Chords filter", "lane": 4, "start": 0, "bars": 36,
-         "target": {"on": "effect", "index": chords_insert, "slot": 0, "param": 0},
-         "points": sweep}
-    )  # fmt: skip
+    e: dict[str, Any] = {"do": "arrange", "seed": rnd.randrange(1 << 30), "avoid": avoid}
+    edits += [e, {"do": "arrange", "how": "keep"}]
     return edits

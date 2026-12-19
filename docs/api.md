@@ -144,6 +144,26 @@ the next free one is used.
 The live socket also listens: `{"do": "note", "index", "note", "velocity"}` plays a channel in FL,
 and velocity 0 lets the key go. Keys still held when the socket closes are let go.
 
+## Added in 0.9.0
+
+| Route | What it does |
+| --- | --- |
+| `GET /studio/arrange` | `?genre=`: the open arrangement's sections; `real`, how released tracks of the genre are arranged (with how many, and by whom they were measured); `forms`, our own ideas. |
+| `POST /studio/arrange` | `{"how": "shuffle", "form"?, "genre"?, "length"?: "short" \| "medium" \| "long"}`; `{"how": "new" \| "copy" \| "keep"}`; `{"how": "open" \| "rename" \| "delete", "id", "name"?}`; or with `"section"` (0-based): `{"how": "move" \| "repeat" \| "double" \| "halve" \| "remove" \| "rename" \| "shuffle", "section", "to"?, "name"?}`. A song holds several arrangements. |
+| `GET /studio/tryouts` | State of "Hear five new ones". |
+| `POST /studio/tryouts` | `{"form"?, "length"?, "seed"?}`: five arrangements loaded into FL together. |
+| `POST /studio/tryouts/{i}/play` | `{"bar"?}`: jump to arrangement `i`. |
+| `POST /studio/tryouts/{i}/use` | Keep arrangement `i`. |
+| `DELETE /studio/tryouts` | Done: go back to the song as it was. |
+| `POST /faces` | `{"channel"}` or `{"insert", "slot"}`: opens that window in FL, to be shown elsewhere. `GET /faces/{id}?seen=&front=` is its picture: width and height (4 bytes each, little end first), then BGRX pixels, with its mark in `X-Mark`; 204 when it still looks as `seen` says, 410 once closed. `DELETE /faces/{id}` closes it, `POST /faces/{id}/front` shows it in FL. |
+| `POST /plugins/preset` | `{"index", "slot": -1 for a channel, "by": 1 \| -1}`: the next or previous preset. |
+| `POST /transport/play` | Also takes `"loop"`: how many bars to repeat from the start bar. |
+| `POST /studio/edit` | `{"do": "loop", "on", "start", "bars"}` sets the playlist loop (4, 8, 16, 32 or 64 bars). |
+
+The live socket also listens for `{"do": "mouse", "id", "what", "x", "y", "by"?}` (the mouse, sent to an open
+plugin window) and `{"do": "notes", "notes": [[channel, note, velocity], ...]}` (several keys at
+once; velocity 0 lets go).
+
 ## Added in 0.8.2
 
 The live socket also sends `{"event": "fl", "what": ["Beat", "Playlist"], "text": "From FL: ..."}`

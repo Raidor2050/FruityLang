@@ -28,6 +28,7 @@ from fruitylang.bridge.rtmidi_transport import IN_PORT, OUT_PORT
 from fruitylang.fl_files import HARDWARE_FOLDER
 from fruitylang.paths import fruity_home
 
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0  # no command window flashing up
 LOOPMIDI_KEY = r"Software\Tobias Erichsen\loopMIDI"
 FL_DEVICES_KEY = r"Software\Image-Line\FL Studio 21\Devices"
 SCRIPT_TYPE = "-3"  # FL's "Type" for an input driven by a controller script
@@ -151,7 +152,11 @@ def start_loopmidi() -> bool:
 
 def stop_loopmidi() -> None:
     subprocess.run(
-        ["taskkill", "/IM", "loopMIDI.exe", "/F"], capture_output=True, check=False, timeout=10
+        ["taskkill", "/IM", "loopMIDI.exe", "/F"],
+        capture_output=True,
+        check=False,
+        timeout=10,
+        creationflags=NO_WINDOW,
     )
 
 
@@ -310,7 +315,12 @@ def _processes() -> list[_Proc]:
     if sys.platform != "win32":
         return []
     out = subprocess.run(
-        ["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, check=False, timeout=10
+        ["tasklist", "/FO", "CSV", "/NH"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+        creationflags=NO_WINDOW,
     ).stdout
     procs: list[_Proc] = []
     for line in out.splitlines():

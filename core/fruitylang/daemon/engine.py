@@ -609,6 +609,8 @@ class Engine:
             case "song.import":
                 at, lane = int(p.get("start", 0)), int(p.get("lane", 0))
                 return self.studio.import_song(str(p.get("path", "")), at, lane)
+            case "studio.arrange":
+                return self.studio.arrange(p)
             case "song.key":
                 return self.studio.change_key(str(p.get("to", "")))
             case "song.pitch":

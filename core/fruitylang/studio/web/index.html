@@ -6,14 +6,16 @@
 <title>FruityLang Studio</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/studio/style.css">
+<link rel="stylesheet" href="/studio/boxes.css">
 <link rel="stylesheet" href="/studio/crt.css">
 </head>
 <body data-view="playlist">
 <header id="top">
+  <button id="typing" aria-label="Play with the computer's keys"><svg viewBox="0 0 26 18"><rect x="1.5" y="2" width="23" height="14" rx="3"/><path d="M6 6h.01M10 6h.01M14 6h.01M18 6h.01M21 6h.01M6 9h.01M10 9h.01M14 9h.01M18 9h.01M21 9h.01M8.5 12.5h9"/></svg></button>
   <button id="song" title="Songs: open, rename, start new"><span class="peel"></span><b id="song-name">Untitled</b></button>
   <button id="play" title="Play or stop (Space)" aria-label="Play or stop"><svg viewBox="0 0 12 12"><path class="i-play" d="M3 1.8v8.4L10 6z"/><rect class="i-stop" x="2" y="2" width="8" height="8" rx="1.6"/></svg></button>
   <div id="pos" title="Bar and beat">1.1</div>
-  <label id="tempo" title="Drag, scroll or type"><input id="bpm" value="130" inputmode="decimal" aria-label="Tempo"><span>BPM</span></label>
+  <label id="tempo" title="Click for the dial, or drag or scroll here (T)"><input id="bpm" value="130" inputmode="decimal" aria-label="Tempo"><span>BPM</span></label>
   <button id="key" title="Change the key (Y)">Key</button>
   <nav id="views" aria-label="Views" title="Ctrl+Tab, or 1 to 6"><i id="puck"></i><button data-view="playlist">Playlist</button><button data-view="rack">Channel rack</button><button data-view="roll">Piano roll</button><button data-view="mixer">Mixer</button><button data-view="plugins">Plugins/VSTs</button><button data-view="record">Record</button></nav>
   <span class="grow"></span>
@@ -25,7 +27,7 @@
 
 <main id="main">
   <section id="stage" class="view" aria-label="Playlist">
-    <div id="ruler-row"><div class="corner"><button id="loop" class="text on" title="Loop the song">Loop</button><span class="grow"></span><button id="magnet" aria-label="Snap to grid"><svg viewBox="0 0 16 16"><path d="M3 2v6a5 5 0 0 0 10 0V2M3 5h3M10 5h3M6 2v6a2 2 0 0 0 4 0V2M3 2h3M10 2h3"/></svg></button><button id="grid-size" class="text" title="Grid size"></button></div><div id="ruler"><canvas id="energy"></canvas><div id="nums"></div></div></div>
+    <div id="ruler-row"><div class="corner"><button id="loop" class="text on" title="Loop on or off" aria-label="Loop"><svg viewBox="0 0 16 16"><path d="M11 2l2.5 2.5L11 7M13 4.5H5.5A3.5 3.5 0 0 0 2 8M5 14l-2.5-2.5L5 9M3 11.5h7.5A3.5 3.5 0 0 0 14 8"/></svg></button><button id="loop-len" class="text"></button><span class="grow"></span><button id="magnet" aria-label="Snap to grid"><svg viewBox="0 0 16 16"><path d="M3 2v6a5 5 0 0 0 10 0V2M3 5h3M10 5h3M6 2v6a2 2 0 0 0 4 0V2M3 2h3M10 2h3"/></svg></button><button id="grid-size" class="text" title="Grid size"></button></div><div id="ruler"><canvas id="energy"></canvas><div id="marks"></div><div id="nums"></div></div></div>
     <div id="lanes"></div>
   </section>
   <section id="rack" class="view" aria-label="Channel rack">
@@ -36,7 +38,7 @@
     <div class="bar-head"><b class="pat-name"></b><div id="roll-ch"></div><span class="grow"></span><div class="seg" id="snap" title="Snap"><button data-snap="4">1/4</button><button data-snap="2">1/8</button><button data-snap="1">1/16</button><button data-snap="0.5">1/32</button></div><button id="chord" class="text" title="Draw whole chords from the key">Chords</button><button id="scale" class="text" title="Keep notes in the key">In key</button><button class="text" data-hear>Play pattern</button></div>
     <canvas id="piano" tabindex="0" aria-label="Notes"></canvas>
   </section>
-  <section id="mixer" class="view" aria-label="Mixer"><div id="strips"></div><aside id="fx" hidden></aside></section>
+  <section id="mixer" class="view" aria-label="Mixer"><div id="strips"></div></section>
   <section id="plugins" class="view" aria-label="Plugins and VSTs">
     <div id="plug-stage"><div id="stage-glow"></div><div id="stage-pic"><img alt=""></div><div id="stage-info"></div></div>
     <div id="plug-bar"><div class="seg" id="plug-kind"><button data-plug="all">All</button><button data-plug="instrument">Instruments</button><button data-plug="effect">Effects</button></div><div class="seg" id="plug-from"><button data-from="all">Any maker</button><button data-from="fl">FL Studio's</button><button data-from="vst">VSTs</button></div><span class="grow"></span><input id="plug-find" class="find" placeholder="Search plugins" spellcheck="false" aria-label="Search plugins"><button id="plug-refresh" class="text" title="Look again after scanning in FL">Refresh</button><button id="plug-add" class="btn hot">Add plugin</button></div>
@@ -44,7 +46,8 @@
     <div id="plug-list"></div>
   </section>
   <section id="record" class="view" aria-label="Record">
-    <div id="rec-top"><div class="seg" id="rec-src"><button data-src="mic">Microphone</button><button data-src="keys">Instrument</button></div>
+    <div id="rec-top"><div id="rec-kind"><div class="seg" id="rec-src"><button data-src="mic">Microphone</button><button data-src="keys">Instrument</button></div>
+      <button id="rec-loop" class="btn" title="Build up a loop live, layer on layer">Loop session</button></div>
       <div id="rec-chain"><button id="rec-in" title="What to record"></button><svg viewBox="0 0 22 8"><path d="M1 4h18M16 1l3 3-3 3"/></svg><button id="rec-track" title="The track it goes on. Pick one below"></button><svg viewBox="0 0 22 8"><path d="M1 4h18M16 1l3 3-3 3"/></svg><button id="rec-mix" title="Its mixer track. Click to choose another"></button></div></div>
     <div id="rec-mid">
       <div class="rec-side left"><button id="rec-metro" aria-label="Metronome" title="Click along while recording"><svg viewBox="0 0 24 24"><path d="M8.2 3h7.6L20 21H4z"/><path class="arm" d="M12 18V5"/></svg><span>Metronome</span></button></div>
@@ -53,6 +56,7 @@
     </div>
     <div id="rec-say" aria-live="polite"></div>
     <div id="rec-piano" hidden></div>
+    <div id="loop-box"><div id="loop-bar"></div><div id="loop-tracks"></div></div>
     <div id="rec-under">
       <div id="rec-lanes"></div>
       <div id="rec-mixer" aria-label="Choose a mixer track"></div>
@@ -62,19 +66,29 @@
 </main>
 
 <aside id="browser" aria-label="Sounds">
-  <div class="seg" id="kinds"><button data-kind="genres">Genres</button><button data-kind="free">Free</button><button data-kind="sample">Samples</button><button data-kind="instrument">Synths</button><button data-kind="effect">Effects</button></div>
-  <input id="lib-search" placeholder="Search" spellcheck="false" aria-label="Search">
-  <div id="lib-list"></div>
-  <p id="lib-tip"></p>
+  <div class="seg" id="side-modes"><button data-side="sounds">Sounds</button><button data-side="arrange">Arrange</button><button data-side="loop">Loop session</button></div>
+  <div id="docked" hidden></div>
+  <div class="seg s-sounds" id="kinds"><button data-kind="genres">Genres</button><button data-kind="free">Free</button><button data-kind="sample">Samples</button><button data-kind="instrument">Synths</button><button data-kind="effect">Effects</button></div>
+  <input id="lib-search" class="s-sounds" placeholder="Search" spellcheck="false" aria-label="Search">
+  <div id="lib-list-box" class="s-sounds"><div id="lib-list"></div></div>
+  <p id="lib-tip" class="s-sounds"></p>
+  <div id="side-arrange"></div>
+  <div id="side-loop"></div>
 </aside>
 
 <button id="side-toggle" aria-label="Hide the side panel" title="Hide the side panel (B)"><svg viewBox="0 0 10 16"><path d="M2.5 2.5 8 8l-5.5 5.5"/></svg></button>
+
+<section id="deck" aria-label="Devices"><div id="deck-in">
+  <div id="deck-top"><div id="deck-who"></div><div id="opened-list" aria-label="Opened sounds"></div><button id="deck-hide" class="text" title="Hide the devices (D)">Hide</button></div>
+  <div id="deck-chain"></div>
+</div></section>
 
 <section id="strip">
   <button id="new-pattern" class="text" title="New pattern (N)">New pattern</button>
   <div id="patterns"></div>
   <button id="import" class="text" title="MIDI, a recording or a sound. Or drop it anywhere">Import</button>
   <input type="file" id="file" hidden multiple accept=".mid,.midi,.rmi,.wav,.mp3,.ogg,.flac,.aif,.aiff">
+  <button id="deck-btn" class="text" title="The sound's instrument and effects (D)">Devices</button>
   <button id="browser-toggle" class="text" title="Genres, sounds, synths, effects (B)">Sounds</button>
   <button id="crt-toggle" class="text" title="CRT mode (C)">CRT</button>
   <button id="settings-btn" class="text" title="Settings">Settings</button>
@@ -95,6 +109,7 @@
   </form>
 </section>
 
+<div id="boxes"></div>
 <div id="pop" hidden></div>
 <div id="switcher" hidden></div>
 <div id="menu" hidden></div>
@@ -107,6 +122,11 @@
 <script src="/studio/settings.js"></script>
 <script src="/studio/plugins.js"></script>
 <script src="/studio/record.js"></script>
+<script src="/studio/box.js"></script>
+<script src="/studio/deck.js"></script>
+<script src="/studio/arrange.js"></script>
+<script src="/studio/loops.js"></script>
+<script src="/studio/tempo.js"></script>
 <script src="/studio/views.js"></script>
 </body>
 </html>

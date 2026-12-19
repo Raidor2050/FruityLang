@@ -147,6 +147,10 @@ class Project:
     markers: list[tuple[int, str]] = field(default_factory=list[tuple[int, str]])
     window: int | None = None
     selected_playlist: int | None = None
+    shown: list[tuple[str, int, int]] = field(default_factory=list[tuple[str, int, int]])
+    presets: dict[tuple[int, int], int] = field(default_factory=dict[tuple[int, int], int])
+    selection: list[int] = field(default_factory=lambda: [-1, -1])  # playlist loop range, ticks
+    live: int = -1
 
     def __post_init__(self) -> None:
         if not self.channels:
@@ -502,6 +506,10 @@ class FakeFL:
         def getCurrentTempo(asInt: bool = False) -> int | float:
             return int(p.tempo) if asInt else p.tempo * 1000
 
+        def focusEditor(index: int, slot: int) -> None:
+            t(index)
+            p.shown.append(("mixer", index, slot))
+
         return _module(
             "mixer",
             getCurrentTempo=getCurrentTempo,
@@ -526,6 +534,8 @@ class FakeFL:
             getRouteSendActive=lambda index, destIndex: destIndex in t(index).routes,
             setRouteTo=setRouteTo,
             afterRoutingChanged=changed,
+            setTrackNumber=lambda index, flags=0: t(index),
+            focusEditor=focusEditor,
         )
 
     def _channels(self) -> ModuleType:
@@ -589,6 +599,10 @@ class FakeFL:
         def midiNoteOn(indexGlobal: int, note: int, velocity: int, channel: int = -1) -> None:
             c(indexGlobal).notes.append((note, velocity))
 
+        def showCSForm(index: int, show: int = -1) -> None:
+            c(index)
+            p.shown.append(("channel", index, -1))
+
         return _module(
             "channels",
             channelCount=lambda globalCount=False: len(p.channels),
@@ -614,6 +628,7 @@ class FakeFL:
             setStepParameterByIndex=setStepParameterByIndex,
             getChannelIndex=lambda index: index,  # no channel groups in FakeFL
             midiNoteOn=midiNoteOn,
+            showCSForm=showCSForm,
         )
 
     def _patterns(self) -> ModuleType:
@@ -722,8 +737,18 @@ class FakeFL:
                 p.ticks = earlier[-1][0]
             changed()
 
+        def liveSelection(time: int, end: bool) -> None:
+            if end:
+                p.selection[1] = int(time)
+            else:
+                p.selection[0] = p.live = int(time)
+
         return _module(
             "arrangement",
+            liveSelection=liveSelection,
+            selectionStart=lambda: p.selection[0],
+            selectionEnd=lambda: p.selection[1],
+            liveSelectionStart=lambda: p.live,
             currentTime=lambda snap: p.ticks,
             addAutoTimeMarker=addAutoTimeMarker,
             getMarkerName=getMarkerName,
@@ -746,8 +771,18 @@ class FakeFL:
         ) -> None:
             params(index, slotIndex)[paramIndex][1] = float(value)
 
+        def preset(by: int) -> Callable[..., None]:
+            def step(index: int, slotIndex: int = -1, useGlobalIndex: bool = False) -> None:
+                params(index, slotIndex)
+                p.presets[(index, slotIndex)] = p.presets.get((index, slotIndex), 0) + by
+
+            return step
+
         return _module(
             "plugins",
+            getPluginName=lambda index, slotIndex=-1, useGlobalIndex=False: "Fake Plugin",
+            nextPreset=preset(1),
+            prevPreset=preset(-1),
             isValid=lambda index, slotIndex=-1, useGlobalIndex=False: bool(
                 params(index, slotIndex)
             ),

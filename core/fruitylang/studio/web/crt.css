@@ -8,14 +8,14 @@ body.crt { --ink: #f4fff7; --dim: #bfe9cc; --faint: #8fbf9f; --line: #2f5a3d; --
 body.crt .genre { background: color-mix(in srgb, var(--c) 30%, #04140a); } body.crt .genre:hover { background: color-mix(in srgb, var(--c) 52%, #04140a); }
 body.crt .clip, body.crt .chip:not(.on) { background: color-mix(in srgb, var(--c) 46%, #02100a); } body.crt .clip { color: #fff; } body.crt .auto { background: #2b5238; }
 body.crt .btn:not(.hot), body.crt #play:not(.on), body.crt #key, body.crt #puck, body.crt .seg button.on { background: #3c6b4c; }
-body.crt #views, body.crt .strip, body.crt #fx { background: #1b3325; }
+body.crt #views, body.crt .strip, body.crt .box, body.crt .dev { background: #1b3325; }
 body.crt #ask, body.crt #panel, body.crt #pop, body.crt #menu, body.crt #switcher { background: #142a1d; box-shadow: 0 0 0 1px #5fae7d, 0 0 34px #2cff7a33, 0 14px 44px 8px #000; }
 body.crt .cell:not(.on) i { background: #12231a; } body.crt .cell.beat:not(.on) i { background: #22402e; } body.crt .cell.on i { background: color-mix(in srgb, #d9ffe6 calc(38% + var(--v) * 62%), #0b3a1e); box-shadow: 0 0 12px #58ff9880; } body.crt .mini-roll { background: #16291d; }
 body.crt .lane-body { background: repeating-linear-gradient(90deg, #3f7653 0 1px, transparent 1px calc(var(--bar) * 4)), repeating-linear-gradient(90deg, #1f3c2a 0 1px, transparent 1px var(--bar)); }
 body.crt #say::placeholder { color: #bfe9cc; } body.crt .eq u, body.crt .btn.hot { box-shadow: 0 0 14px #58ff9870; }
 body.crt .genre b, body.crt .clip span, body.crt .auto span, body.crt .chip:not(.on), body.crt .name, body.crt .pat-name, body.crt .fx { color: #fff; } body.crt .genre small, body.crt .genre span { color: #dcffe6; }
 body.crt .btn.hot, body.crt .chip.on, body.crt .clip.sel, body.crt #play.on, body.crt #pop .chips button.on { text-shadow: none; color: #000; background: #d9ffe6; } body.crt .clip.sel span { color: #000; } body.crt .btn:not(.hot), body.crt #key, body.crt .seg button, body.crt .text, body.crt #views button { color: #f4fff7; }
-body.crt #prompt { bottom: 74px; }
+body.crt #prompt { bottom: calc(74px + var(--deck)); }
 body.crt .rmx { background: #1b3325; } body.crt .rmx.on { background: #2f5a3d; } body.crt #rec-mixer { background: #000602; } body.crt #rec-src { background: #1b3325; } body.crt .rc { background: color-mix(in srgb, var(--c) 46%, #02100a); } body.crt .armed .rb { background-color: #1c3b28; } body.crt #rec-go { background: radial-gradient(circle at 38% 26%, #f0fff5, #7dffac 46%, #1c8f4b); box-shadow: 0 0 60px #58ff9880; } body.crt #rec-go i { background: #06210f; } body.crt #rec-go b { color: #03150a; text-shadow: none; }
 
 /* ── the switch ─────────────────────────────────────────────────────────── */

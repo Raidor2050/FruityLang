@@ -47,6 +47,9 @@ class Player:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._lock = threading.RLock()
+        self.only: tuple[int, int] | None = None  # a loop session's bars: (first, how many)
+        self.own_loop = False  # FL's script can't loop a range: we do it
+        self._asked = (0, 0)
         self.peaks: dict[int, float] = {}  # loudest level per mixer insert since play
         self._inserts: list[int] = [0]
 
@@ -65,8 +68,24 @@ class Player:
             return pat.bar(bar) if pat else {}
         return proj.song_bar(bar)
 
+    def _spans(self) -> bool:
+        """Looping a few bars of the song, not all of it."""
+        p = self.project()
+        if self.mode != "song" or self.once:
+            return False
+        return self.only is not None or (p.loop and p.span is not None)
+
+    def _looped(self) -> tuple[int, int]:
+        """First bar and the one after the last."""
+        if self.only is not None:
+            return self.only[0], self.only[0] + self.only[1]
+        return self.project().looped()
+
     def _next(self, bar: int) -> int | None:
         n = bar + 1
+        if self._spans():
+            first, end = self._looped()
+            return n if n < end else first
         if n < self._length():
             return n
         if self.once:
@@ -101,15 +120,22 @@ class Player:
         *,
         once: bool = False,
         hold: bool = False,
+        loop: int = 0,
     ) -> None:
         """With `hold`, everything is made ready and `go` starts it: one message, so on time."""
         self.stop()
         self.once = once
+        self.only = (start, loop) if loop > 0 else None
         self.in_fl = mode != "pattern" and self.native()
         with self._lock:
             self.mode = "pattern" if mode == "pattern" else "song"
             self.pattern_id = pattern
             self.bar = max(0, min(start, self._length() - 1))
+            if self._spans():
+                first, end = self._looped()
+                if not first <= start < end:
+                    start = first
+                self.bar = start
             if self.in_fl:
                 self._ready_native()
                 self._begin(self._follow, hold)
@@ -155,7 +181,20 @@ class Player:
     def _ready_native(self) -> None:
         self._find_inserts()
         ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
+        self._range(ppq)
         self.raw("transport.set_position", {"ticks": self.bar * ppq * 4, "mode": "song"})
+
+    def _range(self, ppq: int) -> None:
+        """FL loops the bars itself, without a gap. Its script is older than this when asked to
+        do it fails: then we send it back at the end of the last bar."""
+        first, end = self._looped() if self._spans() else (0, 0)
+        self.own_loop = False
+        self._asked = (first, end)
+        try:
+            self.raw("arrangement.loop", {"start": first * ppq * 4, "end": end * ppq * 4})
+        except Exception as e:
+            log.info("FL can't loop a range yet: %s", e)
+            self.own_loop = self._spans()
 
     def _follow(self) -> None:
         """FL plays its own playlist; we report where it is."""
@@ -165,7 +204,19 @@ class Player:
                 state = self.raw("transport.get_state", {})
                 bar_ticks = int(state.get("ppq", 96)) * 4
                 at = int(state.get("ticks", 0)) / bar_ticks
-                over = at >= self._length()
+                spans = self._spans()
+                first, end = self._looped() if spans else (0, 0)
+                if (first, end) != self._asked:  # changed while it plays
+                    self._range(bar_ticks // 4)
+                    if spans and not first <= at < end:
+                        self.raw(
+                            "transport.set_position", {"ticks": first * bar_ticks, "mode": "song"}
+                        )
+                        at = float(first)
+                if self.own_loop and at >= end - 0.02:
+                    self.raw("transport.set_position", {"ticks": first * bar_ticks, "mode": "song"})
+                    at = float(first)
+                over = not spans and at >= self._length()
                 if self.once:  # a little early, or FL's own loop starts the song again
                     over = at >= self._length() - 0.03 or at < self.bar - 1
                 if over and not self.once and self.project().loop and state.get("playing"):
@@ -187,6 +238,17 @@ class Player:
             except Exception as e:
                 log.warning("player: %s", e)
                 time.sleep(0.2)
+
+    def jump(self, span: tuple[int, int], bar: int) -> None:
+        """While FL plays its playlist: loop other bars, from `bar`, at once."""
+        with self._lock:
+            project = self.project()
+            ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
+            project.span = span
+            self._range(ppq)
+            self.raw("transport.set_position", {"ticks": bar * ppq * 4, "mode": "song"})
+            self.bar = bar
+            self._announce()
 
     def stop(self) -> None:
         self._armed = None

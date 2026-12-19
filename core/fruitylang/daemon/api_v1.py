@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, WebSocket
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from fruitylang import __version__
 from fruitylang.daemon.engine import Engine, EngineError
@@ -50,7 +50,8 @@ Upload = Annotated[bytes, Depends(_upload)]
 
 
 async def _play_notes(socket: WebSocket, engine: Engine) -> None:
-    """{"do": "note", "index", "note", "velocity"}: keys played on the Record page, in order.
+    """{"do": "note", "index", "note", "velocity"}: keys played in the Studio, in order.
+    {"do": "mouse", "id", "what", "x", "y"}: the mouse on a plugin window shown there.
 
     Velocity 0 lets go. What is still held when the page goes away is let go too, or a synth
     would drone on.
@@ -66,6 +67,24 @@ async def _play_notes(socket: WebSocket, engine: Engine) -> None:
         while True:
             raw: Any = await socket.receive_json()
             m = cast("dict[str, Any]", raw if isinstance(raw, dict) else {})
+            if m.get("do") == "mouse":
+                with contextlib.suppress(Exception):  # off the event loop: a window may be opening
+                    await asyncio.to_thread(
+                        engine.studio.faces.mouse,
+                        int(m["id"]),
+                        str(m["what"]),
+                        int(m["x"]),
+                        int(m["y"]),
+                        int(m.get("by", 0)),
+                    )
+                continue
+            if m.get("do") == "notes":  # a loop session: what falls on the same moment
+                some = [[int(i), int(n), int(v)] for i, n, v in m["notes"]][:64]
+                for i, n, v in some:
+                    held.add((i, n)) if v else held.discard((i, n))
+                with contextlib.suppress(Exception):
+                    await asyncio.to_thread(engine.raw, "channels.play_notes", {"notes": some})
+                continue
             if m.get("do") != "note":
                 continue
             key = (int(m["index"]), max(0, min(127, int(m["note"]))))
@@ -139,16 +158,19 @@ def build(
 
     @api.post("/transport/play")
     def play(body: OptBody = None) -> Any:
-        """{"mode": "song"|"pattern", "start": bar, "pattern": id}: the live player."""
+        """{"mode": "song"|"pattern", "start": bar, "pattern": id, "loop"?: bars}: the live
+        player. With `loop` those bars go round, whatever the song's own loop is."""
         body = body or {}
 
         def go() -> dict[str, Any]:
+            engine.studio.tryouts.stop()
             engine.studio.player.play(
                 str(body.get("mode", "song")),
                 int(body.get("start", 0)),
                 body.get("pattern"),
                 once=bool(body.get("once")),
                 hold=bool(body.get("hold")),
+                loop=int(body.get("loop") or 0),
             )
             return {"playing": not body.get("hold")}
 
@@ -161,7 +183,12 @@ def build(
 
     @api.post("/transport/stop")
     def stop() -> Any:
-        return wrap(lambda: engine.studio.player.stop() or {"playing": False})
+        def halt() -> dict[str, Any]:
+            engine.studio.tryouts.stop()
+            engine.studio.player.stop()
+            return {"playing": False}
+
+        return wrap(halt)
 
     @api.post("/transport/tempo")
     def tempo(body: JsonBody) -> Any:
@@ -188,6 +215,52 @@ def build(
     def editor(index: int) -> Any:
         """Open the channel's plugin window in FL."""
         return wrap(lambda: engine.raw("channels.show_editor", {"index": index}))
+
+    # ── plugin windows, inside the Studio ─────────────────────────────────
+
+    @api.post("/faces")
+    def face_open(body: JsonBody) -> Any:
+        """{"channel"} or {"insert", "slot"}: open that window in FL, to be shown here."""
+        return wrap(
+            lambda: engine.studio.faces.open(
+                int(body["channel"]) if body.get("channel") is not None else None,
+                int(body.get("insert", 0)),
+                int(body.get("slot", 0)),
+            )
+        )
+
+    @api.get("/faces/{window}")
+    def face_picture(window: int, seen: str = "", front: bool = True) -> Response:
+        """Its picture: width, height (4 bytes each, little end first), then BGRX pixels.
+
+        204 when it still looks as `seen` says (the X-Mark of the last one), 410 once closed.
+        With `front` false it isn't raised when another of FL's windows lies over it.
+        """
+        try:
+            pic = engine.studio.faces.picture(window, seen, front=front)
+        except ValueError:
+            return Response(status_code=410)
+        if pic is None:
+            return Response(status_code=204)
+        head = pic.width.to_bytes(4, "little") + pic.height.to_bytes(4, "little")
+        return Response(
+            head + pic.pixels, media_type="application/octet-stream", headers={"X-Mark": pic.mark}
+        )
+
+    @api.delete("/faces/{window}")
+    def face_close(window: int) -> Any:
+        return wrap(lambda: engine.studio.faces.close(window))
+
+    @api.post("/faces/{window}/front")
+    def face_front(window: int) -> Any:
+        """Show that window in FL itself."""
+        return wrap(lambda: engine.studio.faces.front(window))
+
+    @api.post("/plugins/preset")
+    def plugin_preset(body: JsonBody) -> Any:
+        """{"index", "slot": -1 for a channel, "by": 1 | -1}: the next or previous preset."""
+        args = {k: int(body[k]) for k in ("index", "slot", "by")}
+        return wrap(lambda: engine.raw("plugin.preset", args) or {})
 
     @api.post("/channels/{index}/preview")
     def preview(index: int, body: OptBody = None) -> Any:
@@ -219,6 +292,47 @@ def build(
     def studio_edit(body: JsonBody) -> Any:
         """Small edits, all or nothing: {"edits": [{"do": "pattern", ...}, ...]}."""
         return wrap(lambda: engine.studio.edit(body.get("edits") or []))
+
+    @api.get("/studio/arrange")
+    def studio_forms(genre: str = "") -> Any:
+        """The open arrangement's sections, and the forms that suit the song (or `genre`):
+        `real` has the ones measured on released tracks, with how many are built that way."""
+        return wrap(lambda: engine.studio.forms(genre))
+
+    @api.post("/studio/arrange")
+    def studio_arrange(body: JsonBody) -> Any:
+        """{"how": "shuffle", "form"?, "length"?: "short" | "medium" | "long"}, {"how": "new" |
+        "copy" | "keep"}, {"how": "open" | "rename" | "delete", "id", "name"?} or {"how": "move" |
+        "repeat" | "double" | "halve" | "remove" | "rename" | "shuffle", "section": 0, "to"?}."""
+        return wrap(lambda: engine.studio.arrange(body))
+
+    @api.get("/studio/tryouts")
+    def tryouts() -> Any:
+        return wrap(engine.studio.tryouts.state)
+
+    @api.post("/studio/tryouts")
+    def tryouts_start(body: OptBody = None) -> Any:
+        """{"form"?, "length"?}: the song's arrangements and five new ones, opened in FL one
+        after another so that going from one to the next is instant."""
+        body = body or {}
+        form, length = body.get("form") or None, body.get("length") or None
+        return wrap(lambda: engine.studio.tryouts.start(form, length, body.get("seed")))
+
+    @api.post("/studio/tryouts/{i}/play")
+    def tryouts_play(i: int, body: OptBody = None) -> Any:
+        """{"bar"?}: hear it; without a bar it carries on from where the last one was."""
+        bar = (body or {}).get("bar")
+        return wrap(lambda: engine.studio.tryouts.play(i, None if bar is None else int(bar)))
+
+    @api.post("/studio/tryouts/{i}/use")
+    def tryouts_use(i: int) -> Any:
+        """Keep it as the song's open arrangement."""
+        return wrap(lambda: engine.studio.tryouts.use(i))
+
+    @api.delete("/studio/tryouts")
+    def tryouts_done() -> Any:
+        """Done with them: FL gets the song back."""
+        return wrap(lambda: engine.studio.tryouts.back() or {})
 
     @api.get("/studio/analysis")
     def studio_analysis() -> Any:
