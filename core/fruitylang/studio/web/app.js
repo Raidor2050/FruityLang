@@ -101,9 +101,10 @@ function renderPlaylist() {
     body.onpointerdown = (e) => { if (e.target === body && e.button === 0) { if (sel) placeClip(sel, li, spotAt(e, body)); } };
     for (const c of P.clips) if (c.lane === li) body.append(clipEl(c));
     for (const a of P.automation) if (a.lane === li) body.append(autoEl(a));
+    for (const o of P.outside || []) if (o.lane === li) body.append(outsideEl(o));
     row.append(head, body); lanes.append(row);
   });
-  if (!P.clips.length && !P.automation.length) lanes.append(el("div", "ghost", "Pick a genre, describe a song below, or drop a sound, a recording or a MIDI file here"));
+  if (!P.clips.length && !P.automation.length && !(P.outside || []).length) lanes.append(el("div", "ghost", "Pick a genre, describe a song below, or drop a sound, a recording or a MIDI file here"));
   const ph = el("div"), under = el("div"), line = el("div"); ph.id = "playhead"; under.id = "under"; line.id = "guide"; line.hidden = true; lanes.append(ph, line, under);
   drawEnergy(); movePlayhead();
 }
@@ -201,6 +202,11 @@ function clipEl(c) {
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   };
   return box;
+}
+/** A clip that only FL has: audio, or FL's own automation. */
+function outsideEl(o) {
+  const b = el("div", "clip outside" + (o.mute ? " mute" : "")); b.style.setProperty("--c", o.color || "#b0a899"); b.style.left = o.start * barPx + 1 + "px"; b.style.width = Math.max(4, o.bars * barPx - 2) + "px";
+  b.append(el("span", "", o.name)); b.title = (o.automation ? "Automation" : "An audio clip") + " in FL Studio. Change it there"; return b;
 }
 function duplicate(c) { const id = uid("c"); selClip = id; edit(() => P.clips.push({ ...c, id, start: c.start + c.bars })); }
 function removeClip(id) { selClip = null; edit(() => (P.clips = P.clips.filter(x => x.id !== id))); }
@@ -402,6 +408,13 @@ async function transcribe(f) {
 }
 
 // ── FL ───────────────────────────────────────────────────────────────────
+/** Something was changed in FL Studio itself. The song comes by its own event; this is the rest. */
+let flT = 0;
+function fromFL(e) { if (e.text) toast(e.text); clearTimeout(flT); flT = setTimeout(() => { loadChannels(); if (view === "mixer" || (view === "record" && RC.mixing)) loadMixer(); }, 60); }
+function offerProject(e) {
+  job("ask", `FL has "${e.name}" open`); const b = $("#job button"); b.hidden = false; b.textContent = "Bring it in"; clearTimeout(jobT);
+  b.onclick = () => { $("#job").className = ""; api("POST", "/project/load", { path: e.path }).then(() => pullSong()).then(loadChannels).catch(quietly); }; jobT = setTimeout(() => ($("#job").className = ""), 12000);
+}
 async function loadChannels() {
   try { CH = await api("GET", "/rack", undefined, { quiet: true }); } catch { CH = []; }
   if (!P.tempo) try { setTempo((await api("GET", "/fl", undefined, { quiet: true })).state.tempo); } catch { /* FL is away */ }
@@ -439,6 +452,8 @@ function connect() {
     else if (e.event === "assistant") onAssistant(e);
     else if (e.event === "update") takeUpdate(e);
     else if (e.event === "art") onArt();
+    else if (e.event === "fl") { fromFL(e); }
+    else if (e.event === "fl_project") offerProject(e);
     else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
     else if (e.event === "project") setTimeout(() => { if (!myRevs.has(e.rev)) pullSong().then(loadChannels).catch(quietly); }, 80);  // let our own save's answer land first

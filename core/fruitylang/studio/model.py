@@ -144,6 +144,18 @@ class Automation(BaseModel):
     mute: bool = False
 
 
+class Outside(BaseModel):
+    """Something on FL's playlist that lives only there: an audio clip, or FL's own automation."""
+
+    name: str
+    color: str = ""
+    lane: int = Field(ge=0)
+    start: float = Field(ge=0)
+    bars: float = Field(gt=0)
+    mute: bool = False
+    automation: bool = False
+
+
 def _lanes(n: int) -> list[Lane]:
     return [Lane(name=f"Track {i + 1}") for i in range(n)]
 
@@ -161,6 +173,7 @@ class Project(BaseModel):
     rack: list[Instrument] = Field(default_factory=list[Instrument])
     mixer: dict[str, Strip] = Field(default_factory=dict)
     automation: list[Automation] = Field(default_factory=list[Automation])
+    outside: list[Outside] = Field(default_factory=list[Outside])
     base: str = ""  # the .flp this song is built on ("" = a blank project)
     linked: str = ""  # the .flp FruityLang last wrote and opened in FL
     built: str = ""  # what it held, to tell whether FL is up to date

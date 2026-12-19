@@ -143,3 +143,10 @@ the next free one is used.
 
 The live socket also listens: `{"do": "note", "index", "note", "velocity"}` plays a channel in FL,
 and velocity 0 lets the key go. Keys still held when the socket closes are let go.
+
+## Added in 0.8.2
+
+The live socket also sends `{"event": "fl", "what": ["Beat", "Playlist"], "text": "From FL: ..."}`
+when something was changed in FL Studio itself (the song follows as a `project` event), and
+`{"event": "fl_project", "name", "path"}` when FL has a project open that the Studio doesn't.
+`GET /studio` lists what only FL's playlist has under `outside`. Clips and automation take `mute`.

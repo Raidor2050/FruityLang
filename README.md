@@ -6,7 +6,7 @@ FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second)
 and lets you control, lay out and arrange your project with natural language, a tiny DSL, a CLI and a
 library of MIDI templates.
 
-> **Status: 0.8.1.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
+> **Status: 0.8.2.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
 > FL Studio 21, export it. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
@@ -44,6 +44,8 @@ It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
 - **Snap** (G): the magnet above the tracks, from 32 bars down to 1/64. Shift drags freely.
 - **Swap sounds**: in the rack, the arrows try similar sounds and the swap button lists them.
 - **Key** (Y): move the whole song to another key or its relative. The original key is ringed.
+- **Change it in FL, see it here**: notes, steps, clips, levels, names, automation and channels
+  follow FL by themselves, usually within three seconds. Your own projects follow when you save them.
 - **Open in FL** writes an FL project and loads it. **Export** gives MP3 and WAV.
 
 Good to know:

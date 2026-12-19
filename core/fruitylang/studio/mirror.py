@@ -1,0 +1,695 @@
+"""Whatever changes in FL Studio changes here too.
+
+Two ways to notice, because FL's scripts can't see everything:
+
+* **Live**, a few times a second: names, colours, levels, pans, mutes and routing of channels
+  and mixer tracks, pattern names, the tempo.
+* **From the project**, once FL says it changed and the hand is off the mouse: notes, steps,
+  playlist clips, automation, channels, plugins. FL saves *our own* project file and the new
+  save is compared with the last one. The user's own projects are never saved for them: those
+  are read when they save.
+
+Only differences between two states of FL are applied, so work done here that FL hasn't got yet
+stays as it is.
+"""
+
+# pyright: basic
+from __future__ import annotations
+
+import contextlib
+import json
+import logging
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from fruitylang.flp import build as B
+from fruitylang.flp import facts as F
+from fruitylang.studio import model
+from fruitylang.studio.edits import COLORS, new_id
+
+if TYPE_CHECKING:
+    from fruitylang.studio.service import Studio
+
+log = logging.getLogger("fruitylang.studio")
+EVERY = 0.4  # seconds between looks at FL
+SETTLE = 0.7  # quiet this long before FL is asked to save
+CHANNEL = ("name", "color", "mixer", "volume", "pan", "muted")
+STRIP = ("name", "color", "volume", "pan", "muted", "solo", "effects")
+
+Row = dict[str, Any]
+
+
+def ids_of(song: model.Project, facts: F.Facts, numbers: list[str] | None = None) -> Row:
+    """Which of the song's patterns and automations are which in the file just written."""
+    numbers = numbers or [str(i + 1) for i in range(len(song.patterns))]
+    autos = {a.name: a.id for a in song.automation}
+    return {
+        "patterns": {n: p.id for n, p in zip(numbers, song.patterns, strict=False)},
+        "autos": {
+            str(c["id"]): autos[c["name"]]
+            for c in facts["channels"]
+            if c["kind"] == B.AUTOMATION and c["name"] in autos
+        },
+    }
+
+
+# ── one state of FL to the next ────────────────────────────────────────────
+
+
+def _colour(v: Any) -> str:
+    return f"#{int(v) & 0xFFFFFF:06x}"
+
+
+def _same(a: Any, b: Any) -> bool:
+    if isinstance(a, float) or isinstance(b, float):
+        return abs(a - b) < 0.002
+    return a == b
+
+
+def _tiles(song: model.Project, numbers: dict[str, str]) -> dict[tuple[Any, ...], str]:
+    """FL's playlist items for the song's clips, as the writer lays them out -> clip id."""
+    out: dict[tuple[Any, ...], str] = {}
+    for c in song.clips:
+        pat, n = song.pattern(c.pattern), numbers.get(c.pattern)
+        if pat is None or n is None:
+            continue
+        at, end, offset = c.start, c.start + c.bars, c.offset % pat.bars
+        while at < end - 1e-6:
+            size = min(pat.bars - offset, end - at)
+            out[(int(n), c.lane, round(at, 2), round(size, 2), round(offset, 2))] = c.id
+            at, offset = at + size, 0.0
+    return out
+
+
+def _key(c: list[Any]) -> tuple[Any, ...]:
+    return (c[1], c[2], round(c[3], 2), round(c[4], 2), round(c[5], 2))
+
+
+def _set_notes(pat: model.Pattern, key: str, notes: list[list[float]]) -> None:
+    """One channel's notes in one pattern. They stay steps when they still are steps."""
+    stepped = key in pat.rows and key not in pat.roll
+    pat.rows.pop(key, None)
+    pat.notes.pop(key, None)
+    pat.roll.pop(key, None)
+    if not notes:
+        return
+    end = max(n[0] for n in notes)
+    while pat.bars * 16 <= end and pat.bars < model.MAX_PATTERN:
+        pat.bars += 1
+    on_grid = all(abs(n[0] - round(n[0])) < 0.02 for n in notes)
+    single = len({round(n[0]) for n in notes}) == len(notes)
+    short = all(n[1] <= (1.02 if stepped else 0.02) for n in notes)  # FL's own steps have no length
+    if on_grid and single and short:
+        row, pitch = [0] * pat.steps(), [0] * pat.steps()
+        for start, _length, note, velocity in notes:
+            row[round(start)] = max(1, int(velocity))
+            pitch[round(start)] = 0 if note == model.ROOT else int(note)
+        pat.rows[key] = row
+        if any(pitch):
+            pat.notes[key] = pitch
+        return
+    pat.roll[key] = [
+        (n[0], max(n[1], 0.05) if n[1] else 1.0, int(n[2]), max(1, int(n[3]))) for n in notes
+    ]
+
+
+def _channels(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> None:
+    was = {c["id"]: (i, c) for i, c in enumerate(old["channels"])}
+    now = {c["id"]: (i, c) for i, c in enumerate(new["channels"])}
+    moved = {str(i): str(now[cid][0]) for cid, (i, _c) in was.items() if cid in now}
+    if moved != {k: k for k in moved} or len(moved) != len(was):
+        for pat in song.patterns:
+            for part in (pat.rows, pat.notes, pat.roll):
+                rest = {moved[k]: v for k, v in part.items() if k in moved}  # pyright: ignore
+                part.clear()  # pyright: ignore[reportUnknownMemberType]
+                part.update(rest)  # pyright: ignore
+        kept: list[model.Automation] = []
+        for a in song.automation:
+            if a.target.on == "channel":
+                if str(a.target.index) not in moved:
+                    continue
+                a.target.index = int(moved[str(a.target.index)])
+            kept.append(a)
+        song.automation = kept
+        rack: dict[int, model.Instrument] = {}
+        for i, ins in enumerate(song.rack):
+            to = moved.get(str(i))
+            if to is not None:
+                rack[int(to)] = ins
+            elif i >= len(was):  # made here, not in FL yet
+                rack[len(now) + i] = ins
+        song.rack = [rack[i] for i in sorted(rack)]
+        what.append("Channels")
+    own = {c["id"] for c in new["channels"] if c["kind"] != B.AUTOMATION}
+    last = max([i for cid, (i, _c) in now.items() if cid in own], default=-1)
+    for cid, (i, c) in now.items():
+        if cid in was:
+            before = was[cid][1]
+            if i >= len(song.rack):
+                continue
+            ins = song.rack[i]
+            changed = False
+            for field in ("name", "color", "insert", "volume", "pan"):
+                if not _same(before[field], c[field]) and (c[field] or field != "color"):
+                    setattr(ins, field, c[field])
+                    changed = True
+            if (before["sample"], before["plugin"]) != (c["sample"], c["plugin"]):
+                # what FL loaded there itself: the file keeps it, we keep the name of the sample
+                ins.sound, ins.source, ins.pitch, ins.fresh = c["sample"], "", 0, False
+                changed = True
+            if changed:
+                what.append(ins.name)
+    for cid, (i, c) in now.items():  # in rack order; automation is only listed between channels
+        if i > last or (cid in was and i < len(song.rack)):
+            continue
+        row = model.Instrument(
+            name=c["name"] or f"Channel {i + 1}", sound=c["sample"], color=c["color"],
+            insert=c["insert"], volume=c["volume"], pan=c["pan"], fresh=False,
+        )  # fmt: skip
+        song.rack.insert(min(i, len(song.rack)), row)
+        if cid not in was:
+            what.append(row.name)
+
+
+def _patterns(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: list[str]) -> None:
+    index = {str(c["id"]): str(i) for i, c in enumerate(new["channels"])}
+    names: dict[str, str] = ids["patterns"]
+    for n in {*old["patterns"], *new["patterns"]}:
+        a, b = old["patterns"].get(n), new["patterns"].get(n)
+        pat = song.pattern(names[n]) if n in names else None
+        if b is None or b["name"] == B.LIVE_PATTERN:
+            if b is None and pat is not None:
+                song.patterns.remove(pat)
+                song.clips = [c for c in song.clips if c.pattern != pat.id]
+                what.append(pat.name)
+            continue
+        if a is None or (pat is None and n not in names):
+            if a is None and not b["notes"] and not b["name"]:
+                continue  # FL lists a pattern as soon as it's looked at
+            if a == b:
+                continue
+            pat = model.Pattern(
+                id=new_id("p"), name=b["name"] or f"Pattern {n}",
+                color=b["color"] or COLORS[int(n) % len(COLORS)], bars=1,
+            )  # fmt: skip
+            song.patterns.append(pat)
+            names[n] = pat.id
+            a = {"name": b["name"], "color": b["color"], "notes": {}}
+            what.append(pat.name)
+        if pat is None:
+            continue  # deleted here already
+        changed = False
+        if a["name"] != b["name"]:
+            pat.name, changed = b["name"] or f"Pattern {n}", True
+        if a["color"] != b["color"] and b["color"]:
+            pat.color, changed = b["color"], True
+        for chan in {*a["notes"], *b["notes"]}:
+            if a["notes"].get(chan) != b["notes"].get(chan) and chan in index:
+                _set_notes(pat, index[chan], b["notes"].get(chan, []))
+                changed = True
+        if changed:
+            what.append(pat.name)
+
+
+def _clips(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: list[str]) -> None:
+    names: dict[str, str] = ids["patterns"]
+    numbers = {pid: n for n, pid in names.items()}
+    was = [c for c in old["clips"] if c[0] == "p"]
+    now = [c for c in new["clips"] if c[0] == "p"]
+    if sorted(map(tuple, was)) != sorted(map(tuple, now)):  # pyright: ignore
+        owner = {tuple(k.split("|")): v for k, v in ids.get("tiles", {}).items()}
+        a, b = {_key(c): c for c in was}, {_key(c): c for c in now}
+        touched = {owner.get(tuple(map(str, k))) for k in a if k not in b or a[k][6] != b[k][6]} - {
+            None
+        }
+        free = {c.id: c for c in song.clips if c.id in touched}
+        keep = [c for k, c in b.items() if k in a and owner.get(tuple(map(str, k))) in touched]
+        fresh = [c for k, c in b.items() if k not in a]
+        song.clips = [c for c in song.clips if c.id not in touched]
+        runs: list[model.Clip] = []
+        for _p, n, lane, start, bars, offset, mute in sorted([*keep, *fresh]):
+            pat = song.pattern(names.get(str(n), ""))
+            if pat is None:
+                continue
+            last = next(
+                (
+                    r for r in runs
+                    if r.pattern == pat.id and r.lane == lane and r.mute == mute
+                    and abs(r.start + r.bars - start) < 0.01 and offset == 0
+                    and abs((r.bars + r.offset) % pat.bars) < 0.01
+                ), None,
+            )  # fmt: skip
+            if last is not None:
+                last.bars = round(last.bars + bars, 4)
+                continue
+            runs.append(
+                model.Clip(
+                    id="", pattern=pat.id, lane=min(lane, 499), start=start, bars=bars,
+                    offset=offset, mute=mute,
+                )
+            )  # fmt: skip
+        for run in runs:  # a moved clip is still the same clip
+            same = next(
+                (c for c in free.values() if c.pattern == run.pattern and c.bars == run.bars),
+                next((c for c in free.values() if c.pattern == run.pattern), None),
+            )
+            run.id = free.pop(same.id).id if same is not None else new_id("c")
+        song.clips += runs
+        what.append("Playlist")
+    _tracks(song, old, new, what)
+    ids["tiles"] = {
+        "|".join(map(str, k)): v
+        for k, v in _tiles(song, numbers).items()
+        if any(_key(c) == k for c in now)
+    }
+
+
+def _tracks(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> None:
+    high = max([c[2] for c in new["clips"]], default=0) + 1
+    for i in range(len(song.lanes), min(500, max(high, len(new["tracks"])))):
+        song.lanes.append(model.Lane(name=f"Track {i + 1}"))
+    blank = {"name": "", "on": True}
+    for i in range(min(len(song.lanes), max(len(old["tracks"]), len(new["tracks"])))):
+        a = old["tracks"][i] if i < len(old["tracks"]) else blank
+        b = new["tracks"][i] if i < len(new["tracks"]) else blank
+        if a["name"] != b["name"]:
+            song.lanes[i].name = b["name"] or f"Track {i + 1}"
+            what.append(song.lanes[i].name)
+        if a["on"] != b["on"]:
+            song.lanes[i].mute = not b["on"]
+            what.append(song.lanes[i].name)
+
+
+def _automation(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: list[str]) -> None:
+    was = {str(c["id"]): c for c in old["channels"] if c["kind"] == B.AUTOMATION}
+    now = {str(c["id"]): c for c in new["channels"] if c["kind"] == B.AUTOMATION}
+
+    def spots(facts: F.Facts, cid: str) -> list[Any]:
+        return [c[2:] for c in facts["clips"] if c[0] == "c" and str(c[1]) == cid]
+
+    for cid, aid in dict(ids["autos"]).items():
+        a = next((x for x in song.automation if x.id == aid), None)
+        if a is None or cid not in was:
+            continue
+        there = spots(new, cid) if cid in now else []
+        if not there and spots(old, cid):
+            song.automation.remove(a)
+            what.append(a.name)
+            continue
+        if cid not in now:
+            continue
+        changed = False
+        if was[cid]["name"] != now[cid]["name"]:
+            a.name, changed = now[cid]["name"], True
+        points = now[cid]["points"]
+        if was[cid]["points"] != points and len(points) >= 2:
+            a.points = [(p[0], p[1], max(-1.0, min(1.0, p[2]))) for p in points]
+            changed = True
+        if spots(old, cid) != there and there:
+            lane, start, bars, _offset, mute = there[0]
+            a.lane, a.start, a.bars, a.mute, changed = lane, start, bars, mute, True
+        if changed:
+            what.append(a.name)
+
+
+def outside(facts: F.Facts, ids: Row) -> list[model.Outside]:
+    """What's on FL's playlist that this song doesn't hold: audio clips, FL's own automation."""
+    chans = {c["id"]: c for c in facts["channels"]}
+    out: list[model.Outside] = []
+    for kind, number, lane, start, bars, _offset, mute in facts["clips"]:
+        c = chans.get(number)
+        if kind != "c" or c is None or str(number) in ids["autos"] or bars <= 0:
+            continue
+        out.append(
+            model.Outside(name=c["name"], color=c["color"], lane=lane, start=start, bars=bars,
+                          mute=mute, automation=c["kind"] == B.AUTOMATION)
+        )  # fmt: skip
+    return out[:400]
+
+
+def _mixer(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> None:
+    for i, b in new["inserts"].items():
+        a = old["inserts"].get(i)
+        if a is None or a == b:
+            continue
+        s = song.mixer.setdefault(i, model.Strip(fresh=False))
+        for field in ("name", "color", "volume", "pan"):
+            if not _same(a[field], b[field]) and (b[field] or field in ("volume", "pan")):
+                setattr(s, field, b[field])
+        for slot in {*a["effects"], *b["effects"]}:
+            if a["effects"].get(slot) != b["effects"].get(slot):
+                s.effects.pop(slot, None)  # FL's own now: its name comes from FL
+        what.append(b["name"] or ("Master" if i == "0" else f"Insert {i}"))
+
+
+def merge(
+    song: model.Project, old: F.Facts, new: F.Facts, ids: Row
+) -> tuple[model.Project, Row, list[str]]:
+    """`song` with what changed in FL between `old` and `new`, and the names of what did."""
+    song = song.model_copy(deep=True)
+    ids = {**ids, "patterns": dict(ids["patterns"]), "autos": dict(ids["autos"])}
+    what: list[str] = []
+    if abs(old["tempo"] - new["tempo"]) > 0.001:
+        song.tempo = max(10.0, min(522.0, new["tempo"]))
+        what.append("Tempo")
+    _channels(song, old, new, what)
+    _patterns(song, old, new, ids, what)
+    _automation(song, old, new, ids, what)
+    _clips(song, old, new, ids, what)
+    _mixer(song, old, new, what)
+    extra = outside(new, ids)
+    if extra != song.outside:
+        song.outside = extra
+        what.append("Playlist")
+    return model.Project.model_validate(song.model_dump()), ids, list(dict.fromkeys(what))
+
+
+# ── watching FL ────────────────────────────────────────────────────────────
+
+
+def hands_off() -> float:
+    """Seconds since the mouse or keyboard was last used; 0 while a mouse button is held."""
+    if sys.platform != "win32":
+        return 60.0
+    import ctypes
+    from ctypes import wintypes
+
+    class Last(ctypes.Structure):
+        _fields_ = (("size", wintypes.UINT), ("time", wintypes.DWORD))
+
+    user = ctypes.WinDLL("user32")
+    if any(user.GetAsyncKeyState(button) & 0x8000 for button in (1, 2, 4)):
+        return 0.0
+    last = Last(ctypes.sizeof(Last), 0)
+    user.GetLastInputInfo(ctypes.byref(last))
+    return ((ctypes.WinDLL("kernel32").GetTickCount() - last.time) & 0xFFFFFFFF) / 1000
+
+
+class Mirror:
+    def __init__(self, studio: Studio) -> None:
+        self.studio = studio
+        self.file = studio.path.with_name("fl-state.json")  # FL's state when last in step
+        self.touched = 0.0  # when the Studio itself last sent FL something
+        self._thread: threading.Thread | None = None
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._lock = threading.RLock()
+        self._live: Row | None = None
+        self._live_of = ""
+        self._since: float | None = None  # FL has had unsaved changes since
+        self._next = 0.0
+        self._told = ""
+        self._mtime = 0
+
+    # ── the last state both agreed on ─────────────────────────────────────
+
+    def remember(self, song: model.Project, path: Path, facts: F.Facts, ids: Row) -> None:
+        with self._lock:
+            numbers = {pid: n for n, pid in ids["patterns"].items()}
+            here = {_key(c) for c in facts["clips"] if c[0] == "p"}
+            ids = dict(ids)
+            ids["tiles"] = {
+                "|".join(map(str, k)): v for k, v in _tiles(song, numbers).items() if k in here
+            }
+            self._keep(path, facts, ids)
+
+    def wrote(self, song: model.Project, path: Path, data: bytes) -> None:
+        """This song was just written to `path`: that's where both are in step."""
+        facts = F.parse(data)
+        self.remember(song, path, facts, ids_of(song, facts))
+
+    def brought(self, song: model.Project, path: Path, facts: F.Facts) -> model.Project:
+        """A project of the user's own, as it was when it was read."""
+        numbers = [
+            n for n, p in facts["patterns"].items() if p["notes"] and p["name"] != B.LIVE_PATTERN
+        ]
+        ids: Row = {
+            "patterns": dict(zip(numbers, [p.id for p in song.patterns], strict=False)),
+            "autos": {},
+        }
+        _tracks(song, {**facts, "tracks": []}, facts, [])
+        song.outside = outside(facts, ids)
+        self.remember(song, path, facts, ids)
+        return song
+
+    def dropped(self, song: model.Project) -> set[int]:
+        """Automation that was deleted here and is still in FL's copy."""
+        path = self.path()
+        last = self._last(path) if path else None
+        here = {a.id for a in song.automation}
+        return (
+            {int(n) for n, aid in last["ids"]["autos"].items() if aid not in here}
+            if last
+            else set()
+        )
+
+    def _keep(self, path: Path, facts: F.Facts, ids: Row) -> None:
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.file.with_suffix(".tmp")
+        doc = {"path": str(path), "facts": facts, "ids": ids}
+        tmp.write_text(json.dumps(doc), encoding="utf-8")
+        tmp.replace(self.file)
+        with contextlib.suppress(OSError):
+            self._mtime = path.stat().st_mtime_ns
+
+    def _last(self, path: Path) -> Row | None:
+        with contextlib.suppress(OSError, ValueError):
+            doc = json.loads(self.file.read_text(encoding="utf-8"))
+            if Path(doc["path"]) == path:
+                return doc
+        return None
+
+    # ── from the project file ─────────────────────────────────────────────
+
+    def path(self) -> Path | None:
+        """The file this song and FL share: ours, or the project it was brought in from."""
+        p = self.studio.project
+        for name in (p.linked, p.base):
+            if name and Path(name).is_file():
+                return Path(name)
+        return None
+
+    def take(self) -> list[str]:
+        """Read the shared file and bring in what FL changed since last time."""
+        studio = self.studio
+        path = self.path()
+        if path is None:
+            return []
+        with studio.lock, self._lock:
+            mtime = path.stat().st_mtime_ns
+            new = F.load(path)
+            last = self._last(path)
+            if last is None:  # from before this was kept: start from here
+                song = studio.project
+                if song.linked:
+                    self.remember(song, path, new, ids_of(song, new))
+                return []
+            if new == last["facts"]:
+                self._mtime = mtime
+                return []
+            was_current = not studio.files.stale()
+            song, ids, what = merge(studio.project, last["facts"], new, last["ids"])
+            self._keep(path, new, ids)
+            self._mtime = mtime
+            if not what:
+                return []
+            if was_current and song.linked:
+                song.built = studio.files.fingerprint(song)
+            studio.adopt(song)
+        studio.player.refresh()
+        self._say(what)
+        return what
+
+    def pull(self) -> None:
+        """Before the project is written again: nothing made in FL may be lost."""
+        files = self.studio.files
+        path = self.path()
+        if path is None or self.studio.engine.fake:
+            return
+        if self.studio.project.linked and files.ours():
+            files.save_in_fl(path)
+        if path.stat().st_mtime_ns != self._mtime:
+            self.take()
+
+    def _say(self, what: list[str]) -> None:
+        names = what[:3]
+        more = f" and {len(what) - 3} more" if len(what) > 3 else ""
+        text = f"From FL: {', '.join(names)}{more}" if what else ""
+        self.studio.engine.emit("studio", {"event": "fl", "what": what, "text": text})
+
+    # ── live ──────────────────────────────────────────────────────────────
+
+    def _look(self) -> Row | None:
+        raw = self.studio.engine.raw
+        tracks = min(60, len(self.studio.project.lanes))
+        seen: Row = raw("project.snapshot", {"mixer": 0, "playlist": tracks}) or {}
+        strips: list[Row] = raw("mixer.strips", {"count": self._count()}) or []
+        return {
+            "tempo": seen["state"].get("tempo"),
+            "playing": seen["state"].get("playing"),
+            "channels": [{k: c.get(k) for k in CHANNEL} for c in seen["channels"]],
+            "strips": {str(s["index"]): {k: s.get(k) for k in STRIP} for s in strips},
+            "patterns": {
+                str(p["index"]): {"name": p["name"], "color": p["color"]} for p in seen["patterns"]
+            },
+            "tracks": {str(t["index"]): t["name"] for t in seen["playlist"]},
+        }
+
+    def _count(self) -> int:
+        p = self.studio.project
+        used = [*(int(k) for k in p.mixer), *(r.insert or 0 for r in p.rack), 14]
+        return min(127, max(used) + 2)
+
+    def live(self, *, mine: bool) -> list[str]:
+        """Compare what FL's scripts can see with the last look. `mine`: FL has this song."""
+        now = self._look()
+        song = self.studio.project
+        of = song.linked or song.base or song.name
+        before, self._live = self._live, now
+        if now is None or before is None or self._live_of != of:
+            self._live_of = of
+            return []
+        same = {
+            k: before[k] == now[k] for k in ("tempo", "channels", "strips", "patterns", "tracks")
+        }
+        if all(same.values()):
+            return []
+        if time.monotonic() - self.touched < 1.2:  # a fader held here: FL is only following
+            self._live = before
+            return []
+        what: list[str] = []
+        if mine:
+            with self.studio.lock:
+                current = not self.studio.files.stale()
+                song = self.studio.project.model_copy(deep=True)
+                self._apply(song, before, now, what)
+                if song != self.studio.project:
+                    if current and song.linked:
+                        song.built = self.studio.files.fingerprint(song)
+                    self.studio.adopt(song)
+        self._say(what)
+        return what
+
+    def _apply(self, song: model.Project, before: Row, now: Row, what: list[str]) -> None:
+        if before["tempo"] != now["tempo"] and now["tempo"]:
+            song.tempo = max(10.0, min(522.0, float(now["tempo"])))
+            what.append("Tempo")
+        if len(before["channels"]) == len(now["channels"]):
+            for ins, a, b in zip(song.rack, before["channels"], now["channels"], strict=False):
+                for field, name in (
+                    ("name", "name"), ("color", "color"), ("mixer", "insert"),
+                    ("volume", "volume"), ("pan", "pan"),
+                ):  # fmt: skip
+                    if a[field] != b[field] and b[field] is not None:
+                        setattr(ins, name, _colour(b[field]) if field == "color" else b[field])
+                if a != b:
+                    what.append(str(b["name"]))
+        for i, b in now["strips"].items():
+            a = before["strips"].get(i)
+            if a is None or a == b:
+                continue
+            s = song.mixer.setdefault(i, model.Strip(fresh=False))
+            for field in ("name", "color", "volume", "pan"):
+                if a[field] != b[field] and b[field] is not None:
+                    setattr(s, field, _colour(b[field]) if field == "color" else b[field])
+            what.append(str(b["name"]))
+        for n, name in now["tracks"].items():
+            if before["tracks"].get(n, name) != name and int(n) <= len(song.lanes):
+                song.lanes[int(n) - 1].name = name or f"Track {n}"
+                what.append(song.lanes[int(n) - 1].name)
+        path = self.path()
+        last = self._last(path) if path else None
+        names: dict[str, str] = last["ids"]["patterns"] if last else {}
+        for n, b in now["patterns"].items():
+            a, pat = before["patterns"].get(n), song.pattern(names.get(n, ""))
+            if a is None or a == b or pat is None:
+                continue
+            pat.name = b["name"] or pat.name
+            if a["color"] != b["color"]:
+                pat.color = _colour(b["color"])
+            what.append(pat.name)
+
+    # ── the loop ──────────────────────────────────────────────────────────
+
+    def start(self) -> None:
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._run, name="fl-mirror", daemon=True)
+            self._thread.start()
+
+    def close(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=3)
+
+    def _run(self) -> None:
+        while not self._stop.wait(EVERY):
+            try:
+                self.step()
+            except Exception as e:  # FL busy, loading or closing: look again in a moment
+                log.debug("mirror: %s", e)
+                self._stop.wait(1.0)
+
+    def step(self) -> None:
+        """One look at FL."""
+        studio = self.studio
+        files = studio.files
+        if files.busy or studio.engine.link() is None:
+            self._live = None
+            return
+        song = studio.project
+        title = files.title()
+        ours = bool(song.linked) and title == song.name
+        theirs = not song.linked and bool(song.base) and title == Path(song.base).stem
+        stepping = studio.player.playing and not studio.player.in_fl
+        if not stepping:  # the live player is busy writing steps: nobody else's changes
+            self.live(mine=ours or theirs or studio.engine.fake)
+        if studio.engine.fake:
+            return
+        if not ours and not theirs:
+            self._other(title)
+            return
+        self._told = title
+        path = self.path()
+        if path is None or stepping:
+            return
+        if path.stat().st_mtime_ns != self._mtime:  # saved in FL, or the first look
+            time.sleep(0.15)
+            self.take()
+        if ours:
+            self._ask(path)
+
+    def _ask(self, path: Path) -> None:
+        """Have FL save our file once it has changes and a quiet moment."""
+        files, now = self.studio.files, time.monotonic()
+        if not int(files.info().get("changed") or 0):  # 2: changed, and FL made a backup
+            self._since = None
+            return
+        if self._since is None:
+            self._since = now
+        idle = hands_off()
+        quiet = SETTLE * (3 if (self._live or {}).get("playing") else 1)
+        waited = now - self._since > 6 and idle > 0  # typing elsewhere doesn't hold it up
+        if now < self._next or not (idle >= quiet or waited):
+            return
+        began = time.monotonic()
+        saved = files.save_in_fl(path)
+        took = time.monotonic() - began
+        # a project full of heavy plugins takes long to save: then ask less often
+        self._next = time.monotonic() + max(0.8, took * 6) + (0 if saved else 10)
+        self._since = None
+        if saved:
+            self.take()
+
+    def _other(self, title: str) -> None:
+        """FL has a different project open: offer to bring it in, once."""
+        if title == self._told:
+            return
+        self._told = title
+        path = self.studio.files.current_file() if title else None
+        if path is not None:
+            self.studio.engine.emit(
+                "studio", {"event": "fl_project", "name": path.stem, "path": str(path)}
+            )

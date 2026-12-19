@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 from fruitylang.flp import build as B
 from fruitylang.flp import events as E
+from fruitylang.flp import facts as F
 from fruitylang.paths import fruity_home
 from fruitylang.studio import assets, model
 from fruitylang.studio.edits import COLORS
@@ -55,12 +56,12 @@ def blank() -> B.Base:
 
 
 # Raise this when a fix changes the files we write, so songs already built are built again.
-WRITER = 2
+WRITER = 3
 
 
 def fingerprint(p: model.Project) -> str:
     """Everything that ends up in the project file, and the version of what writes it."""
-    doc = p.model_dump(exclude={"linked", "built", "base", "loop", "version"})
+    doc = p.model_dump(exclude={"linked", "built", "base", "loop", "version", "outside"})
     for item in [*doc["rack"], *doc["mixer"].values()]:
         item.pop("fresh", None)
     for strip in doc["mixer"].values():
@@ -82,6 +83,7 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
         return round(x * sixteenth)
 
     song = B.Song(title=p.name, tempo=tempo, tracks=[lane.name for lane in p.lanes])
+    song.off = {i for i, lane in enumerate(p.lanes) if lane.mute}
     have = len(base.channels)
     for i, ins in enumerate(p.rack):
         new = i >= have or ins.fresh
@@ -113,7 +115,7 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
 
     for c in p.clips:
         pat = p.pattern(c.pattern)
-        if pat is None or c.mute or (c.lane < len(p.lanes) and p.lanes[c.lane].mute):
+        if pat is None:
             continue
         # a clip plays its pattern once in FL, so a longer clip becomes several
         at, end, offset = c.start, c.start + c.bars, c.offset % pat.bars
@@ -127,6 +129,7 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
                     ticks(n * 16),
                     ticks(offset * 16),
                     cut=offset + n < pat.bars - 1e-6,
+                    mute=c.mute,
                 )
             )
             at, offset = at + n, 0.0
@@ -142,8 +145,6 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
                 ins.effects[int(slot)] = B.Fx(Path(fx.preset), "", fx.mix, fx.on)
         song.inserts[int(key)] = ins
     for a in p.automation:
-        if a.mute or (a.lane < len(p.lanes) and p.lanes[a.lane].mute):
-            continue
         t = a.target
         if t.on == "mixer":
             param, dest = B.mixer_target(t.index, str(t.param))
@@ -154,7 +155,9 @@ def to_song(p: model.Project, base: B.Base, tempo: float) -> B.Song:
         n = len(song.automation)
         song.automation.append(B.Automation(a.name, a.points, param, dest))
         song.clips.append(
-            B.Placed(n, a.lane, ticks(a.start * 16), ticks(a.bars * 16), automation=True)
+            B.Placed(
+                n, a.lane, ticks(a.start * 16), ticks(a.bars * 16), automation=True, mute=a.mute
+            )
         )
     return song
 
@@ -335,10 +338,13 @@ class Files:
 
     # ── building ──────────────────────────────────────────────────────────
 
-    def _save_in_fl(self, path: Path) -> None:
+    def fingerprint(self, p: model.Project) -> str:
+        return fingerprint(p)
+
+    def save_in_fl(self, path: Path) -> bool:
         """Ask FL to save our own file, so what was changed by hand in FL is kept."""
         if not self.info().get("changed"):
-            return
+            return False
         before = path.stat().st_mtime_ns
         with contextlib.suppress(Exception):
             self.studio.engine.raw("project.save", {})
@@ -346,15 +352,16 @@ class Files:
                 time.sleep(0.05)
                 if path.stat().st_mtime_ns != before:
                     time.sleep(0.2)
-                    return
+                    return True
         log.warning("FL didn't save %s", path)
+        return False
 
     def _base(self) -> tuple[B.Base, bool]:
         p = self.studio.project
         linked = Path(p.linked) if p.linked else None
         if linked and linked.is_file():
             if self.ours():
-                self._save_in_fl(linked)
+                self.save_in_fl(linked)
             return B.take_apart(E.load(linked)), True
         if p.base and Path(p.base).is_file():
             return B.take_apart(E.load(Path(p.base))), True
@@ -373,10 +380,14 @@ class Files:
         """Write the song as a new .flp. Never replaces a file."""
         studio = self.studio
         with self._lock, studio.lock:
+            studio.mirror.pull()  # first what was made in FL since
             base, real = self._base()
             p = studio.project.model_copy(deep=True)
             if real:  # channels added in FL by hand join the rack
-                for c in B.read(base).channels[len(p.rack) :]:
+                there = F.facts(base)["channels"]
+                while there and there[-1]["kind"] == B.AUTOMATION:
+                    there.pop()  # automation comes after the rack
+                for c in B.read(base).channels[len(p.rack) : len(there)]:
                     p.rack.append(
                         model.Instrument(name=c.name, color=c.color, insert=c.insert, fresh=False)
                     )
@@ -386,7 +397,9 @@ class Files:
             if self.ours():
                 with contextlib.suppress(Exception):
                     tempo = float(studio.engine.raw("transport.get_state", {})["tempo"])
-            data = B.build(to_song(p, base, tempo), base, blank())
+            song = to_song(p, base, tempo)
+            song.dropped = studio.mirror.dropped(p)
+            data = B.build(song, base, blank())
             folder = fruity_home() / "Projects" / safe_name(p.name)
             folder.mkdir(parents=True, exist_ok=True)
             n = 1
@@ -401,6 +414,7 @@ class Files:
                     if fx:
                         fx.fresh = False
             p.built = fingerprint(p)
+            studio.mirror.wrote(p, out, data)
             studio.adopt(p)
         return out
 
@@ -471,7 +485,8 @@ class Files:
         if path.suffix.lower() != ".flp" or not path.is_file():
             raise ValueError("that isn't an FL Studio project")
         base = B.take_apart(E.load(path))
-        return from_song(B.read(base), base.file.ppq, path)
+        song = from_song(B.read(base), base.file.ppq, path)
+        return self.studio.mirror.brought(song, path, F.facts(base))
 
     # ── audio ─────────────────────────────────────────────────────────────
 

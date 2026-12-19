@@ -2,11 +2,26 @@
 
 ## [Unreleased]
 
+### 0.8.2 · What you change in FL changes here (2026-12-19)
+
+- **FL Studio and FruityLang stay in step, both ways.** Rename a channel, move a fader, change the
+  tempo, tick a step, draw a note, drag or mute a clip, bend an automation, add or remove a channel:
+  it shows up in the Studio by itself, within a second or three. It also works while the song plays.
+  - Names, levels and the tempo are read from FL live. For notes, clips and automation, FL saves
+    FruityLang's own project file in a quiet moment and only the differences are brought in, so
+    changes you made in the Studio meanwhile stay. Ctrl+Z in the Studio takes one back.
+  - A project of your own is never saved for you. Bring it in once; after that, each time you save
+    it in FL, the Studio follows.
+  - Audio clips and automation that only FL has are shown on the playlist, striped.
+  - When FL has another project open, the Studio offers to bring it in.
+- Muted clips and tracks are muted in FL too, instead of being left out.
+- Fixed: a sound added to a song with automation could take the automation's place in FL. Deleted
+  automation now also goes away in FL.
+
 ### 0.8.1 · Right-click to mute (2026-12-19)
 
 - **Right-click a clip** or automation on the playlist to mute it, and again to bring it back.
-  **Hold** the right button for its menu. Muted clips are left out of FL's copy and of exports, and
-  Claude can mute them too. Muting a track now silences its automation as well.
+  **Hold** the right button for its menu. Claude can mute them too. Muting a track now silences its automation as well.
 - `fruity update` no longer ends with an error after it has installed the update. Updating to this
   version from an older one with that command can still show it once; the update is in all the same.
 

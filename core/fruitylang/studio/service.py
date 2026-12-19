@@ -6,6 +6,7 @@ import contextlib
 import os
 import re
 import threading
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -13,6 +14,7 @@ from fruitylang.paths import fruity_home
 from fruitylang.studio import analysis, art, assets, catalog, edits, genres, midi, model, pools
 from fruitylang.studio.assistant import Assistant
 from fruitylang.studio.files import Files
+from fruitylang.studio.mirror import Mirror
 from fruitylang.studio.player import Player
 from fruitylang.studio.record import Recorder
 from fruitylang.studio.system import System
@@ -45,11 +47,13 @@ class Studio:
         self.files = Files(self)
         self.player = Player(engine.raw, lambda: self.project, self._emit, self._native)
         self.recorder = Recorder(self)
+        self.mirror = Mirror(self)
         self.assistant = Assistant(self)
         self.system = System(engine)
         self.updates = Updater(engine.emit)
 
     def close(self) -> None:
+        self.mirror.close()
         self.system.close()
         self.assistant.cancel()
         self.player.stop()
@@ -64,6 +68,7 @@ class Studio:
 
     def put(self, doc: dict[str, Any]) -> dict[str, Any]:
         project = model.Project.model_validate(doc)
+        self.mirror.touched = time.monotonic()
         with self.lock:
             old = self.project
             if project.linked == old.linked:
@@ -265,6 +270,7 @@ class Studio:
 
     def tempo(self, bpm: float) -> dict[str, Any]:
         out: dict[str, Any] = {"bpm": bpm}
+        self.mirror.touched = time.monotonic()
         if self.engine.fake or self.engine.detect_fl():  # with FL closed it's kept in the song
             out = self.engine.op("transport.set_tempo", {"bpm": bpm})
         with self.lock:

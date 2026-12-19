@@ -66,6 +66,7 @@ class Placed:
     offset: int = 0
     automation: bool = False
     cut: bool = False  # ends before its pattern does
+    mute: bool = False
 
 
 @dataclass
@@ -114,6 +115,8 @@ class Song:
     parts: list[Part] = field(default_factory=list[Part])
     clips: list[Placed] = field(default_factory=list[Placed])
     tracks: list[str] = field(default_factory=list[str])
+    off: set[int] = field(default_factory=set[int])  # muted playlist tracks
+    dropped: set[int] = field(default_factory=set[int])  # ids of automation that was deleted
     inserts: dict[int, Insert] = field(default_factory=dict[int, Insert])
     automation: list[Automation] = field(default_factory=list[Automation])
 
@@ -337,7 +340,8 @@ def _clip(p: Placed, item: int, n: int, size: int) -> bytes:
     else:
         lo, hi = p.offset, p.offset + p.length
     head = CLIP.pack(
-        p.start, PATTERN_BASE, item, max(1, p.length), TRACKS - 1 - p.track, 0, 120, 0x40,
+        p.start, PATTERN_BASE, item, max(1, p.length), TRACKS - 1 - p.track, 0, 120,
+        0x40 | (0x3000 if p.mute else 0),
         0x80806440, lo, hi,
     )  # fmt: skip
     if size == 32:
@@ -432,8 +436,13 @@ def build(song: Song, base: Base, blank: Base) -> bytes:
         used.add(n)
         return n
 
+    def kind(events: list[Event]) -> int:
+        return next((e.int for e in events if e.id == CHAN_TYPE), 0)
+
     for i, c in enumerate(song.channels):
-        if i < len(racks):
+        if i < len(racks) and c.sound is not None and kind(racks[i]) == AUTOMATION:
+            racks.insert(i, _dress(_new_channel(c, fresh(), sampler), c))  # it moves one down
+        elif i < len(racks):
             if c.sound is not None:
                 racks[i] = _new_channel(c, racks[i][0].int, sampler)
             racks[i] = _dress(racks[i], c)
@@ -443,15 +452,14 @@ def build(song: Song, base: Base, blank: Base) -> bytes:
 
     links = list(base.links)
     autos: list[int] = []
-    # automation made earlier by us is replaced by name
+    # automation made earlier by us is found by name and keeps its place in the rack
     ours = {a.name for a in song.automation}
-    gone = {
-        r[0].int
-        for r in racks
-        if next((e.int for e in r if e.id == CHAN_TYPE), 0) == AUTOMATION
-        and next((e.text for e in r if e.id == NAME), "") in ours
+    made = {
+        next((e.text for e in r if e.id == NAME), ""): i
+        for i, r in enumerate(racks)
+        if kind(r) == AUTOMATION
     }
-    racks = [r for r in racks if r[0].int not in gone]
+    gone = {racks[i][0].int for name, i in made.items() if name in ours} | song.dropped
     links = [e for e in links if e.id != REMOTE or struct.unpack("<H", e.data[2:4])[0] not in gone]
     for a in song.automation:
         dest = a.dest
@@ -459,11 +467,15 @@ def build(song: Song, base: Base, blank: Base) -> bytes:
             if dest >= len(ids):
                 raise ValueError(f"'{a.name}' automates channel {dest}, which isn't there")
             dest = ids[dest]
-        iid = fresh()
+        at = made.pop(a.name, None)
+        iid = fresh() if at is None else racks[at][0].int
         events, link = _automation(
             Automation(a.name, a.points, a.param, dest, a.color), iid, sampler
         )
-        racks.append(events)
+        if at is None:
+            racks.append(events)
+        else:
+            racks[at] = events
         links.append(link)
         autos.append(iid)
 
@@ -518,6 +530,9 @@ def build(song: Song, base: Base, blank: Base) -> bytes:
             continue
         if e.id == TRACK:
             skip = track < len(song.tracks) and bool(song.tracks[track])
+            if track < len(song.tracks) and len(e.data) > 12:
+                on = bytes([track not in song.off])
+                e = Event(TRACK, e.data[:12] + on + e.data[13:])
             tail.append(e)
             if skip:
                 tail.append(E.text(TRACK_NAME, song.tracks[track]))

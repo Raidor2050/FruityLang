@@ -17,6 +17,8 @@ tracks, automation points, tempo. Opening someone's project and building it agai
 - Presets from before FL 12 hold ANSI text, projects UTF-16: convert when mixing them.
 - A clip longer than its pattern doesn't repeat by itself, so clips are laid out tile by tile.
 - An automation clip is also a channel.
+- A playlist clip's flags are 0x0040; a muted one has 0x3000 added. A playlist track's event (238)
+  has its on/off switch in byte 12. Both were checked in FL 21.2.2.
 - `FL64.exe /R /Ewav song.flp` renders, but only when FL isn't already open.
 - Scripts see FL's title as "FL Studio 21" whatever is open; the project's name is only on FL's
   own window.
