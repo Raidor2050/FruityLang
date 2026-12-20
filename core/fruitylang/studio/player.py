@@ -121,8 +121,10 @@ class Player:
         once: bool = False,
         hold: bool = False,
         loop: int = 0,
+        into: float = 0.0,
     ) -> None:
-        """With `hold`, everything is made ready and `go` starts it: one message, so on time."""
+        """With `hold`, everything is made ready and `go` starts it: one message, so on time.
+        `into`: how far into the first bar, 0 to 1. Only FL's own playlist can start there."""
         self.stop()
         self.once = once
         self.only = (start, loop) if loop > 0 else None
@@ -134,10 +136,10 @@ class Player:
             if self._spans():
                 first, end = self._looped()
                 if not first <= start < end:
-                    start = first
+                    start, into = first, 0.0
                 self.bar = start
             if self.in_fl:
-                self._ready_native()
+                self._ready_native(min(0.999, max(0.0, into)))
                 self._begin(self._follow, hold)
                 return
             self.raw("live.prepare", {})
@@ -178,11 +180,12 @@ class Player:
             used = {int(c.get("mixer", 0)) for c in rack}
             self._inserts = sorted({0} | {i for i in used if i > 0})[:32]
 
-    def _ready_native(self) -> None:
+    def _ready_native(self, into: float = 0.0) -> None:
         self._find_inserts()
         ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
         self._range(ppq)
-        self.raw("transport.set_position", {"ticks": self.bar * ppq * 4, "mode": "song"})
+        ticks = round((self.bar + into) * ppq * 4)
+        self.raw("transport.set_position", {"ticks": ticks, "mode": "song"})
 
     def _range(self, ppq: int) -> None:
         """FL loops the bars itself, without a gap. Its script is older than this when asked to
@@ -238,6 +241,20 @@ class Player:
             except Exception as e:
                 log.warning("player: %s", e)
                 time.sleep(0.2)
+
+    def seek(self, bar: int) -> bool:
+        """Carry on from another bar without a break. False when it has to be played anew: the
+        live player's next bars are already in FL."""
+        with self._lock:
+            if not self.playing or not self.in_fl or self.mode != "song":
+                return False
+            first, end = self._looped() if self._spans() else (0, self._length())
+            bar = bar if first <= bar < end else first
+            ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
+            self.raw("transport.set_position", {"ticks": bar * ppq * 4, "mode": "song"})
+            self.bar = bar
+            self._announce()
+            return True
 
     def jump(self, span: tuple[int, int], bar: int) -> None:
         """While FL plays its playlist: loop other bars, from `bar`, at once."""

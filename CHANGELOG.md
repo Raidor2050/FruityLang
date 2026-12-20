@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### 0.9.3 · Start where you want (20 December 2026)
+
+- **Stop and metronome buttons** next to play. The metronome is FL's own, so it is always in time;
+  M turns it on and off, and turning it on in FL shows here.
+- **Play also pauses.** Press it again and the song carries on from where you left it. Stop goes back to
+  the start arrow, and a second press goes back to bar 1.
+- **An arrow on the ruler** shows where the playlist starts. Drag it, or drag anywhere on the bar numbers.
+  The playlist scrolls along at its edges. While the song plays, it carries on from there without a break.
+- **Shift and drag loops a part**, as in FL: on the bar numbers or on an empty piece of a track.
+  Shift and click on the bar numbers lets go of the loop.
+- The metronome needs FL's new script: restart FL Studio once after this update.
+
 ### 0.9.2 · FL keeps moving (2026-12-20)
 
 - **FL Studio no longer freezes next to FruityLang.** Messages to FL went as MIDI SysEx. If one

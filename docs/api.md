@@ -173,6 +173,9 @@ what was done to FL (tempo, levels, scripts). Edits to the song are undone in th
 | `POST /faces` | `{"channel"}` or `{"insert", "slot"}`: opens that window in FL, to be shown elsewhere. `GET /faces/{id}?seen=&front=` is its picture: width and height (4 bytes each, little end first), then BGRX pixels, with its mark in `X-Mark`; 204 when it still looks as `seen` says, 410 once closed. `DELETE /faces/{id}` closes it, `POST /faces/{id}/front` shows it in FL. |
 | `POST /plugins/preset` | `{"index", "slot": -1 for a channel, "by": 1 \| -1}`: the next or previous preset. |
 | `POST /transport/play` | Also takes `"loop"`: how many bars to repeat from the start bar. |
+| `POST /transport/play` | Also takes `"into"`: how far into the first bar to start, 0 to 1, when FL plays its own playlist. |
+| `POST /transport/seek` | `{"bar"}`: carry on from there while it plays. `"moved": false` means play from there instead. |
+| `POST /transport/metronome` | `{"on": true}` or `false`: FL's own metronome. |
 | `POST /studio/edit` | `{"do": "loop", "on", "start", "bars"}` sets the playlist loop (4, 8, 16, 32 or 64 bars). |
 
 The live socket also listens for `{"do": "mouse", "id", "what", "x", "y", "by"?}` (the mouse, sent to an open

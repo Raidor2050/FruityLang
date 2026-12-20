@@ -35,7 +35,7 @@ try:
 except ImportError:
     wire = None
 
-SCRIPT_VERSION = "0.8.0"
+SCRIPT_VERSION = "0.8.1"
 PUSH_INTERVAL = 0.05  # state events at most 20 Hz
 CONNECTED_HINT = "FruityLang connected"
 MAX_PLAN_STEPS = 128
@@ -226,6 +226,16 @@ def _set_loop_mode(args):
     if before != mode:
         transport.setLoopMode()
     return {"before": {"mode": before}}
+
+
+@op("transport.metronome")
+def _metronome(args):
+    """FL's own click, on or off. It can only be flipped, so look first."""
+    want = _flag(args, "on")
+    before = bool(general.getUseMetronome())
+    if before != want:
+        transport.globalTransport(midi.FPT_Metronome, 1)
+    return {"before": {"on": before}, "on": want}
 
 
 @op("transport.get_state")
@@ -1023,6 +1033,7 @@ def _state():
     return {
         "playing": bool(transport.isPlaying()),
         "recording": bool(transport.isRecording()),
+        "metronome": bool(general.getUseMetronome()),
         "tempo": _tempo(),
         "ticks": _position(),
         "ppq": general.getRecPPQ(),

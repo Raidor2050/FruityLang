@@ -55,6 +55,7 @@ MIDI_CONSTANTS: dict[str, int] = {
     "UF_None": 0,
     "FFNEP_FindFirst": 0,
     "FFNEP_DontPromptName": 2,
+    "FPT_Metronome": 110,
 }
 
 IDLE_INTERVAL = 0.01
@@ -132,6 +133,7 @@ class Project:
     playing: bool = False
     recording: bool = False
     ticks: int = 0
+    metronome: bool = False
     loop_mode: int = 0  # 0 pattern, 1 song (FL's default for a new project is pattern)
     ppq: int = 96
     pattern: int = 1
@@ -435,8 +437,14 @@ class FakeFL:
             p.loop_mode = 1 - p.loop_mode
             changed()
 
+        def globalTransport(command: int, value: int, *_: int) -> None:
+            if command == MIDI_CONSTANTS["FPT_Metronome"] and value:
+                p.metronome = not p.metronome
+                changed()
+
         return _module(
             "transport",
+            globalTransport=globalTransport,
             start=start,
             stop=stop,
             isPlaying=lambda: int(p.playing),
@@ -468,6 +476,7 @@ class FakeFL:
             "general",
             getVersion=lambda: self.api_version,
             getRecPPQ=lambda: p.ppq,
+            getUseMetronome=lambda: p.metronome,
             processRECEvent=processRECEvent,
             saveUndo=saveUndo,
             undoUp=self._undo_up,

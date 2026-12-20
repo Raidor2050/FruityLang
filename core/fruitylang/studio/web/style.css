@@ -47,7 +47,7 @@ textarea:focus-visible, #bpm:focus-visible, #piano:focus-visible { outline: none
 #song:hover .peel { rotate: 25deg; scale: 1.15 .95; }
 #play { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: #26221c; box-shadow: inset 0 1px 0 #ffffff24, 0 3px 0 #0d0b09; transition: background .2s, scale .5s var(--spring); }
 #play:hover { scale: 1.08; } #play svg { width: 18px; fill: var(--ink); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
-#play .i-stop, #play.on .i-play { display: none; } #play.on .i-stop { display: block; }
+#play.on .i-play { display: none; }
 #play.on { background: var(--peel); box-shadow: inset 0 1px 0 #ffd9b8, 0 0 30px #ff8a3d66; } #play.on svg { fill: #1d0d00; stroke: #1d0d00; }
 #pos { min-width: 50px; font-size: 18px; font-feature-settings: "tnum"; }
 #tempo { display: flex; align-items: baseline; gap: 5px; cursor: ns-resize; } #bpm { width: 48px; text-align: right; font-size: 18px; cursor: inherit; } #bpm:focus { cursor: text; color: var(--peel); }

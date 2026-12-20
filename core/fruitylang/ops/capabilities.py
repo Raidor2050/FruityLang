@@ -142,6 +142,7 @@ CAPABILITIES: tuple[OpCapability, ...] = (
         (
             _c("transport.isPlaying", 1),
             _c("transport.isRecording", 1),
+            _c("general.getUseMetronome", 1),
             _c("transport.getSongPos", 1, needs=4),
             _c("arrangement.currentTime", 1),
             _c("transport.getLoopMode", 1),

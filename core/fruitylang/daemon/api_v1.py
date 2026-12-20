@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import ValidationError
 
 from fruitylang import __version__
+from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
 from fruitylang.studio.model import MAX_BARS
 
@@ -197,6 +198,7 @@ def build(
                 once=bool(body.get("once")),
                 hold=bool(body.get("hold")),
                 loop=int(body.get("loop") or 0),
+                into=float(body.get("into") or 0),
             )
             return {"playing": not body.get("hold")}
 
@@ -206,6 +208,24 @@ def build(
     def go_now() -> Any:
         """Start what was played with {"hold": true}: at once, and on time."""
         return wrap(lambda: engine.studio.player.go() or {"playing": True})
+
+    @api.post("/transport/seek")
+    def seek(body: JsonBody) -> Any:
+        """{"bar"}: carry on from there while it plays. "moved" is false when nothing plays or
+        FL doesn't play its own playlist: then play from there instead."""
+        return wrap(lambda: {"moved": engine.studio.player.seek(int(body["bar"]))})
+
+    @api.post("/transport/metronome")
+    def metronome(body: JsonBody) -> Any:
+        """{"on": true|false}: FL's own metronome."""
+
+        def click() -> Any:
+            try:
+                return engine.raw("transport.metronome", {"on": bool(body["on"])})
+            except Unsupported:
+                raise ValueError("Restart FL Studio once, then the metronome works") from None
+
+        return wrap(click)
 
     @api.post("/transport/stop")
     def stop() -> Any:

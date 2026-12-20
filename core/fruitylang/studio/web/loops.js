@@ -38,7 +38,7 @@ function loopStop() {
 const tell = (notes) => { if (LIVE && LIVE.readyState === 1 && notes.length) LIVE.send(JSON.stringify({ do: "notes", notes })); };
 /** What sounds in the next moment: clicks, the layers, and the song's own samples. */
 function loopPump() {
-  const c = RC.ctx, beat = LS.len / LS.bars / 4, to = c.currentTime + .14; while (LS.zero + LS.next * beat < to) { const at = LS.zero + LS.next * beat, k = LS.next++; if (at > c.currentTime - .02) { if (k < 0 || RC.metro) click(Math.max(at, c.currentTime), k % 4 === 0); RC.ripples.push({ t: at + outLag(), strong: k % 4 === 0 }); } }
+  const c = RC.ctx, beat = LS.len / LS.bars / 4, to = c.currentTime + .14; while (LS.zero + LS.next * beat < to) { const at = LS.zero + LS.next * beat, k = LS.next++; if (at > c.currentTime - .02) { if (k < 0 || RC.metro && !(METRO && LS.fl)) click(Math.max(at, c.currentTime), k % 4 === 0); RC.ripples.push({ t: at + outLag(), strong: k % 4 === 0 }); } }
   const pass = Math.floor((to - LS.zero) / LS.len); if (pass > LS.pass && pass >= 0) { LS.pass = pass; if (LS.samples) LS.samples(LS.zero + pass * LS.len); }
   for (const l of LS.layers) if (!l.mute) {
     if (l.buf) { const at = LS.zero + pass * LS.len; if (pass > l.pass && l.played < pass) { l.played = pass; const late = Math.max(0, c.currentTime + .01 - at); l.voice = sound(l.buf, Math.max(at, c.currentTime + .01), { gain: 1, vel: 127, skip: late }); } continue; }

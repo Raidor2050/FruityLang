@@ -624,7 +624,7 @@ LIVE_OPS = frozenset(
     {
         "live.prepare", "steps.write", "channels.show_editor", "mixer.peaks", "mixer.strips",
         "plugin.params", "plugin.set", "project.info", "project.save", "mixer.show_editor",
-        "plugin.preset", "arrangement.loop", "channels.play_notes",
+        "plugin.preset", "arrangement.loop", "channels.play_notes", "transport.metronome",
     }
 )  # fmt: skip
 LIVE_CALLS = frozenset(  # FL calls only those ops make

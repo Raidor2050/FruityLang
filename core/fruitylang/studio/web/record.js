@@ -201,7 +201,7 @@ async function recStart() {
   T.tick = setInterval(() => {  // a little ahead, so the click never waits for the page
     while (T.zero + T.next * beat < c.currentTime + .13) {
       const at = T.zero + T.next * beat, k = T.next++; if (at < c.currentTime - .02) continue;
-      if (k < 0 || RC.metro) click(Math.max(at, c.currentTime), k % 4 === 0);
+      if (k < 0 || RC.metro && !(METRO && T.fl)) click(Math.max(at, c.currentTime), k % 4 === 0);  // FL clicks itself
       RC.ripples.push({ t: at + T.out, strong: k % 4 === 0 });
     }
   }, 25);

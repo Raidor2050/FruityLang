@@ -1,0 +1,17 @@
+/* Play, stop, metronome, and the arrow on the ruler that says where the playlist starts. */
+#transport { display: flex; align-items: center; gap: 4px; flex: none; }
+#play .i-pause { display: none; stroke-width: 2.4; stroke-linecap: round; } #play.on .i-pause { display: block; }
+#stop, #metro { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 12px; color: var(--dim); transition: color .15s, background .15s, scale .5s var(--spring); } #stop:hover, #metro:hover { background: #1c1915; color: var(--ink); scale: 1.06; }
+#stop svg { width: 15px; fill: currentColor; } body.sounding #stop { color: var(--ink); }
+#metro svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; overflow: visible; } #metro .arm { transform-origin: 12px 18px; transform: rotate(-16deg); transition: transform .5s var(--spring); }
+#metro.on { color: var(--ink); background: #ff8a3d24; } #metro.on .arm { stroke: var(--peel); transform: rotate(16deg); }
+body.sounding #metro.on .arm { animation: rec-swing var(--beat, .46s) ease-in-out infinite alternate; }
+
+#cue { position: absolute; left: var(--cue, 0px); bottom: -2px; width: 34px; height: 30px; margin-left: -17px; z-index: 3; display: grid; place-items: end center; cursor: grab; touch-action: none; }
+#cue svg { width: 20px; height: 18px; fill: var(--peel); transform-origin: 50% 100%; filter: drop-shadow(0 0 7px #ff8a3d8c) drop-shadow(0 1px 0 #000); transition: scale .45s var(--spring); } #cue:hover svg { scale: 1.2; } #cue.held svg { scale: 1.35; } #cue.held, body.cueing, body.cueing * { cursor: grabbing !important; }
+#cue b { position: absolute; left: 30px; bottom: 3px; padding: 2px 8px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #1d0d00; background: var(--peel); opacity: 0; transform: translateX(-6px) scale(.8); transform-origin: 0 60%; transition: opacity .12s, transform .4s var(--spring); pointer-events: none; } #cue.held b { opacity: 1; transform: none; }
+#cue-line { position: absolute; top: 0; bottom: 0; left: calc(var(--head) + var(--cue, 0px)); width: 1px; background: linear-gradient(#ff8a3d, #ff8a3d55); pointer-events: none; z-index: 1; } body.cueing #cue-line { width: 2px; box-shadow: 0 0 12px var(--peel); }
+#now { position: absolute; bottom: 0; width: 0; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--ink); border-bottom: 0; z-index: 4; pointer-events: none; } #playhead.paused { opacity: .55; }
+.picking, .picking-shade { position: absolute; top: 0; bottom: 0; pointer-events: none; } .picking { z-index: 2; border-radius: 9px; background: #ff8a3d4d; box-shadow: inset 0 0 0 1.5px var(--peel), 0 0 18px #ff8a3d55; } .picking b { position: absolute; right: 10px; top: 8px; font-size: 12px; font-weight: 600; color: var(--peel); } .picking-shade { background: #ff8a3d1a; box-shadow: inset 1px 0 0 var(--peel), inset -1px 0 0 var(--peel); }
+body.crt #cue svg { fill: #d9ffe6; filter: drop-shadow(0 0 8px #5dff9a); } body.crt #cue-line { background: #9dffc0; } body.crt #metro.on { background: #3c6b4c; } body.crt #metro.on .arm { stroke: #d9ffe6; }
+@media (prefers-reduced-motion: reduce) { #metro .arm { animation: none !important; } }

@@ -155,7 +155,7 @@ void main() {
 
   // The shapes of the interface, redrawn a few times a second when something moved: outlines in
   // red for the code to run along, filled panels in green so text inside them stays calm.
-  const PANELS = "#top, #strip, #browser, #views, .genre, .plug, #stage-pic, .strip, #ask, #panel, #pop, #menu, #switcher > button, .btn, #play, #key, .clip, .auto, .chip, .add-row, .upd, .mini-roll, .lane, .lane-head, .row, .bar-head, #rec-go, #rec-zone, .rc, .pk, .rl.armed, .rmx, #rec-metro, #side-toggle, .box, #deck, .dev, .dock, .dev-add, .pad, .try, .part, #span, .lt, .scan, #toast.show, #job.show";
+  const PANELS = "#top, #strip, #browser, #views, .genre, .plug, #stage-pic, .strip, #ask, #panel, #pop, #menu, #switcher > button, .btn, #play, #stop, #metro, #key, .clip, .auto, .chip, .add-row, .upd, .mini-roll, .lane, .lane-head, .row, .bar-head, #rec-go, #rec-zone, .rc, .pk, .rl.armed, .rmx, #rec-metro, #side-toggle, .box, #deck, .dev, .dock, .dev-add, .pad, .try, .part, #span, .lt, .scan, #toast.show, #job.show";
   const HOLDERS = ["#stage", "#rack", "#strips", "#lib-list", "#plugins", "#rec-lanes", "#rec-mixer", "#patterns", "#pop"], BARE = new Set(["top", "strip", "browser"]), THIN = /^lane( |$)/, CALM = /lane-head|^row|bar-head/;
   let seen = "", shapeAt = 0, lit = [], known = new WeakMap(); const pad = document.createElement("canvas"), g = pad.getContext("2d", { alpha: false });
   function shapes(now) {
