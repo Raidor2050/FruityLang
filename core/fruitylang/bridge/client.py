@@ -1,5 +1,7 @@
 """Daemon-side bridge client: talks to device_FruityLang.py over SysEx.
 
+* Requests go through shared memory where both sides have it, with one short MIDI message to
+  say so (see ``wire.Box``); SysEx is for scripts from before 0.8.0 and other systems.
 * Requests are matched to responses by ``reqId``; each waits up to
   ``timeout`` (2 s by default). Only read-only ops are retried.
 * The handshake (``hello``) reports the script version, API version and the
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import contextlib
 import itertools
+import queue
 import threading
 import time
 from collections.abc import Callable
@@ -35,9 +38,16 @@ READ_ONLY_OPS = frozenset({"hello", "transport.get_state"})
 READ_RETRIES = 1
 
 
+BYE_QUIET = 5.0  # FL is closing or reloading the script: a message now could hold it up
+HELLO_WAIT = 0.7  # an old script doesn't know the box: ask again by SysEx after this
+
+
 class Transport(Protocol):
+    box: wire.Box | None  # None: everything goes by SysEx
+
     def open(self, on_frame: Callable[[bytes], None]) -> None: ...
     def send(self, frame: bytes) -> None: ...
+    def signal(self, slot: int, low: int) -> None: ...
     def close(self) -> None: ...
     def reopen(self) -> None: ...
 
@@ -91,6 +101,12 @@ class BridgeClient:
         self._open = False
         self._listeners: list[Callable[[str, dict[str, Any]], None]] = []
         self._missed = 0
+        self._slots: queue.SimpleQueue[int] = queue.SimpleQueue()
+        for slot in range(wire.SLOTS):
+            self._slots.put(slot)
+        self._boxed = True  # until a script turns out not to know it
+        self._knows_box = False  # it has answered that way: never by SysEx again
+        self._quiet = 0.0  # say nothing to FL before this moment
         self._hb_stop = threading.Event()
         self._hb_thread: threading.Thread | None = None
         self.last_pong: float | None = None
@@ -104,10 +120,29 @@ class BridgeClient:
         return self.handshake()
 
     def handshake(self) -> LinkInfo:
-        result = self._request("hello", {"proto": wire.PROTOCOL_VERSION, "client": __version__})
+        hello: dict[str, Any] = {
+            "op": "hello",
+            "args": {"proto": wire.PROTOCOL_VERSION, "client": __version__},
+        }
+        result: Any = None
+        self._boxed = self.transport.box is not None
+        if self._boxed:
+            wait = self.timeout if self._knows_box else min(HELLO_WAIT, self.timeout)
+            try:
+                reply: Any = self._roundtrip(wire.T_REQUEST, hello, wait)
+                result = reply.get("result") if isinstance(reply, dict) else None  # pyright: ignore
+                self._knows_box = True
+            except BridgeTimeout:
+                if self._knows_box:
+                    raise BridgeTimeout("hello") from None
+                self._boxed = False  # an old script, or FL is busy: SysEx tells
+        if result is None:
+            result = self._request("hello", hello["args"])
         if not isinstance(result, dict):
             raise BridgeError("bad_response", "handshake returned no info")
         info: dict[str, Any] = result  # pyright: ignore[reportUnknownVariableType]
+        if info.get("box") and self.transport.box is not None:
+            self._boxed = self._knows_box = True  # it was only busy
         self.link = LinkInfo(
             script_version=str(info.get("script", "?")),
             proto=int(info.get("proto", 0)),
@@ -200,21 +235,63 @@ class BridgeClient:
         with self._lock:
             req_id = next(self._ids)
             self._pending[req_id] = future
+        box = self.transport.box if self._boxed else None
+        slot: int | None = None
         try:
-            for frame in wire.encode(msg_type, req_id, payload):
-                self.transport.send(frame)
+            if time.monotonic() < self._quiet:
+                raise BridgeTimeout("FL is closing or restarting the script")
+            if box is not None and msg_type == wire.T_PING:
+                self.transport.signal(wire.PING_SLOT, req_id & 0x7F)
+            else:
+                if box is not None:
+                    slot = self._free_slot(timeout)
+                if box is None or slot is None:
+                    for frame in wire.encode(msg_type, req_id, payload):
+                        self.transport.send(frame)
+                elif box.put(wire.TO_FL, slot, msg_type, req_id, payload):
+                    self.transport.signal(slot, req_id & 0x7F)
+                else:
+                    raise BridgeError("too_large", "That's too much for FL in one go")
             return future.result(timeout=timeout)
         except FutureTimeout:
+            if box is not None and slot is not None:
+                box.withdraw(slot, req_id)  # FL must not do it later, when nobody expects it
             raise BridgeTimeout(f"no reply in {timeout:.1f} s") from None
         finally:
             with self._lock:
                 self._pending.pop(req_id, None)
+            if slot is not None:
+                self._slots.put(slot)
+
+    def _free_slot(self, timeout: float) -> int:
+        try:
+            return self._slots.get(timeout=timeout)
+        except queue.Empty:
+            raise BridgeTimeout("too many requests at once") from None
+
+    def _on_signal(self, slot: int, low: int) -> None:
+        """FL says an answer is in a slot, or answers a ping."""
+        if slot == wire.PING_SLOT:
+            with self._lock:
+                waiting = [f for i, f in self._pending.items() if i & 0x7F == low]
+            for future in waiting[-1:]:
+                if not future.done():
+                    future.set_result(None)
+            return
+        box = self.transport.box
+        with contextlib.suppress(wire.WireError, ValueError):
+            got = box.take(wire.TO_APP, slot, low) if box is not None else None
+            if got is not None:
+                self._settle(*got)
 
     # ── incoming ─────────────────────────────────────────────────────────
 
     def _on_frame(self, sysex: bytes) -> None:
         """Called from the transport's thread for every SysEx frame."""
         if not wire.is_ours(sysex):
+            return
+        if len(sysex) == 8 and sysex[4] == wire.TO_APP:
+            self._on_signal(sysex[5], sysex[6])
             return
         try:
             message = self._reasm.feed(sysex)
@@ -230,6 +307,9 @@ class BridgeClient:
         if msg_type == wire.T_EVENT:
             self._handle_event(payload)
             return
+        self._settle(msg_type, req_id, payload)
+
+    def _settle(self, msg_type: int, req_id: int, payload: object) -> None:
         with self._lock:
             future = self._pending.get(req_id)
         if future is None or future.done():
@@ -251,6 +331,7 @@ class BridgeClient:
             self.state = event["data"]
         elif name in ("ready", "bye"):
             self._needs_handshake = True  # script (re)loaded or unloading
+            self._quiet = time.monotonic() + BYE_QUIET if name == "bye" else 0.0
         for listener in list(self._listeners):
             listener(name, event)
 
@@ -294,8 +375,9 @@ class BridgeClient:
 class FakeTransport:
     """Connects a BridgeClient to an in-process FakeFL."""
 
-    def __init__(self, fake: Any) -> None:
+    def __init__(self, fake: Any, box: wire.Box | None = None) -> None:
         self.fake = fake
+        self.box = box
         self.reopens = 0
 
     def open(self, on_frame: Callable[[bytes], None]) -> None:
@@ -304,6 +386,9 @@ class FakeTransport:
 
     def send(self, frame: bytes) -> None:
         self.fake.receive(frame)
+
+    def signal(self, slot: int, low: int) -> None:
+        self.fake.receive(bytes([wire.TO_FL, slot, low]))
 
     def close(self) -> None:
         self.fake.connect_output(None)

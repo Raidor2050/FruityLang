@@ -35,7 +35,7 @@ try:
 except ImportError:
     wire = None
 
-SCRIPT_VERSION = "0.7.0"
+SCRIPT_VERSION = "0.8.0"
 PUSH_INTERVAL = 0.05  # state events at most 20 Hz
 CONNECTED_HINT = "FruityLang connected"
 MAX_PLAN_STEPS = 128
@@ -52,6 +52,7 @@ class OpError(Exception):
 
 _HANDLERS = {}
 _reasm = wire.Reassembler() if wire else None
+_box = None  # memory shared with the app, opened when it first writes there
 _linked = False
 _dirty = False
 _last_push = 0.0
@@ -145,6 +146,7 @@ def _hello(args):
     _dirty = True
     ui.setHintMsg(LOOP_HINT if _loop_warned else CONNECTED_HINT)
     return {
+        "box": 1,
         "script": SCRIPT_VERSION,
         "proto": wire.PROTOCOL_VERSION,
         "api": general.getVersion(),
@@ -1044,29 +1046,22 @@ def _send(msg_type, req_id, payload=None):
         device.midiOutSysex(frame)
 
 
-def _dispatch(req_id, payload):
+def _run(payload):
+    """Run a request: (message type, what to answer)."""
     if not isinstance(payload, dict) or not isinstance(payload.get("op"), str):
-        _send(wire.T_ERROR, req_id, {"code": "bad_request", "message": "expected {op, args}"})
-        return
+        return wire.T_ERROR, {"code": "bad_request", "message": "expected {op, args}"}
     handler = _HANDLERS.get(payload["op"])
     if handler is None:
-        _send(wire.T_ERROR, req_id, {"code": "unknown_op", "message": payload["op"]})
-        return
+        return wire.T_ERROR, {"code": "unknown_op", "message": payload["op"]}
     args = payload.get("args") or {}
     if not isinstance(args, dict):
-        _send(wire.T_ERROR, req_id, {"code": "bad_args", "message": "'args' must be an object"})
-        return
+        return wire.T_ERROR, {"code": "bad_args", "message": "'args' must be an object"}
     try:
-        result = handler(args)
+        return wire.T_RESPONSE, {"result": handler(args)}
     except OpError as e:
-        _send(wire.T_ERROR, req_id, {"code": e.code, "message": e.message})
-        return
+        return wire.T_ERROR, {"code": e.code, "message": e.message}
     except Exception as e:  # never let one bad op take the script down
-        _send(
-            wire.T_ERROR, req_id, {"code": "fl_error", "message": "%s: %s" % (type(e).__name__, e)}
-        )
-        return
-    _send(wire.T_RESPONSE, req_id, {"result": result})
+        return wire.T_ERROR, {"code": "fl_error", "message": "%s: %s" % (type(e).__name__, e)}
 
 
 # ── FL callbacks ──────────────────────────────────────────────────────────
@@ -1096,13 +1091,50 @@ def OnSysEx(event):
     if wire is None or data is None or not wire.is_ours(data):
         return  # someone else's controller: leave it alone
     event.handled = True
+    if data[4] == wire.TO_APP:
+        _loop_detected()
+        return
     try:
         message = _reasm.feed(bytes(data))
     except Exception as e:
         _send(wire.T_ERROR, 0, {"code": "bad_frame", "message": str(e)})
         return
+    if message is not None:
+        _answer(message)
+
+
+def OnMidiIn(event):
+    """One short message per request; the request itself is in shared memory (fruity_wire.py)."""
+    global _box
+    if wire is None or event.status != wire.TO_FL:
+        return  # someone else's controller: leave it alone
+    event.handled = True
+    slot, low = event.data1, event.data2
+    if slot == wire.PING_SLOT:
+        _signal(slot, low)
+        return
+    try:
+        if _box is None:
+            _box = wire.Box()
+        message = _box.take(wire.TO_FL, slot, low)
+    except Exception as e:
+        _send(wire.T_ERROR, 0, {"code": "bad_frame", "message": str(e)})
+        return
     if message is None:
-        return  # waiting for more chunks
+        return  # withdrawn: the app stopped waiting while FL was busy
+    _, req_id, payload = message
+    kind, answer = _run(payload)
+    if _box.put(wire.TO_APP, slot, kind, req_id, answer):
+        _signal(slot, low)
+    else:
+        _send(kind, req_id, answer)
+
+
+def _signal(slot, low):
+    device.midiOutSysex(wire.done(slot, low))
+
+
+def _answer(message):
     version, msg_type, req_id, payload = message
     if msg_type in wire.FROM_FL:
         _loop_detected()  # our own output came back in: a MIDI routing loop
@@ -1118,7 +1150,8 @@ def OnSysEx(event):
         )
         return
     if msg_type == wire.T_REQUEST:
-        _dispatch(req_id, payload)
+        kind, answer = _run(payload)
+        _send(kind, req_id, answer)
 
 
 _loop_warned = False

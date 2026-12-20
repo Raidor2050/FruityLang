@@ -41,7 +41,8 @@ FL_MODULES = frozenset(
     }
 )
 STDLIB_ALWAYS = frozenset({"math", "sys", "time"})  # FL 21 has no __future__ (seen in real FL)
-STDLIB_GUARDED = frozenset({"json"})  # must sit inside try/except ImportError
+# must sit inside try/except ImportError. FL 21.2 has the last three built in, but not json
+STDLIB_GUARDED = frozenset({"json", "_json", "mmap", "binascii"})
 FORBIDDEN_CALLS = frozenset({"eval", "exec", "compile", "__import__"})
 SUFFIXES = (".py", ".pyscript")
 

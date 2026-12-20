@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("fruitylang.studio")
 EVERY = 0.4  # seconds between looks at FL
-SETTLE = 0.7  # quiet this long before FL is asked to save
+SETTLE = 2.0  # quiet this long before FL is asked to save: saving holds FL up
 CHANNEL = ("name", "color", "mixer", "volume", "pan", "muted")
 STRIP = ("name", "color", "volume", "pan", "muted", "solo", "effects")
 
@@ -807,14 +807,16 @@ class Mirror:
             self._since = now
         idle = hands_off()
         quiet = SETTLE * (3 if (self._live or {}).get("playing") else 1)
-        waited = now - self._since > 6 and idle > 0  # typing elsewhere doesn't hold it up
+        waited = now - self._since > 15 and idle > 0  # typing elsewhere doesn't hold it up
+        if now - self.studio.faces.used < 5:
+            return  # a plugin's knobs are being turned: only a save would show that
         if now < self._next or not (idle >= quiet or waited):
             return
         began = time.monotonic()
         saved = files.save_in_fl(path)
         took = time.monotonic() - began
         # a project full of heavy plugins takes long to save: then ask less often
-        self._next = time.monotonic() + max(0.8, took * 6) + (0 if saved else 10)
+        self._next = time.monotonic() + max(3.0, took * 20) + (0 if saved else 10)
         self._since = None
         if saved:
             self.take()

@@ -17,10 +17,24 @@ Frame::
 * ``payload`` is a slice of UTF-8 JSON, 8-to-7 packed, at most 240 bytes per frame.
 """
 
+# FL's Python has no typing module, so what is borrowed from C can't be described to pyright.
+# pyright: reportOptionalCall=false, reportCallIssue=false, reportUnknownArgumentType=false
+# pyright: reportUnknownVariableType=false, reportUnknownMemberType=false
+# pyright: reportArgumentType=false, reportOptionalMemberAccess=false
+
 try:
     import json as _json
-except ImportError:  # FL's interpreter may ship without it
+except ImportError:  # FL's interpreter ships without it
     _json = None
+try:
+    import _json as _fast  # the C half of it, which FL 21 does have
+except ImportError:
+    _fast = None
+try:
+    import mmap as _mmap
+    from binascii import crc32 as _crc32
+except ImportError:
+    _mmap = _crc32 = None
 
 PROTOCOL_VERSION = 1
 
@@ -83,15 +97,61 @@ def unpack7(data: bytes) -> bytes:
 # ── JSON (with a fallback for interpreters that lack the json module) ──────
 
 
+def _refuse(obj: object) -> object:
+    raise WireError("can't encode " + type(obj).__name__)
+
+
+class _Rules:
+    """What json's C scanner asks its owner."""
+
+    strict = True
+    object_hook = None
+    object_pairs_hook = None
+    parse_float = float
+    parse_int = int
+    memo: "dict[str, str]" = {}  # noqa: RUF012 (FL's Python has no typing)
+
+    @staticmethod
+    def parse_constant(name: str) -> object:
+        raise WireError("bad number in JSON: " + name)
+
+
+def _c_codec() -> "tuple[object, object] | None":
+    """Both ways in C, about 20 times as fast as the fallback below; FL's main thread waits."""
+    try:
+        write = _fast.make_encoder(
+            None, _refuse, _fast.encode_basestring, None, ":", ",", False, False, False
+        )
+        read = _fast.make_scanner(_Rules())
+        probe = {"a": [1, 2.5, "é\n", None, True]}
+        text = "".join(write(probe, 0))
+        return (write, read) if read(text, 0) == (probe, len(text)) else None
+    except Exception:
+        return None
+
+
+_codec = None if _json is not None else _c_codec()
+
+
 def dumps(obj: object) -> str:
     if _json is not None:
         return _json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+    if _codec is not None:
+        try:
+            return "".join(_codec[0](obj, 0))
+        except ValueError as e:
+            raise WireError(str(e)) from None
     return _dump(obj)
 
 
 def loads(text: str) -> object:
     if _json is not None:
         return _json.loads(text)
+    if _codec is not None:
+        try:
+            return _codec[1](text, 0)[0]
+        except (ValueError, StopIteration):
+            raise WireError("bad JSON") from None
     return _Parser(text).parse()
 
 
@@ -288,6 +348,84 @@ def encode(msg_type: int, req_id: int, payload: object = None) -> list[bytes]:
         )
         frames.append(head + pack7(part) + bytes([SYSEX_END]))
     return frames
+
+
+# ── The box: memory both sides share ───────────────────────────────────────
+# FL hands every SysEx buffer back to Windows from its main thread. If the next SysEx arrives
+# before it has, the driver's thread (holding the port's lock) waits for the main thread, which
+# waits for that lock: FL stands still for good. Seen in FL 21.2 with a debugger, and likeliest
+# while FL is busy. So nothing is sent to FL as SysEx when it can be helped. A request is put in
+# shared memory, and one short MIDI message, which needs no buffer, says which slot it is in.
+#
+#     AE slot n                       daemon -> FL: a request is in this slot
+#     F0 7D 46 4C 7E slot n F7        FL -> daemon: the answer is
+#     slot 7F                         ping / pong
+#
+# n is the low 7 bits of the request's id. FL's own side goes as a tiny SysEx, since it keeps
+# short messages back for 5 ms; nothing on our side waits for anything, so that one is safe.
+
+BOX_NAME = "Local\\FruityLang-box-1"
+SLOTS = 16
+ROOM = 1 << 16  # bytes for each message, a request or an answer
+TO_FL, TO_APP = 0xAE, 0x7E
+PING_SLOT = 0x7F
+_HEAD = 12  # length 4, checksum 4, id 2, type 1, spare 1
+
+
+def done(slot: int, low: int) -> bytes:
+    """FL's signal that the answer is in a slot."""
+    return bytes([*HEADER, TO_APP, slot, low, SYSEX_END])
+
+
+class Box:
+    """Raises when this system has no named shared memory (then SysEx carries everything)."""
+
+    def __init__(self, name: "str | None" = None) -> None:
+        if _mmap is None or _crc32 is None:
+            raise WireError("no shared memory here")
+        self._m = _mmap.mmap(-1, 2 * SLOTS * ROOM, tagname=name or BOX_NAME)
+
+    def put(self, side: int, slot: int, msg_type: int, req_id: int, payload: object) -> bool:
+        """Write a message for `side` (TO_FL or TO_APP). False when it doesn't fit."""
+        raw = b"" if payload is None else dumps(payload).encode("utf-8")
+        if len(raw) > ROOM - _HEAD:
+            return False
+        at = self._at(side, slot)
+        self._m[at : at + 4] = b"\0\0\0\0"  # nothing to read while it's being written
+        self._m[at + _HEAD : at + _HEAD + len(raw)] = raw
+        self._m[at + 4 : at + _HEAD] = (
+            _crc32(raw).to_bytes(4, "big") + req_id.to_bytes(2, "big") + bytes([msg_type, 0])
+        )
+        self._m[at : at + 4] = (len(raw) + 1).to_bytes(4, "big")
+        return True
+
+    def take(self, side: int, slot: int, low: int) -> "tuple[int, int, object] | None":
+        """(type, id, payload), once. None when it was withdrawn or another has its place."""
+        at = self._at(side, slot)
+        head = self._m[at : at + _HEAD]
+        size, req_id = int.from_bytes(head[:4], "big") - 1, int.from_bytes(head[8:10], "big")
+        if not 0 <= size <= ROOM - _HEAD or req_id & 0x7F != low:
+            return None
+        raw = self._m[at + _HEAD : at + _HEAD + size]
+        self._m[at : at + 4] = b"\0\0\0\0"
+        if _crc32(raw) != int.from_bytes(head[4:8], "big"):
+            return None
+        return head[10], req_id, _payload(raw)
+
+    def withdraw(self, slot: int, req_id: int) -> None:
+        """FL hasn't read this request: it needn't any more."""
+        at = self._at(TO_FL, slot)
+        if int.from_bytes(self._m[at + 8 : at + 10], "big") == req_id:
+            self._m[at : at + 4] = b"\0\0\0\0"
+
+    def close(self) -> None:
+        self._m.close()
+
+    @staticmethod
+    def _at(side: int, slot: int) -> int:
+        if not 0 <= slot < SLOTS:
+            raise WireError("no such slot")
+        return (slot + (SLOTS if side == TO_APP else 0)) * ROOM
 
 
 class Frame:

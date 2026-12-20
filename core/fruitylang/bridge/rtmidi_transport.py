@@ -12,11 +12,14 @@ python-rtmidi ships no type information, so it's handled as ``Any`` here.
 
 from __future__ import annotations
 
+import contextlib
 import sys
 import threading
 import time
 from collections.abc import Callable
 from typing import Any
+
+from fruitylang.bridge import wire
 
 OUT_PORT = "FruityLang Out"  # daemon -> FL
 IN_PORT = "FruityLang In"  # FL -> daemon
@@ -74,8 +77,8 @@ def dead_ports(wait: float = 0.6) -> list[str]:
     """Our loopMIDI ports that exist but pass nothing on.
 
     loopMIDI can cut a port off (it shows no sign of it), and everything then looks connected
-    while FL hears nothing. Each port should hand back what's written to it, so write a tiny
-    SysEx nobody acts on and see if it returns.
+    while FL hears nothing. Each port should hand back what's written to it, so write a short
+    message nobody acts on and see if it returns. (Never a SysEx: see wire.Box.)
     """
     rt = load_rtmidi()
     dead: list[str] = []
@@ -95,9 +98,11 @@ def dead_ports(wait: float = 0.6) -> list[str]:
             midi_in.set_callback(back)
             midi_in.open_port(source)
             midi_out.open_port(sink)
-            midi_out.send_message([0xF0, 0x7D, 0x00, 0xF7])
+            midi_out.send_message([0xAF, 0x7F, 0x00])
             if not heard.wait(wait):
                 dead.append(name)
+        except OSError:
+            continue  # someone has it to themselves, as FL does with its output: not dead
         finally:
             midi_in.close_port()
             midi_out.close_port()
@@ -106,12 +111,12 @@ def dead_ports(wait: float = 0.6) -> list[str]:
     return dead
 
 
-FRAME_GAP = 0.004
+FRAME_GAP = 0.02
 """Minimum seconds between SysEx frames sent to FL.
 
-FL 21.2 froze (blocked UI thread, "Not Responding") when a 10-frame request
-arrived back to back over loopMIDI; with a 2-5 ms gap, 128-step plans (39 frames)
-ran fine. 4 ms leaves margin. Single-frame commands never wait.
+Only for scripts from before 0.8.0 and systems without shared memory. A SysEx that arrives
+before FL has given back the last one's buffer freezes FL for good (see wire.Box). A gap makes
+that rare but can't rule it out, which is why nothing else goes this way any more.
 """
 
 
@@ -135,6 +140,9 @@ class RtMidiTransport:
         self._in: Any = None
         self._out: Any = None
         self._on_frame: Callable[[bytes], None] | None = None
+        self.box: wire.Box | None = None
+        with contextlib.suppress(Exception):  # not Windows: SysEx does it all
+            self.box = wire.Box()
 
     def open(self, on_frame: Callable[[bytes], None]) -> None:
         self._on_frame = on_frame
@@ -175,6 +183,12 @@ class RtMidiTransport:
                 time.sleep(wait)
             self._out.send_message(list(frame))
             self._last_send = time.perf_counter()
+
+    def signal(self, slot: int, low: int) -> None:
+        if self._out is None:
+            raise PortsMissing([self.out_name])
+        with self._send_lock:
+            self._out.send_message([wire.TO_FL, slot, low])
 
     def close(self) -> None:
         for port in (self._in, self._out):

@@ -151,13 +151,14 @@ class Studio:
         return bool(p.automation) or any(x.roll for x in p.patterns)
 
     def _follow(self, old: model.Project, new: model.Project) -> bool:
-        """Mirror a mixer or rack change in FL. Levels and names go live; a new sound, effect
-        or automation needs the project reopened (about 2 s). True when that was started."""
-        if old.rack == new.rack and old.mixer == new.mixer and old.automation == new.automation:
+        """Mirror a mixer or rack change in FL. Levels and names go live; a new sound or effect
+        needs the project reopened (about 2 s). True when that was started. Automation is drawn
+        in many small steps and only matters when FL plays, so FL gets it then."""
+        if old.rack == new.rack and old.mixer == new.mixer:
             return False
         if not self.files.ours():
             return False
-        reopen = old.automation != new.automation or len(old.rack) != len(new.rack)
+        reopen = len(old.rack) != len(new.rack)
         calls: list[tuple[str, dict[str, Any]]] = []
         for i, ins in enumerate(new.rack[: len(old.rack)]):
             was = old.rack[i]

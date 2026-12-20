@@ -15,6 +15,20 @@ The codec lives in [`core/fruitylang/bridge/wire.py`](../core/fruitylang/bridge/
 py3.9-compatible and stdlib-only, and ships into FL as `fruity_wire.py`. `tools/sync_fl.py` keeps the
 copy in step, and a test fails if they differ.
 
+
+## The box (script 0.8.0 and later, Windows)
+
+Requests and answers are JSON in named shared memory: 16 slots each way, 64 KB per slot. One short
+MIDI message, `AE slot n`, tells FL that a request is in a slot; `F0 7D 46 4C 7E slot n F7` tells the
+app that the answer is. `n` is the low 7 bits of the request's id, and slot `7F` is a ping. A request
+that timed out is withdrawn, so FL never runs it late.
+
+FL doesn't get SysEx this way, on purpose. FL hands SysEx buffers back to Windows from its main
+thread. If another SysEx arrives while the script is sending something, the driver's thread waits for
+the script, the script for the main thread, and the main thread for the driver: FL stands still for
+good. The frames below are still used for events, for scripts from before 0.8.0 and where there is no
+named shared memory.
+
 ## Frame
 
 ```

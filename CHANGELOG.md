@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### 0.9.2 · FL keeps moving (2026-12-20)
+
+- **FL Studio no longer freezes next to FruityLang.** Messages to FL went as MIDI SysEx. If one
+  arrived while FL was answering another and handing back a buffer, three parts of FL could wait for
+  each other for good. Requests now go through shared memory with one tiny MIDI message each.
+  **Restart FL once after this update** so it loads the new script.
+- **Plugin windows and audio clips in the Studio don't hold FL up.** FruityLang copies what Windows
+  has already drawn, instead of making FL draw its plugin window again for every picture.
+- **Adding sounds and effects opens the song in FL once, not every time.** FruityLang waits until
+  you've stopped for a moment. What you change while FL is opening it isn't forgotten.
+- **Drawing automation doesn't reopen the song.** FL gets it when you press play.
+- **FL is asked to save far less often,** and never while you turn a plugin's knobs. What you change
+  in FL still shows up here; notes and clips take a few seconds longer.
+- A request FL was too busy for isn't carried out later by surprise.
+
 ### 0.9.1 · Battle tested (2026-12-20)
 
 Five producers (Claude agents, each with a part to play: beats, club, live, mixing, remixing) worked

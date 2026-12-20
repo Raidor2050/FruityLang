@@ -8,7 +8,7 @@ FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second)
 and lets you control, lay out and arrange your project with natural language, a tiny DSL, a CLI and a
 library of MIDI templates.
 
-> **Status: 0.9.1.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
+> **Status: 0.9.2.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
 > FL Studio 21, export it. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
@@ -20,7 +20,7 @@ from its maker if it's missing (Windows asks first), and connects FL. No admin r
 The app isn't code-signed: if Windows warns, choose **More info**, then **Run anyway**.
 
 Updates come from this repo's releases, under **Settings** in the Studio. To publish one, write its
-section in CHANGELOG.md and run `uv run python ../tools/release.py 0.9.1` in `core/`;
+section in CHANGELOG.md and run `uv run python ../tools/release.py 0.9.2` in `core/`;
 `--folder` only refreshes the local "Install FruityLang" folder.
 
 ## FruityLang Studio

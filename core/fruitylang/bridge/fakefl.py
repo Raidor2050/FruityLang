@@ -187,6 +187,14 @@ class UndoCoverage(StrEnum):
 UNDOABLE = ("tempo", "channels", "mixer", "patterns", "playlist", "markers")
 
 
+class FakeShort:
+    """A short MIDI message, as OnMidiIn gets it."""
+
+    def __init__(self, status: int, data1: int, data2: int) -> None:
+        self.status, self.data1, self.data2 = status, data1, data2
+        self.handled = False
+
+
 class FakeEvent:
     """Stand-in for FL's FlMidiMsg, sysex flavour."""
 
@@ -306,7 +314,9 @@ class FakeFL:
                 break
             if self._frozen.is_set():
                 continue  # frames are lost, like a dead port
-            if item:
+            if len(item) == 3:
+                self._call("OnMidiIn", FakeShort(*item))
+            elif item:
                 event = FakeEvent(item)
                 self._call("OnSysEx", event)
                 if not event.handled:

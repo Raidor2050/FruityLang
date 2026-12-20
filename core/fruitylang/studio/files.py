@@ -34,6 +34,7 @@ from fruitylang.studio.edits import COLORS
 if TYPE_CHECKING:
     from fruitylang.studio.service import Studio
 
+SYNC_AFTER = 1.2  # seconds without another change before FL opens the song again
 log = logging.getLogger("fruitylang.studio")
 FORMATS = ("mp3", "wav", "ogg", "flac")
 BLANK = ("Data", "Templates", "Minimal", "Empty", "Empty.flp")
@@ -321,6 +322,8 @@ class Files:
 
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
+        self._sync = threading.Lock()
+        self._syncing, self._due = False, 0.0
         self._lock = threading.RLock()
         self.busy = ""
         self.last: dict[str, Any] = {}
@@ -530,16 +533,31 @@ class Files:
         return ASKING if self._asking() else "FL is still opening it, or is asking you something"
 
     def sync(self) -> None:
-        """Bring FL up to date in the background (a sound or effect changed)."""
-        if self.busy:
-            return
+        """Bring FL up to date in the background (a sound or effect changed).
+
+        Opening a project holds FL up, so it waits for a moment without such changes: five
+        effects in a row open it once. A change made while FL is opening it isn't forgotten.
+        """
+        with self._sync:
+            self._due = time.monotonic() + SYNC_AFTER
+            if self._syncing:
+                return
+            self._syncing = True
 
         def go() -> None:
-            try:
-                self.open()
-            except Exception as e:
-                log.exception("sync")
-                self._say("error", text=str(e)[:300])
+            while True:
+                while (wait := self._due - time.monotonic()) > 0:
+                    time.sleep(min(wait, 0.1))
+                asked = self._due
+                try:
+                    self.open()
+                except Exception as e:
+                    log.exception("sync")
+                    self._say("error", text=str(e)[:300])
+                with self._sync:
+                    if self._due == asked:
+                        self._syncing = False
+                        return
 
         threading.Thread(target=go, name="fruity-sync", daemon=True).start()
 

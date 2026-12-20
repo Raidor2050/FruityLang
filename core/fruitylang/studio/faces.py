@@ -1,8 +1,11 @@
 """FL's own plugin windows, shown and used inside the Studio.
 
-FL opens the window as always; this takes its picture (about 8 ms) and passes the mouse on to
-it. The window itself stays where it is: putting it inside ours would tie FL's windows to a
-second program, and a crash of one could take the other along.
+FL opens the window as always; this copies what Windows has drawn of it, which FL doesn't notice,
+and passes the mouse on to it. A window that can't be copied (some draw with the graphics card)
+is asked to draw itself, which holds FL up, so that happens far less often.
+
+The window itself stays where it is: putting it inside ours would tie FL's windows to a second
+program, and a crash of one could take the other along.
 
 FL has to be showing (behind everything is fine), since Windows draws nothing for a minimised
 program. Nothing here waits for FL's window: one that is stuck would stop us too.
@@ -26,6 +29,8 @@ FORM = "TPluginForm"
 MAIN = "TFruityLoopsMainForm"
 EDGE, TITLE = 6, 28  # FL's border and title bar: ours replaces them
 PW_RENDERFULLCONTENT = 2
+SRCCOPY = 0x00CC0020
+SHARE = 8  # a window that must draw itself gets at most 1/8 of FL's time for it
 SHOW_NOACTIVATE, BOTTOM = 4, 1
 NOSIZE_NOMOVE_NOACTIVATE_ASYNC = 0x4013
 WM_CLOSE, MOVE, DOWN, UP, DOUBLE, WHEEL = 0x0010, 0x0200, 0x0201, 0x0202, 0x0203, 0x020A
@@ -53,6 +58,16 @@ class Picture:
     height: int
     pixels: bytes  # blue, green, red, unused: the order Windows keeps them in
     mark: str  # changes with the picture
+
+
+def alike(a: Picture, b: Picture, off: float = 0.03) -> bool:
+    """Nearly the same picture? Looks at a few thousand points: meters move in between."""
+    if (a.width, a.height) != (b.width, b.height):
+        return False
+    step = max(4, len(a.pixels) // 4096 // 4 * 4 + 4)
+    pairs = [(a.pixels[i : i + 3], b.pixels[i : i + 3]) for i in range(0, len(a.pixels) - 3, step)]
+    wrong = sum(max(abs(x - y) for x, y in zip(p, q, strict=True)) > 24 for p, q in pairs)
+    return wrong <= len(pairs) * off
 
 
 class _Windows:
@@ -84,6 +99,9 @@ class _Windows:
         g.CreateCompatibleDC.argtypes = g.DeleteDC.argtypes = g.DeleteObject.argtypes = (handle,)
         g.CreateCompatibleBitmap.argtypes = (handle, number, number)
         g.SelectObject.argtypes = (handle, handle)
+        g.BitBlt.argtypes = (
+            handle, number, number, number, number, handle, number, number, wintypes.DWORD,
+        )  # fmt: skip
         g.GetDIBits.argtypes = (handle, handle, number, number, handle, handle, number)
 
     def rect(self, hwnd: int) -> tuple[int, int, int, int]:
@@ -121,8 +139,11 @@ class _Windows:
             self.u.EnumChildWindows(ctypes.c_void_p(parent), each, 0)
         return found
 
-    def snap(self, hwnd: int) -> Picture | None:
-        """The window's picture without its border. None when it won't give one."""
+    def snap(self, hwnd: int, *, ask: bool = False) -> Picture | None:
+        """The window's picture without its border. None when it won't give one.
+
+        `ask`: have the window draw itself, instead of copying what's there.
+        """
         u, g = self.u, self.g
         _x, _y, w, h = self.rect(hwnd)
         if not (2 * EDGE < w <= MAX_SIDE and TITLE + EDGE < h <= MAX_SIDE):
@@ -132,7 +153,11 @@ class _Windows:
         bitmap = g.CreateCompatibleBitmap(screen, w, h)
         old = g.SelectObject(memory, bitmap)
         try:
-            if not u.PrintWindow(hwnd, memory, PW_RENDERFULLCONTENT):
+            if not (
+                u.PrintWindow(hwnd, memory, PW_RENDERFULLCONTENT)
+                if ask
+                else g.BitBlt(memory, 0, 0, w, h, screen, 0, 0, SRCCOPY)
+            ):
                 return None
             g.SelectObject(memory, old)
             head = _Header(ctypes.sizeof(_Header), w, -h, 1, 32)
@@ -158,6 +183,9 @@ class Faces:
         self._win: _Windows | None = None
         self._seen: tuple[float, set[int]] = (-9.0, set())
         self._held: int | None = None  # the control a drag started on keeps the mouse
+        self._asks: dict[int, bool] = {}  # windows that have to draw themselves
+        self._rest: dict[int, float] = {}  # not to be asked again before then
+        self.used = -99.0  # when one last got the mouse
 
     @property
     def win(self) -> _Windows:
@@ -265,8 +293,25 @@ class Faces:
                 if front:
                     win.u.SetWindowPos(hwnd, None, 0, 0, 0, 0, NOSIZE_NOMOVE_NOACTIVATE_ASYNC)
                 return None
-            pic = win.snap(hwnd)
+            if time.monotonic() < self._rest.get(hwnd, 0.0):
+                return None
+            pic = self._snap(hwnd)
         return None if pic is None or pic.mark == seen else pic
+
+    def _snap(self, hwnd: int) -> Picture | None:
+        win = self.win
+        if not self._asks.get(hwnd):
+            pic = win.snap(hwnd)
+            if hwnd in self._asks:
+                return pic
+            whole = win.snap(hwnd, ask=True)  # the first time: does the copy show everything?
+            self._asks[hwnd] = whole is not None and not (pic is not None and alike(pic, whole))
+            return whole or pic
+        began = time.monotonic()
+        pic = win.snap(hwnd, ask=True)
+        now = time.monotonic()
+        self._rest[hwnd] = now + (now - began) * SHARE
+        return pic
 
     def _covered(self, hwnd: int, main: int) -> bool:
         win = self.win
@@ -287,6 +332,7 @@ class Faces:
         win = self.win
         with self._lock:
             hwnd = self._form(hwnd)
+            self.used = time.monotonic()
             left, top, w, h = win.rect(hwnd)
             x, y = max(-w, min(2 * w, x + EDGE)), max(-h, min(2 * h, y + TITLE))
             target = self._held if what in ("move", "up", "rup") and self._held else None
