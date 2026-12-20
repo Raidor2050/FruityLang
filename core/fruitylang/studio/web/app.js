@@ -45,13 +45,15 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 function btn(text, cls, onclick, title) { const b = el("button", cls, text); b.type = "button"; b.onclick = onclick; if (title) b.title = title; return b; }
 
 // ── edits, undo, autosave ────────────────────────────────────────────────
-let saveT = 0, dirty = false;
+let saveT = 0, dirty = false, asking = 0;
+const unsaved = () => dirty || asking > 0;  // the window asks before it starts a new engine
+let wheelSpot = "", wheelStop;  // a scroll over one step is one change to undo
 function snapshot(s = JSON.stringify(P)) { undo.push(s); if (undo.length > 200) undo.shift(); redo.length = 0; }
 function edit(fn) { snapshot(); fn(); $("#song-name").textContent = P.name; renderAll(); queueSave(); }
 function queueSave() { dirty = true; clearTimeout(saveT); saveT = setTimeout(save, 120); }
 async function save() {
-  clearTimeout(saveT); if (!dirty) return; dirty = false;
-  try { myRevs.add((await api("PUT", "/studio", P)).rev); } catch { /* shown */ }
+  clearTimeout(saveT); if (!dirty) return; dirty = false; asking++;
+  try { myRevs.add((await api("PUT", "/studio", P)).rev); } catch { dirty = true; /* shown; goes with the next one */ } finally { asking--; }
   analyzeSoon(); loadProject();
 }
 function timeTravel(from, to) {
@@ -333,7 +335,7 @@ function rowEl(ch, p, n, size) {
   cells.oncontextmenu = (e) => { const c = at(e); openRowMenu(e, c ? +c.dataset.i : 0); };
   cells.addEventListener("wheel", (e) => {
     const c = at(e), v = c && (p.rows[k] || [])[c.dataset.i]; if (!v || e.ctrlKey || e.shiftKey) return; e.preventDefault();
-    const nv = Math.max(1, Math.min(127, v + (e.deltaY < 0 ? 8 : -8)));
+    const nv = Math.max(1, Math.min(127, v + (e.deltaY < 0 ? 8 : -8))), spot = `${p.id}|${k}|${c.dataset.i}`; if (wheelSpot !== spot) snapshot(); wheelSpot = spot; clearTimeout(wheelStop); wheelStop = setTimeout(() => (wheelSpot = ""), 700);
     setStep(p, k, +c.dataset.i, nv); showCell(c, nv, (p.notes[k] || [])[c.dataset.i], size); queueSave(); toast(`Velocity ${nv}`);
   }, { passive: false });
   return r;
@@ -388,7 +390,7 @@ async function importFiles(files, lane = freeLane(), start = startBar, onto) {
       let r; try { r = await api("POST", `/studio/midi?name=${encodeURIComponent(f.name.replace(/\.\w+$/, ""))}&start=${Math.floor(start)}&lane=${lane}`, f); } catch { continue; }
       await pullSong(r.clips); lane += r.parts.length;
       landClips(r.clips);
-      say(`Placed ${r.parts.join(", ")} from ${f.name}.`, [...(r.tempo ? [[`Use its tempo, ${r.tempo}`, () => sendTempo(r.tempo)]] : []), ["Change key", openKeys], ["Dismiss", dismiss]]);
+      say(`Placed ${r.parts.join(", ")} from ${f.name}.${(r.remarks || []).map(x => ` ${x}.`).join("")}`, [...(r.tempo ? [[`Use its tempo, ${r.tempo}`, () => sendTempo(r.tempo)]] : []), ["Change key", openKeys], ["Dismiss", dismiss]]);
     } else {
       const use = async () => {
         let r; LIB = null; try { r = await api("POST", `/library/import?name=${encodeURIComponent(f.name)}`, f); } catch { return; }
@@ -420,8 +422,9 @@ async function loadChannels() {
   if (!P.tempo) try { setTempo((await api("GET", "/fl", undefined, { quiet: true })).state.tempo); } catch { /* FL is away */ }
   renderRack(); renderRoll(); if (view === "record") renderRecord(); refreshBoxes(); renderDeck(); renderPads(); analyzeSoon(0); loadProject();
 }
-function setTempo(t) { if (t && document.activeElement !== $("#bpm")) $("#bpm").value = +(+t).toFixed(2); }
-const sendTempo = (v) => api("POST", "/transport/tempo", { bpm: Math.max(10, Math.min(522, +v || 120)) }).then(() => { P.tempo = Math.max(10, Math.min(522, +v || 120)); setTempo(v); }).catch(quietly);
+function setTempo(t) { if (t && document.activeElement !== $("#bpm")) $("#bpm").value = +(+t).toFixed(2); loopTempo(); }
+/** FL goes from 10 to 522. Something that isn't a number leaves the tempo as it was. */
+const sendTempo = (v) => { const t = parseFloat(String(v).replace(",", ".")), bpm = isFinite(t) ? Math.max(10, Math.min(522, t)) : P.tempo || 120; return api("POST", "/transport/tempo", { bpm }).then(() => { P.tempo = bpm; setTempo(bpm); }).catch(quietly); };
 let AI = true;  // is Claude Code there? Only the prompt asks
 function showSystem(s) {
   AI = s.checks.find(c => c.id === "claude")?.ok ?? AI;
@@ -430,6 +433,12 @@ function showSystem(s) {
   box.title = s.checks.map(c => `${c.ok ? "Ready" : "Waiting"}: ${c.text}`).join("\n");
   b.hidden = !(todo && todo.action);
   if (todo && todo.action) { b.textContent = todo.label; b.onclick = () => { api("POST", "/system/" + todo.action).catch(quietly); b.hidden = true; $("span", box).textContent = todo.action === "open_fl" ? "Opening FL Studio" : todo.action === "repair_ports" ? "Repaired. Restart FL to link again" : "Opened in your browser"; }; }
+}
+/** Changes made elsewhere: one look at a time, and one more if something came in meanwhile. */
+const follow = { on: false, again: false };
+async function followSong() {
+  if (follow.on) { follow.again = true; return; } follow.on = true;
+  try { do { follow.again = false; await nap(80); await pullSong(); await loadChannels(); } while (follow.again); } catch { /* said already */ } finally { follow.on = false; }
 }
 async function pullSong(litClips = [], litPatterns = []) {
   const old = JSON.stringify(P), p = await api("GET", "/studio");
@@ -457,7 +466,7 @@ function connect() {
     else if (e.event === "fl_project") offerProject(e);
     else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
-    else if (e.event === "project") setTimeout(() => { if (!myRevs.has(e.rev)) pullSong().then(loadChannels).catch(quietly); }, 80);  // let our own save's answer land first
+    else if (e.event === "project") setTimeout(() => { if (!myRevs.has(e.rev)) followSong(); }, 80);  // let our own save's answer land first
     else if (e.event === "linked" || e.event === "fl_stopped") loadChannels();
   };
   ws.onclose = () => { showSystem({ next: { text: "Reconnecting to FruityLang" }, checks: [] }); setTimeout(connect, 1500); };
@@ -662,7 +671,7 @@ function wire() {
   $("#focus").onclick = () => { selClip = null; renderAll(); input.focus(); };
 
   const bpm = $("#bpm");
-  bpm.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { sendTempo(bpm.value); bpm.blur(); } if (e.key === "Escape") bpm.blur(); };
+  bpm.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { bpm.blur(); sendTempo(bpm.value); } if (e.key === "Escape") { bpm.blur(); setTempo(P.tempo); } };
   let wheelT; bpm.addEventListener("wheel", (e) => { e.preventDefault(); bpm.value = Math.round(+bpm.value + (e.deltaY < 0 ? 1 : -1)); clearTimeout(wheelT); wheelT = setTimeout(() => sendTempo(bpm.value), 150); }, { passive: false });
   $("#tempo").onpointerdown = (e) => {
     if (document.activeElement === bpm) return; e.preventDefault(); const y0 = e.clientY, v0 = +bpm.value; let moved = false;
@@ -693,14 +702,14 @@ function wire() {
     else if (ctrl && k === "d") { if (clip) duplicate(clip); }
     else if (ctrl || e.altKey) hit = false;
     else if (k === " ") playing || TRY.playing ? stop() : play();
-    else if ("123456".includes(k)) goView(VIEWS[+k - 1]);
+    else if (/^Digit[1-6]$/.test(e.code) || "123456".includes(k)) goView(VIEWS[+(/^Digit[1-6]$/.test(e.code) ? e.code[5] : k) - 1]);
     else if (k === "/") { if (document.body.classList.contains("nopill") || view === "record") togglePill(true); else input.focus(); }
     else if (k === "y") openKeys();
     else if (k === "t") openTempo();
     else if (k === "b") showBrowser(null, !document.body.classList.contains("browse"));
     else if (k === "g" && view === "playlist") { setGrid(0, !snapOn); squash($("#magnet")); toast(snapOn ? "Snap to grid on" : "Snap to grid off"); }
     else if (k === "d") setDeck(!DECK.on);
-    else if (k === "n") newPattern(e.shiftKey ? pat(sel) : null);
+    else if (k === "n") newPattern(e.shiftKey && !typing ? pat(sel) : null);
     else if (k === "c") $("#crt-toggle").click();
     else if (k === "?") help($("#help").hidden);
     else if (k === "escape") { help(false); closePop(); $("#menu").hidden = true; if (selClip) { selClip = null; renderAll(); } }

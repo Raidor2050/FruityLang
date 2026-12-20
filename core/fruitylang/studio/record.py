@@ -61,6 +61,13 @@ def free_lane(project: model.Project, lane: int, start: float, bars: float) -> i
     return lane
 
 
+def loudest(data: bytes) -> float:
+    """The highest peak in a recording, 0 to 1 (more when it clips)."""
+    with soundfile.SoundFile(io.BytesIO(data)) as f:  # pyright: ignore
+        blocks = f.blocks(blocksize=1 << 16, dtype="float32")  # pyright: ignore
+        return max((float(abs(b).max(initial=0)) for b in blocks), default=0.0)  # pyright: ignore
+
+
 class Recorder:
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
@@ -121,6 +128,8 @@ class Recorder:
             raise ValueError("that isn't a recording (send a WAV)") from None
         if length < 0.1:
             raise ValueError("the recording is empty")
+        if loudest(data) < 1e-4:
+            raise ValueError("Nothing was heard in that take. Check the microphone and its level")
         s = self.studio
         with s.lock:
             name = free_name(s.project, "Recording")

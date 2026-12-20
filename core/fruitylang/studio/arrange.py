@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -206,13 +207,46 @@ def parse(form: str) -> list[Part]:
     return out
 
 
+def phrase(bars: float) -> int:
+    """The nearest length people count in: 4 bars, then eights: a DJ can't mix a 12 or a 20."""
+    return 4 if bars < 6 else max(8, math.floor(bars / 8 + 0.5) * 8)
+
+
 def shorter(parts: list[Part], most: int) -> list[Part]:
     """The same proportions in `most` bars or so: released club tracks run past 200."""
+    if sum(p.bars for p in parts) > most:
+        parts = fewer(parts, most)
     total, by = sum(p.bars for p in parts), 1.0
     out = list(parts)
     while sum(p.bars for p in out) > most and by > 0.02:
         by *= min(0.95, most / total) if by == 1.0 else 0.95
-        out = [replace(p, bars=min(p.bars, max(4, round(p.bars * by / 4) * 4))) for p in parts]
+        out = [replace(p, bars=min(p.bars, _scaled(p, by, most))) for p in parts]
+    return out
+
+
+def _scaled(p: Part, by: float, most: int) -> int:
+    return max(phrase(p.bars * by), _least(p, most))
+
+
+def _least(p: Part, most: int) -> int:
+    """How short a section can get: a drop has to land."""
+    return min(p.bars, 16 if "B" in p.layers and most >= 64 else 4)
+
+
+def fewer(parts: list[Part], most: int) -> list[Part]:
+    """Said once instead of three times: a short version drops repeats before it cuts phrases."""
+    out = list(parts)
+    while len(out) > max(3, most // 8) or sum(_least(p, most) for p in out) > most * 0.75:
+        names = [p.name for p in out]
+        pairs = [tuple(names[i : i + 2]) for i in range(len(names) - 1)]
+        again = [i for i, x in enumerate(pairs) if i and x in pairs[:i]]
+        twice = [i for i, x in enumerate(names) if i and x in names[:i]]
+        if again:
+            del out[again[-1] : again[-1] + 2]
+        elif twice:
+            del out[twice[-1]]
+        else:
+            break
     return out
 
 
@@ -233,22 +267,26 @@ def vary(parts: list[Part], rnd: random.Random, length: str | None) -> list[Part
     if length is None:
         return out  # as long as the form is written
     low, high = LENGTHS[length]
-    out = shorter(out, high) if sum(p.bars for p in out) > 1.5 * high else out
-    for _ in range(12):
+    if sum(p.bars for p in out) > 1.5 * high:
+        out = shorter(out, high)
+    for _ in range(24):
         total = sum(p.bars for p in out)
         if total > high:
             big = max(p.bars for p in out)
             if big <= 4:
                 break
             i = rnd.choice([i for i, p in enumerate(out) if p.bars == big])
-            out[i] = replace(out[i], bars=big // 2)
+            out[i] = replace(out[i], bars=phrase(big / 2) if phrase(big / 2) < big else 4)
         elif total < low:
             full = [i for i, p in enumerate(out) if "B" in p.layers and p.bars <= 16]
             i = rnd.choice(full or list(range(len(out))))
-            if out[i].bars >= 16 and i > 0:
+            if out[i].bars >= 16 and i > 0 and total + out[i - 1].bars + out[i].bars <= high:
                 out[i + 1 : i + 1] = [out[i - 1], out[i]]  # once more, with its lead-in
-            else:
+            elif total + out[i].bars <= high:
                 out[i] = replace(out[i], bars=out[i].bars * 2)
+            else:
+                small = min(range(len(out)), key=lambda i: out[i].bars)
+                out[small] = replace(out[small], bars=out[small].bars * 2)
         else:
             break
     return out
@@ -739,6 +777,8 @@ def change_section(
             if this[2] < 2:
                 raise ValueError("it's only one bar long")
             half = (this[2] + 1) // 2
+            if half > 4:  # 20 bars become 8, not 10: whole phrases
+                half = max(4, half // 4 * 4)
             plan[at] = (this[0], this[1] + this[2] - half, half)  # its end leads into the next
         case "remove":
             if len(plan) < 2:

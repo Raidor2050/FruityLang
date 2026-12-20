@@ -50,6 +50,24 @@ MIDI = (".mid", ".midi", ".rmi")
 AUDIO = {".wav", ".mp3", ".ogg", ".flac", ".aif", ".aiff"}
 
 
+def same_song(old: model.Project, new: model.Project) -> bool:
+    """Is this the open song at another moment, not another song put in its place?"""
+    if not old.linked or old.linked == new.linked:
+        return False
+    if new.linked:
+        return Path(new.linked).parent == Path(old.linked).parent
+    shared = {a.id for a in old.arrangements} & {a.id for a in new.arrangements}
+    return old.name == new.name and bool(shared)
+
+
+SOUND_STARTS = (b"RIFF", b"RIFX", b"RF64", b"FORM", b"fLaC", b"OggS", b"ID3", b"\xff")
+
+
+def is_sound(data: bytes) -> bool:
+    """Does it start the way sound files do, and hold more than a header? FL reads the rest."""
+    return len(data) > 64 and data.startswith(SOUND_STARTS)
+
+
 class Studio:
     def __init__(self, engine: Engine, path: Path | None = None) -> None:
         self.engine = engine
@@ -89,6 +107,10 @@ class Studio:
         self.mirror.touched = time.monotonic()
         with self.lock:
             old = self.project
+            if same_song(old, project):
+                # Which file FL has open is ours to know. A page that edits while a new file is
+                # being written, or an undo to before one was, still names the old file.
+                project.linked, project.built, project.base = old.linked, old.built, old.base
             if project.linked == old.linked:
                 model.mark_changes(old, project)
             self.project = project
@@ -161,6 +183,9 @@ class Studio:
                 v = getattr(strip, k)
                 if v is not None and v != getattr(before, k):
                     calls.append((op, {"index": int(key), arg: v}))
+            off = new.silent(key)
+            if off is not None and off != bool(old.silent(key)):
+                calls.append(("mixer.mute", {"index": int(key), "on": off}))
         if reopen:
             self.files.sync()
             return True
@@ -180,6 +205,8 @@ class Studio:
             last = self._last_form.get(genre, "")
             song = edits.apply(song, genres.compose(genre, avoid=last, **how))
             self._last_form[genre] = song.arrangements[0].name
+        elif how.get("name"):
+            song.name = str(how["name"]).strip()[:120] or song.name
         self.player.stop()
         self.keep()
         self.adopt(song)
@@ -260,6 +287,8 @@ class Studio:
                 row["name"] = s.name
             if s.color:
                 row["hex"] = s.color
+            row["solo"] = s.solo
+            row["muted"] = bool(row["muted"]) if s.mute is None else s.mute
             if not ours:
                 row["volume"] = row["volume"] if s.volume is None else s.volume
                 row["pan"] = row["pan"] if s.pan is None else s.pan
@@ -464,6 +493,8 @@ class Studio:
         p = Path(re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name))
         if p.suffix.lower() not in AUDIO:
             raise ValueError("drop a .mid file or a sound (wav, mp3, ogg, flac, aiff)")
+        if not is_sound(data):
+            raise ValueError(f"{p.name} is empty or isn't a sound FL Studio can play")
         folder = fruity_home() / "Samples"
         folder.mkdir(parents=True, exist_ok=True)
         dst, n = folder / p.name, 2

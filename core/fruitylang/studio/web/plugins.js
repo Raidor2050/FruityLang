@@ -32,23 +32,33 @@ function openPicker(from, ch) {
     } catch { return; }
     if (me !== n) return;
     r = r.filter(s => ws.every(w => `${s.name} ${s.group}`.toLowerCase().includes(w))); const total = r.length; r = r.slice(0, 200);
-    list.replaceChildren(...r.map(s => {
+    const wide = kind === "instrument" || kind === "vst"; $("#pop").classList.toggle("with-pics", wide); const all = wide || r.some(s => s.kind === "instrument") ? (await allPlugins().catch(() => ALL_PLUGINS)).list || [] : []; if (me !== n) return;
+    const art = (s) => all.find(x => x.kind === "instrument" && x.name === (s.plugin || s.name)) || { name: s.plugin || s.name }, fronts = wide ? r.filter(s => !s.preset) : [], rows = wide ? r.filter(s => s.preset) : r;
+    const waiting = kind === "vst" ? ALL_PLUGINS.unscanned.filter(s => ws.every(w => s.name.toLowerCase().includes(w))) : [];
+    list.replaceChildren(...(fronts.length ? [fronted(fronts, art, (s) => pick(s), ch ? "Use" : "Add")] : []), ...(fronts.length && rows.length ? [el("h4", "", "Presets")] : []), ...rows.map(s => {
       const synth = s.kind === "instrument", row = el("div", "swap-row" + (s.path === now ? " on" : "")), use = btn(ch ? "Use" : "Add", "use", () => pick(s));
-      if (synth) { const th = el("img", "thumb"); th.alt = ""; row.append(th); allPlugins().then(a => a.list.find(x => x.kind === "instrument" && x.name === (s.plugin || s.name))).then(x => artURL(x || { name: s.plugin || s.name })).then(u => (th.src = u)).catch(quietly); }
+      if (synth) { const th = el("img", "thumb"); th.alt = ""; th.plug = art(s); nearPic.observe(th); row.append(th); }
       const name = btn(s.name, "", () => (synth ? pick(s) : hear(s.path)), synth ? (ch ? "Use this" : "Add this") : "Click to hear, double-click to use"); if (!synth) name.ondblclick = () => pick(s);
       name.append(el("small", "", s.kind === "free" ? "Free" : s.group || "")); row.append(name, use); return row;
     }));
+    if (waiting.length) { const scan = el("div", "scan"); scan.append(el("p", "", "Installed, but FL has to scan these first"), btn("Scan in FL", "btn", scanPlugins)); list.append(scan, fronted(waiting, (s) => s, scanPlugins, "Scan")); }
     if (total > r.length) list.append(el("p", "", `${total - r.length} more. Search to narrow it down`));
-    if (!r.length) list.append(...(kind === "vst" ? noVsts() : [el("p", "", kind === "like" && !q ? "Nothing similar found. Try the other tabs" : "Nothing matches")]));
+    if (!r.length && !waiting.length) list.append(...(kind === "vst" ? noVsts() : [el("p", "", kind === "like" && !q ? "Nothing similar found. Try the other tabs" : "Nothing matches")]));
   };
   const show = () => { bar.replaceChildren(...(kind === "audio" ? [chips(AUDIO_KINDS, at.audio, (i) => { at.audio = i; look(); })] : kind === "instrument" ? [chips(SYNTH_KINDS, at.instrument, (i) => { at.instrument = i; look(); })] : [])); list.replaceChildren(el("p", "", "Looking through your sounds")); look(); };
   for (const [k, label] of KINDS) { const b = btn(label, k === kind ? "on" : "", () => { kind = k; if (!ch) localStorage.addKind = k; [...tabs.children].forEach(x => x.classList.toggle("on", x === b)); show(); }); tabs.append(b); }
   find.oninput = () => { clearTimeout(t); t = setTimeout(look, 120); };
-  find.onkeydown = (e) => { if (e.key === "Escape") closePop(); if (e.key === "Enter") $(".use", list)?.click(); };
+  find.onkeydown = (e) => { if (e.key === "Escape") closePop(); if (e.key === "Enter") $(".plug, .use", list)?.click(); };
   const mine = btn("Choose a file", "btn", () => { const f = el("input"); f.type = "file"; f.accept = "audio/*,.wav,.mp3,.ogg,.flac,.aif,.aiff"; f.onchange = () => { closePop(); if (f.files[0]) addFile(f.files[0], ch); }; f.click(); }, "A sound from this computer");
   const head = el("div", "upd-head"); head.append(el("h3", "", ch ? `Change ${ch.name}` : "Add a channel"), mine);
   openPop(from, [head, tabs, bar, find, list], "picker swap-pop"); show(); find.focus();
 }
+/** Plugins as their own front panels, to pick from. */
+function fronted(some, art, pick, verb) {
+  const g = el("div", "fronts"); for (const s of some) { const p = art(s), b = btn("", "plug", () => pick(s), `${verb} ${s.name}`), im = el("img"), say = el("span", "", s.name); im.alt = ""; b.plug = p; b.style.setProperty("--c", hue(s.name)); say.append(el("em", "", verb)); b.append(im, say); near.observe(b); g.append(b); }
+  return g;
+}
+const nearPic = new IntersectionObserver((seen) => { for (const e of seen) if (e.isIntersecting) { nearPic.unobserve(e.target); artURL(e.target.plug).then(u => (e.target.src = u)).catch(quietly); } }, { rootMargin: "300px" });
 async function addFile(file, ch) {
   await save(); LIB = null; const q = ch ? `&replace=${ch.index}` : "";
   try { await api("POST", `/library/import?name=${encodeURIComponent(file.name)}${q}`, file); } catch { return; }

@@ -95,6 +95,13 @@ def _image_path(k32: object, pid: int) -> str:
         k32.CloseHandle(handle)  # type: ignore[attr-defined]
 
 
+def image_path(pid: int) -> str:
+    """The program behind a process id ("" when there is none). Windows only."""
+    import ctypes
+
+    return _image_path(ctypes.windll.kernel32, pid)  # type: ignore[attr-defined]
+
+
 def _find_posix() -> list[FlProcess]:
     out = subprocess.run(
         ["ps", "-axo", "pid=,comm="], capture_output=True, text=True, timeout=3, check=False

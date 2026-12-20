@@ -4,25 +4,25 @@
 const DIAL = { lo: 40, hi: 220, gap: Math.PI * .42, val: 130, shown: 130, vel: 0, held: false, sent: 0, sendT: 0, taps: [], phase: 0, last: 0, beat: -1, was: 0 };
 
 /* The click. Studies of switches and knobs agree that people like the ones that sound heavy: a low
-   centre of gravity, little sharpness, and no energy at 4 to 8 kHz, which irritates. So: a soft
-   contact, a body near 1.8 kHz, a low thump under it, all gone before it can be heard as a note.
-   Eight takes, no two alike, because real detents aren't either. Every tenth is a deeper one. */
+   centre of gravity, little sharpness, and no energy at 4 to 8 kHz, which irritates. So it is mostly
+   a sub: a sine that drops to about 55 Hz as it settles, rounded a little so its overtones carry it
+   on small speakers, with a soft felt tap on top to place it. Eight takes, no two quite alike.
+   Every tenth is deeper. A new one takes over from the last, so a fast spin purrs. */
 const CLICK = { soft: [], deep: [], at: 0, n: 0 };
 function clickTake(rate, deep) {
-  const n = Math.round(rate * (deep ? .034 : .024)), d = new Float32Array(n), wob = () => 1 + (Math.random() - .5) * .07, body = 2 * Math.PI * (deep ? 1280 : 1800) * wob(), mid = 2 * Math.PI * (deep ? 520 : 760) * wob(), low = 2 * Math.PI * (deep ? 150 : 215) * wob(); let a = 0, b = 0, top = 0;
-  const lp = 1 - Math.exp(-2 * Math.PI * 4200 / rate), seat = deep ? .0042 : .003;  // it rides up the spring, then drops into its seat
+  const n = Math.round(rate * (deep ? .15 : .1)), d = new Float32Array(n), wob = () => 1 + (Math.random() - .5) * .05, base = (deep ? 46 : 56) * wob(), fall = (deep ? 105 : 120) * wob(), tap = 2 * Math.PI * (deep ? 420 : 560) * wob(), hush = 1 - Math.exp(-2 * Math.PI * 1100 / rate); let turn = 0, a = 0, b = 0, top = 0;
   for (let i = 0; i < n; i++) {
-    const t = i / rate, s = t - seat, rise = Math.min(1, t / .0004); let x = (Math.random() * 2 - 1) * Math.exp(-t / .0007) * .5 * rise;
-    if (s > 0) { const on = Math.min(1, s / .0003); x += on * ((Math.random() * 2 - 1) * Math.exp(-s / .0009) * .9 + Math.sin(body * s) * Math.exp(-s / .0026) * 1.1 + Math.sin(mid * s) * Math.exp(-s / .0032) * .42 + Math.sin(low * s) * Math.exp(-s / (deep ? .006 : .004)) * (deep ? .5 : .26)); }
-    a += lp * (x - a); b += lp * (a - b); d[i] = b * Math.min(1, (n - i) / (rate * .004)); top = Math.max(top, Math.abs(d[i]));
+    const t = i / rate, on = t < .0022 ? .5 - .5 * Math.cos(Math.PI * t / .0022) : 1, out = Math.min(1, (n - i) / (rate * .02)); turn += 2 * Math.PI * (base + fall * Math.exp(-t / .011)) / rate;
+    const sub = Math.tanh(2.2 * Math.sin(turn) * Math.exp(-t / (deep ? .04 : .026))); a += hush * ((Math.random() * 2 - 1) * Math.exp(-t / .0028) - a); b += hush * (a - b);
+    d[i] = on * out * (sub + b * .75 + Math.sin(tap * t) * Math.exp(-t / .0045) * .3); top = Math.max(top, Math.abs(d[i]));
   }
   for (let i = 0; i < n; i++) d[i] /= top; return d;
 }
 function detent(v, after = 0, level = 1) {
   if (localStorage.clicks === "0") return; const c = ctx(); if (!CLICK.soft.length) for (const [list, deep] of [[CLICK.soft, false], [CLICK.deep, true]]) for (let i = 0; i < 8; i++) { const d = clickTake(c.sampleRate, deep), b = c.createBuffer(1, d.length, c.sampleRate); b.copyToChannel(d, 0); list.push(b); }
   const at = Math.max(c.currentTime + after, CLICK.at + .015); if (at > c.currentTime + .5) return;  // faster than this it would buzz
-  const gap = at - CLICK.at; CLICK.at = at; const s = c.createBufferSource(), g = c.createGain(), list = Math.round(v) % 10 === 0 ? CLICK.deep : CLICK.soft; CLICK.n = (CLICK.n + 1 + Math.floor(Math.random() * 6)) % 8; s.buffer = list[CLICK.n];
-  s.playbackRate.value = .93 + .16 * Math.max(0, Math.min(1, (v - DIAL.lo) / (DIAL.hi - DIAL.lo))); g.gain.value = level * (gap < .04 ? .2 : .32) * (.9 + Math.random() * .2); s.connect(g).connect(c.destination); s.start(at);
+  const gap = at - CLICK.at; CLICK.at = at; if (CLICK.last) CLICK.last.gain.setTargetAtTime(0, at, .005); const s = c.createBufferSource(), g = c.createGain(), list = Math.round(v) % 10 === 0 ? CLICK.deep : CLICK.soft; CLICK.n = (CLICK.n + 1 + Math.floor(Math.random() * 6)) % 8; s.buffer = list[CLICK.n];
+  s.playbackRate.value = .93 + .16 * Math.max(0, Math.min(1, (v - DIAL.lo) / (DIAL.hi - DIAL.lo))); g.gain.value = level * (gap < .04 ? .42 : .62) * (.94 + Math.random() * .12); CLICK.last = g; s.connect(g).connect(c.destination); s.start(at);
 }
 /** The detents between two tempos: one each under your hand, a run that slows down for a jump. */
 function clicks(from, to) {
@@ -57,6 +57,15 @@ async function openTempo() {
     if (e.button) return; e.preventDefault(); box.focus({ preventScroll: true }); let a0 = angle(e), moved = false, v = DIAL.val; cv.setPointerCapture(e.pointerId); DIAL.held = true; box.classList.add("held");
     cv.onpointermove = (ev) => { const a = angle(ev); let d = a - a0; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (!moved && Math.abs(d) < .03) return; moved = true; a0 = a; v = Math.max(DIAL.lo, Math.min(DIAL.hi, v + d / (2 * Math.PI - DIAL.gap) * (DIAL.hi - DIAL.lo) * (ev.shiftKey ? .1 : 1))); dialSet(ev.shiftKey ? v : Math.round(v)); };
     cv.onpointerup = cv.onpointercancel = (ev) => { cv.onpointermove = cv.onpointerup = cv.onpointercancel = null; DIAL.held = false; box.classList.remove("held"); if (moved) return dialSet(DIAL.val, true); let t = angle(ev) - Math.PI / 2 - DIAL.gap / 2; while (t < 0) t += 2 * Math.PI; const f = t / (2 * Math.PI - DIAL.gap); if (f <= 1) dialSet(Math.round(DIAL.lo + f * (DIAL.hi - DIAL.lo)), true); };
+  };
+  hub.title = "Hold and move up or down, Shift for fine. Click to type"; hub.onclick = (e) => e.preventDefault();
+  hub.onpointerdown = (e) => {  // hold the number and move: up is faster, down is slower, a plain click types
+    if (e.button) return; e.preventDefault(); const y0 = e.clientY; let y = y0, v = DIAL.val, moved = false; hub.setPointerCapture(e.pointerId);
+    hub.onpointermove = (ev) => {
+      if (!moved && Math.abs(ev.clientY - y0) < 3) return; if (!moved) { moved = true; y = ev.clientY; DIAL.held = true; num.blur(); box.focus({ preventScroll: true }); box.classList.add("held", "lift"); return; }
+      v = Math.max(DIAL.lo, Math.min(DIAL.hi, v + (y - ev.clientY) / 2.5 * (ev.shiftKey ? .1 : 1))); y = ev.clientY; box.style.setProperty("--pull", Math.max(-1, Math.min(1, (y - y0) / 90)).toFixed(3)); const to = ev.shiftKey ? v : Math.round(v); if (to !== DIAL.val) dialSet(to);
+    };
+    hub.onpointerup = hub.onpointercancel = () => { hub.onpointermove = hub.onpointerup = hub.onpointercancel = null; DIAL.held = false; box.classList.remove("held", "lift"); box.style.setProperty("--pull", 0); if (moved) dialSet(DIAL.val, true); else num.focus(); };
   };
   const row = el("div", "key-acts"), tap = btn("Tap", "btn hot", null, "Tap along to a song (T)"); tap.id = "dial-tap"; tap.onpointerdown = (e) => { e.preventDefault(); dialTap(); }; tap.onclick = (e) => { if (!e.detail) dialTap(); };
   row.append(btn("Half", "btn", () => dialSet(DIAL.val / 2, true), "Half as fast"), tap, btn("Double", "btn", () => dialSet(DIAL.val * 2, true), "Twice as fast"), btn("Undo", "btn", () => dialSet(DIAL.was, true), `Back to ${+DIAL.was.toFixed(1)}`));

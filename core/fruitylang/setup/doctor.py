@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from fruitylang.bridge.client import BridgeClient, BridgeError
@@ -109,8 +110,10 @@ def _check_rtmidi(rtmidi: Any | None) -> tuple[Check, Any | None]:
             f"python-rtmidi won't import ({e})",
             "Reinstall FruityLang (`uv sync` in core/).",
         ), None
-    version = getattr(rtmidi, "__version__", None) or "installed"
-    return Check("rtmidi", "MIDI library", CheckStatus.OK, f"python-rtmidi {version}"), rtmidi
+    said = getattr(rtmidi, "TITLE", None) or (
+        f"python-rtmidi {getattr(rtmidi, '__version__', None) or 'installed'}"
+    )
+    return Check("rtmidi", "MIDI library", CheckStatus.OK, said), rtmidi
 
 
 def _dead_ports() -> list[str]:
@@ -132,7 +135,7 @@ def _check_ports(rtmidi: Any | None) -> Check:
         name for name, ports in ((OUT_PORT, outs), (IN_PORT, ins)) if find_port(ports, name) is None
     ]
     if not missing:
-        dead = _dead_ports() if getattr(rtmidi, "__name__", "") == "rtmidi" else []
+        dead = _dead_ports() if isinstance(rtmidi, ModuleType) else []
         if dead:
             return Check(
                 "ports",

@@ -163,8 +163,7 @@ def main() -> int:
         "webview",
         "--collect-data",
         "lark",
-        "--hidden-import",
-        "rtmidi",
+        *([] if sys.platform == "win32" else ["--hidden-import", "rtmidi"]),
         # dev-only packages that would only add weight
         "--exclude-module",
         "pytest",

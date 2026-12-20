@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import secrets
 import threading
 from collections.abc import Callable
@@ -16,10 +17,13 @@ from pathlib import Path
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, WebSocket
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
+from pydantic import ValidationError
 
 from fruitylang import __version__
 from fruitylang.daemon.engine import Engine, EngineError
+from fruitylang.studio.model import MAX_BARS
 
 JsonBody = Annotated[dict[str, Any], Body()]
 OptBody = Annotated[dict[str, Any] | None, Body()]
@@ -105,6 +109,24 @@ def _let_go(engine: Engine, notes: list[dict[str, int]]) -> None:
             engine.raw("channels.trigger_note", args)
 
 
+log = logging.getLogger("fruityd")
+
+
+def refuse(status: int, code: str, message: str) -> JSONResponse:
+    body = {"ok": False, "error": {"code": code, "message": message}}
+    return JSONResponse(body, status_code=status)
+
+
+def in_words(e: Exception) -> str:
+    """What was wrong with a request, as a sentence."""
+    if isinstance(e, ValidationError | RequestValidationError):
+        first = e.errors()[0]
+        where = ".".join(str(x) for x in first["loc"] if x != "body")
+        what = str(first["msg"]).removeprefix("Value error, ")
+        return f"{where}: {what}" if where else f"That request doesn't fit: {what}"
+    return str(e)
+
+
 def build(
     engine: Engine,
     token: str,
@@ -123,9 +145,13 @@ def build(
         except EngineError as e:
             return JSONResponse({"ok": False, "error": e.as_dict()}, status_code=409)
         except (ValueError, FileNotFoundError) as e:
-            return JSONResponse(
-                {"ok": False, "error": {"code": "bad_request", "message": str(e)}}, status_code=400
-            )
+            return refuse(400, "bad_request", in_words(e))
+        except KeyError as e:
+            log.warning("api: %r was missing", e.args[:1], exc_info=True)
+            return refuse(400, "bad_request", f"'{e.args[0] if e.args else '?'}' is missing")
+        except Exception as e:  # a bug: still answer in JSON, and keep it in the log
+            log.exception("api")
+            return refuse(500, "internal", f"FruityLang hit a bug: {type(e).__name__}: {e}")
 
     # ── link ──────────────────────────────────────────────────────────────
 
@@ -291,7 +317,16 @@ def build(
     @api.post("/studio/edit")
     def studio_edit(body: JsonBody) -> Any:
         """Small edits, all or nothing: {"edits": [{"do": "pattern", ...}, ...]}."""
-        return wrap(lambda: engine.studio.edit(body.get("edits") or []))
+        todo: Any = body.get("edits") or []
+
+        def edit() -> Any:
+            if not isinstance(todo, list) or not all(
+                isinstance(x, dict) for x in cast(list[Any], todo)
+            ):
+                raise ValueError('edits is a list, like [{"do": "lane", "index": 0, "mute": true}]')
+            return engine.studio.edit(todo)
+
+        return wrap(edit)
 
     @api.get("/studio/arrange")
     def studio_forms(genre: str = "") -> Any:
@@ -343,7 +378,13 @@ def build(
     def studio_midi(data: Upload, name: str = "MIDI", start: int = 0, lane: int = 0) -> Any:
         """The body is a .mid file: it becomes patterns and clips from bar `start`."""
         at, row = max(0, start), max(0, min(lane, 63))
-        return wrap(lambda: engine.studio.import_midi(data, name, at, row))
+
+        def bring() -> Any:
+            if at >= MAX_BARS:
+                raise ValueError(f"start is a bar from 0 to {MAX_BARS - 1}")
+            return engine.studio.import_midi(data, name, at, row)
+
+        return wrap(bring)
 
     @api.post("/studio/key")
     def studio_key(body: JsonBody) -> Any:

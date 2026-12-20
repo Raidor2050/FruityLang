@@ -57,6 +57,7 @@ class Song:
     ppq: int
     tempo: float | None
     parts: list[Part]
+    remarks: list[str] = field(default_factory=list[str])  # what the Studio can't keep
 
 
 def parse(data: bytes) -> Song:
@@ -70,6 +71,7 @@ def parse(data: bytes) -> Song:
         raise ValueError("this MIDI file uses SMPTE time, which FruityLang can't read")
     pos, tempo, track = 8 + head, None, 0
     parts: dict[tuple[int, int], Part] = {}
+    odd: set[str] = set()
     while pos + 8 <= len(data):
         kind, size = data[pos : pos + 4], struct.unpack(">I", data[pos + 4 : pos + 8])[0]
         body = data[pos + 8 : pos + 8 + size]
@@ -77,12 +79,12 @@ def parse(data: bytes) -> Song:
         if kind != b"MTrk":
             continue
         try:
-            found = _track(body, track, parts)
+            found = _track(body, track, parts, odd)
         except IndexError:
             raise ValueError("this MIDI file is damaged") from None
         tempo = tempo or found
         track += 1
-    return Song(division, tempo, [p for p in parts.values() if p.notes])
+    return Song(division, tempo, [p for p in parts.values() if p.notes], sorted(odd))
 
 
 def _varlen(b: bytes, i: int) -> tuple[int, int]:
@@ -94,7 +96,7 @@ def _varlen(b: bytes, i: int) -> tuple[int, int]:
             return n, i
 
 
-def _track(b: bytes, track: int, parts: dict[tuple[int, int], Part]) -> float | None:
+def _track(b: bytes, track: int, parts: dict[tuple[int, int], Part], odd: set[str]) -> float | None:
     i = tick = status = 0
     name = ""
     tempo: float | None = None
@@ -112,8 +114,13 @@ def _track(b: bytes, track: int, parts: dict[tuple[int, int], Part]) -> float | 
             i += size
             if kind == 0x03 and not name:
                 name = text.decode("utf-8", "replace").strip("\x00 ")
-            elif kind == 0x51 and size == 3 and tempo is None:
-                tempo = round(60_000_000 / max(1, int.from_bytes(text, "big")), 2)
+            elif kind == 0x51 and size == 3:
+                bpm = round(60_000_000 / max(1, int.from_bytes(text, "big")), 2)
+                if tempo is not None and abs(bpm - tempo) > 0.5:
+                    odd.add("It changes tempo along the way; the first one is used throughout")
+                tempo = bpm if tempo is None else tempo
+            elif kind == 0x58 and size >= 2 and text[0] / (1 << min(text[1], 6)) != 1:
+                odd.add(f"It's in {text[0]}/{1 << min(text[1], 6)}; bars here are 4/4")
             elif kind == 0x2F:
                 break
         elif status in (0xF0, 0xF7):  # SysEx: skip
@@ -232,7 +239,8 @@ def add_to(
         raise ValueError(
             "FL has no channel that can play these notes. Add a synth or drum sounds first."
         )
-    return out, {"parts": used, "clips": clips, "tempo": song.tempo, "unplaced": unplaced}
+    return out, {"parts": used, "clips": clips, "tempo": song.tempo, "unplaced": unplaced,
+                 "remarks": song.remarks}  # fmt: skip
 
 
 def _add_channel(out: Project, rack: list[dict[str, Any]], part: Part, name: str) -> int | None:

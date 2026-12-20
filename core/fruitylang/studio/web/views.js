@@ -278,11 +278,13 @@ function renderMixer() {
     const slots = el("div", "slots");
     for (let k = 0; k < 10; k++) {
       const fx = (m.effects || {})[k], mix = (m.mix || {})[k]; if (!fx) continue;
-      const b = btn(fx, "fx" + (mix && !mix[1] ? " off" : "") + (fxAt && fxAt[0] === i && fxAt[1] === k ? " on" : ""), () => { fxAt = [i, k]; renderMixer(); openEffect(i, k); }, fx + ". Right-click for more");
+      const b = btn(fx, "fx" + (mix && !mix[1] ? " off" : "") + (fxAt && fxAt[0] === i && fxAt[1] === k ? " on" : ""), () => { fxAt = [i, k]; renderMixer(); openEffect(i, k); if (DECK.on) deckTo(+i); }, fx + ". Right-click for more");
       b.oncontextmenu = (e) => openMenu(e, [["Remove", () => mixEdit([{ do: "remove_effect", insert: +i, slot: k }]), "danger"]]); slots.append(b);
     }
     slots.append(btn("Add effect", "add", (e) => pickEffect(e, +i)));
-    s.append(name, slots, dial(m.pan, (v) => (m.pan = v), (v) => edit(() => (strip(i).pan = v))), fader(m, i));
+    const turn = (what, on) => mixEdit([{ do: "strip", insert: +i, [what]: on }]), some = MX.some(x => x.solo), lights = el("div", "lights"), mute = btn("M", "mute" + (m.muted ? " on" : ""), () => turn("mute", !m.muted), m.muted ? "Unmute" : "Mute"), solo = btn("S", "solo" + (m.solo ? " on" : ""), () => turn("solo", !m.solo), m.solo ? "Solo off" : "Solo: hear only this");
+    mute.ariaPressed = !!m.muted; solo.ariaPressed = !!m.solo; mute.ariaLabel = `Mute ${m.name}`; solo.ariaLabel = `Solo ${m.name}`; lights.append(mute, ...(m.index ? [solo] : [])); s.classList.toggle("quiet", !!m.muted || (some && !m.solo && m.index > 0));
+    s.append(name, slots, lights, dial(m.pan, (v) => (m.pan = v), (v) => edit(() => (strip(i).pan = v))), fader(m, i));
     s.oncontextmenu = (e) => openMenu(e, [["Show its devices", () => deckTo(+i)], ["Automate volume", () => automate({ on: "mixer", index: +i, param: "volume" }, `${m.name} volume`, m.volume)], ["Automate pan", () => automate({ on: "mixer", index: +i, param: "pan" }, `${m.name} pan`, (m.pan + 1) / 2)]]);
     box.append(s);
   }
@@ -319,15 +321,19 @@ async function addEffect(insert, effect) {
   popIn($$(`.strip[data-insert="${insert}"] .fx`).at(-1)); toast(PROJ.open ? `${effect} added. Update FL to hear it` : `${effect} added. Open in FL to hear it`);
   fxAt = [String(insert), slot]; renderMixer(); if (!DECK.on || !deckNow() || deckNow().insert !== insert) openEffect(insert, slot);
 }
+/** What a mix reaches for first, so it doesn't start at "Edison". */
+const FIRST_FX = ["Fruity Parametric EQ 2", "Fruity Limiter", "Fruity Compressor", "Maximus", "Fruity Reeverb 2", "Fruity Delay 3", "Fruity Filter", "Fruity Soft Clipper", "Fruity Multiband Compressor", "Fruity Chorus", "Fruity Stereo Shaper", "Fruity Blood Overdrive", "Fruity Phaser", "Fruity Flanger", "Gross Beat", "Fruity Delay 2", "Fruity Convolver", "Vocodex"];
 function pickEffect(e, insert) {
-  const find = el("input"), list = el("div", "pick-list"); find.placeholder = "Search effects"; find.spellcheck = false; let t;
+  const find = el("input"), list = el("div", "pick-list"), take = (x) => { closePop(); addEffect(insert, x.name); }, rank = (p) => (FIRST_FX.indexOf(p.name) + 1) || 99; find.placeholder = "Search effects and presets"; find.spellcheck = false; let t, n = 0;
   const look = async () => {
-    let r; try { r = await api("GET", `/plugins?kind=effect&limit=60&query=${encodeURIComponent(find.value)}`); } catch { return; }
-    list.replaceChildren(...r.map(x => btn(x.name, "", () => { closePop(); addEffect(insert, x.name); }))); if (!r.length) list.append(el("p", "", "Nothing by that name"));
+    const me = ++n, q = find.value.trim().toLowerCase(), ws = q.split(/\s+/).filter(Boolean); let all, more = [];
+    try { all = (await allPlugins()).list.filter(p => p.kind === "effect"); if (q) more = (await api("GET", `/plugins?kind=effect&limit=60&query=${encodeURIComponent(q)}`)).filter(x => !all.some(p => p.name === x.name)); } catch { return; } if (me !== n) return;
+    const fronts = all.filter(p => ws.every(w => `${p.name} ${p.group}`.toLowerCase().includes(w))).sort((x, y) => rank(x) - rank(y));
+    list.replaceChildren(...(fronts.length ? [fronted(fronts, (p) => p, take, "Add")] : []), ...(more.length ? [el("h4", "", "Presets")] : []), ...more.map(x => btn(x.name, "", () => take(x)))); if (!fronts.length && !more.length) list.append(el("p", "", "Nothing by that name"));
   };
   find.oninput = () => { clearTimeout(t); t = setTimeout(look, 120); };
   find.onkeydown = (ev) => { if (ev.key === "Enter") $("button", list)?.click(); if (ev.key === "Escape") closePop(); };
-  openPop(e.currentTarget, [find, list], "picker"); find.focus(); look();
+  openPop(e.currentTarget, [find, list], "picker swap-pop with-pics"); find.focus(); look();
 }
 function slider(label, value, done, text, auto) {
   const r = el("label", "knob"), i = el("input"); i.type = "range"; i.min = 0; i.max = 1; i.step = .001; i.value = value; i.style.setProperty("--p", value);

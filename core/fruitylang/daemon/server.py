@@ -17,9 +17,11 @@ import secrets
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
-from fastapi import FastAPI, Header, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException
 
 from fruitylang.daemon import api_v1
 from fruitylang.daemon.engine import Engine, EngineError
@@ -53,6 +55,16 @@ def create_app(
     app = FastAPI(
         title="fruityd", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
+
+    @app.exception_handler(RequestValidationError)
+    async def _unfit(_r: Request, e: RequestValidationError) -> JSONResponse:
+        return api_v1.refuse(400, "bad_request", api_v1.in_words(e))
+
+    @app.exception_handler(HTTPException)
+    async def _http(_r: Request, e: HTTPException) -> JSONResponse:
+        said = "There's nothing at that address" if e.status_code == 404 else str(e.detail)
+        return api_v1.refuse(e.status_code, "not_found" if e.status_code == 404 else "http", said)
+
     sockets: set[asyncio.Queue[dict[str, Any]]] = set()
     loop_ref: dict[str, asyncio.AbstractEventLoop] = {}
 
@@ -67,6 +79,11 @@ def create_app(
 
     def authorised(given: str | None) -> bool:
         return given is not None and secrets.compare_digest(given, token)
+
+    @app.get("/pulse")
+    async def _pulse() -> dict[str, bool]:
+        """For the window's keepalive. Async on purpose: it needs nothing but a live event loop."""
+        return {"ok": True}
 
     @app.post("/rpc")
     def rpc(req: RpcRequest, x_fruity_token: str | None = Header(default=None)) -> Any:

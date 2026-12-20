@@ -50,7 +50,7 @@ def set_rpc(rpc: Rpc | None, *, fake: bool = False) -> None:
         _override[key] = rpc
 
 
-def _read_card(fake: bool) -> dict[str, Any] | None:
+def read_card(fake: bool) -> dict[str, Any] | None:
     try:
         with open(run_file_str(fake=fake), encoding="utf-8") as f:
             card = json.load(f)
@@ -73,10 +73,34 @@ def _connect(port: int, timeout: float) -> socket.socket:
     return s
 
 
-def _post(port: int, token: str, body: bytes, timeout: float) -> dict[str, Any]:
+def pulse(card: dict[str, Any], timeout: float) -> str:
+    """ "alive"; "stuck": takes the call and says nothing; "gone": nobody is there."""
+    try:
+        s = _connect(int(card["port"]), timeout)
+    except TimeoutError:
+        return "stuck"
+    except (OSError, KeyError, ValueError):
+        return "gone"
+    with s:
+        try:
+            s.sendall(b"GET /pulse HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            return "alive" if s.recv(64).startswith(b"HTTP/") else "gone"
+        except TimeoutError:
+            return "stuck"
+        except OSError:
+            return "gone"
+
+
+def put(card: dict[str, Any], path: str, body: bytes) -> dict[str, Any]:
+    return _post(int(card["port"]), str(card["token"]), body, 15.0, f"PUT {path}")
+
+
+def _post(
+    port: int, token: str, body: bytes, timeout: float, what: str = "POST /rpc"
+) -> dict[str, Any]:
     with _connect(port, timeout) as s:
         s.sendall(
-            b"POST /rpc HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+            what.encode() + b" HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
             b"X-Fruity-Token: " + token.encode() + b"\r\nConnection: close\r\n"
             b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body
         )
@@ -154,7 +178,7 @@ def start_daemon(*, fake: bool) -> dict[str, Any]:
         )
     deadline = time.monotonic() + START_TIMEOUT
     while time.monotonic() < deadline:
-        card = _read_card(fake)
+        card = read_card(fake)
         # Match by start time, not pid: on Windows a venv's python.exe is a launcher
         # that runs the real interpreter as a child process with its own pid.
         if card and float(card.get("started", 0)) >= spawned and _alive(card, 0.5):
@@ -162,7 +186,7 @@ def start_daemon(*, fake: bool) -> dict[str, Any]:
         if proc.poll() is not None:
             break
         time.sleep(0.05)
-    card = _read_card(fake)  # ours stepped aside for one that was started at the same moment
+    card = read_card(fake)  # ours stepped aside for one that was started at the same moment
     if card and _alive(card, 2.0):
         return card
     raise RpcError(
@@ -189,12 +213,44 @@ def ensure_daemon(*, fake: bool, same_version: bool = False) -> dict[str, Any]:
 
     `same_version` (the Studio) replaces a daemon left over from before an update.
     """
-    card = _read_card(fake)
+    card = read_card(fake)
     if card and _alive(card):
         if not same_version or card.get("version") == __version__:
             return card
         stop_daemon(fake=fake)
+    elif card and pulse(card, 1.0) != "gone":  # it's there but slow, or stuck for good
+        if pulse(card, 8.0) == "alive" and _alive(card, 8.0):
+            return ensure_daemon(fake=fake, same_version=same_version)
+        end_stuck(card)
     return start_daemon(fake=fake)
+
+
+def same_program(running: str, noted: str) -> bool:
+    """An update renames the running program: FruityLang.exe becomes FruityLang.old.exe."""
+    stem = noted.lower().split(".")[0]
+    return bool(stem) and running.lower().startswith(stem)
+
+
+def end_stuck(card: dict[str, Any]) -> bool:
+    """End a daemon that no longer answers. Only a program of the kind that wrote the card."""
+    if os.name != "nt":
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            os.kill(int(card["pid"]), 9)
+            return True
+        return False
+    import subprocess
+
+    from fruitylang.flproc import image_path
+
+    try:
+        pid, kind = int(card["pid"]), os.path.basename(str(card["python"]))
+    except (KeyError, ValueError):
+        return False
+    if not same_program(os.path.basename(image_path(pid)), kind):
+        return False  # it's gone, and something else has its number now
+    subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, check=False,
+                   creationflags=0x08000000)  # fmt: skip
+    return True
 
 
 def call(
@@ -223,7 +279,7 @@ def call(
 
 
 def stop_daemon(*, fake: bool) -> bool:
-    card = _read_card(fake)
+    card = read_card(fake)
     if not card or not _alive(card):
         return False
     with contextlib.suppress(OSError):
@@ -243,7 +299,7 @@ def _listening(port: int) -> bool:
 
 
 def daemon_info(*, fake: bool) -> dict[str, Any] | None:
-    card = _read_card(fake)
+    card = read_card(fake)
     if card and _alive(card):
         return {k: v for k, v in card.items() if k != "token"}
     return None

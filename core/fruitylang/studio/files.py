@@ -70,6 +70,10 @@ def fingerprint(p: model.Project) -> str:
         for fx in strip["effects"].values():
             if fx:
                 fx.pop("fresh", None)
+        if not strip["solo"]:  # newer than 0.9.0: as it was, or every song would look changed
+            strip.pop("solo")
+        if strip["mute"] is None:
+            strip.pop("mute")
     digest = hashlib.sha1(json.dumps(doc, sort_keys=True).encode()).hexdigest()[:16]
     return f"{WRITER}-{digest}"
 
@@ -126,6 +130,7 @@ def to_song(
                 ins.effects[int(slot)] = None
             elif fx.fresh:
                 ins.effects[int(slot)] = B.Fx(Path(fx.preset), "", fx.mix, fx.on)
+        ins.muted = p.silent(key)
         song.inserts[int(key)] = ins
     if known is None:
         known = {a.id: b[0].int for a, b in zip(p.arrangements, base.arrs, strict=False)}
@@ -380,6 +385,7 @@ class Files:
         if not self.info().get("changed"):
             return False
         before = path.stat().st_mtime_ns
+        others = {f: f.stat().st_mtime_ns for f in path.parent.glob("*.flp") if f != path}
         with contextlib.suppress(Exception):
             self.studio.engine.raw("project.save", {})
             for _ in range(60):
@@ -387,15 +393,39 @@ class Files:
                 if path.stat().st_mtime_ns != before:
                     time.sleep(0.2)
                     return True
+        for f, then in others.items():  # it has another of this song's files open: follow it
+            if f.stat().st_mtime_ns != then:
+                self._relink(path, f)
+                return True
         log.warning("FL didn't save %s", path)
         return False
+
+    def newest(self, path: Path) -> Path:
+        """The file FL has open is the last one written. When that isn't `path`, go by it: FL's
+        "Save new version" makes one too."""
+        with contextlib.suppress(OSError, ValueError):
+            last = max(path.parent.glob("*.flp"), key=lambda f: f.stat().st_mtime_ns)
+            if last != path and last.stat().st_mtime_ns > path.stat().st_mtime_ns:
+                self._relink(path, last)
+                return Path(self.studio.project.linked or path)
+        return path
+
+    def _relink(self, old: Path, new: Path) -> None:
+        studio = self.studio
+        log.warning("FL has %s open, not %s", new.name, old.name)
+        with studio.lock:
+            if Path(studio.project.linked or "") != old:
+                return
+            p = studio.project.model_copy(update={"linked": str(new)})
+            studio.mirror.moved(old, new)
+            studio.adopt(p)
 
     def base(self) -> tuple[B.Base, bool]:
         p = self.studio.project
         linked = Path(p.linked) if p.linked else None
         if linked and linked.is_file():
-            if self.ours():
-                self.save_in_fl(linked)
+            if self.ours() and self.save_in_fl(linked):
+                linked = Path(self.studio.project.linked or linked)
             return B.take_apart(E.load(linked)), True
         if p.base and Path(p.base).is_file():
             return B.take_apart(E.load(Path(p.base))), True

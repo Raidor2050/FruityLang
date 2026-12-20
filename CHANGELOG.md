@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+### 0.9.1 · Battle tested (2026-12-20)
+
+Five producers (Claude agents, each with a part to play: beats, club, live, mixing, remixing) worked
+in five studios at once and reviewed each other's findings. This is what came out of it.
+
+- **FruityLang no longer freezes after hours next to FL Studio.** When FL was slow to answer, the
+  MIDI ports were reopened, and a message from FL at that very moment locked the whole engine: the
+  window stayed open on "Reconnecting" for good. The MIDI library at fault is gone on Windows;
+  FruityLang now talks to Windows directly.
+- **If the engine ever stops all the same, the window starts it again** by itself within a minute,
+  with your song and what you had just changed.
+- **Changes in FL keep arriving after an undo.** Undoing to before FL last opened the song, or
+  editing in the second it was being opened, made FruityLang watch the wrong project file. A song
+  that is already out of step repairs itself.
+- **The tempo dial sounds like a sub**: soft, deep and round under each step, deeper every ten.
+- **Hold the number in the dial and move the mouse** up to go faster, down to go slower. Shift for
+  tenths.
+- **Add a channel shows the plugins' front panels**, instruments and VSTs, and so does adding an
+  effect, with the ones a mix needs first.
+- **Mute and solo on every mixer strip.** They go to FL, into the project file, and come back when
+  you mute a track in FL.
+- **Each genre has its own balance**: levels, room on the snare, echo and reverb on the lead. They
+  used to share one.
+- Arrangements keep to lengths a DJ can mix: 4, 8, 16, 24 or 32 bars, not 6, 10 or 12 (rap verses
+  may be 12). Short, medium and long always land in their range, and club drops stay at least 16.
+- Changing the tempo while a loop session runs restarts the loop at the new tempo.
+- Scrolling a step's velocity can be undone by itself.
+- "Keep what you just played" no longer hides behind a notice.
+- A take where the microphone heard nothing is refused, not kept.
+- While the computer's keys play notes, hold Shift for the shortcuts.
+- The tempo box ignores what isn't a number, and shows the limit when you go past it (10 to 522).
+- A MIDI file in 3/4, or one that changes tempo, says so when it's placed.
+- Big songs stay quick when Claude or a script makes many edits at once.
+- Every API error is a sentence, including the ones for malformed requests.
+- Looking for updates no longer depends on GitHub's hourly limit.
+
 ### 0.9.0 · Arrangements, devices and a loop session (2026-12-20)
 
 - **Every genre click makes a different arrangement.** The new Arrange page in the side panel has

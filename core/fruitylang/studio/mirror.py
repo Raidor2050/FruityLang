@@ -350,12 +350,18 @@ def outside(song: model.Project, facts: F.Facts, ids: Row) -> list[model.Outside
     return out[:400]
 
 
+def _soloed(song: model.Project) -> bool:
+    return any(s.solo for s in song.mixer.values())
+
+
 def _mixer(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> None:
     for i, b in new["inserts"].items():
         a = old["inserts"].get(i)
-        if a is None or a == b:
+        if a is None or a == {k: v for k, v in b.items() if k in a}:
             continue
         s = song.mixer.setdefault(i, model.Strip(fresh=False))
+        if a.get("muted", b["muted"]) != b["muted"] and not _soloed(song):
+            s.mute = b["muted"]
         for field in ("name", "color", "volume", "pan"):
             if not _same(a[field], b[field]) and (b[field] or field in ("volume", "pan")):
                 setattr(s, field, b[field])
@@ -459,6 +465,22 @@ def hands_off() -> float:
     return ((ctypes.WinDLL("kernel32").GetTickCount() - last.time) & 0xFFFFFFFF) / 1000
 
 
+def put_back(before: model.Project, after: model.Project) -> bool:
+    """Clips and automation that went missing between the two return. True when any did."""
+    lists = [(before, after)]
+    there = {a.id: a for a in after.arrangements}
+    lists += [(a, there[a.id]) for a in before.arrangements if a.id in there]  # type: ignore[list-item]
+    found = False
+    for was, now in lists:
+        for kind in ("clips", "automation"):
+            have: list[Any] = getattr(now, kind)
+            ids = {x.id for x in have}
+            lost = [x for x in getattr(was, kind) if x.id not in ids]
+            have.extend(x.model_copy(deep=True) for x in lost)
+            found = found or bool(lost)
+    return found
+
+
 class Mirror:
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
@@ -474,6 +496,7 @@ class Mirror:
         self._next = 0.0
         self._told = ""
         self._mtime = 0
+        self._unsure = False  # found out of step at the start: take FL's changes, delete nothing
 
     # ── the last state both agreed on ─────────────────────────────────────
 
@@ -485,6 +508,17 @@ class Mirror:
         """This song was just written to `path`: that's where both are in step."""
         facts = F.parse(data)
         self.remember(song, path, facts, ids_of(song, facts))
+
+    def moved(self, old: Path, new: Path) -> None:
+        """FL has `new` open: what both agreed on last is measured against that file from now."""
+        with self._lock:
+            last = self._last(old)
+            if last:
+                # While we were watching, FL saved a new version: all of it is its doing. On the
+                # first look it isn't known which of the two is newer.
+                self._unsure = self._mtime == 0
+                self._keep(new, last["facts"], last["ids"])
+                self._mtime = 0  # and it has to be read
 
     def brought(self, song: model.Project, path: Path, facts: F.Facts) -> model.Project:
         """A project of the user's own, as it was when it was read."""
@@ -568,10 +602,10 @@ class Mirror:
     def take(self) -> list[str]:
         """Read the shared file and bring in what FL changed since last time."""
         studio = self.studio
-        path = self.path()
-        if path is None:
-            return []
         with studio.lock, self._lock:
+            path = self.path()  # in here: a new file may just have been written
+            if path is None:
+                return []
             mtime = path.stat().st_mtime_ns
             new = F.load(path)
             last = self._last(path)
@@ -585,6 +619,10 @@ class Mirror:
                 return []
             was_current = not studio.files.stale()
             song, ids, what = merge(studio.project, last["facts"], new, last["ids"])
+            if self._unsure:
+                self._unsure = False
+                if put_back(studio.project, song):
+                    was_current = False  # FL lacks those: it gets them with the next build
             self._keep(path, new, ids)
             self._mtime = mtime
             if not what:
@@ -603,7 +641,9 @@ class Mirror:
         if path is None or self.studio.engine.fake:
             return
         if self.studio.project.linked and files.ours():
+            path = files.newest(path)
             files.save_in_fl(path)
+            path = self.path() or path
         if path.stat().st_mtime_ns != self._mtime:
             self.take()
 
@@ -688,6 +728,8 @@ class Mirror:
             for field in ("name", "color", "volume", "pan"):
                 if a[field] != b[field] and b[field] is not None:
                     setattr(s, field, _colour(b[field]) if field == "color" else b[field])
+            if a["muted"] != b["muted"] and b["muted"] is not None and not _soloed(song):
+                s.mute = b["muted"]
             what.append(str(b["name"]))
         for n, name in now["tracks"].items():
             if before["tracks"].get(n, name) != name and int(n) <= len(song.lanes):
@@ -748,6 +790,7 @@ class Mirror:
         path = self.path()
         if path is None or stepping:
             return
+        path = files.newest(path) if ours else path
         if path.stat().st_mtime_ns != self._mtime:  # saved in FL, or the first look
             time.sleep(0.15)
             self.take()

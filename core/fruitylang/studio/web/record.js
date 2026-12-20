@@ -350,12 +350,13 @@ async function instrumentFace(a, ch) {  // the plugin's own front panel, when it
 function renderSay() {
   if (view !== "record") return; const box = $("#rec-say"), t = RC.take; box.replaceChildren(); box.className = RC.phase;
   const put = (...x) => { box.append(...x); };
-  if (RC.note) return put(el("b", "", RC.note.text), ...RC.note.acts.map(([n, f]) => btn(n, "btn", f)));
+  const played = RC.src === "keys" && RC.phase === "idle" && RC.log.filter(e => e.off).length > 2, keep = () => btn("Keep what you just played", "btn", keepPlayed, "You weren't recording, but it was heard");
+  if (RC.note) return put(el("b", "", RC.note.text), ...RC.note.acts.map(([n, f]) => btn(n, "btn", f)), ...(played && !t ? [keep()] : []));
   if (inLoop()) return; if (RC.phase === "ready") return put(el("b", "", "Getting ready"));
   if (RC.phase === "landing") return put(el("b", "", "Putting it on the playlist"));
   if (RC.phase !== "idle") return put(el("b", "time", "0:00"), el("span", "", "Get ready"));
   if (t) return put(el("b", "", t.name), el("span", "", `${t.bars === 1 ? `bar ${t.start + 1}` : `bars ${t.start + 1} to ${t.start + t.bars}`}, track ${t.lane + 1}${t.insert ? `, mixer ${t.insert}` : ""}`), btn(playing || RC.heard ? "Stop" : "Play it", "btn", hearTake), btn("Again", "btn", redoTake, "Remove this take and record it again"), btn("Undo", "btn", undoTake, "Remove this take"));
-  if (RC.src === "keys" && RC.log.filter(e => e.off).length > 2) return put(btn("Keep what you just played", "btn", keepPlayed, "You weren't recording, but it was heard"));
+  if (played) return put(keep());
   put(el("span", "", RC.src === "mic" ? "Space to record. Headphones keep the song out of your take" : "Space to record. Play with your computer keys, a MIDI keyboard or the mouse"));
 }
 function renderPiano() {

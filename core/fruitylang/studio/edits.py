@@ -75,6 +75,8 @@ class StripEdit(BaseModel):
     color: str | None = None
     volume: float | None = Field(default=None, ge=0, le=1)
     pan: float | None = Field(default=None, ge=-1, le=1)
+    mute: bool | None = None
+    solo: bool | None = None
 
 
 class EffectEdit(BaseModel):
@@ -245,10 +247,17 @@ def _instrument(proj: Project, e: InstrumentEdit) -> None:
 
 def _strip(proj: Project, e: StripEdit) -> None:
     s = proj.mixer.setdefault(str(e.insert), Strip())
-    for key in ("name", "color", "volume", "pan"):
+    for key in ("name", "color", "volume", "pan", "mute"):
         v = getattr(e, key)
         if v is not None:
             setattr(s, key, v)
+    if e.solo is not None:
+        if e.insert == 0:
+            raise ValueError("the master can't be soloed")
+        s.solo = e.solo
+        for insert in {*(str(r.insert or 0) for r in proj.rack), *proj.mixer} - {"0"}:
+            other = proj.mixer.setdefault(insert, Strip(fresh=False))
+            other.mute = bool(other.mute)  # known from here on, so it can come back after
 
 
 def _effect(proj: Project, e: EffectEdit) -> None:
@@ -303,9 +312,15 @@ def _automation(proj: Project, e: AutomationEdit) -> None:
         proj.lanes.append(Lane(name=f"Track {len(proj.lanes) + 1}"))
 
 
+def _named(proj: Project, ref: str) -> Pattern | None:
+    """A pattern by id, or by name when only one is called that."""
+    same = [p for p in proj.patterns if p.name.casefold() == ref.casefold()]
+    return proj.pattern(ref) or (same[0] if len(same) == 1 else None)
+
+
 def _clip(proj: Project, e: ClipEdit) -> None:
     c = next((c for c in proj.clips if e.id and c.id == e.id), None)
-    pat = proj.pattern(e.pattern) if e.pattern is not None else None
+    pat = _named(proj, e.pattern) if e.pattern is not None else None
     if e.pattern is not None and pat is None:
         raise ValueError(f"there's no pattern '{e.pattern}'")
     if c is None:

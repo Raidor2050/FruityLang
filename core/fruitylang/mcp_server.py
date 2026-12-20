@@ -119,7 +119,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
         "{do:'instrument', index?, sound, name, color, insert, volume:0-1, pan:-1..1, cut} adds a "
         "channel (or changes channel `index`); sound is a plugin ('Sytrus: Sub bass', 'FL Keys') "
         "or a sample path\n"
-        "{do:'strip', insert, name, color, volume:0-1 (0.8 = 0 dB), pan:-1..1}\n"
+        "{do:'strip', insert, name, color, volume:0-1 (0.8 = 0 dB), pan:-1..1, mute, solo}\n"
         "{do:'effect', insert, slot?:0-9, effect:'Fruity Reeverb 2: Large Hall' or 'reverb', "
         "mix:0-1, on}, {do:'remove_effect', insert, slot}\n"
         "{do:'automation', id?, name, lane, start, bars, target:{on:'mixer', index, param:'volume'"

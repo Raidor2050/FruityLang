@@ -61,6 +61,11 @@ def _channel(events: list[E.Event]) -> dict[str, Any]:
     return out
 
 
+def _muted(events: list[E.Event]) -> bool:
+    flags = next((e.data for e in events if e.id == B.MIX_HEAD and len(e.data) >= 8), None)
+    return flags is not None and not flags[4] & B.MIX_ON
+
+
 def _effects(events: list[E.Event]) -> dict[str, str]:
     """Plugin name per mixer slot. A slot's plugin comes before its marker."""
     out: dict[str, str] = {}
@@ -168,6 +173,7 @@ def facts(base: B.Base) -> Facts:
             "color": B._rgb(color) if color is not None else "",  # pyright: ignore[reportPrivateUsage]
             "volume": levels.get(i, {}).get("volume", 0.8),
             "pan": levels.get(i, {}).get("pan", 0.0),
+            "muted": _muted(events),
             "effects": _effects(events),
         }
     return {

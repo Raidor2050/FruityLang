@@ -27,6 +27,7 @@ CHANNEL, CHAN_TYPE, CHAN_ON, PLUGIN, WRAPPER, NAME, COLOR = 64, 21, 0, 201, 212,
 STATE, LEVELS, INSERT, SAMPLE, POINTS, CUT = 213, 219, 22, 196, 234, 132
 ARRANGEMENT, ARR_NAME, CLIPS, TRACK, TRACK_NAME = 99, 241, 233, 238, 239
 MIX_BEFORE = (204, 149, 147, 95, 42)  # name, colour and icon
+MIX_ON = 8  # in an insert's flags: it isn't muted
 MIX_HEAD, SLOT, MIX_ROUTE, MIX_NAME, MIX_COLOR, MIX_PARAMS = 236, 98, 235, 204, 149, 225
 
 SAMPLER, NATIVE, AUTOMATION = 0, 2, 5
@@ -101,6 +102,7 @@ class Insert:
     color: str = ""
     volume: float | None = None  # 0..1, 0.8 is 0 dB
     pan: float | None = None
+    muted: bool | None = None  # None: as it is
     effects: dict[int, Fx | None] = field(default_factory=dict[int, "Fx | None"])  # slot 0-9
 
 
@@ -396,6 +398,13 @@ def _clip(p: Placed, item: int, n: int, size: int) -> bytes:
     return head + struct.pack("<I16xfI", n, 1.0, 0)
 
 
+def _switched(e: Event, on: bool) -> Event:
+    """An insert's flags, with its mute light on or off."""
+    flags = struct.unpack_from("<I", e.data, 4)[0]
+    flags = flags | MIX_ON if on else flags & ~MIX_ON
+    return Event(MIX_HEAD, e.data[:4] + struct.pack("<I", flags) + e.data[8:])
+
+
 def _insert(events: list[Event], want: Insert, number: int) -> list[Event]:
     slots: list[list[Event]] = [[] for _ in range(10)]
     head: list[Event] = []
@@ -414,6 +423,8 @@ def _insert(events: list[Event], want: Insert, number: int) -> list[Event]:
         _put(head, E.text(MIX_NAME, want.name), (MIX_HEAD,))
     if want.color:
         _put(head, E.dword(MIX_COLOR, _bgr(want.color)), (MIX_HEAD,))
+    if want.muted is not None:
+        head = [_switched(e, not want.muted) if e.id == MIX_HEAD else e for e in head]
     for i, fx in want.effects.items():
         if fx is None:
             slots[i] = []

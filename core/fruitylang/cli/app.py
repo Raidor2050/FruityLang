@@ -476,7 +476,7 @@ def studio(
         return f"http://127.0.0.1:{card['port']}/studio#t={card['token']}"
 
     try:
-        open_studio(url, browser=browser)
+        open_studio(url, browser=browser, fake=opts.fake)
     except remote.RpcError as e:
         _fail(opts, e.code, e.message, e.hint)
 
@@ -494,7 +494,7 @@ color:#8d877c;font:300 22px Bahnschrift,'Segoe UI',sans-serif;user-select:none">
 style="max-width:34em;padding:2em;text-align:center">Warming up</p></body>"""
 
 
-def open_studio(url: Callable[[], str], *, browser: bool = False) -> None:
+def open_studio(url: Callable[[], str], *, browser: bool = False, fake: bool = False) -> None:
     """The Studio's own window. It shows at once; `url` starts the daemon behind it."""
     if browser:  # for developing the interface
         import webbrowser
@@ -503,7 +503,7 @@ def open_studio(url: Callable[[], str], *, browser: bool = False) -> None:
         return
     from fruitylang.studio import window
 
-    window.run(url, SPLASH)
+    window.run(url, SPLASH, fake=fake)
 
 
 def _watch_link(out: Any, fake: bool) -> None:

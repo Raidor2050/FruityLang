@@ -56,6 +56,24 @@ class Genre:
     key_range: tuple[int, int] = (0, 11)
 
 
+# How each genre is usually balanced: room on the snare, echo and hall on the lead, and the
+# channels that sit louder or softer than the rest. A starting point, not a finished mix.
+MIX: dict[str, tuple[float, float, float, dict[str, float]]] = {
+    "trap": (0.08, 0.22, 0.32, {"bass": 0.68, "hat": 0.42, "lead": 0.42}),
+    "drill": (0.08, 0.2, 0.3, {"bass": 0.68, "hat": 0.42, "chords": 0.56}),
+    "house": (0.12, 0.22, 0.3, {"kick": 0.86, "perc": 0.38}),
+    "trance": (0.2, 0.38, 0.48, {"kick": 0.84, "lead": 0.52}),
+    "techno": (0.06, 0.36, 0.3, {"kick": 0.88, "snare": 0.58, "chords": 0.52, "lead": 0.38}),
+    "dnb": (0.12, 0.25, 0.36, {"snare": 0.8, "bass": 0.64, "hat": 0.4}),
+    "lofi": (0.22, 0.16, 0.4, {"kick": 0.7, "snare": 0.6, "hat": 0.34, "open": 0.3}),
+    "boombap": (0.1, 0.14, 0.24, {"kick": 0.86, "snare": 0.8, "lead": 0.4}),
+    "futurebass": (0.2, 0.28, 0.44, {"chords": 0.7, "bass": 0.56, "snare": 0.76}),
+    "synthwave": (0.34, 0.3, 0.46, {"snare": 0.78, "chords": 0.58}),
+    "reggaeton": (0.1, 0.24, 0.3, {"kick": 0.86, "bass": 0.64, "hat": 0.4}),
+    "afrobeats": (0.12, 0.22, 0.32, {"kick": 0.76, "perc": 0.52, "hat": 0.4}),
+    "amapiano": (0.14, 0.24, 0.36, {"kick": 0.7, "bass": 0.7, "perc": 0.5}),
+}
+
 GENRES = [
     Genre(
         "trap", "Trap", "Rolling hats, a long 808 and a dark bell", 142, "minor",
@@ -444,7 +462,9 @@ def compose(
     ]
 
     # rack: five drums, then bass, chords, lead. Each gets its own insert.
-    levels = {"kick": 0.82, "snare": 0.72, "hat": 0.46, "open": 0.42, "perc": 0.44}
+    room, echo, hall, loud = MIX[genre]
+    levels = {"kick": 0.82, "snare": 0.72, "hat": 0.46, "open": 0.42, "perc": 0.44,
+              "bass": 0.6, "chords": 0.62, "lead": 0.46, **loud}  # fmt: skip
     pans = {"hat": 0.12, "open": -0.14, "perc": -0.28}
     parts = list(DRUMS)
     for i, part in enumerate(parts):
@@ -454,14 +474,14 @@ def compose(
              "insert": i + 1, "volume": levels[part], "pan": pans.get(part, 0.0),
              "cut": part in ("open",)}
         )  # fmt: skip
-    tonal = [("bass", "Bass", g.bass_sound, 0.6), ("chords", "Chords", g.chord_sound, 0.62),
-             ("lead", "Lead", g.lead_sound, 0.46)]  # fmt: skip
-    for part, label, sound, vol in tonal:
+    tonal = [("bass", "Bass", g.bass_sound), ("chords", "Chords", g.chord_sound),
+             ("lead", "Lead", g.lead_sound)]  # fmt: skip
+    for part, label, sound in tonal:
         i = len(parts)
         parts.append(part)
         edits.append(
             {"do": "instrument", "index": i, "name": label, "sound": str(catalog.sound(sound)),
-             "color": COLOR[part], "insert": i + 1, "volume": vol, "cut": part == "bass"}
+             "color": COLOR[part], "insert": i + 1, "volume": levels[part], "cut": part == "bass"}
         )  # fmt: skip
     ch = {p: str(i) for i, p in enumerate(parts)}
 
@@ -478,10 +498,10 @@ def compose(
     lead = int(ch["lead"]) + 1
     edits += [
         {"do": "effect", "insert": lead, "slot": 0, "effect": "Fruity Delay 3: Ping pong",
-         "mix": 0.3},
-        {"do": "effect", "insert": lead, "slot": 1, "effect": "reverb", "mix": 0.4},
+         "mix": echo},
+        {"do": "effect", "insert": lead, "slot": 1, "effect": "reverb", "mix": hall},
         {"do": "effect", "insert": int(ch["snare"]) + 1, "slot": 0,
-         "effect": "Fruity Reeverb 2: Drum Room", "mix": 0.18},
+         "effect": "Fruity Reeverb 2: Drum Room", "mix": room},
         {"do": "effect", "insert": 0, "slot": 0, "effect": "Fruity Soft Clipper"},
         {"do": "effect", "insert": 0, "slot": 1, "effect": "limiter"},
     ]  # fmt: skip

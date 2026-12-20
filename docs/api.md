@@ -144,6 +144,21 @@ the next free one is used.
 The live socket also listens: `{"do": "note", "index", "note", "velocity"}` plays a channel in FL,
 and velocity 0 lets the key go. Keys still held when the socket closes are let go.
 
+## Added in 0.9.1
+
+| Route | What it does |
+| --- | --- |
+| `POST /studio/edit` | `{"do": "strip", "insert", "mute"?, "solo"?}`: while anything is soloed, the rest is silent (the master can't be). A clip's `pattern` can be a name when only one pattern is called that. |
+| `GET /mixer` | Strips also say `muted` and `solo`. |
+| `POST /record/audio` | A take with nothing in it is refused instead of kept. |
+| `POST /library/import` | Refuses a file that isn't a sound. |
+| `POST /studio/midi` | `remarks`: what the Studio couldn't keep (a tempo change, a time signature other than 4/4). |
+| `POST /project/new` | `name` also works without a `genre`. |
+
+Every refusal, a body of the wrong shape or an unknown address included, is now
+`{"ok": false, "error": {"code", "message"}}` with the reason as a sentence. `POST /undo` takes back
+what was done to FL (tempo, levels, scripts). Edits to the song are undone in the Studio (Ctrl+Z).
+
 ## Added in 0.9.0
 
 | Route | What it does |

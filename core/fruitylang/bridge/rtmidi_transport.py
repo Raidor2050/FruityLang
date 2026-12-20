@@ -1,4 +1,4 @@
-"""Virtual-MIDI transport via python-rtmidi.
+"""Virtual-MIDI transport: WinMM on Windows, python-rtmidi elsewhere.
 
 The daemon writes to **FruityLang Out** (FL's input) and reads from
 **FruityLang In** (FL's output).
@@ -34,7 +34,12 @@ class PortsMissing(RuntimeError):
 
 
 def load_rtmidi() -> Any:
-    import rtmidi  # pyright: ignore[reportMissingTypeStubs]
+    """What opens MIDI ports: Windows' own on Windows (see winmm.py for why), else python-rtmidi."""
+    if sys.platform == "win32":
+        from fruitylang.bridge import winmm
+
+        return winmm
+    import rtmidi  # pyright: ignore
 
     return rtmidi
 

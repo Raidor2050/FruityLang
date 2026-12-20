@@ -68,7 +68,7 @@ def _allow_recording(window: Any) -> None:
         log.warning("microphone permission: %s", e)
 
 
-def run(url: Callable[[], str], splash: str) -> None:
+def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
     if sys.platform == "win32":
         import ctypes
 
@@ -82,12 +82,14 @@ def run(url: Callable[[], str], splash: str) -> None:
 
     def load() -> None:
         from fruitylang.cli.remote import RpcError
+        from fruitylang.studio.keepalive import KeepAlive
 
         native = getattr(window, "native", None)
         if native is not None and sys.platform == "win32":
             _dress(int(native.Handle.ToInt64()))
         try:
             window.load_url(url())
+            KeepAlive(url, window.load_url, window.evaluate_js, fake=fake).start()
         except RpcError as e:
             text = json.dumps(f"{e.message} {e.hint or ''}")
             window.evaluate_js(f"document.getElementById('m').textContent = {text}")

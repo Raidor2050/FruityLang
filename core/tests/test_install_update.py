@@ -265,3 +265,39 @@ def test_adding_plugins(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     art.add("Pad.fst", b"FLhd", "instrument", user)
     added = user / "Presets" / "Plugin database" / "Generators" / "Added"
     assert (added / "Pad.fst").is_file()
+
+
+def test_the_releases_own_card_is_read_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GitHub's API answers only 60 times an hour per address; a release's file always does."""
+    import io
+    import json
+
+    monkeypatch.delenv(update.ENV_URL, raising=False)
+    home = f"https://github.com/{update.REPO}/releases"
+    good = {
+        "version": "9.9.9",
+        "notes": "New",
+        "url": f"{home}/download/v9.9.9/FruityLang.exe",
+        "size": 5,
+        "sha256": "AB" * 32,
+    }
+    asked: list[str] = []
+    card: dict[str, object] = dict(good)
+
+    def answer(url: str, timeout: float = 20.0) -> io.BytesIO:
+        asked.append(url)
+        if url.startswith("https://api.github.com"):
+            return io.BytesIO(json.dumps({"tag_name": "v1.2.3", "assets": []}).encode())
+        return io.BytesIO(json.dumps(card).encode())
+
+    monkeypatch.setattr(update, "_open", answer)
+    assert update.fetch_latest() == {**good, "sha256": "ab" * 32}
+    assert asked == [f"{home}/latest/download/latest.json"]
+    for field, bad in (
+        ("url", "https://example.com/FruityLang.exe"),
+        ("sha256", "nope"),
+        ("version", ""),
+        ("size", None),
+    ):
+        card = {**good, field: bad}  # a card that can't be trusted: ask GitHub itself
+        assert update.fetch_latest()["version"] == "1.2.3"

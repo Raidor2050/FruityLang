@@ -28,6 +28,8 @@ async function loopStart() {
   if (LS.layers.some(l => l.buf && Math.abs(l.len - LS.len) > .005)) { LS.layers = LS.layers.filter(l => !l.buf); toast("The tempo changed, so your recordings no longer fit and were removed"); } LS.layers.forEach(l => { if (l.buf) l.pass = l.played = -1; });
   RC.tape = RC.src === "mic" ? [] : null; RC.log = []; RC.phase = "loop"; LS.on = LS.rec = true; LS.recFrom = LS.zero; LS.timer = setInterval(loopPump, 25); if (LS.fl) LS.go = setTimeout(() => api("POST", "/transport/go").catch(quietly), Math.max(0, (LS.zero + outLag() - lead - ctxNow()) * 1000)); document.body.classList.add("sounding"); $("#play").classList.add("on"); renderRecord(); renderLoop();
 }
+/** The tempo moved under a running loop: go round again at the new one. */
+function loopTempo() { if (!LS.on) return; clearTimeout(LS.later); LS.later = setTimeout(() => { if (LS.on && Math.abs(LS.len - LS.bars * barLen()) > .005) { loopStop(); loopStart(); } }, 300); }
 function loopStop() {
   if (!LS.on) { if (RC.phase === "ready") { RC.run = null; RC.phase = "idle"; } return; } letGo(); LS.on = LS.rec = false; clearInterval(LS.timer); clearTimeout(LS.go); const late = []; LS.deal.forEach(d => { clearTimeout(d.t); late.push(...d.notes.filter(n => !n[2])); }); LS.deal.clear(); if (LS.fl) { api("POST", "/transport/stop").catch(quietly); playing = false; }
   const off = [...late, ...new Set(LS.layers.flatMap(l => (l.notes || []).map(n => `${l.ch}:${n.note}`)))].map(x => (Array.isArray(x) ? x : [...x.split(":").map(Number), 0])); if (LS.live) for (let i = 0; i < off.length; i += 60) tell(off.slice(i, i + 60));

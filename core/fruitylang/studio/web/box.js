@@ -226,7 +226,7 @@ function markPlayed() {
 }
 function setTyping(on, quiet_) {
   if (typing === on) { markPlayed(); return; } typing = on; localStorage.typing = on ? "on" : "off"; if (!on) letGo(); const t = $("#typing"); t.classList.toggle("on", on); t.ariaPressed = on; squash(t); markPlayed(); if (on) { ctx(); findKeyboards(); }
-  const c = CH.find(x => x.index === playNow()); if (!quiet_) toast(on ? (c ? `Z to M and Q to P play ${c.name}` : "Your keys play the sound you pick") : "Keys are shortcuts again");
+  const c = CH.find(x => x.index === playNow()); if (!quiet_) toast(on ? (c ? `Z to M and Q to P play ${c.name}. Hold Shift for shortcuts` : "Your keys play the sound you pick. Hold Shift for shortcuts") : "Keys are shortcuts again");
 }
 /** Keys that are notes don't reach the shortcuts while this is on, as in FL. */
 function typingKey(e) {

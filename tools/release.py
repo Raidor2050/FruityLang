@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -59,6 +60,21 @@ def notes(version: str) -> str:
             f"write a '### {version}' section in CHANGELOG.md first: it is what people see"
         )
     return m[1].strip()
+
+
+def card(version: str, text: str) -> Path:
+    """What installed copies read to know there's something new (see fruitylang/update.py)."""
+    out = ROOT / "build" / "latest.json"
+    out.parent.mkdir(exist_ok=True)
+    data = {
+        "version": version,
+        "notes": text[:4000],
+        "url": f"https://github.com/Raidor2050/FruityLang/releases/download/v{version}/{EXE.name}",
+        "size": EXE.stat().st_size,
+        "sha256": hashlib.sha256(EXE.read_bytes()).hexdigest(),
+    }
+    out.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    return out
 
 
 def make_folder() -> None:
@@ -138,7 +154,8 @@ def main() -> int:
     run("git", "push", "origin", "HEAD", tag)
     installer = ROOT / "build" / "Install.FruityLang.exe"
     shutil.copy2(EXE, installer)  # the same program: under this name it installs itself
-    run("gh", "release", "create", tag, str(EXE), str(installer), "--title", tag, "--notes", text)
+    files = [str(EXE), str(installer), str(card(a.version, text))]
+    run("gh", "release", "create", tag, *files, "--title", tag, "--notes", text)
     print(f"\n{a.version} is out. Installed copies offer it within a few hours.")
     return 0
 

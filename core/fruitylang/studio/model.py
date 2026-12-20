@@ -122,6 +122,8 @@ class Strip(BaseModel):
     volume: float | None = Field(default=None, ge=0, le=1)  # 0.8 = 0 dB
     pan: float | None = Field(default=None, ge=-1, le=1)
     effects: dict[str, Effect | None] = Field(default_factory=dict)  # slot "0"-"9"
+    mute: bool | None = None  # None: as FL has it
+    solo: bool = False
     fresh: bool = True
 
 
@@ -260,6 +262,15 @@ class Project(BaseModel):
 
     def channels(self) -> set[int]:
         return {c for p in self.patterns for c in p.channels()}
+
+    def silent(self, insert: str) -> bool | None:
+        """Is that mixer track off: muted, or another one is soloed? None: as FL has it."""
+        s = self.mixer.get(insert)
+        if s is not None and s.mute:
+            return True
+        if insert != "0" and any(x.solo for x in self.mixer.values()):
+            return not (s is not None and s.solo)
+        return None if s is None else s.mute
 
     def song_bar(self, bar: int) -> dict[int, list[Cell]]:
         """Everything that sounds in one song bar, merged per channel (loudest step wins)."""

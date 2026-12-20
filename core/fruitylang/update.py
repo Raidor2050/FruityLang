@@ -61,8 +61,35 @@ def _open(url: str, timeout: float = 20.0) -> Any:
     return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout)
 
 
+def _card() -> dict[str, Any] | None:
+    """The newest release's own `latest.json`. Unlike GitHub's API, which answers 60 questions an
+    hour for everyone behind one address, a release's files are always there. None: ask the API."""
+    if os.environ.get(ENV_URL):
+        return None
+    try:
+        with _open(f"https://github.com/{REPO}/releases/latest/download/latest.json") as r:
+            got: dict[str, Any] = json.loads(r.read(1 << 20))
+        url, sha = str(got["url"]), str(got["sha256"]).lower()
+        if not url.startswith(f"https://github.com/{REPO}/releases/download/"):
+            return None
+        if not parse(str(got["version"])) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+            return None
+        return {
+            "version": str(got["version"]),
+            "notes": str(got.get("notes") or "").strip()[:4000],
+            "url": url,
+            "size": int(got["size"]),
+            "sha256": sha,
+        }
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def fetch_latest() -> dict[str, Any]:
     """{version, notes, url, size, sha256} of the newest release."""
+    card = _card()
+    if card is not None:
+        return card
     try:
         with _open(latest_url()) as r:
             release: dict[str, Any] = json.load(r)

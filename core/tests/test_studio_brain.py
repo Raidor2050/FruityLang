@@ -160,7 +160,9 @@ def test_uploads(api: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     r = api.post("/api/v1/studio/midi?name=Tune&start=8", headers=H, content=kick).json()
     assert r["ok"] and r["result"]["parts"] == ["Tune"]
     monkeypatch.setattr("fruitylang.studio.assets.load_into_fl", lambda p: None)
-    r = api.post("/api/v1/library/import?name=..%5Cmy%3Akick.wav", headers=H, content=b"x").json()
+    r = api.post(
+        "/api/v1/library/import?name=..%5Cmy%3Akick.wav", headers=H, content=b"RIFF" + bytes(99)
+    ).json()
     assert Path(r["result"]["path"]).parent == tmp_path / "Samples"
     r = api.post("/api/v1/library/import?name=run.exe", headers=H, content=b"x").json()
     assert not r["ok"]
