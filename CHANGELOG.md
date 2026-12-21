@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+### 0.10.0 · FruityLang's own plugins, genres that add, and a psychedelic mode (22 December 2026)
+
+- **22 plugins of FruityLang's own.** The LangLibrary (117 sounds from heavenly pianos to deep sub
+  basses), one synth for each genre, Take One for recording and Timepeel, which chops and bends time
+  like a gate. 456 presets in all. They open and play right here, even with FL closed. In
+  Plugins/VSTs they have a lit shelf of their own at the top, then FL Studio's, then the other VSTs.
+  The LangLibrary opens on a home page of every FruityLang sound, each a moving picture: click one to
+  play it on that channel, or put an effect on its mixer track. None of it needs FL.
+- **FL Studio loads them too.** The app tells FL about its plugins the way FL's own plugin scan
+  does, and saves their sounds the way FL saves them, so a FruityLang plugin opens in FL with its
+  preset instead of an empty Fruity Wrapper. No scan in FL needed.
+- **FruityLang and FL never play at once.** When FruityLang plays a song by itself and you press
+  Play in FL, FruityLang stops and lets FL play.
+- **A genre now adds to your song.** With music on the playlist, a genre in the side panel listens first:
+  the key, a chord for every bar, which parts there are. Then it adds what it has and your song
+  doesn't, in your key and over your chords, each on a new track. Your own parts stay as they are. A
+  second genre only mutes the first one's beat and bass. "New song" above the list starts afresh.
+- **Psychedelic mode.** Press CRT a second time: the screen ripples into visuals drawn from how people
+  describe them. Form constants, the chrysanthemum, the flower of life and Metatron's cube, a
+  seven-sided hyperbolic tiling. The interface breathes, panel edges drip, outlines leave tracers and
+  it all moves with the music. Press again for CRT, and once more to switch the tube off.
+- **Chords in the piano roll.** A panel of scales, chords, voicings and suggestions to drag in. Right-click
+  selected notes for the chord manager.
+- **Hum, then choose.** A hummed clip plays its notes or your recording, and splits onto a track of its own.
+  The Record page has a Hum / sing button too (H): the playlist slides in and listens on the track you picked.
+  The tune plays in the sound already on that track, or that of the nearest track with notes, so you
+  can hum straight into any instrument you use.
+- **The song screen opens on a home page**: search in the middle, YouTube below.
+- **Everything moves.** Clips, rows, notes and choices land, slide and spring.
+- **Faster with FL.** FruityLang and FL now follow [written rules](docs/fl-rules.md): about a quarter of
+  the messages when nothing happens, ten faders in one message, and a key press no longer waits
+  behind anything. The app puts FL's new script in place by itself; FL uses it from its next start.
+
 ### 0.9.8 · Tap a rhythm in, box select, one more track (22 December 2026)
 
 - **Tap, on every channel of the rack.** Press it once to pick the channel, then tap the rhythm with the

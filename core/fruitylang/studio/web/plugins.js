@@ -33,9 +33,11 @@ function openPicker(from, ch) {
     if (me !== n) return;
     r = r.filter(s => ws.every(w => `${s.name} ${s.group}`.toLowerCase().includes(w))); const total = r.length; r = r.slice(0, 200);
     const wide = kind === "instrument" || kind === "vst"; $("#pop").classList.toggle("with-pics", wide); const all = wide || r.some(s => s.kind === "instrument") ? (await allPlugins().catch(() => ALL_PLUGINS)).list || [] : []; if (me !== n) return;
+    if (wide) r = [...r.filter(isOurs), ...r.filter(s => !isOurs(s))];
     const art = (s) => all.find(x => x.kind === "instrument" && x.name === (s.plugin || s.name)) || { name: s.plugin || s.name }, fronts = wide ? r.filter(s => !s.preset) : [], rows = wide ? r.filter(s => s.preset) : r;
     const waiting = kind === "vst" ? ALL_PLUGINS.unscanned.filter(s => ws.every(w => s.name.toLowerCase().includes(w))) : [];
-    list.replaceChildren(...(fronts.length ? [fronted(fronts, art, (s) => pick(s), ch ? "Use" : "Add")] : []), ...(fronts.length && rows.length ? [el("h4", "", "Presets")] : []), ...rows.map(s => {
+    const own = fronts.filter(isOurs), others = fronts.filter(s => !isOurs(s)), shelf = own.length && el("section", "ours-shelf small"); if (shelf) shelf.append(el("h4", "", "FruityLang"), fronted(own, art, (s) => pick(s), ch ? "Use" : "Add"));
+    list.replaceChildren(...(shelf ? [shelf] : []), ...(shelf && others.length ? [el("h4", "", kind === "vst" ? "Other VSTs" : "FL Studio and other VSTs")] : []), ...(others.length ? [fronted(others, art, (s) => pick(s), ch ? "Use" : "Add")] : []), ...(fronts.length && rows.length ? [el("h4", "", "Presets")] : []), ...rows.map(s => {
       const synth = s.kind === "instrument", row = el("div", "swap-row" + (s.path === now ? " on" : "")), use = btn(ch ? "Use" : "Add", "use", () => pick(s));
       if (synth) { const th = el("img", "thumb"); th.alt = ""; th.plug = art(s); nearPic.observe(th); row.append(th); }
       const name = btn(s.name, "", () => (synth ? pick(s) : hear(s.path)), synth ? (ch ? "Use this" : "Add this") : "Click to hear, double-click to use"); if (!synth) name.ondblclick = () => pick(s);
@@ -53,6 +55,8 @@ function openPicker(from, ch) {
   const head = el("div", "upd-head"); head.append(el("h3", "", ch ? `Change ${ch.name}` : "Add a channel"), mine);
   openPop(from, [head, tabs, bar, find, list], "picker swap-pop"); show(); find.focus();
 }
+/** One of FruityLang's own, or a preset of one. */
+const isOurs = (s) => LY.list.some(x => x.name === (s.plugin || s.name));
 /** Plugins as their own front panels, to pick from. */
 function fronted(some, art, pick, verb) {
   const g = el("div", "fronts"); for (const s of some) { const p = art(s), b = btn("", "plug", () => pick(s), `${verb} ${s.name}`), im = el("img"), say = el("span", "", s.name); im.alt = ""; b.plug = p; b.style.setProperty("--c", hue(s.name)); say.append(el("em", "", verb)); b.append(im, say); near.observe(b); g.append(b); }
@@ -77,6 +81,7 @@ async function scanPlugins() { try { await api("POST", "/system/scan_plugins"); 
 const ART = new Map();  // name + version → a promise of an object URL
 const hue = (s) => COLORS[[...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
 function artURL(p) {
+  const own = LY.list.find(x => x.id === p.ours || x.name === p.name); if (own && !p.mine) return Promise.resolve(lyPic(own));
   if (!p.art) return Promise.resolve(faceplate(p.name));
   const key = `${p.name}|${p.art.join()}`;
   if (!ART.has(key)) ART.set(key, fetch(`/api/v1/plugins/art?name=${encodeURIComponent(p.name)}&path=${encodeURIComponent(p.path)}`, { headers: { "X-Fruity-Token": TOKEN } })
@@ -107,7 +112,7 @@ const everyPlugin = () => [...ALL_PLUGINS.unscanned, ...(ALL_PLUGINS.list || [])
 const pid = (p) => p.kind + "|" + p.name;
 async function loadPlugins(again) {
   if (!ALL_PLUGINS.list) $("#plug-list").replaceChildren(el("div", "empty", "Looking through your plugins"));
-  try { await allPlugins(again); } catch { return; }
+  try { await lyReady; await allPlugins(again); } catch { return; }
   const all = everyPlugin(), keep = localStorage.staged; staged = all.find(p => pid(p) === (staged ? pid(staged) : keep)) || all.find(p => p.name === "Harmor") || all.find(p => p.art) || all[0];
   renderPlugins(); if (staged) setStage(staged);
 }
@@ -128,19 +133,31 @@ function renderPlugins() {
   const row = $("#plug-groups"); row.replaceChildren(...[["", "Everything"], ...groups.map(g => [g, g])].map(([g, t]) => btn(t, g === plugGroup ? "on" : "", () => { plugGroup = g; renderPlugins(); })));
   const used = inSong(), song = $("#plug-song"); song.replaceChildren(...used.slice(0, 14).map(([t, c, go]) => { const b = btn(t, "chip", go); b.style.setProperty("--c", c); return b; })); song.hidden = !used.length || !!plugFind; if (used.length) song.prepend(el("span", "", "In this song"));
   const box = $("#plug-list"), out = [], list = found.filter(p => !plugGroup || p.group === plugGroup); wallW = box.clientWidth - 40;
-  const waiting = list.filter(p => !p.kind), ready = list.filter(p => p.kind);
+  const waiting = list.filter(p => !p.kind), ready = list.filter(p => p.kind && !p.ours), mine = list.filter(p => p.ours);
+  if (mine.length) out.push(oursOn(mine));
+  const maker = (name, some, about) => {  // one maker's shelf: instruments, then effects
+    if (!some.length) return; const h = el("h3", "maker", name); h.append(el("small", "", about)); out.push(h);
+    for (const kind of ["instrument", "effect"]) { const of = some.filter(p => p.kind === kind); if (of.length) { const s = el("h4", "", kind === "effect" ? "Effects" : "Instruments"); s.append(el("small", "", String(of.length))); out.push(s, wall(of)); } }
+  };
+  maker("FL Studio", ready.filter(p => !p.vst), "Its own plugins. They open in FL");
   if (waiting.length || (plugFrom === "vst" && !ready.length)) {
     const note = el("div", "scan"), say = el("p"); say.append(el("b", "", waiting.length ? "Waiting for FL" : "No VSTs yet"), el("span", "", waiting.length ? "Installed here. FL can load them once it has scanned them." : "Add one above, or let FL look for them."));
     note.append(say, btn("Scan in FL", "btn", scanPlugins)); out.push(note); if (waiting.length) out.push(wall(waiting));
   }
-  for (const kind of ["instrument", "effect"]) { const some = ready.filter(p => p.kind === kind); if (some.length) { const h = el("h4", "", kind === "effect" ? "Effects" : "Instruments"); h.append(el("small", "", String(some.length))); out.push(h, wall(some)); } }
+  maker("Other VSTs", ready.filter(p => p.vst), "Installed on this PC");
   if (!list.length && plugFrom !== "vst") out.push(el("div", "empty", "Nothing matches"));
   box.replaceChildren(...out); markStaged();
+}
+/** FruityLang's own, on a lit shelf above everything else. */
+function oursOn(mine) {
+  const box = el("section", "ours-shelf"), head = el("header"), say = el("div"), kinds = [["instrument", "instrument"], ["effect", "effect"]].map(([k, t]) => { const n = mine.filter(p => p.kind === k).length; return n ? `${n} ${t}${n > 1 ? "s" : ""}` : ""; }).filter(Boolean).join(" and ");
+  say.append(el("h3", "", "FruityLang"), el("p", "", `${kinds}. They open and play right here, and go into FL with the song.`)); head.append(say); box.append(head); wallW -= 44; box.append(wall(mine)); wallW += 44;
+  box.onpointermove = (e) => { const r = box.getBoundingClientRect(); box.style.setProperty("--mx", e.clientX - r.left + "px"); box.style.setProperty("--my", e.clientY - r.top + "px"); }; return box;
 }
 /** Rows of true-shaped panels that fill the width exactly, like a wall of hardware. */
 function wall(list) {
   const box = el("div", "wall"), gap = 12, H = wallW < 700 ? 118 : 150; let row = [], sum = 0;
-  const shape = (p) => Math.max(.82, Math.min(3.4, p.art ? p.art[0] / p.art[1] : 16 / 9));
+  const shape = (p) => p.ours ? 1.6 : Math.max(.82, Math.min(3.4, p.art ? p.art[0] / p.art[1] : 16 / 9));
   const flush = (last) => {
     if (!row.length) return; const h = last ? Math.min(H, (wallW - gap * (row.length - 1)) / sum) : (wallW - gap * (row.length - 1)) / sum, line = el("div", "wall-row");
     for (const p of row) line.append(panel(p, Math.floor(shape(p) * h * 100) / 100, h)); box.append(line); row = []; sum = 0;
@@ -156,6 +173,7 @@ function panel(p, w, h) {
   b.ondragstart = (e) => { e.dataTransfer.setData(p.kind === "effect" ? "text/fl-effect" : "text/fl-sound", p.kind === "effect" ? p.name : p.path); e.dataTransfer.effectAllowed = "copy"; };
   b.onpointermove = (e) => { if (still.matches) return; const r = b.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; b.style.setProperty("--rx", (0.5 - y) * 9 + "deg"); b.style.setProperty("--ry", (x - 0.5) * 9 + "deg"); b.style.setProperty("--mx", x * 100 + "%"); b.style.setProperty("--my", y * 100 + "%"); };
   b.oncontextmenu = (e) => openMenu(e, [...(p.kind ? [[p.kind === "effect" ? "Add to the mixer" : "Add to the rack", () => usePlugin(p)]] : [["Scan in FL", scanPlugins]]), ...pictureMenu(p)]);
+  if (p.ours) { const own = LY.list.find(x => x.id === p.ours); b.style.setProperty("--c", "#" + own.look.split(" ")[0]); lyWake(b, own); }
   near.observe(b); return b;
 }
 const pictureMenu = (p) => [["Choose a picture", () => pickPicture(p)], ...(p.mine ? [["Use the original picture", async () => { try { await api("DELETE", `/plugins/art?name=${encodeURIComponent(p.name)}`); } catch { return; } loadPlugins("art"); }]] : [])];
@@ -167,26 +185,34 @@ async function setStage(p, from) {
   const me = ++stageRun; staged = p; localStorage.staged = pid(p); markStaged(); $("#plugins").classList.add("has-stage");
   const url = await artURL(p); if (me !== stageRun) return; const pic = $("#stage-pic"), info = $("#stage-info"), start = from && from.getBoundingClientRect();
   $("#stage-glow").style.backgroundImage = `url("${url}")`; pic.style.setProperty("--w", p.art ? p.art[0] : 640); pic.style.setProperty("--h", p.art ? p.art[1] : 360); $("img", pic).src = url;
-  const fx = p.kind === "effect", h = el("h2", "", p.name), about = [p.kind ? (fx ? "Effect" : "Instrument") : "Not scanned yet", p.group, p.vst ? "VST" : "Comes with FL Studio", p.presets ? `${p.presets} preset${p.presets > 1 ? "s" : ""}` : ""].filter(Boolean), acts = el("div", "stage-acts");
-  acts.append(btn(p.kind ? (fx ? "Add to the mixer" : "Add to the rack") : "Scan in FL", "btn hot", (e) => (p.kind ? usePlugin(p, undefined, e.currentTarget) : scanPlugins())), btn(p.art ? "Change picture" : "Add a picture", "btn", () => pickPicture(p), "Or drop a picture here"));
+  lyLeave(); const own = LY.list.find(x => x.id === p.ours), mine = own && lyStage(own, pic); $("#plug-stage").classList.toggle("ours", !!own);
+  const fx = p.kind === "effect", h = el("h2", "", p.name), about = [p.kind ? (fx ? "Effect" : "Instrument") : "Not scanned yet", p.group, p.ours ? "Made for FruityLang" : p.vst ? "VST" : "Comes with FL Studio", p.presets ? `${p.presets} preset${p.presets > 1 ? "s" : ""}` : ""].filter(Boolean), acts = el("div", "stage-acts");
+  acts.append(btn(p.kind ? (fx ? "Add to the mixer" : "Add to the rack") : "Scan in FL", "btn hot", (e) => (mine ? usePlugin(p, all[mine.preset], e.currentTarget, { ...mine.knobs }) : p.kind ? usePlugin(p, undefined, e.currentTarget) : scanPlugins())), mine ? (mine.hear = btn("Hear it", "btn", () => lyDemo(!mine.demo), "A few bars that suit it")) : btn(p.art ? "Change picture" : "Add a picture", "btn", () => pickPicture(p), "Or drop a picture here"));
   if (p.mine) acts.append(btn("Use the original", "text", pictureMenu(p)[1][1]));
-  const sets = el("div", "stage-presets"); info.replaceChildren(h, el("p", "", about.join(" · ")), acts, sets);
+  let all = []; const sets = el("div", "stage-presets"); info.replaceChildren(h, el("p", "", about.join(" · ")), acts, sets);
   if (from && start) {
     if ($("#plugins").scrollTop > 120) $("#plugins").scrollTo({ top: 0, behavior: "smooth" });
     const r = pic.getBoundingClientRect(), off = $("#plugins").scrollTop; spring(pic, [{ transform: `translate(${start.left - r.left}px, ${start.top - r.top - off}px) scale(${start.width / r.width}, ${start.height / r.height})`, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], { ms: 620 });
     [...info.children].forEach((c, i) => spring(c, [{ opacity: 0, transform: "translateX(26px)" }, { opacity: 1, transform: "none" }], { ms: 480, delay: 60 + i * 45 }));
   }
+  if (own) {
+    const find = el("input", "find"), list = el("div", "preset-list"), top = p.path.slice(0, Math.max(p.path.lastIndexOf("/"), p.path.lastIndexOf("\\")) + 1); all = own.presets.map((s, n) => ({ preset: `${s.group}/${s.name}`, path: `${top}${lySafe(s.group)}\\${lySafe(s.name)}.fst`, n })); find.placeholder = `Search ${all.length} sounds`; find.spellcheck = false; find.ariaLabel = "Search presets";
+    const look = () => { const q = find.value.trim().toLowerCase(), out = []; let group = ""; for (const s of all) { if (!s.preset.toLowerCase().includes(q)) continue; const [g, name] = s.preset.split("/"); if (g !== group) out.push(el("h5", "", (group = g))); const b = btn(name, "", () => { lyPick(mine, s.n); mine.heard(); }, "Hear it. Double-click adds it to the song"); b.dataset.n = s.n; b.ondblclick = (e) => usePlugin(p, s, e.currentTarget, {}); out.push(b); } list.replaceChildren(...out); if (!out.length) list.append(el("span", "", "No preset by that name")); mine.told(); };
+    mine.told = () => $$("button", list).forEach(b => b.classList.toggle("on", +b.dataset.n === mine.preset)); find.oninput = look; if (all.length > 8) sets.append(find); sets.append(list); look(); return;
+  }
   if (!p.presets) return;
-  let all; try { all = (await api("GET", `/plugins?kind=${p.kind}&limit=1000&query=${encodeURIComponent(p.name)}`)).filter(s => s.plugin === p.name && s.preset); } catch { return; } if (me !== stageRun) return;
+  try { all = (await api("GET", `/plugins?kind=${p.kind}&limit=1000&query=${encodeURIComponent(p.name)}`)).filter(s => s.plugin === p.name && s.preset); } catch { return; } if (me !== stageRun) return;
   const find = el("input", "find"), list = el("div", "preset-list"); find.placeholder = "Search presets"; find.spellcheck = false; find.ariaLabel = "Search presets";
   const look = () => { const q = find.value.trim().toLowerCase(); list.replaceChildren(...all.filter(s => s.preset.toLowerCase().includes(q)).slice(0, 150).map(s => btn(s.preset.split("/").pop(), "", (e) => usePlugin(p, s, e.currentTarget), s.preset))); if (!list.children.length) list.append(el("span", "", "No preset by that name")); };
   find.oninput = look; if (all.length > 8) sets.append(find); sets.append(list); look(); spring(sets, [{ opacity: 0 }, { opacity: 1 }], { ms: 300 });
 }
 /** Into the rack, or onto a mixer track you choose. */
-async function usePlugin(p, preset, from) {
-  if (p.kind !== "effect") { const ch = await addSound(preset ? preset.path : p.path); if (ch) { goView("rack"); arriveRow(ch.index); } return; }
+async function usePlugin(p, preset, from, knobs) {
+  const shot = $("#stage-pic"), src = staged && pid(staged) === pid(p) && shot.offsetWidth ? shot : $(`#plug-list .plug[data-pid="${CSS.escape(pid(p))}"]`) || from, fly = src && flyFrom(src, { img: await artURL(p).catch(() => ""), label: preset ? preset.preset.split("/").pop() : p.name, color: LY.list.some(x => x.id === p.ours) ? "#" + LY.list.find(x => x.id === p.ours).look.split(" ")[0] : hue(p.group || p.name) }), turned = knobs && Object.keys(knobs).length;
+  if (LY.stage && LY.stage.demo) lyDemo(false);
+  if (p.kind !== "effect") { const ch = await addSound(preset ? preset.path : p.path, undefined, fly || undefined); if (!ch) return; if (turned && P.rack[ch.index]) edit(() => (P.rack[ch.index].knobs = knobs)); if (!fly) { goView("rack"); arriveRow(ch.index); } return; }
   if (!MX.length) try { MX = await api("GET", "/mixer", undefined, { quiet: true }); } catch { MX = []; }
-  const put = (i) => { closePop(); goView("mixer"); loadMixer().then(() => addEffect(i, preset ? preset.name : p.name)); }; if (MX.length < 2) return put(MX[0]?.index ?? 0);
+  const put = (i) => { closePop(); goView("mixer"); loadMixer().then(() => addEffect(i, preset ? preset.path || preset.name : p.path || p.name, fly, turned ? knobs : null)); }; if (MX.length < 2) return put(MX[0]?.index ?? 0);
   const list = el("div", "pick-list"); list.append(...MX.map(m => btn(m.name, "", () => put(m.index)))); openPop(from || $("#stage-info .btn.hot"), [el("h3", "", "On which track?"), list], "picker track-pop");
 }
 const askFile = (accept, then) => { const f = el("input"); f.type = "file"; f.accept = accept; f.onchange = () => f.files[0] && then(f.files[0]); f.click(); };

@@ -1,0 +1,99 @@
+// What every plugin is: its knobs, presets, colours and scene. The same facts drive the sound,
+// the window in FL and the page in FruityLang (as JSON, see describe()).
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+enum Kind : uint8_t { LIN, EXP, CUBE, WHOLE, LIST, DB };  // how a knob's 0..1 becomes a value
+
+struct Param {
+    const char *id, *name, *unit;
+    Kind kind;
+    float lo, hi, def;      // in real units; for LIST, `def` is the position in the list
+    const char* choices;    // LIST: "Off,Low,High"
+    int count = 0;          // LIST and WHOLE: how many steps
+    std::vector<std::string> names;
+
+    float value(double norm) const;    // 0..1 -> real units (a LIST gives its position)
+    double norm(float value) const;
+    std::string text(double norm) const;
+    float parse(const std::string& s) const;  // "12", "-3" or a LIST's choice
+};
+
+struct Macro {  // one signature knob, moving several of the engine's
+    std::string name;
+    float def = 0;
+    std::vector<std::pair<int, float>> moves;  // knob, how far it moves at full turn (0..1 scale)
+};
+
+struct Preset {
+    std::string name, group;
+    std::vector<float> norm;  // one per knob
+};
+
+struct Def {
+    int index = 0;
+    std::string id, name, tag, line, look;  // look: "scene colour colour colour knob"
+    std::string genre;                      // FruityLang's genre id, when it has one
+    enum Role : uint8_t { SYNTH, HALO, BOOMERANG, JUICER, PULP, BREATHER, DRIFT, TIMEPEEL, TAKEONE } role = SYNTH;
+    std::vector<Param>* params = nullptr;
+    std::vector<Macro> macros;
+    std::vector<Preset> presets;
+    int find(const std::string& id) const;
+    bool effect() const { return role != SYNTH; }
+};
+
+std::vector<Def>& plugins();   // parsed once from the plugins.txt inside the DLL
+std::string describe();        // all of it as JSON
+const char* resource(int id, size_t& size);  // a file packed into the DLL
+int which();                   // which plugin this copy of the DLL is (see PICK in plugin.cpp)
+
+// ── the synth's knobs. Songs save them by position: only ever add at the end ──
+#define WAVES "Sine,Triangle,Saw,Square,Pulse,Soft saw,Warm,Hollow,Reed,Organ,Glass,Metal,Voice Ah,Voice Oh,Voice Ee,Digital,Growl,Buzz,Bright,Super"
+#define SYNCS "Free,4 bars,2 bars,1 bar,1/2,1/4 dot,1/4,1/8 dot,1/4 trip,1/8,1/8 trip,1/16,1/16 trip,1/32"
+#define ECHOES "1/2,1/4 dot,1/4,1/8 dot,1/4 trip,1/8,1/8 trip,1/16"
+#define KITS "Off,Trap,Drill,House,Trance,Techno,Drum and bass,Lo-fi,Boom bap,Future bass,Synthwave,Reggaeton,Afrobeats,Amapiano"
+#define KNOB(id, name, unit, kind, lo, hi, def) X(id, name, unit, kind, lo, hi, def, "")
+#define PCT(id, name, def) X(id, name, "%", LIN, 0, 1, def, "")
+#define PICKS(id, name, def, all) X(id, name, "", LIST, 0, 0, def, all)
+#define OSC(o, O, level) \
+    PICKS(o##_wave, O " Wave", 2, WAVES) PCT(o##_shape, O " Shape", 0) KNOB(o##_semi, O " Pitch", "st", WHOLE, -36, 36, 0) \
+    KNOB(o##_fine, O " Fine", "ct", LIN, -100, 100, 0) PCT(o##_level, O " Level", level) KNOB(o##_uni, O " Voices", "", WHOLE, 1, 9, 1) \
+    PCT(o##_det, O " Detune", .25f) PCT(o##_wide, O " Width", .8f)
+#define SYNTH_KNOBS \
+    PICKS(preset, "Preset", 0, "") PCT(m1, "Macro 1", 0) PCT(m2, "Macro 2", 0) PCT(m3, "Macro 3", 0) PCT(m4, "Macro 4", 0) \
+    PCT(m5, "Macro 5", 0) PCT(m6, "Macro 6", 0) PCT(m7, "Macro 7", 0) PCT(m8, "Macro 8", 0) \
+    OSC(a, "A", .8f) OSC(b, "B", 0) \
+    PCT(fm, "B bends A", 0) \
+    PCT(sub, "Sub", 0) PICKS(sub_wave, "Sub Wave", 0, "Sine,Triangle,Square,Saw") PICKS(sub_oct, "Sub Octave", 1, "-2,-1,0") \
+    PCT(noise, "Noise", 0) PCT(noise_tone, "Noise Tone", .6f) \
+    PICKS(body, "Body", 0, "Off,Grand,Felt,Electric,Bell,Music box,Marimba,Kalimba,Glass,Pluck,Harp,Guitar,Organ,Log") \
+    PCT(body_level, "Body Level", .8f) PCT(body_tone, "Body Tone", .5f) PCT(body_decay, "Body Ring", .5f) \
+    PICKS(f_type, "Filter", 1, "Off,Low 12,Low 24,Band,High 12,High 24,Notch,Vowel,Comb") KNOB(f_cut, "Cutoff", "Hz", EXP, 20, 20000, 20000) \
+    PCT(f_res, "Resonance", 0) PCT(f_drive, "Filter Drive", 0) PCT(f_key, "Key Follow", 0) KNOB(f_env, "Filter Env", "%", LIN, -1, 1, 0) \
+    PCT(f_vel, "Filter Touch", 0) \
+    KNOB(e_a, "Attack", "s", CUBE, 0, 10, .002f) KNOB(e_d, "Decay", "s", CUBE, .001f, 15, .4f) PCT(e_s, "Sustain", .8f) KNOB(e_r, "Release", "s", CUBE, .002f, 15, .15f) \
+    KNOB(g_a, "Mod Attack", "s", CUBE, 0, 10, 0) KNOB(g_d, "Mod Decay", "s", CUBE, .001f, 15, .3f) PCT(g_s, "Mod Sustain", 0) KNOB(g_r, "Mod Release", "s", CUBE, .002f, 15, .2f) \
+    KNOB(p_amt, "Pitch Drop", "st", LIN, -48, 48, 0) KNOB(p_time, "Drop Time", "s", CUBE, .002f, 2, .05f) PCT(vel, "Touch", .6f) \
+    KNOB(l_rate, "LFO Rate", "Hz", EXP, .02f, 30, 4) PICKS(l_sync, "LFO Sync", 0, SYNCS) PICKS(l_shape, "LFO Shape", 0, "Sine,Triangle,Fall,Rise,Square,Random,Drift") \
+    PCT(l_pitch, "LFO to Pitch", 0) KNOB(l_cut, "LFO to Cutoff", "%", LIN, -1, 1, 0) PCT(l_amp, "LFO to Volume", 0) PCT(l_warp, "LFO to Shape", 0) PCT(l_pan, "LFO to Pan", 0) \
+    KNOB(l_fade, "LFO Fade In", "s", CUBE, 0, 5, 0) PCT(vib, "Vibrato", 0) KNOB(vib_rate, "Vibrato Rate", "Hz", LIN, .5f, 9, 5.4f) \
+    PICKS(mode, "Voices", 0, "Poly,Mono,Legato") KNOB(glide, "Glide", "s", CUBE, 0, 2, 0) \
+    PICKS(chord, "Chord", 0, "Off,Octave,Fifth,Major,Minor,Sus 2,Sus 4,Major 7,Minor 7,Seventh,Major 9,Minor 9,Minor 11") \
+    PICKS(arp, "Arp", 0, "Off,Up,Down,Up and down,Random,Repeat") PICKS(arp_rate, "Arp Rate", 3, "1/4,1/8,1/8 trip,1/16,1/16 trip,1/32") \
+    KNOB(arp_oct, "Arp Octaves", "", WHOLE, 1, 4, 1) PCT(arp_gate, "Arp Length", .6f) PICKS(kit, "Drum Kit", 0, KITS) \
+    PICKS(drive_type, "Drive Type", 0, "Warm,Tube,Hard,Fold,Fuzz") PCT(drive, "Drive", 0) PCT(crush, "Crush", 0) PCT(wow, "Wow", 0) PCT(dust, "Dust", 0) \
+    KNOB(low, "Low", "dB", LIN, -12, 12, 0) KNOB(high, "High", "dB", LIN, -12, 12, 0) KNOB(locut, "Low Cut", "Hz", EXP, 10, 2000, 10) \
+    PCT(chorus, "Chorus", 0) PCT(phaser, "Phaser", 0) PCT(delay, "Echo", 0) PICKS(d_time, "Echo Time", 3, ECHOES) PCT(d_fb, "Echo Repeats", .4f) PCT(d_tone, "Echo Tone", .5f) \
+    PCT(rev, "Reverb", 0) PCT(rev_size, "Reverb Size", .6f) PCT(rev_tone, "Reverb Tone", .5f) PCT(shimmer, "Shimmer", 0) \
+    PCT(pump, "Pump", 0) PICKS(pump_rate, "Pump Rate", 0, "1/4,1/2,1/8,1/16") PCT(glue, "Glue", 0) PCT(width, "Width", .5f) KNOB(volume, "Volume", "dB", DB, -36, 12, 0)
+
+namespace K {
+enum {
+#define X(id, ...) id,
+    SYNTH_KNOBS
+#undef X
+    COUNT
+};
+}

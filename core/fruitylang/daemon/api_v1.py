@@ -65,10 +65,9 @@ async def _play_notes(socket: WebSocket, engine: Engine) -> None:
     """
     held: set[tuple[int, int]] = set()
 
-    async def send(index: int, note: int, velocity: int) -> None:
+    async def send(index: int, note: int, velocity: int, here: bool = False) -> None:
         with contextlib.suppress(Exception):  # FL away: the key is still shown and recorded
-            args = {"index": index, "note": note, "velocity": velocity}
-            await asyncio.to_thread(engine.raw, "channels.trigger_note", args)
+            await asyncio.to_thread(engine.studio.key_on, index, note, velocity, here)
 
     try:
         while True:
@@ -90,14 +89,23 @@ async def _play_notes(socket: WebSocket, engine: Engine) -> None:
                 for i, n, v in some:
                     held.add((i, n)) if v else held.discard((i, n))
                 with contextlib.suppress(Exception):
-                    await asyncio.to_thread(engine.raw, "channels.play_notes", {"notes": some})
+                    await asyncio.to_thread(engine.studio.keys_on, some, bool(m.get("here")))
+                continue
+            if m.get("do") == "knob":  # one of our own plugins: {"at": "ch:3", "id", "v"}
+                with contextlib.suppress(Exception):
+                    at, knob, v = str(m["at"]), str(m["id"]), float(m["v"])
+                    await asyncio.to_thread(engine.studio.turn, at, knob, v)
+                continue
+            if m.get("do") == "try":  # a key on the plugin that is being tried
+                with contextlib.suppress(Exception):
+                    engine.studio.here.key(int(m["note"]) & 127, min(127, int(m["velocity"])) / 127)
                 continue
             if m.get("do") != "note":
                 continue
             key = (int(m["index"]), max(0, min(127, int(m["note"]))))
             velocity = max(0, min(127, int(m.get("velocity", 100))))
             held.add(key) if velocity else held.discard(key)
-            await send(*key, velocity)
+            await send(*key, velocity, bool(m.get("here")))
     except Exception:  # closed, or not JSON: no more keys from this page
         pass
     finally:
@@ -109,7 +117,7 @@ async def _play_notes(socket: WebSocket, engine: Engine) -> None:
 def _let_go(engine: Engine, notes: list[dict[str, int]]) -> None:
     for args in notes:
         with contextlib.suppress(Exception):
-            engine.raw("channels.trigger_note", args)
+            engine.studio.key_on(**args)
 
 
 log = logging.getLogger("fruityd")
@@ -360,10 +368,10 @@ def build(
 
         def release() -> None:  # velocity 0 = note off, or a synth would drone forever
             with contextlib.suppress(Exception):
-                engine.raw("channels.trigger_note", {**args, "velocity": 0})
+                engine.studio.key_on(**{**args, "velocity": 0})
 
         def go() -> Any:
-            engine.raw("channels.trigger_note", args)
+            engine.studio.key_on(**args, here=bool(body.get("here")))
             threading.Timer(0.4, release).start()
             return {"note": args["note"]}
 
@@ -421,6 +429,14 @@ def build(
         from fruitylang.studio import drums
 
         return wrap(lambda: drums.add(engine.studio, body))
+
+    @api.post("/studio/genre")
+    def studio_genre(body: JsonBody) -> Any:
+        """{"genre", "seed"?}: turn the open song into a genre by adding what it lacks, in its own
+        key and over its own chords. Nothing is replaced; see /project/new for a new song."""
+        from fruitylang.studio import blend
+
+        return wrap(lambda: blend.blend(engine.studio, str(body["genre"]), body.get("seed")))
 
     @api.get("/studio/tryouts")
     def tryouts() -> Any:
@@ -620,10 +636,29 @@ def build(
     ) -> Any:
         """The body is a WAV of a hummed or sung tune: its notes, in the song's key and on its
         grid, become a clip on that track. `zero`: when bar `start` begins, in seconds of the
-        recording; with `free`, any beat. The recording isn't kept."""
+        recording; with `free`, any beat. The recording is kept beside the notes."""
         return wrap(lambda: engine.studio.recorder.hum(data, lane, start, tempo, zero, free))
 
+    @api.post("/record/hum/voice")
+    def record_hum_voice(body: JsonBody) -> Any:
+        """{"clip", "split"?}: switch a hummed clip between its notes and its recording. With
+        `split` it keeps the notes and the recording gets a track of its own."""
+        return wrap(
+            lambda: engine.studio.recorder.voice(str(body["clip"]), bool(body.get("split")))
+        )
+
     # ── everything running, from one window ───────────────────────────────
+
+    @api.get("/fl/traffic")
+    def fl_traffic(seconds: float = 60) -> Any:
+        """What went to FL in the last minute: messages a second, how long FL took for each kind
+        and how long the slowest waited for its turn (see docs/fl-rules.md)."""
+        return wrap(
+            lambda: {
+                **engine.meter.report(max(1.0, min(60.0, seconds))),
+                "skipped": engine.newest.replaced,
+            }
+        )
 
     @api.get("/update")
     def update_state() -> Any:
@@ -778,6 +813,38 @@ def build(
         """Every plugin once: {plugins: [{kind, name, group, vst, presets, path, art, mine}],
         unscanned: [...]}. ``art`` is [width, height, version] of its picture, or null."""
         return wrap(lambda: engine.studio.all_plugins(refresh))
+
+    @api.get("/suite")
+    def suite_all() -> Any:
+        """Our own plugins: {plugins: [{id, name, kind, params, presets, look}], scenes}."""
+        return wrap(engine.studio.suite)
+
+    @api.post("/suite/try")
+    def suite_try(body: JsonBody) -> Any:
+        """{"plugin", "preset", "knobs"?}: load one to try it, without putting it in the song."""
+
+        def go() -> dict[str, Any]:
+            here = engine.studio.here
+            if not here.able:
+                raise ValueError("FruityLang's plugins need Windows")
+            here.show(
+                str(body["plugin"]), int(body.get("preset", 0)), dict(body.get("knobs") or {})
+            )
+            if "demo" in body:
+                here.demo(bool(body["demo"]), float(body.get("tempo") or 120))
+            return {"at": "try"}
+
+        return wrap(go)
+
+    @api.delete("/suite/try")
+    def suite_untry() -> Any:
+        return wrap(lambda: engine.studio.here.unshow() or {})
+
+    @api.get("/suite/scope")
+    def suite_scope(at: str) -> Response:
+        """32-bit floats: left and right level, the beat, eight facts about the sound, then the
+        last 512 samples of the wave. Empty when nothing plays there."""
+        return Response(engine.studio.here.scope(at), media_type="application/octet-stream")
 
     @api.get("/plugins/art")
     def plugins_art(name: str, path: str = "") -> Any:

@@ -53,7 +53,7 @@ function openBox(what) {
   if (old) { old.docked ? restore(old) : front(old); return old; }
   const b = { ...what, key, id: 0, mark: "", docked: "", page: "", pic: el("canvas", "face"), el: el("section", "box"), hot: 0, tries: 0 }, a = about(b); if (!a) return null;
   BOXES.set(key, b); build(b, a); $("#boxes").append(b.el); place(b); front(b);
-  slideIn(b); connectBox(b); renderDocks(); return b;
+  slideIn(b); if (b.page !== "suite") connectBox(b); renderDocks(); return b;
 }
 function slideIn(b) {
   const far = b.el.getBoundingClientRect().right + 40;
@@ -66,6 +66,7 @@ function place(b) {
 }
 /** Never larger than the room there is; the picture keeps its shape. */
 function fitBox(b) {
+  if (b.page === "suite") return void (b.el.style.width = Math.round(Math.max(420, Math.min(mainWide() - 60, (innerHeight - 210 - (DECK.on ? $("#deck").offsetHeight || 236 : 0)) * 1.6, 860))) + "px");
   const w = b.pic.width, h = b.pic.height; if (!(b.id || b.ghost) || b.page !== "window" || !w) { b.el.style.width = ""; return; }
   const dpr = devicePixelRatio || 1, roomW = mainWide() - 50, roomH = innerHeight - 190 - (DECK.on ? $("#deck").offsetHeight || 236 : 0), s = Math.min(1 / dpr, roomW / w, roomH / h), min = Math.max(w * s, 340);
   b.el.style.width = Math.round(min) + "px"; b.pic.style.width = Math.round(w * s) + "px"; b.pic.style.height = Math.round(h * s) + "px";
@@ -84,21 +85,26 @@ function build(b, a) {
     const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); b.el.classList.remove("held"); }; addEventListener("pointermove", mv); addEventListener("pointerup", up);
   };
   head.ondblclick = (e) => { if (!e.target.closest("button")) dock(b, "bottom"); };
-  wireFace(b); show(b, a.sample ? "wave" : "window");
+  wireFace(b); show(b, a.sample ? "wave" : lyBox(b) ? "suite" : "window");
 }
 /** Which side of it is showing: FL's window, the wave, or our own sliders. */
 function show(b, page) {
   const a = about(b); if (!a) return closeBox(b); b.page = page; b.el.dataset.page = page;
-  const pages = a.sample ? [["wave", "Wave"], ["window", "In FL"]] : [["window", "Window"], ["knobs", "Controls"]];
+  if (b.face && page !== "suite") { b.face.gone = true; b.face = null; }
+  const pages = a.sample ? [["wave", "Wave"], ["window", "In FL"]] : lyBox(b) ? [["suite", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : [["window", "Window"], ["knobs", "Controls"]];
   b.tabs.replaceChildren(...pages.map(([p, t]) => btn(t, p === page ? "on" : "", () => { if (b.page !== p) { show(b, p); spring(b.body, [{ opacity: 0, transform: "translateX(26px)" }, { opacity: 1, transform: "none" }], { ms: 420 }); } })));
   b.steps.hidden = page !== "window" || !b.id || a.sample;
-  if (page === "wave") b.body.replaceChildren(...wavePage(b, a)); else if (page === "knobs") b.body.replaceChildren(knobPage(b, a)); else { b.body.replaceChildren(b.id ? b.pic : ghostFace(b, a) || waiting(b, a)); if (b.id) b.hot = performance.now() + 500; else if (b.tried) connectBox(b); }
+  if (page === "suite") { b.face = lyOpen(b.key); if (!b.face) return show(b, "window"); b.body.replaceChildren(b.face.el); fitBox(b); return; }
+  if (page === "wave") b.body.replaceChildren(...wavePage(b, a)); else if (page === "knobs") b.body.replaceChildren(knobPage(b, a)); else { b.body.replaceChildren(b.id ? b.pic : ghostFace(b, a) || waiting(b, a)); if (b.id) b.hot = performance.now() + 500; else if (b.tried || lyBox(b)) connectBox(b); }
   fitBox(b);
 }
 function waiting(b, a, text) {
   const w = el("div", "bx-wait"), art = el("img"); art.alt = ""; if (a.plugin) allPlugins().then(x => x.list.find(p => p.name.toLowerCase() === a.plugin.toLowerCase()) || { name: a.plugin }).then(artURL).then(u => (art.src = u)).catch(quietly); else art.hidden = true;
   w.append(art, el("p", "", text || "Opening its window")); if (text) w.append(btn(PROJ.open ? "Update FL" : "Open in FL", "btn hot", () => openInFL().then(() => connectBox(b)))); return w;
 }
+
+/** Does it hold one of our own plugins? Their window is ours to draw. */
+const lyBox = (b) => { const it = P && lyItem(b.key); return !!(it && lyOf(it.sound || it.preset)); };
 
 // ── FL's window, live ────────────────────────────────────────────────────
 async function connectBox(b) {
@@ -190,7 +196,7 @@ function thumb(b) {
   const t = b.tab && $("canvas", b.tab); if (!t || !b.pic.width) return; const w = t.clientWidth, h = t.clientHeight; if (!w) return; const g = sizeCanvas(t, w, h), s = Math.max(w / b.pic.width, h / b.pic.height); g.imageSmoothingQuality = "high"; g.drawImage(b.pic, 0, 0, w / s, h / s, 0, 0, w, h);
 }
 async function dock(b, where) {
-  if (b.docked) return; const from = b.el.getBoundingClientRect(); b.docked = where;
+  if (b.docked) return; if (b.face) b.pic = b.face.cv; const from = b.el.getBoundingClientRect(); b.docked = where;
   if (where === "side" && !document.body.classList.contains("browse")) showBrowser(null, true);
   if (where === "bottom") { if (b.kind === "ch") { playWith(b.index); setTyping(true, true); } else DECK.at = b.insert; setDeck(true); renderDeck(); }
   renderDocks(); b.hot = 0; await new Promise(requestAnimationFrame); const to = b.tab && b.tab.getBoundingClientRect();
@@ -206,7 +212,7 @@ function restore(b) {
   if (tab) spring(b.el, [{ transform: `translate(${tab.left + tab.width / 2 - to.left - to.width / 2}px, ${tab.top - to.top - to.height / 2}px) scale(.16, .12)`, opacity: .3 }, { transform: "none", opacity: 1 }], { ms: 640 });
 }
 async function closeBox(b) {
-  keepFace(b); if (BOXES.get(b.key) === b) BOXES.delete(b.key); if (b.id) api("DELETE", `/faces/${b.id}`, undefined, { quiet: true }).catch(quietly); if (b.kind === "fx" && fxAt && +fxAt[0] === b.insert && fxAt[1] === b.slot) { fxAt = null; renderMixer(); }
+  keepFace(b); if (b.face) b.face.gone = true; if (BOXES.get(b.key) === b) BOXES.delete(b.key); if (b.id) api("DELETE", `/faces/${b.id}`, undefined, { quiet: true }).catch(quietly); if (b.kind === "fx" && fxAt && +fxAt[0] === b.insert && fxAt[1] === b.slot) { fxAt = null; renderMixer(); }
   renderDocks(); if (!b.el.hidden && !still.matches) await b.el.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-b.el.getBoundingClientRect().right - 40}px) rotate(-2deg)`, opacity: .5 }], { duration: 300, easing: "cubic-bezier(.6, 0, .9, .5)" }).finished.catch(quietly); b.el.remove();
 }
 /** The tabs in the side panel, and the row of open sounds at the bottom. */

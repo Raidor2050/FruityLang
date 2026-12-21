@@ -35,7 +35,7 @@ try:
 except ImportError:
     wire = None
 
-SCRIPT_VERSION = "0.8.1"
+SCRIPT_VERSION = "0.10.0"
 PUSH_INTERVAL = 0.05  # state events at most 20 Hz
 CONNECTED_HINT = "FruityLang connected"
 MAX_PLAN_STEPS = 128
@@ -57,6 +57,10 @@ _linked = False
 _dirty = False
 _last_push = 0.0
 _loads = 1  # projects FL has finished loading since the script started
+_rev = 1  # goes up when FL says something in the project changed
+# what FL also reports, but the app has no use for: which insert is selected, which window is
+# in front, the performance layout, lights, links to controllers
+NOT_NEWS = 1 | 16 | 32 | 64 | 256 | 512
 
 
 def op(name):
@@ -240,6 +244,9 @@ def _metronome(args):
 
 @op("transport.get_state")
 def _get_state(args):
+    """Where FL is. With `tracks`, their levels too, so both come in one message."""
+    if args.get("tracks") is not None:
+        return dict(_state(), peaks=_mixer_peaks(args))
     return _state()
 
 
@@ -731,6 +738,30 @@ def _project_info(args):
     return {"title": ui.getProgTitle(), "changed": general.getChangedFlag(), "loads": _loads}
 
 
+@op("project.look")
+def _project_look(args):
+    """Is there anything new? A few words when nothing changed since `seen`, else everything the
+    app keeps in step."""
+    out = {
+        "rev": _rev,
+        "title": ui.getProgTitle(),
+        "changed": general.getChangedFlag(),
+        "loads": _loads,
+        "playing": bool(transport.isPlaying()),
+        "loop": "song" if transport.getLoopMode() == 1 else "pattern",
+        "tempo": _tempo(),
+    }
+    if _int(args, "seen", 0, 1 << 30, 0) != _rev:
+        n = min(_int(args, "playlist", 0, 500, 16), playlist.trackCount())
+        out["channels"] = _channels_list({})
+        out["strips"] = _mixer_strips(args)
+        out["patterns"] = _patterns_list({})
+        out["playlist"] = [
+            {"index": i, "name": playlist.getTrackName(i)} for i in range(1, n + 1)
+        ]
+    return out
+
+
 @op("project.save")
 def _project_save(args):
     """FL's own Save. The app only sends this for a project that already has a file."""
@@ -1031,6 +1062,7 @@ def _tempo():
 
 def _state():
     return {
+        "rev": _rev,
         "playing": bool(transport.isPlaying()),
         "recording": bool(transport.isRecording()),
         "metronome": bool(general.getUseMetronome()),
@@ -1193,28 +1225,30 @@ def OnIdle():
         pass
 
 
-def _mark_dirty():
-    global _dirty
+def _mark_dirty(news=False):
+    global _dirty, _rev
     _dirty = True
+    if news:
+        _rev += 1
 
 
 def OnRefresh(flags):
-    _mark_dirty()
+    _mark_dirty(bool(flags & ~NOT_NEWS))
 
 
 def OnDirtyMixerTrack(index):
-    _mark_dirty()
+    _mark_dirty(True)
 
 
 def OnDirtyChannel(index, flag=0):  # stubs document one arg; tolerate a second
-    _mark_dirty()
+    _mark_dirty(True)
 
 
 def OnProjectLoad(status):
     global _loads
     if status >= 100:  # finished (100) or finished with errors (101)
         _loads += 1
-    _mark_dirty()
+    _mark_dirty(True)
 
 
 def OnUpdateBeatIndicator(value):

@@ -295,7 +295,7 @@ def vary(parts: list[Part], rnd: random.Random, length: str | None) -> list[Part
 # ── sorting a song's patterns ──────────────────────────────────────────────
 
 
-def _digest(p: model.Pattern) -> str:
+def digest(p: model.Pattern) -> str:
     doc = [p.bars, p.rows, p.notes, p.roll]
     return hashlib.sha1(json.dumps(doc, sort_keys=True).encode()).hexdigest()[:12]
 
@@ -303,11 +303,11 @@ def _digest(p: model.Pattern) -> str:
 def _made(song: model.Project, new: model.Pattern) -> model.Pattern:
     """Add a pattern the arranger made, or bring an untouched earlier one up to date."""
     old = song.pattern(new.id)
-    new.made = _digest(new)
+    new.made = digest(new)
     if old is None:
         song.patterns.append(new)
         return new
-    if old.made == _digest(old):  # nobody edited it by hand
+    if old.made == digest(old):  # nobody edited it by hand
         for k in ("bars", "rows", "notes", "roll", "made"):
             setattr(old, k, getattr(new, k))
     return old
@@ -335,7 +335,7 @@ TINT = {"drums": "#ff8a3d", "bass": "#a6f04f", "chords": "#a98bff", "lead": "#ff
 LETTER = {"bass": "b", "chords": "c", "lead": "m"}
 
 
-def _channel_kind(song: model.Project, key: str, names: dict[str, str]) -> str:
+def channel_kind(song: model.Project, key: str, names: dict[str, str]) -> str:
     """'drums', 'bass', 'chords' or 'lead'."""
     name = names.get(key, "").lower()
     r = role(name)
@@ -363,7 +363,7 @@ def sort_out(song: model.Project, names: dict[str, str]) -> Kit:
     used = {c.pattern for a in song.every() for c in a.clips}
     own = [p for p in song.patterns if not p.id.startswith(MADE) and (p.rows or p.roll)]
     own = [p for p in own if p.id in used] or own
-    kinds = {k: _channel_kind(song, k, names) for p in own for k in (*p.rows, *p.roll)}
+    kinds = {k: channel_kind(song, k, names) for p in own for k in (*p.rows, *p.roll)}
     drums: list[model.Pattern] = []
     for p in own:
         keys = {*p.rows, *p.roll}

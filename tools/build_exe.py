@@ -114,6 +114,10 @@ def main() -> int:
     icon = write_icon(WORK / "fruitylang.ico")
     version_file = write_version_file(WORK / "version_info.txt", __version__)
     fl_dir = ROOT / "fl" / "Hardware" / "FruityLang"
+    sound = ROOT / "build" / "plugins" / "FruityLangSound.dll"
+    if not sound.is_file():
+        print("build the plugins first: python tools/build_plugins.py")
+        return 1
     args = [
         sys.executable,
         "-m",
@@ -150,6 +154,9 @@ def main() -> int:
         f"{CORE / 'fruitylang' / 'studio' / 'pools.json'}{SEP}fruitylang/studio",
         "--add-data",
         f"{CORE / 'fruitylang' / 'studio' / 'art.json'}{SEP}fruitylang/studio",
+        # FruityLang's own plugins, played in the app (tools/build_plugins.py makes it)
+        "--add-binary",
+        f"{sound}{SEP}fruitylang/studio/sound",
         "--collect-all",
         "soundfile",
         # lazily imported modules PyInstaller can't see

@@ -7,13 +7,16 @@
 // drops land on its top edge and spread, run down its sides and drip off the bottom. A panel that
 // appears or moves draws itself anew. Switching on ripples out from the middle; switching off
 // collapses to a dot, leaves black, and the plain interface flickers in.
+//
+// The button goes round: plain, CRT, psychedelic (trip.js), CRT again, plain. Each step in ripples
+// out from the middle; only the last one is the tube switching off.
 "use strict";
 
 const CRT = (() => {
   const GLYPHS = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン0123456789ｦｲｸﾓ<>=*+:;|";
   const COLS = 16, ROWS = 6, FPS = 30;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  let gl = null, canvas, prog, edges, quads, cover, U = {}, E = {}, on = false, raf = 0, last = 0, t0 = 0, wave = -1, glow = 0, switching = false;
+  let gl = null, canvas, prog, edges, quads, cover, U = {}, E = {}, on = false, raf = 0, last = 0, t0 = 0, wave = -1, glow = 0, switching = false, mode = "", second = false;
 
   const VERT = "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }";
   const FRAG = `
@@ -158,8 +161,9 @@ void main() {
   const PANELS = ".pane, #ref-bar, #hum, #ref-find, #ref-slot, .ref-tile > i, .ref-go, #top, #strip, #browser, #views, .genre, .plug, #stage-pic, .strip, #ask, #panel, #pop, #menu, #switcher > button, .btn, #play, #stop, #metro, #key, .clip, .auto, .chip, .add-row, .upd, .mini-roll, .lane, .lane-head, .row, .bar-head, #rec-go, #rec-zone, .rc, .pk, .rl.armed, .rmx, #rec-metro, #side-toggle, .box, #deck, .dev, .dock, .dev-add, .pad, .try, .part, #span, .lt, .scan, #toast.show, #job.show";
   const HOLDERS = ["#stage", "#rack", "#strips", "#lib-list", "#plugins", "#rec-lanes", "#rec-mixer", "#patterns", "#pop"], BARE = new Set(["top", "strip", "browser"]), THIN = /^lane( |$)/, CALM = /lane-head|^row|bar-head/;
   let seen = "", shapeAt = 0, lit = [], known = new WeakMap(); const pad = document.createElement("canvas"), g = pad.getContext("2d", { alpha: false });
-  function shapes(now) {
-    if (now - shapeAt < 30) return; shapeAt = now;
+  /** Look at the interface again. True when its picture (`pad`) was drawn anew. */
+  function look(now) {
+    if (now - shapeAt < 30) return false; shapeAt = now;
     const clip = new Map(HOLDERS.map(s => [document.querySelector(s), null])), list = [];
     for (const k of clip.keys()) if (k) clip.set(k, k.getBoundingClientRect());
     const referring = document.body.classList.contains("referring");
@@ -178,7 +182,7 @@ void main() {
       else if (k.at !== at && !BARE.has(e.id)) { if (now - k.born > 900) k.born = now - 60; k.at = at; }
       return [r, box, k, e.matches(":hover") ? 1 : 0];
     });
-    if (key === seen) return; seen = key;
+    if (key === seen) return false; seen = key;
     if (pad.width !== innerWidth || pad.height !== innerHeight) { pad.width = innerWidth; pad.height = innerHeight; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.fillStyle = "#000"; g.fillRect(0, 0, pad.width, pad.height);
     for (const [e, r, box] of list) {
@@ -190,11 +194,11 @@ void main() {
       if (quiet) { g.restore(); continue; }  // labels: calm, but no outline of their own
       g.globalCompositeOperation = "lighter"; g.strokeStyle = thin ? "#380000" : bare ? "#900000" : "#ff0000"; g.lineWidth = thin ? 2 : 3.5; g.shadowColor = thin ? "transparent" : "#ff0000"; g.shadowBlur = 7; g.stroke(); g.restore();
     }
-    gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
+    return true;
   }
 
   function draw(now = performance.now()) {
-    if (!gl) return; shapes(now);
+    if (!gl) return; if (look(now)) { gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad); }
     const dpr = Math.min(devicePixelRatio || 1, 1.5), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
     gl.useProgram(prog); gl.disable(gl.BLEND); gl.bindBuffer(gl.ARRAY_BUFFER, cover); gl.enableVertexAttribArray(0); for (const i of [1, 2, 3]) gl.disableVertexAttribArray(i); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -218,36 +222,39 @@ void main() {
     if (!start()) return;
     cancelAnimationFrame(raf); draw(); if (!calm.matches) raf = requestAnimationFrame(frame);
   }
-  function apply(want) {
-    on = want; document.body.classList.toggle("crt", want); document.getElementById("crt-toggle").classList.toggle("on", want);
-    if (want) { known = new WeakMap(); run(); } else { cancelAnimationFrame(raf); raf = 0; }
+  /** `to`: "" (plain), "crt" or "trip". */
+  function apply(to) {
+    mode = to; on = to === "crt"; document.body.classList.toggle("crt", on); const b = document.getElementById("crt-toggle"); b.classList.toggle("on", !!to); b.classList.toggle("deep", to === "trip");
+    known = new WeakMap(); seen = ""; shapeAt = 0; if (to !== "trip") TRIP.set(false); if (on) run(); else { cancelAnimationFrame(raf); raf = 0; } if (to === "trip") TRIP.set(true);
   }
 
   /** Follow the CSS ripple with the canvas's own burning front. */
   function follow(ms, from, to, ease) {
     const s = performance.now();
     return new Promise((done) => (function step() {
-      const k = Math.min(1, (performance.now() - s) / ms); wave = from + (to - from) * ease(k); glow = 0;
-      if (!raf) draw();
-      if (k < 1) requestAnimationFrame(step); else { wave = -1; done(); }
+      const k = Math.min(1, (performance.now() - s) / ms); wave = TRIP.wave = from + (to - from) * ease(k); glow = 0;
+      if (on && !raf) draw();
+      if (k < 1) requestAnimationFrame(step); else { wave = TRIP.wave = -1; done(); }
     })());
   }
 
   async function set(want, animate = true) {
-    if (want === on || switching) return;
-    localStorage.crtMode = want ? "1" : "0";
+    if (want === mode || switching) return; if (want === "trip" && !TRIP.ready()) return toast("This computer can't show that one", true);
+    second = mode === "trip" && want === "crt"; localStorage.crtMode = want ? "1" : "0";  // it opens in CRT at most
     if (!animate || calm.matches || document.hidden || !document.startViewTransition) return apply(want);
     switching = true; const root = document.documentElement, far = Math.hypot(innerWidth, innerHeight) / 2 + 260;
-    root.style.setProperty("--far", far + "px"); root.classList.add(want ? "crt-in" : "crt-out");
+    root.style.setProperty("--far", far + "px"); root.classList.add(want ? "crt-in" : "crt-out"); if (want === "trip") root.classList.add("trip-in");
     try {
-      if (want) start();
+      if (want === "crt") start();
       const vt = document.startViewTransition(() => apply(want));
       await vt.ready;
       if (want) follow(1500, 0, far, (k) => k * k * (1.9 - 0.9 * k));
       await vt.finished;
     } catch { apply(want); }
-    root.classList.remove("crt-in", "crt-out"); wave = -1; switching = false;
+    root.classList.remove("crt-in", "crt-out", "trip-in"); wave = TRIP.wave = -1; switching = false;
   }
   document.addEventListener("visibilitychange", () => { if (!on) return; if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else run(); });
-  return { set, toggle: () => set(!on), draw, get on() { return on; } };
+  /** Round it goes. */
+  const next = () => set(mode === "" ? "crt" : mode === "trip" ? "crt" : second ? "" : "trip");
+  return { set, toggle: next, draw, look, pad, get lit() { return lit; }, get on() { return on; }, get mode() { return mode; } };
 })();

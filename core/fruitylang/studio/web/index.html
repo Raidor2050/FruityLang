@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/studio/cue.css">
 <link rel="stylesheet" href="/studio/collage.css">
 <link rel="stylesheet" href="/studio/reference.css"><link rel="stylesheet" href="/studio/hum.css">
-<link rel="stylesheet" href="/studio/crt.css">
+<link rel="stylesheet" href="/studio/suite.css"><link rel="stylesheet" href="/studio/crt.css">
 </head>
 <body data-view="playlist">
 <header id="top">
@@ -50,7 +50,7 @@
   </section>
   <section id="record" class="view" aria-label="Record">
     <div id="rec-top"><div id="rec-kind"><div class="seg" id="rec-src"><button data-src="mic">Microphone</button><button data-src="keys">Instrument</button></div>
-      <button id="rec-loop" class="btn" title="Build up a loop live, layer on layer">Loop session</button></div>
+      <button id="rec-loop" class="btn" title="Build up a loop live, layer on layer">Loop session</button><button id="rec-hum" class="btn" title="Hum or sing a tune: it lands on the playlist as notes, with your recording kept (H)"><svg viewBox="0 0 20 20"><path d="M3 11c2-5 3 5 5 0s3 5 5 0 2 4 4 0"/></svg>Hum / sing</button></div>
       <div id="rec-chain"><button id="rec-in" title="What to record"></button><svg viewBox="0 0 22 8"><path d="M1 4h18M16 1l3 3-3 3"/></svg><button id="rec-track" title="The track it goes on. Pick one below"></button><svg viewBox="0 0 22 8"><path d="M1 4h18M16 1l3 3-3 3"/></svg><button id="rec-mix" title="Its mixer track. Click to choose another"></button></div></div>
     <div id="rec-mid">
       <div class="rec-side left"><button id="rec-metro" aria-label="Metronome" title="Click along while recording"><svg viewBox="0 0 24 24"><path d="M8.2 3h7.6L20 21H4z"/><path class="arm" d="M12 18V5"/></svg><span>Metronome</span></button></div>
@@ -76,7 +76,11 @@
     <label id="ref-find"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3 3"/></svg><input id="ref-q" placeholder="Search YouTube, or paste a link" autocomplete="off" spellcheck="false" aria-label="Search YouTube"></label>
     <button id="ref-keys" aria-label="Where song data comes from" title="Where song data comes from"><svg viewBox="0 0 16 16"><path d="M2.5 5h5M11 5h2.5M2.5 11H5M8.5 11h5"/><circle cx="9.2" cy="5" r="1.7"/><circle cx="6.8" cy="11" r="1.7"/></svg></button>
   </header>
-  <div id="ref-wall"><h1 id="ref-ask"></h1><nav id="ref-tabs"></nav><div id="ref-tiles"></div></div>
+  <div id="ref-wall">
+    <div id="ref-home"><h1>What are we listening to?</h1>
+      <label id="ref-big"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3 3"/></svg><input id="ref-hq" placeholder="Search YouTube, or paste a link" autocomplete="off" spellcheck="false" aria-label="Search YouTube"><button id="ref-hgo" type="button" aria-label="Search" title="Search (Enter)"><svg viewBox="0 0 16 16"><path d="M8 13V3.5M3.8 7.5 8 3.3l4.2 4.2"/></svg></button></label>
+      <div id="ref-quick"></div></div>
+    <h1 id="ref-ask"></h1><nav id="ref-tabs"></nav><div id="ref-tiles"></div><i id="ref-end"></i></div>
   <div id="ref-stage">
     <div id="ref-left"><div id="ref-hero"></div><div id="ref-row"><div id="ref-wheel"></div><div id="ref-facts"></div></div><div id="ref-more"></div></div>
     <button id="ref-slot" type="button" title="Raise the video"><i></i><svg viewBox="0 0 20 20"><path d="m5 12 5-5 5 5"/></svg></button>
@@ -113,7 +117,7 @@
   <input type="file" id="file" hidden multiple accept=".mid,.midi,.rmi,.wav,.mp3,.ogg,.flac,.aif,.aiff">
   <button id="deck-btn" class="text" title="The sound's instrument and effects (D)">Devices</button>
   <button id="browser-toggle" class="text" title="Genres, sounds, synths, effects (B)">Sounds</button>
-  <button id="crt-toggle" class="text" title="CRT mode (C)">CRT</button>
+  <button id="crt-toggle" class="text" title="CRT, then psychedelic, then back (C)">CRT</button>
   <button id="settings-btn" class="text" title="Settings">Settings</button>
   <button id="help-btn" class="text" title="Shortcuts (?)" aria-label="Shortcuts">?</button>
 </section>
@@ -139,15 +143,16 @@
 <div id="help" hidden></div>
 <div id="job" role="status"><i></i><span></span><button hidden></button></div>
 <div id="toast" role="status"></div>
-<div id="crt-tint"></div><canvas id="crt-glass" aria-hidden="true"></canvas>
+<div id="trip-warp"></div><canvas id="trip-glass" aria-hidden="true"></canvas><div id="crt-tint"></div><canvas id="crt-glass" aria-hidden="true"></canvas>
 <script src="/studio/app.js"></script>
+<script src="/studio/trip.js"></script>
 <script src="/studio/crt.js"></script>
 <script src="/studio/settings.js"></script>
-<script src="/studio/plugins.js"></script>
+<script src="/studio/motion.js"></script><script src="/studio/plugins.js"></script><script src="/studio/suite.js"></script>
 <script src="/studio/record.js"></script><script src="/studio/hum.js"></script>
 <script src="/studio/box.js"></script>
 <script src="/studio/deck.js"></script>
-<script src="/studio/arrange.js"></script><script src="/studio/drums.js"></script><script src="/studio/tap.js"></script><script src="/studio/cue.js"></script>
+<script src="/studio/arrange.js"></script><script src="/studio/drums.js"></script><script src="/studio/tap.js"></script><script src="/studio/chords.js"></script><script src="/studio/harmony.js"></script><script src="/studio/cue.js"></script>
 <script src="/studio/loops.js"></script>
 <script src="/studio/tempo.js"></script>
 <script src="/studio/collage.js"></script>

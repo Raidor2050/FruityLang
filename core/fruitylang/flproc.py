@@ -10,6 +10,8 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
+import time
 from dataclasses import dataclass
 
 # FL's executables on Windows; FL64.exe is the usual one. On macOS the app is "FL Studio N".
@@ -32,6 +34,44 @@ def find_fl() -> list[FlProcess]:
         return _find_posix()
     except Exception:
         return []
+
+
+class Finder:
+    """`find_fl`, for asking often. Going through every program on the computer takes about 12 ms;
+    asking whether the ones it found are still there takes nothing. So it goes through them
+    again only when one is gone, and otherwise every `every` seconds."""
+
+    def __init__(self, every: float = 2.0, none: float = 0.5) -> None:
+        self.every, self.none = every, none
+        self._lock = threading.Lock()
+        self._found: list[FlProcess] = []
+        self._at = -1e9
+
+    def __call__(self) -> list[FlProcess]:
+        with self._lock:
+            old = time.monotonic() - self._at
+            if old > (self.every if self._found else self.none) or not all(
+                _alive(p.pid) for p in self._found
+            ):
+                self._found, self._at = find_fl(), time.monotonic()
+            return list(self._found)
+
+
+def _alive(pid: int) -> bool:
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = ctypes.WinDLL("kernel32")
+    k32.OpenProcess.restype = wintypes.HANDLE
+    handle = k32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+    if not handle:
+        return False
+    try:
+        return k32.WaitForSingleObject(wintypes.HANDLE(handle), 0) == 0x102  # still running
+    finally:
+        k32.CloseHandle(wintypes.HANDLE(handle))
 
 
 def fl_running() -> bool:

@@ -78,10 +78,10 @@ function stepPreset(d, b, by) { preset(b, by); spring(d.img, [{ transform: `tran
 
 // ── knobs ────────────────────────────────────────────────────────────────
 /** A round knob: drag up or down, Shift for fine, double-click for where it was. */
-function rotary(label, value, live, done, text) {
+function rotary(label, value, live, done, text, tell) {
   const k = el("div", "rot"), read = el("small"), first = value; let v = value, sent = 0; k.title = `${label}. Drag up or down, Shift for fine, double-click to put it back`;
   k.innerHTML = '<svg viewBox="0 0 44 44"><path class="rail" pathLength="100" d="M10.7 35.3a16 16 0 1 1 22.6 0"/><path class="arc" pathLength="100" d="M10.7 35.3a16 16 0 1 1 22.6 0"/><g><circle cx="22" cy="24" r="10.5"/><path d="M22 20v-5"/></g></svg>';
-  k.append(read, el("span", "", label)); const show = (words) => { k.style.setProperty("--p", v); read.textContent = words || Math.round(v * 100) + "%"; }; show(text);
+  k.append(read, el("span", "", label)); const show = (words) => { k.style.setProperty("--p", v); read.textContent = words || (tell ? tell(v) : Math.round(v * 100) + "%"); }; show(text);
   k.set = (x, words) => { if (!k.classList.contains("held")) { v = x; show(words); } }; k.ondblclick = () => { v = first; show(); done(v); };
   drag(k, (dy, s) => { v = Math.max(0, Math.min(1, s + dy / 130)); show(); const now = performance.now(); if (live && now - sent > 60) { sent = now; live(v); } }, () => v, () => done(+v.toFixed(4)));
   k.addEventListener("wheel", (e) => { e.preventDefault(); e.stopPropagation(); v = Math.max(0, Math.min(1, v + (e.deltaY < 0 ? .02 : -.02))); show(); clearTimeout(k.t); k.t = setTimeout(() => done(+v.toFixed(4)), 160); }, { passive: false }); return k;
@@ -94,6 +94,7 @@ async function fillKnobs(d, again) {
     d.rots = ps.slice(0, room).map(q => { const say_ = (v) => api("POST", "/plugins/param", { index: d.index, slot: d.slot, param: q.param, value: v }, { quiet: true }); return rotary(q.name.replace(/^.* - (?=\S)/, ""), q.value, (v) => say_(v).catch(quietly), (v) => say_(v).then(() => refreshDev(d)).catch(quietly), q.text); });
     d.knobs.replaceChildren(...mix, ...(d.rots.length ? d.rots : [el("p", "", away())]));
   };
+  const own = lyDeck(d.kind === "ch" ? `ch:${d.index}` : `fx:${d.index}:${d.slot}`, room); if (own) { d.rots = null; d.knobs.replaceChildren(...mix, ...own); return; }
   if (!d.rots) { d.knobs.replaceChildren(...mix, el("p", "", "Reading its knobs")); if (DECK.params.has(key) && !again) put(DECK.params.get(key)); }
   try { put(await readParams(d)); } catch { if (!d.rots) put([]); }
 }

@@ -126,3 +126,23 @@ def install(fl_user_dir: Path, *, backup_root: Path | None = None) -> list[Insta
             shutil.copyfile(src, dst)
             results.append(Installed(src.name, dst, "installed"))
     return results
+
+
+def refresh_quietly() -> list[Installed]:
+    """After an update: FL's copy of the script, when it is there and older, becomes this
+    version's. FL runs it from its next start; until then the app speaks the old one's language."""
+    import logging
+
+    try:
+        found = find_fl_user_dir(None)
+        if found is None:
+            return []
+        states = installed_state(found)
+        if FileState.OUTDATED not in states.values():
+            return []  # current, or never installed: the installer does that
+        done = install(found)
+        logging.getLogger("fruitylang").info("FL script updated: %s", [d.name for d in done])
+        return done
+    except Exception:
+        logging.getLogger("fruitylang").exception("FL's script couldn't be updated")
+        return []

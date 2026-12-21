@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from fruitylang.paths import fruity_home
-from fruitylang.studio import assets
+from fruitylang.studio import assets, suite
 
 # what people call it -> the plugin
 WORDS = {
@@ -54,6 +54,13 @@ def _scan() -> list[Item]:
     user, fl = find_fl_user_dir(None), assets.fl_install_dir()
     out: list[Item] = []
     seen: set[tuple[str, str]] = set()
+    for p in suite.plugins():  # ours first: they need no scan, and no FL
+        kind, group = p["kind"], "FruityLang"
+        seen.add((kind, p["name"]))
+        out.append(Item(kind, p["name"], "", group, str(suite.preset_file(p))))
+        for n, s in enumerate(p["presets"]):
+            name = f"{s['group']}/{s['name']}"
+            out.append(Item(kind, p["name"], name, group, str(suite.preset_file(p, n))))
     for root in [user / "Presets" / "Plugin database"] if user else []:
         # the curated folders first: they say what a plugin is for ("Delay reverb")
         files = sorted(root.rglob("*.fst"), key=lambda p: ("Installed" in p.parts, str(p)))
@@ -98,7 +105,7 @@ def overview(*, refresh: bool = False) -> dict[str, Any]:
     are on this PC but not scanned by FL, which it can't load yet."""
     all_items = items(refresh=refresh)
     presets = Counter((i.kind, i.plugin) for i in all_items if i.preset)
-    vsts = _vsts()
+    vsts, ours = _vsts(), {p["name"]: p["id"] for p in suite.plugins()}
     plugins: list[dict[str, Any]] = []
     # FL makes these itself, or keeps them twice ("Minisynth" beside "MiniSynth")
     seen = {("instrument", n) for n in ("audio clip", "automation clip")}
@@ -113,12 +120,15 @@ def overview(*, refresh: bool = False) -> dict[str, Any]:
                 "kind": i.kind,
                 "name": i.plugin,
                 "group": "" if generic else i.group,
-                "vst": i.plugin in vsts,
+                "vst": i.plugin in vsts or i.group == "FruityLang",
+                "ours": ours.get(i.plugin, ""),
                 "presets": presets[(i.kind, i.plugin)],
                 "path": i.path,
             }
         )
-    plugins.sort(key=lambda p: (not p["vst"], p["name"].lower()))
+    plugins.sort(
+        key=lambda p: (not p["ours"], not p["vst"], "" if p["ours"] else p["name"].lower())
+    )
     known = {re.sub(r"[^a-z0-9]", "", p["name"].lower()) for p in plugins}
     waiting = {n for n in _vst_files() if re.sub(r"[^a-z0-9]", "", n.lower()) not in known}
     unscanned = [
@@ -167,6 +177,8 @@ def search(query: str, kind: str | None = None, limit: int = 25) -> list[dict[st
 
 def _find(query: str, kind: str) -> Path:
     q = query.strip().strip('"')
+    if suite.what(q):
+        return suite.file_for(q, {})
     if q.lower().endswith(".fst") and Path(q).is_file():
         return Path(q)
     q = WORDS.get(q.lower(), q)

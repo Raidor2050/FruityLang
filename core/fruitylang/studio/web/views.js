@@ -92,7 +92,7 @@ async function hear(path, semis = 0) {
 const isSample = (p) => /\.(wav|mp3|ogg|flac|aiff?)$/i.test(p || "");
 function audition(ch, note = ROOT) {
   if (!ch) return; const ins = P.rack[ch.index];
-  if (!ch.away) return api("POST", `/channels/${ch.index}/preview`, { note }, { quiet: true }).catch(quietly);
+  if (!ch.away || LY.list.length) return api("POST", `/channels/${ch.index}/preview`, { note, here: !!ch.away }, { quiet: true }).catch(quietly);
   if (ins && isSample(ins.sound)) return hear(ins.sound, note - ROOT);
   toast("Open in FL to hear synths");
 }
@@ -128,7 +128,7 @@ function renderRoll() {
     b.style.setProperty("--c", hexOf(c, p)); box.append(b);
   }
   if (R.auto !== sel + R.ch) { R.auto = sel + R.ch; frameRoll(p); }
-  drawRoll();
+  rollChanged(); drawRoll(); palSync();
 }
 function frameRoll(p) {
   const ns = R.ch === null ? [] : notesOf(p, R.ch), cv = $("#piano"), rows = Math.floor((cv.clientHeight - VELH) / R.row);
@@ -160,11 +160,15 @@ function drawRoll() {
     g.fillStyle = hexOf(c, p) + "2e"; for (const n of notesOf(p, k)) block(X(n[0]) + 1, Y(n[2]) + 1, Math.max(3, n[1] * R.step - 2), R.row - 3, 4);
   }
   const color = hexOf(CH.find(c => String(c.index) === R.ch) || {}, p), mine = notesOf(p, R.ch);
+  const trying = chordOpen() ? CHD.hide : [];
   for (const n of mine) {
-    const x = X(n[0]), y = Y(n[2]), nw = Math.max(4, n[1] * R.step - 1);
+    if (trying.some(h => h.every((v, i) => v === n[i]))) continue;
+    let x = X(n[0]), y = Y(n[2]); const nw = Math.max(4, n[1] * R.step - 1), way = PAL.born.size ? rollWay(n, x, y) : null;
+    if (way) { [x, y] = way; const s = way[2], hh = (R.row - 2) * s, ww = Math.max(4, nw * Math.min(1, s)); g.globalAlpha = .3 * way[3]; g.fillStyle = "#ffd9a0"; block(x - 6 * way[3], y - 6 * way[3], ww + 12 * way[3], R.row + 12 * way[3], 10); g.globalAlpha = Math.min(1, .3 + s); g.fillStyle = way[3] > .5 ? "#fff3e0" : R.sel.has(n) ? "#fbf5ea" : color; block(x, y + (R.row - 2 - hh) / 2, ww, hh, 5); g.globalAlpha = 1; continue; }
     g.globalAlpha = .45 + .55 * n[3] / 127; g.fillStyle = R.sel.has(n) ? "#fbf5ea" : color; block(x, y, nw, R.row - 2, 5); g.globalAlpha = 1;
     if (nw > 30) { g.fillStyle = "#000"; g.fillText(noteName(n[2]), x + 6, y + R.row / 2); }
   }
+  drawChords(g, block, X, Y); palGhost(g, block, X, Y);
   if (R.band) { const b = R.band; g.fillStyle = "#ff8a3d22"; g.strokeStyle = "#ff8a3d"; g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h); }
   if (playing && R.now !== null) { g.fillStyle = "#fbf5ea"; g.fillRect(X(R.now), 0, 2, body); }
   g.restore();
@@ -189,7 +193,7 @@ function wireRoll() {
       const up = () => {
         removeEventListener("pointermove", move); removeEventListener("pointerup", up); R.band = null; if (end) end();
         if (!(p.roll[R.ch] || []).length) delete p.roll[R.ch];
-        if (changed) { snapshot(before); queueSave(); renderRoll(); } else drawRoll();
+        PAL.calm = true; if (changed) { snapshot(before); queueSave(); renderRoll(); } else { rollChanged(); drawRoll(); } rollPicked();
       };
       addEventListener("pointermove", move); addEventListener("pointerup", up);
     };
@@ -197,7 +201,7 @@ function wireRoll() {
       const key = scaleNow(), stack = [fit(s.n)];
       if (R.chord && key) for (let n = stack[0] + 1, d = 0; stack.length < 3 && n < 127; n++) if (inKey(n, key) && ++d % 2 === 0) stack.push(n);
       for (const n of stack) { const note = [snap(s.t), R.len, n, 100]; notes.push(note); R.sel.add(note); }
-      changed = true; audition(ch, stack[0]);
+      changed = true; audition(ch, stack[0]); rollBorn([...R.sel]);
     };
     if (s.vel) {
       const set = (ev) => {
@@ -207,9 +211,10 @@ function wireRoll() {
       };
       set(e); return run(set);
     }
-    if (e.button === 2) {
-      const rub = (ev) => { const q = spot(ev), i = notes.findIndex(n => n[2] === q.n && q.t >= n[0] && q.t < n[0] + n[1]); if (i >= 0) { R.sel.delete(notes[i]); notes.splice(i, 1); changed = true; drawRoll(); } };
-      rub(e); return run(rub);
+    if (e.button === 2) {  // a click opens the chord manager; a drag rubs notes out
+      let rubs = false;
+      const rub = (ev) => { const q = spot(ev); if (!rubs) { if (Math.hypot(q.x - s.x, q.y - s.y) < 6) return; rubs = true; rub(e); } const i = notes.findIndex(n => n[2] === q.n && q.t >= n[0] && q.t < n[0] + n[1]); if (i >= 0) { R.sel.delete(notes[i]); rollGone(notes.splice(i, 1)); changed = true; drawRoll(); } };
+      return run(rub, () => { if (!rubs) requestAnimationFrame(() => openChords(e, s, under)); });
     }
     if (!under) {  // drag for a box around notes; a plain click writes one
       let boxed = e.shiftKey; const kept = e.shiftKey ? [...R.sel] : []; if (!e.shiftKey) R.sel.clear();
@@ -244,18 +249,19 @@ function wireRoll() {
 }
 /** Keys while the piano roll is open. Returns true when it used the key. */
 function rollKey(e) {
+  if (chordKey(e)) return true;
   const p = pat(sel); if (view !== "roll" || !p || R.ch === null) return false;
   const k = e.key, ctrl = e.ctrlKey;
   if (ctrl && k.toLowerCase() === "a") { R.sel = new Set(rollReady(p)); drawRoll(); return true; }
   if (!R.sel.size) return false;
   const change = (fn) => { snapshot(); fn(p.roll[R.ch]); queueSave(); drawRoll(); return true; };
-  if (k === "Delete" || k === "Backspace") return change(ns => { p.roll[R.ch] = ns.filter(n => !R.sel.has(n)); if (!p.roll[R.ch].length) delete p.roll[R.ch]; R.sel.clear(); });
+  if (k === "Delete" || k === "Backspace") return change(ns => { rollGone([...R.sel]); p.roll[R.ch] = ns.filter(n => !R.sel.has(n)); if (!p.roll[R.ch].length) delete p.roll[R.ch]; R.sel.clear(); });
   if (k === "Escape") { R.sel.clear(); drawRoll(); return true; }
   if (k === "ArrowUp" || k === "ArrowDown") return change(() => { const d = (k === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1); for (const n of R.sel) n[2] = Math.max(0, Math.min(127, n[2] + d)); });
   if (k === "ArrowLeft" || k === "ArrowRight") return change(() => { const d = (k === "ArrowLeft" ? -1 : 1) * R.snap; for (const n of R.sel) n[0] = Math.max(0, n[0] + d); });
   if (ctrl && k.toLowerCase() === "d") return change(ns => {
     const s = [...R.sel], a = Math.min(...s.map(n => n[0])), b = Math.max(...s.map(n => n[0] + n[1])), by = Math.ceil((b - a) / 4) * 4;
-    R.sel = new Set(s.map(n => [n[0] + by, n[1], n[2], n[3]]).filter(n => n[0] < p.bars * STEPS)); ns.push(...R.sel);
+    R.sel = new Set(s.map(n => [n[0] + by, n[1], n[2], n[3]]).filter(n => n[0] < p.bars * STEPS)); ns.push(...R.sel); rollBorn([...R.sel]);
   });
   return false;
 }
@@ -314,11 +320,11 @@ function drag(node, move, start, end) {
   };
 }
 async function mixEdit(edits) { await save(); try { await api("POST", "/studio/edit", { edits }); } catch { return false; } await pullSong(); await loadMixer(); return true; }
-async function addEffect(insert, effect) {
+async function addEffect(insert, effect, fly, knobs) {
   const m = MX.find(x => x.index === insert); let slot = 0; while (m && (m.effects || {})[slot]) slot++;
   if (slot > 9) return toast("All ten slots are full", true);
-  if (!await mixEdit([{ do: "effect", insert, slot, effect }])) return;
-  popIn($$(`.strip[data-insert="${insert}"] .fx`).at(-1)); toast(PROJ.open ? `${effect} added. Update FL to hear it` : `${effect} added. Open in FL to hear it`);
+  if (!await mixEdit([{ do: "effect", insert, slot, effect, ...(knobs ? { knobs } : {}) }])) return; const own = lyOf(((P.mixer[insert] || { effects: {} }).effects[slot] || {}).preset); effect = effect.split(/[\\/]/).pop().replace(/\.fst$/i, "");
+  if (fly) await flyInto(fly, () => $$(`.strip[data-insert="${insert}"] .fx`).at(-1)); else popIn($$(`.strip[data-insert="${insert}"] .fx`).at(-1)); toast(own ? `${effect} is on` : PROJ.open ? `${effect} added. Update FL to hear it` : `${effect} added. Open in FL to hear it`);
   fxAt = [String(insert), slot]; renderMixer(); if (!DECK.on || !deckNow() || deckNow().insert !== insert) openEffect(insert, slot);
 }
 /** What a mix reaches for first, so it doesn't start at "Edison". */
@@ -416,12 +422,13 @@ async function nextSound(ch, by) {
 
 // ── popover ──────────────────────────────────────────────────────────────
 function openPop(from, nodes, cls = "") {
+  if (cls !== "chord-pop" && CHD.list.length) chordDone();
   const p = $("#pop"), r = from.getBoundingClientRect(); p.className = cls; p.replaceChildren(...nodes); p.hidden = false;
   const x = Math.max(10, Math.min(innerWidth - p.offsetWidth - 10, r.left + r.width / 2 - p.offsetWidth / 2)), down = r.bottom + p.offsetHeight + 12 < innerHeight;
   p.style.left = x + "px"; p.style.top = Math.max(10, Math.min(innerHeight - p.offsetHeight - 10, down ? r.bottom + 8 : r.top - p.offsetHeight - 8)) + "px"; p.style.transformOrigin = `${r.left + r.width / 2 - x}px ${down ? 0 : "100%"}`;
   spring(p, [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }], { ms: 520 });
 }
-const closePop = () => { $("#pop").hidden = true; };
+const closePop = () => { $("#pop").hidden = true; if (CHD.list.length) chordDone(); };
 
 // ── keys: the circle of fifths, with the original marked ─────────────────
 function openKeys() {
@@ -481,7 +488,7 @@ function openExport() {
 async function openSongs() {
   const name = el("input", "rename"); name.value = P.name; name.spellcheck = false; name.ariaLabel = "Song name";
   name.onkeydown = (e) => { if (e.key === "Enter") name.blur(); if (e.key === "Escape") closePop(); }; name.onchange = () => { const v = name.value.trim(); if (v) edit(() => (P.name = v)); };
-  const list = el("div", "pick-list"), row = el("div", "fx-acts"); row.append(btn("New blank song", "btn", () => startSong({})), btn("Start from a genre", "btn hot", () => { closePop(); showSide("sounds"); showBrowser("genres"); }));
+  const list = el("div", "pick-list"), row = el("div", "fx-acts"); row.append(btn("New blank song", "btn", () => startSong({})), btn("Start from a genre", "btn hot", () => { closePop(); showSide("sounds"); genNew = true; showBrowser("genres"); }));
   openPop($("#song"), [name, row, list], "songs-pop"); let r; try { r = await api("GET", "/project/list"); } catch { return; }
   const load = async (s) => { closePop(); await save(); try { await api("POST", "/project/load", { path: s.path }); } catch { return; } arrive(); };
   const add = (t, xs) => { if (xs.length) list.append(el("p", "", t), ...xs.map(s => btn(s.name, "", () => load(s), s.path))); };
@@ -492,10 +499,26 @@ async function startSong(body) {
   try { const r = await api("POST", "/project/new", body, { quiet: true }); job("done", r.name); } catch (e) { job("error", e.message); return; }
   await arrive();
 }
-async function arrive() { selClip = null; sel = null; R.auto = ""; await pullSong().catch(quietly); goView("playlist"); landClips([...P.clips, ...P.automation].map(c => c.id)); await loadChannels(); loadProject(); }
+/** A genre picked in the side panel. An empty playlist gets a whole song; one with music in it is
+    listened to and gets what that genre has and it doesn't. Nothing in it is replaced. */
+async function pickGenre(g, from) {
+  if (genNew || !P.clips.length) { genNew = false; await startSong({ genre: g.id }); return renderLibrary(); }
+  if (GEN.busy) return; if (RC.phase !== "idle" || LS.on || HUM.on) return toast("Finish the recording first");
+  GEN.busy = true; from?.classList.add("mixing"); job("working", `Listening, then adding ${g.name}`); const was = playing, at = bar; let r;
+  try { await save(); r = await api("POST", "/studio/genre", { genre: g.id }, { quiet: true }); await pullSong(); } catch (e) { job("error", e.message); return; } finally { GEN.busy = false; from?.classList.remove("mixing"); }
+  const f = r.found, fresh = ["Start a new one", () => { dismiss(); startSong({ genre: g.id }); }];
+  if (!r.added.length) { job("done", `${g.name} is in already`); return say(`This song already has everything a ${g.name} track needs. Nothing changed.`, [["Try another arrangement", () => { dismiss(); showSide("arrange"); }], fresh]); }
+  await loadChannels(); if (!shows("playlist")) goView("playlist"); const heads = r.clips.map(id => $(`#lanes .clip[data-id="${id}"]`)).filter(Boolean);
+  for (const x of [heads[heads.length - 1], heads[0]]) x?.closest(".lane").scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (from && !still.matches) heads.filter((x, i, all) => all.findIndex(y => y.closest(".lane") === x.closest(".lane")) === i).slice(0, 5).forEach((x, i) => setTimeout(() => flyInto(flyFrom(from, { label: g.name, color: getComputedStyle(from).getPropertyValue("--c").trim() }), x), i * 90));
+  landClips(r.clips); job("done", `${g.name} is in`); renderLibrary(); if (was) { if (mode === "song") paused = { bar: at, frac: 0 }; play(); }
+  const list = r.added.length > 1 ? `${r.added.slice(0, -1).join(", ")} and ${r.added[r.added.length - 1]}` : r.added[0], [a, b] = r.tempo;
+  say(`${f.sure ? `Heard ${f.key}, ${f.chords.join(" ")}. ` : ""}Added ${list} in ${g.name}.${r.kept_tempo ? " The tempo stays, because of the recording." : a !== b ? ` The tempo is now ${b}.` : ""}${r.muted ? " The last genre's beat is muted, not deleted." : ""}`, [["Undo", () => { dismiss(); timeTravel(undo, redo); }], fresh]);
+}
+async function arrive() { selClip = null; sel = null; R.auto = ""; await pullSong().catch(quietly); goView("playlist"); landClips([...P.clips, ...P.automation].map(c => c.id)); await loadChannels(); loadProject(); if (libKind === "genres" && GEN) renderLibrary(); }
 
 // ── browser: genres, sounds, synths, effects ─────────────────────────────
-let GEN = null, lookT;
+let GEN = null, lookT, genNew = false;  // genNew: the next genre starts a song of its own
 function showBrowser(kind, on = true) {
   if (kind) { libKind = kind; $("#lib-search").value = ""; } localStorage.kind = libKind;
   const was = document.body.classList.contains("browse"); document.body.classList.toggle("browse", on); localStorage.browse = on ? "1" : "0"; $("#browser-toggle").classList.toggle("on", on);
@@ -521,7 +544,7 @@ document.addEventListener("fullscreenchange", () => fullNow(!!document.fullscree
 /** How wide the main area is, or will be once the side panel has finished moving. */
 const mainWide = () => innerWidth - (parseFloat(getComputedStyle(document.body).getPropertyValue("--side")) || 0);
 function wireWidths() {
-  new ResizeObserver(() => { if (shows("roll") && P) drawRoll(); }).observe($("#piano"));
+  palWire();
   new ResizeObserver(() => { if (view === "record" && P) fitSong(); }).observe($("#rec-lanes"));
 }
 async function loadLibrary() {
@@ -531,7 +554,7 @@ async function loadLibrary() {
   renderLibrary();
 }
 const TIP = {
-  genres: "Each brings sounds, beats, chords, bass, a lead, a mix and a full arrangement. Click again for another arrangement and new notes.",
+  genres: "Each brings sounds, beats, chords, bass, a lead, a mix and a full arrangement.",
   free: "Free to use in anything (CC0, from Sonic Pi and VCSL). Click to hear, drag to use.",
   sample: "Click to hear. Drag onto a track, or onto a channel to swap its sound.",
   instrument: "Drag into the rack, or onto a channel to swap its sound. VSTs show up once FL has scanned them.",
@@ -541,21 +564,25 @@ async function renderLibrary() {
   const list = $("#lib-list"), q = $("#lib-search").value.trim(), kind = libKind; $("#lib-tip").textContent = TIP[kind]; list.className = kind;
   if (kind === "genres") {
     if (!GEN) return;
-    list.replaceChildren(...GEN.genres.map((g, i) => {
-      const b = btn("", "genre", () => startSong({ genre: g.id })), eq = el("i", "eq"); b.style.setProperty("--c", COLORS[i % COLORS.length]); b.style.setProperty("--beat", 60 / g.tempo + "s");
-      eq.append(...Array.from({ length: 5 }, () => el("u"))); b.append(el("b", "", g.name), eq, el("span", "", g.about), el("small", "", `${g.tempo} BPM`)); popIn(b, i * 28); return b;
-    })); return;
+    const has = P && P.clips.length, how = el("div", "seg gen-how");
+    if (has) { $("#lib-tip").textContent = genNew ? TIP.genres : "FruityLang listens to your song and adds what the genre has and yours doesn't, in your key and over your chords. Your own parts stay as they are."; for (const [t, v] of [["Add to this song", false], ["New song", true]]) how.append(btn(t, v === genNew ? "on" : "", () => { genNew = v; renderLibrary(); })); }
+    list.replaceChildren(...(has ? [how] : []), ...GEN.genres.map((g, i) => {
+      const b = btn("", "genre" + (has && !genNew && P.genre === g.id ? " now" : ""), () => pickGenre(g, b)), eq = el("i", "eq"); b.style.setProperty("--c", COLORS[i % COLORS.length]); b.style.setProperty("--beat", 60 / g.tempo + "s");
+      eq.append(...Array.from({ length: 5 }, () => el("u"))); b.append(el("b", "", g.name), eq, el("span", "", g.about), el("small", "", `${g.tempo} BPM`)); b.oncontextmenu = (e) => openMenu(e, [...(has ? [["Add to this song", () => { genNew = false; pickGenre(g, b); }]] : []), ["Start a new song", () => startSong({ genre: g.id })]]); if (list.dataset.how !== String(genNew)) popIn(b, i * 28); return b;
+    })); list.dataset.how = genNew; return;
   }
   const sounds = kind === "free" || kind === "sample"; let items;
   if (sounds) { const ws = q.toLowerCase().split(/\s+/); items = (LIB || []).filter(s => s.kind === kind && ws.every(w => `${s.name} ${s.group}`.toLowerCase().includes(w))).slice(0, 400); }
   else try { items = await api("GET", `/plugins?kind=${kind}&limit=200&query=${encodeURIComponent(q)}`); } catch { return; }
   if (kind !== libKind) return;
-  let group = null; list.replaceChildren();
+  let group = null; list.replaceChildren(); if (!sounds) { await lyReady; items = [...items.filter(isOurs), ...items.filter(s => !isOurs(s))]; } let shelf = list, theirs = null;
   for (const s of items) {
-    if (s.group !== group) list.append(el("div", "group", (group = s.group)));
+    const own = !sounds && isOurs(s);
+    if (!sounds && own !== theirs) { theirs = own; group = null; if (own) list.append(shelf = el("section", "ours-shelf small")); else shelf = list; shelf.append(el("h4", "", own ? "FruityLang" : "FL Studio and other VSTs")); }
+    if (s.group !== group && !(own && s.group === "FruityLang")) shelf.append(el("div", "group", (group = s.group)));
     const it = el("div", "item", s.name), what = sounds ? s.path : s.name; it.title = s.path; it.draggable = true;
     it.ondragstart = (e) => { e.dataTransfer.setData(kind === "effect" ? "text/fl-effect" : "text/fl-sound", what); e.dataTransfer.effectAllowed = "copy"; };
-    if (sounds) it.onclick = () => hear(s.path); it.ondblclick = () => (kind === "effect" ? addEffect(fxAt ? +fxAt[0] : 1, s.name) : addSound(what)); list.append(it);
+    if (sounds) it.onclick = () => hear(s.path); it.ondblclick = () => (kind === "effect" ? addEffect(fxAt ? +fxAt[0] : 1, s.name) : addSound(what)); shelf.append(it);
   }
   if (!items.length) list.append(el("div", "empty", "Nothing matches"));
 }

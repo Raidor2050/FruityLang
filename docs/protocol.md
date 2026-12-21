@@ -85,7 +85,12 @@ re-handshake first. That's how FL restarts and script reloads recover without re
 - **Timeout:** 2 s per request.
 - **Retries:** read-only ops (`hello`, `transport.get_state`) are retried once. Writes are never
   re-sent, because FL may already have applied them. A timeout also reopens the MIDI ports.
-- **Heartbeat:** a ping every 1 s. The link is *stale* after 3 missed pongs.
+- **Order and frequency:** see [the rules](fl-rules.md).
+- **Changes in FL:** the script counts them in `rev`, which is in every `state` event. `project.look`
+  with `seen` set to the last `rev` answers in a few words when nothing changed, otherwise with the
+  channels, inserts, patterns and playlist tracks. `transport.get_state` with `tracks` also brings
+  those inserts' levels (`peaks`).
+- **Heartbeat:** a ping every 1 s, unless FL answered something in that second. The link is *stale* after 3 missed pongs.
 - **Pacing:** the daemon leaves at least 4 ms between frames it sends. FL 21.2 freezes on
   back-to-back multi-frame requests (decision D20).
 - **Loops:** the script ignores frame types only FL sends (`02 03 04 06`). If they arrive, FL's

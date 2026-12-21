@@ -44,6 +44,27 @@ class Tune:
     bars: int = 1
     key: str = ""
     moved: int = 0  # semitones it was moved to fit the song's key
+    zero: float = 0.0  # when that first bar begins, in seconds of the recording
+
+
+def cut(data: bytes, zero: float, length: float) -> bytes:
+    """The recording from `zero` on, `length` seconds of it: laid on the notes it lines up."""
+    import soundfile
+
+    raw, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=True)  # pyright: ignore
+    x, r = np.asarray(raw, np.float32), int(rate)
+    out = np.zeros((max(1, round(length * r)), x.shape[1]), np.float32)
+    a, to = round(zero * r), max(0, -round(zero * r))
+    part = x[max(0, a) : max(0, a) + len(out) - to]
+    out[to : to + len(part)] = part
+    n = min(len(out) // 2, max(1, r // 100))
+    ramp = np.linspace(0, 1, n, dtype=np.float32)[:, None]
+    out[:n] *= ramp
+    out[-n:] *= ramp[::-1]
+    out *= min(8.0, 0.8 / max(1e-4, float(np.abs(out).max())))
+    to_file = io.BytesIO()
+    soundfile.write(to_file, out, r, format="WAV", subtype="PCM_16")  # pyright: ignore
+    return to_file.getvalue()
 
 
 def load(data: bytes) -> Any:
@@ -322,6 +343,7 @@ def transcribe(
         start += _beat(start, long)
         start -= 4 * np.floor(start[0] / 4)
     first = int(np.floor(start.min() / 16))
+    begins = zero + (d + float(np.round(on[0]) - start[0]) + first * 16) * step
     top = max(n.loud for n in found)
     rows: list[list[float]] = []
     times: list[list[float]] = []
@@ -347,7 +369,7 @@ def transcribe(
     rows, times = map(list, zip(*[(r, t) for r, t in zip(rows, times, strict=True)
                                   if r[0] < whole * 16], strict=True))  # fmt: skip
     name = f"{analysis.PITCHES[own[0]]} {own[1]}" if own else ""
-    return Tune(rows, times, 0 if free else first, whole, name, moved)
+    return Tune(rows, times, 0 if free else first, whole, name, moved, float(begins))
 
 
 def _velocity(db: float) -> float:

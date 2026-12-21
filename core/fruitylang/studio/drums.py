@@ -407,7 +407,7 @@ def _own(parts: list[str], rack: list[dict[str, Any]]) -> dict[str, int]:
     return out
 
 
-def _into_fl(studio: Studio, path: Path) -> int:
+def into_fl(studio: Studio, path: Path) -> int:
     """Add a sample to a project that's only in FL, and wait until its channel is there."""
     before = len(studio.channels())
     studio.load(str(path))
@@ -459,7 +459,7 @@ def add(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
     if in_fl:
         for part in parts:
             if part not in channel:
-                channel[part] = _into_fl(studio, sound(part, genre))
+                channel[part] = into_fl(studio, sound(part, genre))
     swing, kit = genres.BY_ID[genre].swing, _kit(genre)
     with studio.lock:
         song = studio.project.model_copy(deep=True)
@@ -469,7 +469,7 @@ def add(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
         channel = {p: i for p, i in channel.items() if in_fl or i < len(song.rack)}
         for part in parts:
             if part not in channel:
-                channel[part] = _channel(song, part, genre)
+                channel[part] = channel_for(song, part, genre)
         n = _reach(song, start, bars)
         cuts = _cuts(song, start, n)
         clips: list[str] = []
@@ -509,7 +509,7 @@ def add(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def _channel(song: model.Project, part: str, genre: str) -> int:
+def channel_for(song: model.Project, part: str, genre: str) -> int:
     """The song's channel with this drum's sample: the one it has, or a new one."""
     path = str(sound(part, genre))
     have = next((i for i, r in enumerate(song.rack) if r.sound.lower() == path.lower()), None)

@@ -40,6 +40,30 @@ def _points(data: bytes) -> list[list[float]]:
     return out
 
 
+def _state(events: list[E.Event]) -> list[Any] | None:
+    """[plugin, preset, knobs] when it is one of FruityLang's own plugins (studio/suite.py)."""
+    data = next((e.data for e in events if e.id == B.STATE and b"LANG1 " in e.data), None)
+    if data is None:
+        return None
+    from fruitylang.studio import suite
+
+    got = suite.read_state(data)
+    return list(got) if got else None
+
+
+def _states(events: list[E.Event]) -> dict[str, list[Any]]:
+    """The same per mixer slot. A slot's plugin comes before its marker."""
+    out: dict[str, list[Any]] = {}
+    slot, mine = 0, list[E.Event]()
+    for e in events:
+        mine.append(e)
+        if e.id == B.SLOT:
+            if state := _state(mine):
+                out[str(slot)] = state
+            slot, mine = slot + 1, []
+    return out
+
+
 def _channel(events: list[E.Event]) -> dict[str, Any]:
     levels = next((e.data for e in events if e.id == B.LEVELS and len(e.data) == 24), None)
     pan, volume = struct.unpack_from("<2I", levels) if levels else (6400, 10000)
@@ -57,6 +81,8 @@ def _channel(events: list[E.Event]) -> dict[str, Any]:
         "volume": round(volume / 12800, 4),
         "pan": round(pan / 6400 - 1, 3),
     }
+    if state := _state(events):
+        out["state"] = state
     if kind == B.AUTOMATION:
         points = next((e.data for e in events if e.id == B.POINTS), b"")
         out["points"] = _points(points)
@@ -185,6 +211,7 @@ def facts(base: B.Base) -> Facts:
             "pan": levels.get(i, {}).get("pan", 0.0),
             "muted": _muted(events),
             "effects": _effects(events),
+            **({"states": s} if (s := _states(events)) else {}),
         }
     return {
         "tempo": next((e.int / 1000 for e in base.head if e.id == B.TEMPO), 130.0),

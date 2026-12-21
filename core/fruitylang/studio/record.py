@@ -187,23 +187,40 @@ class Recorder:
                 return index
         raise ValueError(f"FL didn't take the recording. It's kept as {path.name} under Samples")
 
-    def _singer(self, song: model.Project, lane: int) -> int | None:
-        """The channel that plays a tune on that track: what already plays there, else the best
-        melody sound of the rack. None: there is only drums."""
+    def _singer(self, song: model.Project, lane: int, at: float = 0) -> int | None:
+        """The channel that plays a tune on that track: the sound of the notes already on it,
+        nearest in time first; else that of the nearest track with notes; else the best melody
+        sound of the rack. None: there is only drums."""
         live = [] if song.rack else self.studio.channels()
         names = {i: r.name for i, r in enumerate(song.rack)} or {
             int(c["index"]): str(c.get("name", "")) for c in live
         }
-        pitched = [i for i, n in names.items() if role(n) not in DRUMS]
+        pitched = [i for i, n in names.items() if role(n) not in DRUMS and not self._take(song, i)]
+        near: list[tuple[int, float, int, int]] = []
         for clip in song.clips:
-            pat = song.pattern(clip.pattern) if clip.lane == lane else None
-            for key in (*pat.roll, *pat.notes) if pat else ():
-                if int(key) in pitched:
-                    return int(key)
+            pat = song.pattern(clip.pattern)
+            if pat is None or clip.mute:
+                continue
+            when = max(0.0, clip.start - at, at - (clip.start + clip.bars))
+            for key in (*pat.roll, *pat.notes):
+                if int(key) in pitched and (pat.roll.get(key) or pat.notes.get(key)):
+                    near.append((abs(clip.lane - lane), when, clip.lane > lane, int(key)))
+        if near:
+            return min(near)[3]
         best = [i for i in pitched if role(names[i]) == "melody"]
         best.sort(key=lambda i: next((n for n, p in enumerate(TUNES) if p in names[i].lower()), 9))
         plain = [i for i in pitched if role(names[i]) != "bass" and not self._take(song, i)]
         return next(iter([*best, *plain]), None)
+
+    @staticmethod
+    def _lane_of(song: model.Project, channel: int, lane: int) -> int:
+        """The track whose notes lent the sound: this one when it has them."""
+        lanes = sorted(
+            {c.lane for c in song.clips if (p := song.pattern(c.pattern)) is not None
+             and (str(channel) in p.roll or str(channel) in p.notes) and p.hum == {}},
+            key=lambda x: abs(x - lane),
+        )  # fmt: skip
+        return lanes[0] if lanes else lane
 
     @staticmethod
     def _take(song: model.Project, i: int) -> bool:
@@ -212,20 +229,21 @@ class Recorder:
     def hum(
         self, data: bytes, lane: int, start: int, tempo: float, zero: float, free: bool = True
     ) -> dict[str, Any]:
-        """A hummed or sung tune as notes on that track. The recording itself isn't kept."""
-        from fruitylang.studio import analysis, catalog, hum
+        """A hummed or sung tune as notes on that track. The recording is kept beside it, cut to
+        line up with the notes, so the clip can play either (see `voice`)."""
+        from fruitylang.studio import analysis, catalog, hum, suite
         from fruitylang.studio.reference import key_name
 
         if not (10 <= tempo <= 999 and math.isfinite(zero)):
             raise ValueError("That tempo or start time can't be right")
         s = self.studio
         song = s.project
-        channel = self._singer(song, lane)
+        channel = self._singer(song, lane, start)
         added = channel is None
         if channel is None:
             if not song.rack and s.channels():  # FL's own project, with only drums in it
                 raise ValueError("Add an instrument first: this project only has drums")
-            sound = catalog.sound("FL Keys")
+            sound = catalog.sound("Heavenly Grand" if suite.plugins() else "FL Keys")
             with s.lock:
                 song = s.project.model_copy(deep=True)
                 channel, insert = len(song.rack), free_insert(song, [])
@@ -256,8 +274,74 @@ class Recorder:
             with s.lock:
                 s.put(song.model_dump())
         out = self.notes(channel, tune.notes, lane, at, bars, name="Hum")
+        sung = hum.cut(data, tune.zero, bars * 240 / tempo)
+        with s.lock:
+            song = s.project.model_copy(deep=True)
+            folder().mkdir(parents=True, exist_ok=True)
+            path = folder() / f"{free_name(song, 'Hum voice')}.wav"
+            path.write_bytes(sung)
+            pattern = song.pattern(str(out["pattern"]))
+            if pattern is not None:
+                pattern.hum = {"wav": str(path)}
+                s.put(song.model_dump())
         return {**out, "start": at, "bars": bars, "notes": tune.notes, "times": tune.times,
-                "key": key_name(tune.key), "sound": name or "Keys", "added": added}  # fmt: skip
+                "key": key_name(tune.key), "sound": name or "Keys", "added": added,
+                "from": self._lane_of(song, channel, lane)}  # fmt: skip
+
+    def voice(self, clip: str, split: bool = False) -> dict[str, Any]:
+        """A hummed clip plays its recording instead of its notes, or its notes again. `split`:
+        both, with the recording on a track of its own."""
+        s = self.studio
+        with s.lock:
+            song = s.project.model_copy(deep=True)
+            c = next((x for x in song.clips if x.id == clip), None)
+            here = song.pattern(c.pattern) if c else None
+            if c is None or here is None or not here.hum.get("wav"):
+                raise ValueError("That clip has no recording")
+            path = Path(here.hum["wav"])
+            twin = song.pattern(here.hum.get("twin", ""))
+            if twin is None:
+                if here.hum.get("voice"):
+                    raise ValueError("Its notes were deleted")
+                if not path.is_file():
+                    raise ValueError(f"{path.name} isn't there any more")
+                index = next((i for i, r in enumerate(song.rack) if r.sound == str(path)), None)
+                if index is None:
+                    if not song.rack and s.channels():
+                        raise ValueError("This project's sounds are in FL. Add one here first")
+                    index, insert = len(song.rack), free_insert(song, [])
+                    color = COLORS[(len(song.patterns) + 2) % len(COLORS)]
+                    song.rack.append(
+                        model.Instrument(
+                            name=path.stem, sound=str(path), color=color, insert=insert, cut=True
+                        )
+                    )
+                    self._strip(song, insert, path.stem, color)
+                twin = model.Pattern(
+                    id=new_id("p"), name=f"{here.name} voice", bars=here.bars,
+                    color=song.rack[index].color or here.color,
+                    rows={str(index): [100] + [0] * (here.bars * model.STEPS_PER_BAR - 1)},
+                    hum={"wav": str(path), "twin": here.id, "voice": "1"},
+                )  # fmt: skip
+                song.patterns.append(twin)
+                here.hum["twin"] = twin.id
+            notes, voice = (twin, here) if here.hum.get("voice") else (here, twin)
+            made = ""
+            if split:
+                c.pattern = notes.id
+                lane = free_lane(song, c.lane + 1, c.start, c.bars)
+                if lane > 98:
+                    raise ValueError("there's no free track there")
+                while len(song.lanes) <= lane:
+                    song.lanes.append(model.Lane(name=f"Track {len(song.lanes) + 1}"))
+                more = c.model_copy(update={"id": new_id("c"), "pattern": voice.id, "lane": lane})
+                song.clips.append(more)
+                made = more.id
+            else:
+                c.pattern = twin.id
+            now = c.pattern
+            s.put(song.model_dump())
+        return {"clip": clip, "pattern": now, "voice": now == voice.id, "split": made}
 
     def notes(
         self,

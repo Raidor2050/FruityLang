@@ -105,7 +105,11 @@ def sent(studio: Studio, monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, boo
         assert op == "playlist.mute"
         out.append((args["index"], args["on"]))
 
+    def many(calls: list[tuple[str, dict[str, Any]]]) -> list[None]:
+        return [raw(*c) for c in calls]
+
     monkeypatch.setattr(studio.engine, "raw", raw)
+    monkeypatch.setattr(studio.engine, "many", many)
     monkeypatch.setattr(studio.engine, "fake", False)
     monkeypatch.setattr(studio.files, "ours", lambda: True)
     song = studio.project

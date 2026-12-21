@@ -313,10 +313,22 @@ def _pitch(scale: list[int], root: int, degree: int) -> int:
     return root + scale[degree % 7] + 12 * (degree // 7)
 
 
-def _diatonic(scale: list[int], root: int, degree: int, seventh: bool) -> Chord:
+def diatonic(scale: list[int], root: int, degree: int, seventh: bool) -> Chord:
     low = _pitch(scale, root, degree)
     steps = (0, 2, 4, 6) if seventh else (0, 2, 4)
     return Chord(low, tuple(_pitch(scale, root, degree + i) - low for i in steps))
+
+
+FLATS = {"C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb"}
+
+
+def triad_name(c: Chord, root: int, scale: str) -> str:
+    """'Eb' for a chord in G minor, as a musician of that key would write it."""
+    kind = next((q for q, t in QUALITY.items() if t == c.tones[:3]), "")
+    name = KEYS[c.root % 12]
+    # the major key with the same notes says whether it's written with flats
+    major = (root - {"minor": 9, "dorian": 2, "phrygian": 4}.get(scale, 0)) % 12
+    return f"{FLATS.get(name, name) if major in (5, 10, 3, 8, 1) else name}{kind}"
 
 
 STABS = {
@@ -328,7 +340,7 @@ STABS = {
 }
 
 
-def _chords(g: Genre, prog: list[Chord]) -> list[list[Any]]:
+def play_chords(g: Genre, prog: list[Chord]) -> list[list[Any]]:
     out: list[list[Any]] = []
     for bar, c in enumerate(prog):
         # folded into one octave near middle C, so changes move by small steps
@@ -343,7 +355,7 @@ def _chords(g: Genre, prog: list[Chord]) -> list[list[Any]]:
     return out
 
 
-def _bass(g: Genre, prog: list[Chord]) -> list[list[Any]]:
+def play_bass(g: Genre, prog: list[Chord]) -> list[list[Any]]:
     out: list[list[Any]] = []
     for bar, c in enumerate(prog):
         low = c.root
@@ -385,7 +397,7 @@ def _bass(g: Genre, prog: list[Chord]) -> list[list[Any]]:
     return out
 
 
-def _lead(
+def play_lead(
     g: Genre, scale: list[int], root: int, prog: list[Chord], rnd: random.Random
 ) -> list[list[Any]]:
     """A two-bar motif that follows the chords, its ending changed the second time round."""
@@ -421,7 +433,7 @@ def _lead(
     return out
 
 
-def _swung(row: list[int], swing: float) -> list[list[Any]]:
+def swung(row: list[int], swing: float) -> list[list[Any]]:
     """Steps as notes with the off 16ths late, or None when the part is straight."""
     late = [swing if i % 2 else 0 for i in range(len(row))]  # they end where the next step begins
     return [[i + late[i], 1 - late[i], 60, v] for i, v in enumerate(row) if v]
@@ -458,7 +470,7 @@ def compose(
     if chords:
         prog = [parse_chord(c) for c in chords[:16]]
     else:
-        prog = [_diatonic(scale, root, d, g.seventh) for d in rnd.choice(g.progression)]
+        prog = [diatonic(scale, root, d, g.seventh) for d in rnd.choice(g.progression)]
     if len(prog) < 4:
         prog = (prog * 4)[:4]
     bpm = tempo or g.tempo
@@ -519,7 +531,7 @@ def compose(
         for c in cells.values():  # a little human
             c[:] = [max(1, min(127, v + rnd.randint(-7, 7))) if v else 0 for v in c]
         if g.swing:
-            e["roll"] = {k: _swung(v, g.swing) for k, v in cells.items()}
+            e["roll"] = {k: swung(v, g.swing) for k, v in cells.items()}
         else:
             e["rows"] = cells
         edits.append(e)
@@ -534,9 +546,9 @@ def compose(
     edits.append({"do": "pattern", "id": "fill", "name": "Fill", "color": COLOR["perc"], "bars": 2,
                   "rows": {ch[p]: r for p, r in fill.items()}})  # fmt: skip
     for part, notes in (
-        ("bass", _bass(g, prog)),
-        ("chords", _chords(g, prog)),
-        ("lead", _lead(g, scale, root, prog, rnd)),
+        ("bass", play_bass(g, prog)),
+        ("chords", play_chords(g, prog)),
+        ("lead", play_lead(g, scale, root, prog, rnd)),
     ):
         edits.append({"do": "pattern", "id": part, "name": part.title(), "color": COLOR[part],
                       "bars": len(prog), "roll": {ch[part]: notes}})  # fmt: skip

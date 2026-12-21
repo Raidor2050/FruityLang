@@ -10,3 +10,6 @@
 .hum-fly { position: fixed; inset: 0; z-index: 30; width: 100vw; height: 100vh; pointer-events: none; }
 #stage { transition: opacity .3s; } body.humming #stage { opacity: .42; } body.humming #prompt { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .m.h.on { animation: none; } }
+/* a hummed clip: its notes, or your voice */
+.hum-sw { position: absolute; z-index: 3; right: 9px; top: 3px; width: 38px; height: 16px; padding: 0; border-radius: 8px; background: #000a; box-shadow: 0 0 0 1px #ffffff26; opacity: .8; transition: opacity .15s, scale .35s var(--spring); } .hum-sw:hover { opacity: 1; scale: 1.14; } .hum-sw i { position: absolute; left: 1px; top: 1px; width: 18px; height: 14px; border-radius: 7px; background: var(--peel); transition: translate .5s var(--spring); } .hum-sw.voice i { translate: 18px 0; }
+.hum-sw svg { position: relative; z-index: 1; display: block; width: 38px; height: 16px; fill: none; stroke: #fffb; stroke-width: 1.8; stroke-linecap: round; } .hum-sw:not(.voice) .n, .hum-sw.voice .w { stroke: #000; } .hum-morph { position: absolute; inset: auto 0 0; width: 100%; pointer-events: none; }

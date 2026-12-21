@@ -141,7 +141,7 @@ const soundOf = (ch) => (P.rack[ch.index] || {}).sound;
 const chan = () => CH.find(c => c.index === RC.ch) || CH.find(c => P.rack[c.index] ? !isSample(soundOf(c)) : isTune(c)) || CH[0];
 function sendNote(ch, note, velocity) {
   const ins = P.rack[ch.index];
-  if (!ch.away) { if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "note", index: ch.index, note, velocity })); }
+  if (!ch.away || LY.list.length) { if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "note", index: ch.index, note, velocity, here: !!ch.away })); }
   else if (velocity && ins && isSample(ins.sound)) loadBuf(ins.sound).then(b => b && sound(b, 0, { semis: note - ROOT, vel: velocity, gain: ins.volume ?? .78, cut: ins.cut ? "k" + ch.index : null }));
   else if (velocity) view === "record" && RC.phase === "idle" && !loopMode() ? silent(ch) : toast(`${ch.name} is a synth, so it sounds in FL Studio. Press Open in FL`);
 }
@@ -159,7 +159,7 @@ function noteOn(note, velocity = 100, ms = performance.now()) {
 }
 function noteOff(note, ms = performance.now()) {
   const e = RC.held.get(note); if (!e) return; RC.held.delete(note); e.off = Math.max(e.on + .01, ctxNow(ms));
-  const ch = CH.find(c => c.index === e.ch); if (ch && !ch.away) sendNote(ch, note, 0); loopNote(e);
+  const ch = CH.find(c => c.index === e.ch); if (ch && (!ch.away || LY.list.length)) sendNote(ch, note, 0); loopNote(e);
   $(`#rec-piano [data-n="${note}"]`)?.classList.remove("down");
   if (RC.phase === "idle" && RC.log.length > 2) { clearTimeout(RC.lastT); RC.lastT = setTimeout(() => { if (RC.phase === "idle" && !RC.note) { RC.take = null; renderSay(); } }, 900); }
 }
@@ -542,6 +542,7 @@ function recordKey(e) {
   const down = e.type === "keydown", n = PIANO[e.code];
   if (!down && RC.src === "keys" && n !== undefined) { noteOff(lowNote() + n, e.timeStamp); return true; }
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.code === "KeyH" && RC.src === "mic" && RC.phase === "idle") { if (down && !e.repeat) humFromRecord(); return true; }
   if (e.code === "Space") { if (down && !e.repeat) { if (RC.phase !== "idle") recStop(); else if (playing || RC.heard) quiet(); else recStart(); } return true; }
   if (e.code === "Escape" && RC.phase !== "idle" && RC.phase !== "landing") { if (down) { RC.phase === "rec" ? (recCancel(), toast("Take thrown away")) : recCancel(); } return true; }
   if (RC.src !== "keys") { if (down && e.code === "KeyR") { if (!e.repeat) RC.phase === "idle" ? recStart() : recStop(); return true; } return false; }
@@ -582,6 +583,7 @@ function wireRecord() {
   }));
   $("#rec-metro").onclick = () => { RC.metro = !RC.metro; localStorage.recMetro = RC.metro ? "on" : "off"; $("#rec-metro").classList.toggle("on", RC.metro); $("#rec-metro").ariaPressed = RC.metro; if (RC.metro && RC.phase === "idle") { ctx(); click(RC.ctx.currentTime + .01, true); } };
   $$("#rec-count button").forEach(b => (b.onclick = () => { RC.count = +b.dataset.n; localStorage.recCount = RC.count; $$("#rec-count button").forEach(x => x.classList.toggle("on", x === b)); }));
+  $("#rec-hum").onclick = (e) => { e.currentTarget.blur(); humFromRecord(); };
   $("#rec-in").onclick = (e) => openInputs(e.currentTarget); $("#rec-mix").onclick = () => showMix(!RC.mixing); $$("#rec-tabs button").forEach(b => (b.onclick = () => showMix(b.dataset.under === "mix"))); showMix(false);
   $("#rec-track").onclick = () => { showMix(false); const z = $("#rec-zone"); z.scrollIntoView({ block: "center", behavior: "smooth" }); spring(z, [{ transform: "scale(1.2, .7)" }, { transform: "none" }]); };
   for (const t of ["keydown", "keyup"]) addEventListener(t, (e) => { if (recordKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);

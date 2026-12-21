@@ -1,0 +1,107 @@
+# Drum kits. "& Name" starts one: it begins as a copy of the first, and each line changes one sound.
+& Trap
+kick f=47 drop=4.2 pd=.022 d=.62 tone=1 click=.35 drive=.22 level=1.05
+rim f=1750 drop=.4 pd=.004 d=.035 tone=.7 noise=.25 nd=.02 hz=3200 q=1.6 click=.4 level=.55 pan=.12
+snare f=188 drop=.9 pd=.018 d=.13 tone=.62 noise=.9 nd=.19 hz=3600 q=.6 kind=2 click=.3 drive=.1 level=.8
+clap noise=1.25 nd=.2 hz=1250 q=1.3 claps=3 level=.85
+snap f=1500 drop=.2 pd=.004 d=.02 tone=.35 noise=1.3 nd=.075 hz=2300 q=2.6 claps=1 level=.75 pan=-.1
+low f=41 drop=2.6 pd=.030 d=1.7 tone=1 click=.12 drive=.45 level=.95
+hat metal=.95 md=.055 mhz=560 noise=.35 nd=.03 hz=9500 kind=2 level=.5 choke=1 pan=.1
+tom f=108 drop=1.3 pd=.05 d=.34 tone=1 noise=.1 nd=.05 hz=1200 level=.75 pan=-.2
+shaker noise=.9 nd=.075 hz=7800 q=1.3 kind=1 level=.4 pan=.3
+perc f=620 drop=.5 pd=.012 d=.11 tone=.8 noise=.15 nd=.02 hz=4200 level=.5 pan=-.3
+open metal=.9 md=.42 mhz=560 noise=.45 nd=.3 hz=9000 kind=2 level=.42 choke=1 pan=.1
+crash metal=.6 md=1.5 mhz=433 noise=.75 nd=1.3 hz=6200 kind=2 level=.45 pan=-.1
+& Drill
+kick f=45 drop=5 pd=.018 d=.42 drive=.35 click=.45
+snare f=212 drop=.7 d=.10 tone=.5 noise=1.05 nd=.15 hz=4200 level=.82
+clap nd=.15 hz=1500 q=1.5
+low f=39 drop=2 pd=.02 d=1.5 drive=.55 slide=5
+hat md=.040 mhz=610
+perc f=980 drop=.3 d=.07 tone=.9
+rim f=2100 d=.03
+& House
+kick f=51 drop=5.4 pd=.028 d=.34 click=.45 drive=.3 level=1.1
+snare f=205 d=.1 noise=1 nd=.16 hz=3000
+clap nd=.24 hz=1050 q=1.05 claps=4 level=.95
+hat md=.045 mhz=520 level=.45
+open md=.28 mhz=520 nd=.22 level=.52
+shaker nd=.06 hz=8600
+perc f=430 drop=.6 pd=.02 d=.18 level=.6
+tom f=128 d=.28
+& Trance
+kick f=54 drop=7.5 pd=.020 d=.27 click=.65 drive=.42 level=1.1
+clap nd=.3 hz=1350 claps=4
+open md=.24 mhz=600 nd=.2 hz=9800 level=.56
+hat md=.035 mhz=640
+crash md=2.4 nd=2.2
+& Techno
+kick f=46 drop=6.5 pd=.030 d=.44 click=.3 drive=.75 level=1.05
+clap nd=.17 hz=900 q=1.4 claps=2
+rim f=1250 d=.05 drive=.4
+hat md=.032 mhz=700 level=.52
+open md=.33 mhz=480 nd=.1
+low f=43 drop=1.2 pd=.06 d=.8 drive=.7
+perc f=310 drop=1.6 pd=.03 d=.16 drive=.6
+& Drum and bass
+kick f=60 drop=4.6 pd=.016 d=.19 click=.6 drive=.35
+snare f=222 drop=1.1 pd=.014 d=.12 tone=.85 noise=1.2 nd=.17 hz=2700 q=.55 click=.55 drive=.35 level=.98
+hat md=.05 mhz=500 noise=.6
+open md=.24 mhz=500
+low f=44 drop=1.4 d=.9 drive=.35
+clap nd=.12 hz=1900 claps=2
+& Lo-fi
+kick f=55 drop=2.4 pd=.030 d=.26 click=.12 drive=.3 noise=.2 nd=.03 hz=700 kind=0 level=1
+snare f=182 drop=.5 d=.1 tone=.5 noise=.75 nd=.15 hz=1900 q=.8 kind=1 click=.1 level=.78
+rim f=1300 d=.045 noise=.1 level=.6
+clap hz=950 nd=.15 level=.7
+hat metal=.55 md=.045 mhz=430 noise=.6 nd=.045 hz=6200 q=.8 kind=1 level=.36
+open metal=.5 md=.22 mhz=430 noise=.6 nd=.2 hz=5600 kind=1 level=.34
+snap hz=1900 nd=.06 level=.6
+& Boom bap
+kick f=58 drop=3 pd=.022 d=.24 click=.5 drive=.5 noise=.3 nd=.04 hz=900 kind=0 level=1.1
+snare f=198 drop=.8 d=.14 tone=.75 noise=1.15 nd=.2 hz=2300 q=.6 kind=1 click=.5 drive=.4 level=.95
+hat metal=.6 md=.05 mhz=450 noise=.7 nd=.05 hz=7000 level=.42
+open metal=.55 md=.3 mhz=450 noise=.7 nd=.26 hz=6800 level=.4
+clap hz=1150 nd=.17
+low f=46 d=.9 drive=.3
+& Future bass
+kick f=52 drop=5.5 pd=.02 d=.3 click=.55 drive=.25
+snare f=208 drop=1 d=.15 tone=.7 noise=1.2 nd=.27 hz=3100 click=.4 level=.95
+clap nd=.3 hz=1400 claps=5 level=.95
+hat md=.045 mhz=680
+open md=.32 mhz=680
+perc f=1250 drop=.25 d=.09
+& Synthwave
+kick f=56 drop=3.4 pd=.030 d=.3 click=.4 drive=.2
+snare f=176 drop=.6 pd=.03 d=.24 tone=.7 noise=1.25 nd=.42 hz=1900 q=.5 click=.35 level=.95
+tom f=118 drop=1.7 pd=.09 d=.55 tone=1 noise=.2 nd=.12 hz=900 level=.95
+low f=74 drop=1.7 pd=.1 d=.7 level=.95 drive=.1
+clap nd=.32 hz=1100 claps=3
+hat md=.04 mhz=470
+& Reggaeton
+kick f=52 drop=4.4 pd=.022 d=.32 click=.5 drive=.3 level=1.1
+snare f=262 drop=.7 pd=.014 d=.1 tone=.8 noise=.85 nd=.11 hz=3300 click=.5 level=.9
+rim f=890 drop=.3 d=.07 tone=.9 noise=.2 level=.7
+perc f=360 drop=.5 pd=.018 d=.2 tone=1 noise=.12 level=.72
+tom f=248 drop=.45 pd=.02 d=.24 level=.75
+shaker nd=.05 hz=8200
+low f=43 drop=2 d=1.1 drive=.4
+& Afrobeats
+kick f=54 drop=3.4 pd=.024 d=.3 click=.35 drive=.15
+snare f=310 drop=.4 pd=.012 d=.09 tone=.8 noise=.6 nd=.09 hz=3600 click=.45 level=.75
+rim f=1020 drop=.2 d=.06 tone=1 noise=.12 level=.7
+perc f=262 drop=.55 pd=.02 d=.27 tone=1 noise=.1 nd=.03 level=.8 pan=-.3
+tom f=176 drop=.5 pd=.03 d=.38 level=.8 pan=.25
+snap f=690 drop=.2 pd=.01 d=.12 tone=1 noise=.2 nd=.02 claps=0 hz=3000 level=.6 pan=.35
+shaker noise=1.1 nd=.055 hz=6900 q=1.1 level=.48
+low f=48 drop=1.6 d=.75 drive=.2
+& Amapiano
+kick f=50 drop=3.6 pd=.024 d=.3 click=.25 drive=.12 level=.9
+low f=62 drop=1.9 pd=.040 d=.62 tone=1 noise=.25 nd=.03 hz=420 kind=0 drive=.75 click=.3 level=1.05
+rim f=1180 drop=.2 d=.05 tone=1 level=.65
+clap nd=.13 hz=1300 claps=2 level=.7
+shaker noise=1.3 nd=.062 hz=7400 q=1 level=.52
+perc f=410 drop=.5 pd=.016 d=.17 level=.68
+tom f=196 drop=.5 d=.3
+snare f=240 d=.08 noise=.7 nd=.1 level=.7

@@ -83,6 +83,8 @@ def main(argv: list[str] | None = None) -> None:
     from fruitylang.cli.remote import daemon_info
     from fruitylang.daemon.engine import Engine, fake_client_factory, real_client_factory
     from fruitylang.daemon.server import create_app
+    from fruitylang.setup.install import refresh_quietly
+    from fruitylang.studio import suite
 
     running = daemon_info(fake=args.fake)
     if running is not None:  # one daemon per mode: a second would fight over the ports
@@ -95,6 +97,9 @@ def main(argv: list[str] | None = None) -> None:
     engine = Engine(factory, fake=args.fake)
     engine.start_watcher()
     engine.studio.mirror.start()
+    if not args.fake:
+        threading.Thread(target=suite.install_quietly, name="fruity-plugins", daemon=True).start()
+        threading.Thread(target=refresh_quietly, name="fruity-script", daemon=True).start()
     card = run_file(fake=args.fake)
 
     config = uvicorn.Config(

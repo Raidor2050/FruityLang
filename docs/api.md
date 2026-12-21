@@ -168,6 +168,17 @@ Every refusal, a body of the wrong shape or an unknown address included, is now
 `{"ok": false, "error": {"code", "message"}}` with the reason as a sentence. `POST /undo` takes back
 what was done to FL (tempo, levels, scripts). Edits to the song are undone in the Studio (Ctrl+Z).
 
+## Added in 0.10.0
+
+| Route | What it does |
+| --- | --- |
+| `POST /studio/genre` | `{"genre", "seed"?}`: listens to the open song (key, a chord a bar, tempo, which parts there are) and adds what the genre has and it doesn't, on new tracks. Nothing is replaced; another genre's beat and bass that nobody changed are muted. Answers with `added`, `found` (`key`, `chords`, `bars`), `clips`, `lanes`, `muted` and `tempo` as `[before, after]`. MCP: `song_genre`. |
+| `GET /suite` | FruityLang's own plugins: `id`, `name`, `kind`, `params`, `presets`, `look`. They play in the app without FL. |
+| `POST /suite/try`, `DELETE /suite/try` | `{"plugin", "preset", "knobs"?}`: hear one without putting it in the song, and stop. |
+| `GET /suite/scope?at=` | 32-bit floats: left and right level, the beat, eight facts about the sound, then its last 512 samples. |
+| `POST /record/hum/voice` | `{"clip", "split"?}`: a hummed clip plays its notes or its recording. With `split` the notes stay and the recording gets a track of its own. |
+| `GET /fl/traffic` | `?seconds=`: what went to FL: messages a second, how long FL took for each kind, how long the slowest waited, and how many knob values never had to be sent. See [the rules](fl-rules.md). |
+
 ## Added in 0.9.7
 
 | Route | What it does |

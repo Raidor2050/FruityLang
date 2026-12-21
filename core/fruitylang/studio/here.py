@@ -1,0 +1,385 @@
+"""Playing without FL Studio: the song's samples and FruityLang's own plugins, through a rack and
+a mixer of our own (plugins/src/host.cpp), straight to the speakers.
+
+A channel that needs one of FL's synths, which only FL can play, gets a sound of ours that is
+like it until the song is opened there.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import io
+import logging
+import math
+import re
+import threading
+from pathlib import Path
+from typing import Any
+
+from fruitylang.studio import assets, model, suite
+
+log = logging.getLogger("fruitylang.here")
+
+SAMPLES = (".wav", ".mp3", ".ogg", ".flac", ".aif", ".aiff")
+# one of FL's synths, by what the channel is called -> (group, preset) of The LangLibrary
+LIKE = [
+    (r"808|\bsub\b", "808"), (r"reese|bass|\blog\b", "Basses"), (r"organ", "Keys"),
+    (r"rhodes|epiano|e-?piano|electric|keys?\b", "Keys"), (r"piano|grand", "Pianos"),
+    (r"bell|glock|music ?box|chime", "Bells"), (r"marimba|kalimba|mallet|vibra|xylo", "Mallets"),
+    (r"pad|choir|string|atmos|ambient", "Pads"), (r"guitar|harp|koto|sitar", "Strings Plucked"),
+    (r"pluck|stab", "Plucks"), (r"brass|horn|flute|sax|wind", "Brass and Winds"),
+    (r"chord", "Chords"), (r"\barp", "Plucks"), (r"lead|melod|synth|saw", "Leads"),
+]  # fmt: skip
+FX_LIKE = [
+    (r"re+verb|convolv|luxeverb", "halo", 0.3),
+    (r"delay|echo", "boomerang", 0.3),
+    (r"chorus|flang|phaser", "drift", 0.4),
+]
+
+Event = tuple[float, float, int, int, float]
+
+
+def gain(volume: float | None) -> float:
+    """A mixer fader: 0.8 is 0 dB, all the way up +5.6."""
+    v = 0.8 if volume is None else volume
+    return (max(0.0, v) / 0.8) ** 2.9
+
+
+def _pattern_events(pat: model.Pattern) -> list[Event]:
+    """(beat, length, channel, key, velocity) of a whole pattern."""
+    out: list[Event] = []
+    for key, row in pat.rows.items():
+        pitch = pat.notes.get(key, [])
+        for s, v in enumerate(row[: pat.steps()]):
+            if v > 0:
+                note = (pitch[s] if s < len(pitch) else 0) or model.ROOT
+                out.append((s / 4, 0.25, int(key), note, min(127, v) / 127))
+    for key, notes in pat.roll.items():
+        for start, length, note, vel in notes:
+            if start < pat.steps():
+                n = min(length, pat.steps() - start)
+                out.append((start / 4, n / 4, int(key), note, min(127, vel) / 127))
+    return out
+
+
+def events(p: model.Project, pattern: str | None = None) -> tuple[list[Event], float]:
+    """What sounds, by when it starts, and how many beats there are."""
+    if pattern is not None:
+        pat = p.pattern(pattern)
+        return (sorted(_pattern_events(pat)), pat.bars * 4.0) if pat else ([], 4.0)
+    off = model.silent_lanes(p.lanes)
+    ready = {x.id: _pattern_events(x) for x in p.patterns}
+    out: list[Event] = []
+    for c in p.clips:
+        pat = p.pattern(c.pattern)
+        if pat is None or c.mute or c.lane in off:
+            continue
+        at, end, skip = c.start, c.start + c.bars, c.offset % pat.bars
+        while at < end - 1e-6:  # a clip longer than its pattern plays it again
+            n = min(pat.bars - skip, end - at)
+            for b, length, ch, key, vel in ready[pat.id]:
+                if skip * 4 - 1e-6 <= b < (skip + n) * 4 - 1e-6:
+                    room = (skip + n) * 4 - b
+                    out.append((at * 4 + b - skip * 4, min(length, room), ch, key, vel))
+            at, skip = at + n, 0.0
+    return sorted(out), p.length() * 4.0
+
+
+class Here:
+    def __init__(self) -> None:
+        self.lock = threading.RLock()
+        self._units: dict[str, tuple[int, int, suite.Knobs, Any]] = {}  # where -> what is there
+        self._waves: dict[str, Any] = {}
+        self._why: dict[str, str] = {}
+        self._tracks = self._buses = 0
+        self._shown = ""  # the plugin that is being tried, not in the song
+
+    @property
+    def able(self) -> bool:
+        return suite.dll() is not None
+
+    # ── what is loaded ────────────────────────────────────────────────────
+
+    def _unit(self, at: str, i: int, preset: int, knobs: suite.Knobs) -> Any:
+        """The plugin at a place in the song, as it should be now. Knobs move without a break."""
+        d, had = suite.dll(), self._units.get(at)
+        if had is None or had[0] != i:
+            if had:
+                d.lang_free(had[3])
+            unit = d.lang_new(i, 48000.0)
+            none: suite.Knobs = {}
+            had = (i, -1, none, unit)
+        unit, ids = had[3], self.ids(i)
+        if had[1] != preset or any(k not in knobs for k in had[2]):
+            d.lang_preset(unit, preset)
+            for k, v in knobs.items():
+                if k in ids:
+                    d.lang_turn(unit, ids[k], v)
+        else:
+            for k, v in knobs.items():
+                if k in ids and had[2].get(k) != v:
+                    d.lang_turn(unit, ids[k], v)
+        self._units[at] = (i, preset, dict(knobs), unit)
+        return unit
+
+    @staticmethod
+    def ids(i: int) -> dict[str, int]:
+        return {k["id"]: n for n, k in enumerate(suite.plugins()[i]["params"])}
+
+    def _wave(self, sound: str) -> Any:
+        if sound in self._waves:
+            return self._waves[sound]
+        import numpy as np
+        import soundfile  # pyright: ignore[reportMissingTypeStubs]
+
+        got = None
+        try:
+            path = assets.real_path(sound)
+            data = assets.audio(path) if path.suffix.lower() == ".wav" else path.read_bytes()
+            raw, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=True)  # pyright: ignore
+            left = np.ascontiguousarray(raw[:, 0], np.float32)
+            right = np.ascontiguousarray(raw[:, min(1, raw.shape[1] - 1)], np.float32)
+            f = ctypes.POINTER(ctypes.c_float)
+            got = suite.dll().lang_wave(
+                left.ctypes.data_as(f), right.ctypes.data_as(f), len(left), float(rate)
+            )
+        except Exception as e:
+            log.info("%s can't be played here: %s", sound, e)
+        self._waves[sound] = got
+        return got
+
+    def like(self, name: str, sound: str) -> tuple[int, int]:
+        """The sound of ours that is nearest to one only FL can make."""
+        lib, text = suite.plugins()[0], f"{name} {Path(sound).stem}".lower()
+        group = next((g for pattern, g in LIKE if re.search(pattern, text)), "Pianos")
+        return 0, next((n for n, s in enumerate(lib["presets"]) if s["group"] == group), 0)
+
+    def plays(self, ins: model.Instrument) -> bool:
+        """Does it sound here exactly as it will in FL?"""
+        return ins.sound.lower().endswith(SAMPLES) or suite.what(ins.sound) is not None
+
+    def load(self, p: model.Project) -> None:
+        """The song's channels and mixer. While it plays, only what changed changes."""
+        d = suite.dll()
+        with self.lock:
+            keep: set[str] = set()
+            rows = (suite.TrackIn * max(1, len(p.rack)))()
+            top = max([0, *(int(r.insert or 0) for r in p.rack), *(int(k) for k in p.mixer)])
+            for i, ins in enumerate(p.rack):
+                r, at = rows[i], f"ch:{i}"
+                if ins.sound.lower().endswith(SAMPLES):
+                    r.wave = self._wave(ins.sound)
+                    r.holds = 0
+                elif ins.sound:
+                    ours = suite.what(ins.sound)
+                    n, preset = ours or self.like(ins.name, ins.sound)
+                    if suite.plugins()[n]["kind"] == "instrument":
+                        r.play = self._unit(at, n, preset, ins.knobs if ours else {})
+                        keep.add(at)
+                r.vol = 0.78 if ins.volume is None else ins.volume
+                r.pan, r.bus, r.cut = ins.pan or 0.0, int(ins.insert or 0), int(ins.cut)
+            buses = (suite.BusIn * (top + 1))()
+            held: list[Any] = []
+            for b in range(top + 1):
+                s = p.mixer.get(str(b))
+                units: list[Any] = []
+                mixes: list[float] = []
+                for slot in sorted((s.effects if s else {}), key=int):
+                    fx = s.effects[slot] if s else None
+                    if fx is None or not fx.on:
+                        continue
+                    ours, mix = suite.what(fx.preset), fx.mix
+                    if ours is None:
+                        near = next(
+                            (
+                                x
+                                for x in FX_LIKE
+                                if re.search(x[0], f"{fx.name} {Path(fx.preset).stem}".lower())
+                            ),
+                            None,
+                        )
+                        if near is None:
+                            continue
+                        n = next(i for i, x in enumerate(suite.plugins()) if x["id"] == near[1])
+                        ours, mix = (n, 0), fx.mix * near[2]
+                    if suite.plugins()[ours[0]]["kind"] != "effect":
+                        continue
+                    at = f"fx:{b}:{slot}"
+                    units.append(self._unit(at, *ours, fx.knobs if suite.what(fx.preset) else {}))
+                    mixes.append(mix)
+                    keep.add(at)
+                fx_in = (ctypes.c_void_p * max(1, len(units)))(*units)
+                mix_in = (ctypes.c_float * max(1, len(mixes)))(*mixes)
+                held += [fx_in, mix_in]
+                buses[b].fx = ctypes.cast(fx_in, ctypes.POINTER(ctypes.c_void_p))
+                buses[b].mix = ctypes.cast(mix_in, ctypes.POINTER(ctypes.c_float))
+                buses[b].many = len(units)
+                buses[b].vol = gain(s.volume if s else None)
+                buses[b].pan = (s.pan if s else None) or 0.0
+                buses[b].mute = int(bool(p.silent(str(b))))
+            d.lang_rack(rows, len(p.rack), buses, top + 1)
+            self._tracks, self._buses = len(p.rack), top + 1
+            for at in [k for k in self._units if k not in keep and k[:3] in ("ch:", "fx:")]:
+                d.lang_free(self._units.pop(at)[3])
+
+    def song(
+        self,
+        p: model.Project,
+        pattern: str | None,
+        span: tuple[float, float] | None,
+        loop: bool,
+        tempo: float,
+    ) -> None:
+        notes, end = events(p, pattern)
+        a, b = span or (0.0, end)
+        flat = [float(x) for n in notes for x in n]
+        suite.dll().lang_song(
+            (ctypes.c_double * max(1, len(flat)))(*flat), len(notes), a, b, tempo, int(loop)
+        )
+
+    # ── sounding ──────────────────────────────────────────────────────────
+
+    def play(self, beat: float) -> None:
+        suite.dll().lang_play(beat, 1)
+
+    def stop(self) -> None:
+        suite.dll().lang_play(0.0, 0)
+
+    def rest(self) -> None:
+        """Nothing here to play any more: the speakers are free."""
+        with self.lock:
+            suite.dll().lang_rack((suite.TrackIn * 1)(), 0, (suite.BusIn * 1)(), 0)
+            self._tracks = 0
+
+    def now(self) -> tuple[float, list[float], list[float]]:
+        """The beat (below 0: over), and the peaks of the channels and the mixer tracks."""
+        t, b = (ctypes.c_float * max(1, self._tracks))(), (ctypes.c_float * max(1, self._buses))()
+        beat = suite.dll().lang_now(t, self._tracks, b, self._buses)
+        return beat, list(t), list(b)
+
+    def hit(self, track: int, key: int, velocity: float) -> None:
+        suite.dll().lang_hit(track, key, velocity)
+
+    def turn(self, at: str, knob: str, value: float) -> bool:
+        """Move a knob at once; the song remembers it when the page saves."""
+        with self.lock:
+            had = self._units.get(at)
+            n = self.ids(had[0]).get(knob) if had else None
+            if had is None or n is None:
+                return False
+            had[2][knob] = value
+            suite.dll().lang_turn(had[3], n, value)
+            return True
+
+    def scope(self, at: str) -> bytes:
+        """What its picture is drawn from: the wave, how loud, and what the sound is doing."""
+        had = self._units.get(at)
+        if had is None:
+            return b""
+        wave, level = (ctypes.c_float * 512)(), (ctypes.c_float * 11)()
+        suite.dll().lang_scope(had[3], wave, 512, level)
+        return bytes(level) + bytes(wave)
+
+    # ── trying a plugin that isn't in the song ────────────────────────────
+
+    def show(self, plugin: str, preset: int, knobs: suite.Knobs) -> None:
+        i = next(n for n, p in enumerate(suite.plugins()) if p["id"] == plugin)
+        d = suite.dll()
+        with self.lock:
+            fresh = self._shown != plugin
+            unit = self._unit(
+                "try", i, max(0, min(preset, len(suite.plugins()[i]["presets"]) - 1)), knobs
+            )
+            self._shown = plugin
+            if suite.plugins()[i]["kind"] == "effect":
+                under = self._unit("under", 0, self.like("piano", "")[1], {})
+                if fresh:
+                    d.lang_live(under, unit)
+            elif fresh:
+                d.lang_live(unit, None)
+
+    def unshow(self) -> None:
+        with self.lock:
+            if self._shown:
+                self._shown = ""
+                suite.dll().lang_live(None, None)
+                for at in ("try", "under"):
+                    if at in self._units:
+                        suite.dll().lang_free(self._units.pop(at)[3])
+
+    def key(self, note: int, velocity: float) -> None:
+        with self.lock:
+            had = self._units.get("under" if "under" in self._units else "try")
+            if had and self._shown:
+                suite.dll().lang_note(had[3], note, velocity)
+
+    def demo(self, on: bool, tempo: float = 120) -> None:
+        """A few bars that suit what is being tried, round and round."""
+        with self.lock:
+            had = self._units.get("try")
+            if had is None or not self._shown:
+                return
+            i, preset = had[0], had[1]
+            p = suite.plugins()[i]
+            notes = (
+                tune(p["presets"][preset]["group"] if p["kind"] == "instrument" else "Effects")
+                if on
+                else []
+            )
+            flat = [float(x) for n in notes for x in n]
+            suite.dll().lang_phrase(
+                (ctypes.c_float * max(1, len(flat)))(*flat), len(notes), 16.0, tempo, 0
+            )
+
+    def render(self, p: model.Project, tempo: float, rate: int = 44100) -> Any:
+        """The whole song as audio, without FL: (frames, 2)."""
+        import numpy as np
+
+        d = suite.dll()
+        with self.lock:
+            self.stop()
+            self.rest()  # the speakers let go, or both would pull at it
+            d.lang_rate(float(rate))
+            _, end = events(p)
+            n = math.ceil((end * 60 / tempo + 3) * rate)
+            left, right = np.zeros(n, np.float32), np.zeros(n, np.float32)
+            f = ctypes.POINTER(ctypes.c_float)
+            self.load(p)
+            self.song(p, None, None, False, tempo)
+            self.play(0.0)
+            d.lang_render(left.ctypes.data_as(f), right.ctypes.data_as(f), n)
+            return np.stack([left, right], axis=1)
+
+
+def tune(group: str) -> list[tuple[float, float, int, float]]:
+    """(beat, length, key, velocity): four bars to hear a sound with. Plain scales and chords."""
+    minor = [(57, 60, 64), (53, 57, 60), (60, 64, 67), (55, 59, 62)]
+    if group == "Drums":
+        beat = [(b, 36, 0.95) for b in range(16) if b % 4 in (0, 2)]
+        beat += [(b + 0.75, 36, 0.8) for b in (2, 10)]
+        beat += [(b, 38, 0.95) for b in range(16) if b % 2]
+        beat += [(b / 2, 42, 0.8 if b % 2 else 0.55) for b in range(32)]
+        return [(at, 0.2, key, vel) for at, key, vel in beat]
+    if group in ("808", "Subs", "Basses", "Log Drums"):
+        steps = [(0, 1.4), (1.5, 0.4), (2.5, 0.9), (3.5, 0.4)]
+        return [
+            (bar * 4 + at, n, chord[0] - 24, 0.9)
+            for bar, chord in enumerate(minor)
+            for at, n in steps
+        ]
+    if group in ("Leads", "Plucks", "Arps", "Mallets", "Bells", "Strings Plucked", "Guitars"):
+        line = [0, 1, 2, 1, 0, 2, 1, 2]
+        return [
+            (bar * 4 + k / 2, 0.45, chord[line[k]] + 12, 0.85 if k % 2 == 0 else 0.65)
+            for bar, chord in enumerate(minor)
+            for k in range(8)
+        ]
+    if group in ("Pads", "Strings", "Choir"):
+        return [(bar * 4, 3.9, key, 0.75) for bar, chord in enumerate(minor) for key in chord]
+    hits = [(0, 1.4), (1.5, 0.9), (3, 0.8)]
+    return [
+        (bar * 4 + at, n, key, 0.8)
+        for bar, chord in enumerate(minor)
+        for at, n in hits
+        for key in (*chord, chord[0] - 12)
+    ]

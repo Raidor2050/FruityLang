@@ -37,9 +37,13 @@ class Pattern(BaseModel):
     # FL channel index -> free notes: chords, any start and length (the piano roll)
     roll: dict[str, list[RollNote]] = Field(default_factory=dict)
     made: str = ""  # set on patterns the arranger made: what they held then
+    genre: str = ""  # the genre that brought it, and what it held then (see `blend`)
     # a song looked up on the Reference screen that this was sketched from: title, artist,
     # key (its own), to (the key written in), tempo, genre, video, part
     source: dict[str, str] = Field(default_factory=dict)
+    # hummed: wav (the recording), twin (the pattern that plays it, or the notes of one that
+    # does), voice ("1" on the one that plays it)
+    hum: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("color")
     @classmethod
@@ -124,6 +128,9 @@ class Instrument(BaseModel):
     source: str = ""  # the recording as it was, when `sound` is a re-pitched copy
     pitch: int = Field(default=0, ge=-24, le=24)
     cut: bool = False  # a new note stops the last one (808s, hats)
+    knobs: dict[str, float] = Field(
+        default_factory=dict
+    )  # one of our plugins: moved from its preset
     fresh: bool = True  # changed since FL last opened the project
 
 
@@ -132,6 +139,7 @@ class Effect(BaseModel):
     preset: str
     mix: float = Field(default=1.0, ge=0, le=1)
     on: bool = True
+    knobs: dict[str, float] = Field(default_factory=dict)
     fresh: bool = True
 
 

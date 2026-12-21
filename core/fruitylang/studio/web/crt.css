@@ -18,6 +18,13 @@ body.crt .btn.hot, body.crt .chip.on, body.crt .clip.sel, body.crt #play.on, bod
 body.crt #prompt { bottom: calc(74px + var(--deck)); }
 body.crt .rmx { background: #1b3325; } body.crt .rmx.on { background: #2f5a3d; } body.crt #rec-mixer { background: #000602; } body.crt #rec-src { background: #1b3325; } body.crt .rc { background: color-mix(in srgb, var(--c) 46%, #02100a); } body.crt .armed .rb { background-color: #1c3b28; } body.crt #rec-go { background: radial-gradient(circle at 38% 26%, #f0fff5, #7dffac 46%, #1c8f4b); box-shadow: 0 0 60px #58ff9880; } body.crt #rec-go i { background: #06210f; } body.crt #rec-go b { color: #03150a; text-shadow: none; }
 
+/* psychedelic mode (trip.js): the warp bends what is on screen, the canvas adds light over it */
+#trip-warp, #trip-glass { display: none; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; } #trip-warp { z-index: 40; backdrop-filter: url(#trip-bend) saturate(1.35); } #trip-glass { z-index: 41; mix-blend-mode: screen; }
+body.trip #trip-warp, body.trip #trip-glass { display: block; }
+body.trip { --dim: #ece3ff; --faint: #cdbfe8; text-shadow: 0 0 4px #000, 0 0 2px #000; } body.trip #ask, body.trip #panel, body.trip #pop, body.trip #menu { background: #0b0612; box-shadow: 0 0 0 1px #ffffff2e, 0 14px 44px 8px #000; }
+#crt-toggle.deep { color: transparent; background: linear-gradient(90deg, #ff5db1, #ffb03a, #7dff7a, #45c8ff, #b06bff, #ff5db1) 0 0 / 200% 100%; background-clip: text; animation: deep 5s linear infinite; text-shadow: none; } @keyframes deep { to { background-position: 200% 0; } }
+@media (prefers-reduced-motion: reduce) { #crt-toggle.deep { animation: none; } #trip-warp { backdrop-filter: none; } }
+
 /* ── the switch ─────────────────────────────────────────────────────────── */
 @property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
 html.crt-in::view-transition-group(root), html.crt-out::view-transition-group(root) { animation: none; }

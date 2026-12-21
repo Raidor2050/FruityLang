@@ -1,0 +1,202 @@
+"""FruityLang's own plugins and playing without FL Studio."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from fruitylang.flp import build as B
+from fruitylang.flp import events as E
+from fruitylang.flp import facts as F
+from fruitylang.studio import catalog, edits, here, model, suite
+
+np = pytest.importorskip("numpy")
+needs_dll = pytest.mark.skipif(suite.dll() is None, reason="the plugins aren't built here")
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("FRUITY_HOME", str(tmp_path))
+    monkeypatch.setattr(suite, "searched", lambda: False)  # never FL's real list of folders
+    suite._index.cache_clear()  # pyright: ignore[reportPrivateUsage]
+    return tmp_path
+
+
+def song(*sounds: str) -> model.Project:
+    p = model.Project(tempo=120, name="Suite test")
+    p.patterns = [
+        model.Pattern(id="p1", bars=1, roll={"0": [(0, 4, 60, 100), (8, 4, 64, 100)]}),
+        model.Pattern(id="p2", bars=2, rows={"1": [100, 0, 0, 0] * 8}),
+    ]
+    p.clips = [
+        model.Clip(id="c1", pattern="p1", lane=0, start=0, bars=2),
+        model.Clip(id="c2", pattern="p2", lane=1, start=1, bars=1, offset=1),
+    ]
+    p.rack = [
+        model.Instrument(name=Path(s).stem, sound=s, insert=i + 1) for i, s in enumerate(sounds)
+    ]
+    return p
+
+
+def test_events_repeat_and_cut() -> None:
+    p = song("a.wav", "b.wav")
+    got, beats = here.events(p)
+    assert beats == 8
+    assert [e[0] for e in got if e[2] == 0] == [0, 2, 4, 6]
+    assert [e[0] for e in got if e[2] == 1] == [4, 5, 6, 7]
+    p.lanes[1].mute = True
+    assert {e[2] for e in here.events(p)[0]} == {0}
+    assert here.events(p, "p2")[1] == 8
+
+
+def test_the_fader_is_like_fls() -> None:
+    assert here.gain(0.8) == pytest.approx(1)
+    assert 1.8 < here.gain(1.0) < 2.0
+    assert here.gain(0) == 0
+
+
+@needs_dll
+def test_every_plugin_has_what_the_page_needs() -> None:
+    all_ = suite.plugins()
+    assert len(all_) >= 22
+    assert len({p["name"] for p in all_}) == len(all_)
+    for p in all_:
+        assert len(p["look"].split()) == 3 and p["line"] and len(p["presets"]) >= 9
+        ids = [k["id"] for k in p["params"]]
+        assert ids[0] == "preset" and len(set(ids)) == len(ids)
+        names = [(s["group"], s["name"]) for s in p["presets"]]
+        assert len(set(names)) == len(names)
+        for s in p["presets"]:
+            assert set(s["v"]) <= set(ids) and all(0 <= v <= 1 for v in s["v"].values())
+    genres = {p["genre"] for p in all_ if p["genre"]}
+    assert {"Trap", "House", "Techno", "Amapiano"} <= genres
+
+
+@needs_dll
+def test_a_preset_file_says_which_plugin_and_how_it_is_set() -> None:
+    p = suite.plugins()[1]
+    knob = p["params"][2]["id"]
+    f = E.parse(suite.fst(1, 3, {knob: 0.25}))
+    state = next(e.data for e in f.events if e.id == 213)
+    assert suite.class_id(1) in state and suite.vst_file(p).name.encode() in state
+    assert suite.read_state(state) == (1, 3, {knob: 0.25})
+    assert suite.what(suite.preset_file(p, 3)) == (1, 3)
+    assert suite.what("D:/elsewhere/" + "/".join(suite.preset_file(p, 3).parts[-3:])) == (1, 3)
+    assert suite.what("D:/x/kick.wav") is None
+
+
+@needs_dll
+def test_install_writes_numbered_copies_once(home: Path) -> None:
+    fl = home / "fl"
+    assert suite.install(fl) > 400
+    assert suite.install(fl) == 0
+    one = suite.vst_file(suite.plugins()[5]).read_bytes()
+    assert b"LANGPICK:05" in one and one[:2] == b"MZ"
+    cards = list((fl / "Presets" / "Plugin database" / "Installed").rglob("*/VST3/*.nfo"))
+    assert len(cards) == len(suite.plugins())
+    text = next(c for c in cards if c.stem == "Halo").read_text()
+    assert "ps_file_type_0=1" in text and "ps_file_plugclass_0=7" in text
+    assert "ps_file_category_0=Effect|Reverb" in text and "ps_file_size_0=" in text
+    checked = (fl / "Presets" / "Plugin database" / "Installed" / "VerifiedIDs.nfo").read_text()
+    assert checked.count("VST3:64:{69757246") == len(suite.plugins())
+    assert "=Effects\\VST3\\Halo.NFO" in checked
+
+
+@needs_dll
+def test_fls_own_checked_list_keeps_its_other_plugins(home: Path) -> None:
+    db = home / "fl" / "Presets" / "Plugin database" / "Installed"
+    db.mkdir(parents=True)
+    other = "VST3:64:{ABCDEF00-0000-0000-0000-000000000001}=Effects\\VST3\\Someone Else.NFO"
+    (db / "VerifiedIDs.nfo").write_text(other + "\r\n" + f"VST3:64:{suite.guid(0)}=old.NFO\r\n")
+    text = suite.checked(db)
+    assert text.startswith(other + "\r\n")
+    assert text.count(suite.guid(0)) == 1 and "old.NFO" not in text
+
+
+def test_a_card_says_what_fls_own_scan_says() -> None:
+    lib = suite.card(0)
+    for line in (
+        "ps_file_plugclass_0=8",
+        "ps_file_type_0=2",
+        "ps_file_category_0=Instrument|Synth",
+    ):
+        assert line in lib
+    assert suite.guid(0) == "{69757246-7974-614C-6E67-565354330001}"
+
+
+@needs_dll
+def test_the_catalog_has_them_and_a_pick_lands_in_the_rack() -> None:
+    items = catalog.items(refresh=True)
+    lib = [i for i in items if i.plugin == "The LangLibrary"]
+    assert len(lib) > 100
+    p = model.Project()
+    hit = catalog.search("LangLibrary Heavenly Grand", "instrument", 1)[0]
+    edits.apply(p, [])
+    p = edits.apply(p, [{"do": "instrument", "sound": hit["path"], "knobs": {"m1": 0.9}}])
+    assert p.rack[0].name == "Heavenly Grand" and p.rack[0].knobs == {"m1": 0.9}
+    p = edits.apply(p, [{"do": "instrument", "index": 0, "sound": "Trapdoor"}])
+    assert p.rack[0].knobs == {} and suite.what(p.rack[0].sound) == (1, 0)
+    p = edits.apply(p, [{"do": "effect", "insert": 1, "effect": "Halo"}])
+    fx = p.mixer["1"].effects["0"]
+    assert fx is not None and fx.name == "Halo"
+
+
+@needs_dll
+def test_knobs_go_to_fl_without_opening_the_song_again() -> None:
+    p = suite.plugins()[0]
+    a, b = str(suite.preset_file(p, 0)), str(suite.preset_file(p, 7))
+    ids = [k["id"] for k in p["params"]]
+    calls = suite.moves(2, -1, (a, {"m1": 0.2}), (a, {"m1": 0.8}))
+    assert calls == [
+        ("plugin.set", {"index": 2, "slot": -1, "param": ids.index("m1"), "value": 0.8})
+    ]
+    calls = suite.moves(2, -1, (a, {}), (b, {"m2": 0.5}))
+    assert calls is not None and [c[1]["param"] for c in calls] == [0, ids.index("m2")]
+    assert suite.moves(2, -1, (a, {}), (str(suite.preset_file(suite.plugins()[1])), {})) is None
+    assert suite.moves(2, -1, ("kick.wav", {}), ("kick.wav", {})) == []
+
+
+@needs_dll
+def test_a_song_sounds_without_fl() -> None:
+    suite.install(None)
+    lib = suite.plugins()[0]
+    drum = next(n for n, s in enumerate(lib["presets"]) if s["group"] == "Drums")
+    p = song(str(suite.preset_file(lib, 0)), str(suite.preset_file(lib, drum)))
+    halo = next(i for i, x in enumerate(suite.plugins()) if x["id"] == "halo")
+    p.mixer = {
+        "1": model.Strip(
+            effects={
+                "0": model.Effect(name="Halo", preset=str(suite.preset_file(suite.plugins()[halo])))
+            }
+        )
+    }
+    h = here.Here()
+    out: Any = h.render(p, 120.0)
+    loud = float(np.sqrt((out[: 44100 * 4] ** 2).mean()))
+    assert 0.005 < loud < 0.5 and float(np.abs(out).max()) <= 1.0
+    assert float(np.abs(out[-4410:]).max()) < 0.2
+    p.rack[0].insert, p.mixer["1"].mute = 1, True
+    quiet: Any = h.render(p, 120.0)
+    assert float(np.abs(quiet[: 44100 // 2]).max()) < 1e-4  # only the muted channel plays there
+    h.rest()
+
+
+@needs_dll
+def test_one_of_fls_synths_gets_a_stand_in() -> None:
+    h = here.Here()
+    lib = suite.plugins()[0]
+    for name, group in (("Sub bass", "808"), ("Choir pad", "Pads"), ("Grand", "Pianos")):
+        assert lib["presets"][h.like(name, "x.fst")[1]]["group"] == group
+    assert not h.plays(model.Instrument(name="Lead", sound="C:/FL/Sytrus.fst"))
+    assert h.plays(model.Instrument(name="Kick", sound="C:/kick.wav"))
+
+
+@needs_dll
+def test_what_fl_saved_comes_back() -> None:
+    state = suite.wrapped(2, suite.state_text(2, 4, {"m3": 0.4}))
+    events = [E.word(B.CHANNEL, 0), E.byte(B.CHAN_TYPE, 2), E.Event(B.STATE, state)]
+    got = F._channel(events)  # pyright: ignore[reportPrivateUsage]
+    assert got["state"][:2] == [2, 4] and got["state"][2] == pytest.approx({"m3": 0.4})
+    assert Path(suite.sound_of(got["state"])).name.endswith(".fst")

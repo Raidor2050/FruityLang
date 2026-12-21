@@ -35,7 +35,7 @@ function loopStop() {
   const off = [...late, ...new Set(LS.layers.flatMap(l => (l.notes || []).map(n => `${l.ch}:${n.note}`)))].map(x => (Array.isArray(x) ? x : [...x.split(":").map(Number), 0])); if (LS.live) for (let i = 0; i < off.length; i += 60) tell(off.slice(i, i + 60));
   hush(); RC.tape = null; RC.phase = "idle"; RC.log = []; setPlaying(); renderRecord(); renderLoop();
 }
-const tell = (notes) => { if (LIVE && LIVE.readyState === 1 && notes.length) LIVE.send(JSON.stringify({ do: "notes", notes })); };
+const tell = (notes) => { if (LIVE && LIVE.readyState === 1 && notes.length) LIVE.send(JSON.stringify({ do: "notes", notes, here: !PROJ.open })); };
 /** What sounds in the next moment: clicks, the layers, and the song's own samples. */
 function loopPump() {
   const c = RC.ctx, beat = LS.len / LS.bars / 4, to = c.currentTime + .14; while (LS.zero + LS.next * beat < to) { const at = LS.zero + LS.next * beat, k = LS.next++; if (at > c.currentTime - .02) { if (k < 0 || RC.metro && !(METRO && LS.fl)) click(Math.max(at, c.currentTime), k % 4 === 0); RC.ripples.push({ t: at + outLag(), strong: k % 4 === 0 }); } }

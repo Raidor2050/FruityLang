@@ -19,11 +19,13 @@ from pathlib import Path
 from typing import Any
 
 from fruitylang import __version__
+from fruitylang.bridge import rules
 from fruitylang.bridge.client import BridgeClient, BridgeError, BridgeTimeout, Unsupported
+from fruitylang.bridge.road import Call, Meter, Newest, Turns
 from fruitylang.dsl.bind import Snapshot
 from fruitylang.dsl.compiler import check_text, compile_text
 from fruitylang.dsl.parser import DslError
-from fruitylang.flproc import FlProcess, find_fl
+from fruitylang.flproc import Finder, FlProcess
 from fruitylang.journal.store import Journal
 from fruitylang.ops.executor import PlanFailed, changed, execute, inverses, run_steps
 from fruitylang.ops.plan import Plan, single
@@ -92,13 +94,15 @@ class Engine:
         self.make_client = make_client
         self.fake = fake
         # FakeFL is always "running"; real mode looks for FL's process.
-        self.detect_fl = detect_fl or ((lambda: [FlProcess(0, "FakeFL")]) if fake else find_fl)
+        self.detect_fl = detect_fl or ((lambda: [FlProcess(0, "FakeFL")]) if fake else Finder())
         self.fl_procs: list[FlProcess] = []
         self._watch_stop = threading.Event()
         self._watch_thread: threading.Thread | None = None
         self.journal = journal or Journal(journal_path or journal_file())
         self._client: BridgeClient | None = None
-        self._lock = threading.RLock()
+        self._lock = Turns()  # one talks to FL at a time, in the order of bridge/rules.py
+        self.meter = Meter()
+        self.newest = Newest(lambda calls: self.many(calls))
         self.started = time.time()
         self.instance = uuid.uuid4().hex[:12]
         self._listeners: list[Callable[[str, dict[str, Any]], None]] = []
@@ -135,13 +139,21 @@ class Engine:
         self._client = None
 
     def _call(self, op: str, args: dict[str, Any] | None = None) -> Any:
+        client = self.client()
+        return self._timed(client, op, args)
+
+    def _timed(
+        self, client: BridgeClient, op: str, args: dict[str, Any] | None, waited: float = 0.0
+    ) -> Any:
+        began, ok = time.perf_counter(), False
         try:
-            client = self.client()
-            return client.call(op, args)
-        except EngineError as e:
-            raise self._explain(e) from None
+            out = client.call(op, args)
+            ok = True
+            return out
         except Exception as e:
             raise self._explain(_bridge_error(e)) from None
+        finally:
+            self.meter.add(op, waited, time.perf_counter() - began, ok)
 
     def _explain(self, e: EngineError) -> EngineError:
         """A timeout means something else when FL isn't even running."""
@@ -217,9 +229,46 @@ class Engine:
         self._emit(name, event)
 
     def raw(self, op: str, args: dict[str, Any] | None = None) -> Any:
-        """Call an FL op directly: not journaled (live player, previews, reads)."""
-        with self._lock:
-            return self._call(op, args or {})
+        """Call an FL op directly: not journaled (live player, previews, reads). Its place in the
+        queue is in bridge/rules.py."""
+        client = self._client
+        if op in rules.AT_ONCE and client is not None and client.ready:
+            return self._timed(client, op, args or {})
+        with self._lock.lane(rules.lane(op)):
+            began = time.perf_counter()
+            with self._lock:
+                waited = time.perf_counter() - began
+                try:
+                    return self._timed(self.client(), op, args or {}, waited)
+                except EngineError as e:
+                    raise self._explain(e) from None
+
+    def many(self, calls: list[Call]) -> list[Any]:
+        """Several ops in one message. An answer for each; an EngineError where one failed, which
+        doesn't stop the others. Nothing is sent twice."""
+        if len(calls) == 1:
+            try:
+                return [self.raw(*calls[0])]
+            except EngineError as e:
+                return [e]
+        out: list[Any] = []
+        while len(out) < len(calls):
+            part = calls[len(out) : len(out) + rules.MANY]
+            lane = min(rules.lane(op) for op, _ in part)
+            with self._lock.lane(lane), self._lock:
+                steps = [{"op": op, "args": args} for op, args in part]
+                reply: Any = self._call("plan.run", {"steps": steps, "undo_name": None}) or {}
+            out += reply.get("results") or []
+            failed = reply.get("failed")
+            if failed:
+                text = f"{part[int(failed['index'])][0]}: {failed['message']}"
+                out.append(EngineError(str(failed["code"]), text))
+        return out
+
+    def latest(self, key: tuple[Any, ...], op: str, args: dict[str, Any]) -> None:
+        """A value that is being moved: only the newest one for that `key` matters. Comes back at
+        once."""
+        self.newest.put(key, op, args)
 
     def link(self) -> str | None:
         """The FL script's version while linked, else None. Never waits for FL."""
@@ -241,6 +290,7 @@ class Engine:
         if self._studio is not None:
             self._studio.close()
         self.stop_watcher()
+        self.newest.close()
         with self._lock:
             self._drop_client()
             fl = getattr(self.make_client, "fake", None)
@@ -365,6 +415,7 @@ class Engine:
 
     def undo(self) -> dict[str, Any]:
         """Undo the last plan: guarded FL undo, then verify and compensate (D14)."""
+        self.newest.flush()
         with self._lock:
             entry = self.journal.last_undoable(fake=self.fake, session=self._session())
             if entry is None:
@@ -609,6 +660,10 @@ class Engine:
             case "song.import":
                 at, lane = int(p.get("start", 0)), int(p.get("lane", 0))
                 return self.studio.import_song(str(p.get("path", "")), at, lane)
+            case "studio.genre":
+                from fruitylang.studio.blend import blend
+
+                return blend(self.studio, str(p.get("genre", "")), p.get("seed"))
             case "studio.arrange":
                 return self.studio.arrange(p)
             case "song.key":

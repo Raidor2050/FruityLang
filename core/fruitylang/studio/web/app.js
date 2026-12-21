@@ -86,7 +86,7 @@ function renderNums() {
   for (let b = 0; b < n; b += every) { const s = el("span", (b % 4 ? "" : "four") + (b === startBar ? " start" : ""), b + 1); s.style.left = b * barPx + "px"; nums.append(s); }
 }
 function renderPlaylist() {
-  if (!shows("playlist")) return;
+  if (!shows("playlist")) return; const was = clipSpots();
   const n = bars(), w = n * barPx, root = document.documentElement.style;
   root.setProperty("--bar", barPx + "px"); const fine = snapOn && grid < 1 && grid * barPx >= 7; $("#stage").classList.toggle("fine", fine); root.setProperty("--grid", grid * barPx + "px");
   const stage = $("#stage");
@@ -109,7 +109,7 @@ function renderPlaylist() {
   lanes.append(addTrackRow());
   if (!P.clips.length && !P.automation.length && !(P.outside || []).length) lanes.append(el("div", "ghost", "Pick a genre, describe a song below, or drop a sound, a recording or a MIDI file here"));
   const ph = el("div"), under = el("div"), line = el("div"); ph.id = "playhead"; under.id = "under"; line.id = "guide"; line.hidden = true; const cue = el("div"); cue.id = "cue-line"; lanes.append(ph, line, under, cue);
-  drawEnergy(); movePlayhead(); renderMarks(); renderSpan();
+  drawEnergy(); movePlayhead(); renderMarks(); renderSpan(); clipMotion(was);
 }
 const barAt = (e, box) => Math.max(0, Math.floor((e.clientX - box.getBoundingClientRect().left) / barPx));
 
@@ -175,10 +175,11 @@ function clipEl(c) {
     for (const i of ins.keys()) { const d = el("i"); d.style.background = insertHex(i); dots.append(d); } box.append(dots); box.title = `Mixer: ${names.join(", ")}. ` + box.title;
     box.onpointerenter = () => $$(".strip").forEach(s => s.classList.toggle("hint", ins.has(+s.dataset.insert))); box.onpointerleave = () => $$(".strip.hint").forEach(s => s.classList.remove("hint"));
   }
+  const swap = humSwitch(c); if (swap) box.append(swap);
   requestAnimationFrame(() => drawClip(cv, p, c));
   box.ondblclick = () => openPattern(c.pattern);
   rightClick(box, () => muteItem(c), (e) => openMenu(e, [
-    [c.mute ? "Unmute" : "Mute", () => muteItem(c)],
+    [c.mute ? "Unmute" : "Mute", () => muteItem(c)], ...humMenu(c),
     ["Edit steps", () => { sel = c.pattern; goView("rack"); }],
     ["Edit notes", () => { sel = c.pattern; goView("roll"); }],
     ["Duplicate", () => duplicate(c)],
@@ -243,6 +244,16 @@ function drawEnergy() {
   const grad = g.createLinearGradient(0, h, 0, 0); grad.addColorStop(0, "#ff8a3d08"); grad.addColorStop(1, "#ff8a3d"); g.fillStyle = grad;
   e.forEach((v, b) => g.fillRect(b * barPx, h - v * h * .8, barPx - 1, v * h * .8));
 }
+/** FL says where it is 25 times a second. In between the playhead goes on by itself, so it glides
+ *  and FL is asked less. It never leaves the bar by itself: a loop may turn back there. */
+const GLIDE = { at: 0, frac: 0, on: 0 };
+function tock(e) {
+  const ahead = bar === e.bar && frac > e.frac && frac - e.frac < .06; bar = e.bar; if (!ahead) frac = e.frac; GLIDE.at = performance.now(); GLIDE.frac = e.frac; if (!GLIDE.on && playing) GLIDE.on = requestAnimationFrame(glide);
+}
+function glide(now) {
+  GLIDE.on = 0; const late = now - GLIDE.at; if (!playing || late > 200) return; const to = Math.min(.999, GLIDE.frac + Math.max(0, late) / 1000 / barLen());
+  if (to > frac) { frac = to; const ph = $("#playhead"); if (ph && !ph.hidden) ph.style.left = HEAD + (bar + frac) * barPx + "px"; } GLIDE.on = requestAnimationFrame(glide);
+}
 function movePlayhead() {
   const ph = $("#playhead"); settleMode(); if (!ph) return;
   const at = mode === "song";
@@ -290,7 +301,7 @@ const isTune = (ch) => !["kick", "snare", "clap", "hat", "openhat", "tom", "cymb
 function renderRack() {
   const p = pat(sel); $$(".pat-name").forEach(b => { b.textContent = p ? p.name : ""; if (p) b.style.setProperty("--c", p.color); });
   if (!shows("rack")) return;
-  const rows = $("#rows"); rows.replaceChildren();
+  const rows = $("#rows"), was = rowSpots(); rows.replaceChildren();
   $$("#bars button").forEach(b => b.classList.toggle("on", !!p && +b.dataset.bars === p.bars));
   const more = btn("", "add-row", () => openPicker(more), "An audio clip, an instrument or a VST"); more.innerHTML = '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>'; more.append("Add channel");
   if (!CH.length) { rows.append(el("div", "empty", "No channels yet. Add one, drag a sound in from the right, or pick a genre."), more); return; }
@@ -299,7 +310,7 @@ function renderRack() {
   const n = Math.min(p.bars, 64) * STEPS, size = rackCell(n);
   rows.style.setProperty("--cell", size + "px");
   for (const ch of CH) rows.append(rowEl(ch, p, n, size));
-  rows.append(more);
+  rows.append(more); rowMotion(was);
 }
 function rowEl(ch, p, n, size) {
   const k = String(ch.index), ins = P.rack[ch.index], r = el("div", "row" + (ch.muted ? " off" : "")); r.dataset.ch = k; r.style.setProperty("--c", hexOf(ch, p));
@@ -369,12 +380,12 @@ function setStep(p, k, i, v, note) {
 addEventListener("pointerup", () => { if (paint) { paint = null; queueSave(); renderPlaylist(); } });
 // ── sounds ───────────────────────────────────────────────────────────────
 /** Put a sound (a file or a synth's name) in the rack, or in place of a channel. Resolves to its channel. */
-async function addSound(what, replace) {
-  await save(); toast("Adding the sound"); const own = P.rack.length || !CH.length, before = CH.length, file = /^free:|[\\/]/.test(what);
+async function addSound(what, replace, from) {
+  await save(); if (!from) toast("Adding the sound"); const own = P.rack.length || !CH.length, before = CH.length, file = /^free:|[\\/]/.test(what);
   if (own) {
     try { if (file) await api("POST", "/library/load", { path: what, replace }); else await api("POST", "/studio/edit", { edits: [{ do: "instrument", sound: what, ...(replace === undefined ? {} : { index: replace }) }] }); } catch { return null; }
     await pullSong(); await loadChannels(); const i = replace ?? P.rack.length - 1, ch = CH.find(c => c.index === i) || { index: i, name: P.rack[i].name, away: true };
-    toast(PROJ.open ? `${ch.name} is ready. Update FL to hear it there` : `${ch.name} is in`); spring($(`.row[data-ch="${i}"]`), [{ transform: "translateX(-40px)", opacity: 0 }, { transform: "none", opacity: 1 }]); return ch;
+    toast(PROJ.open && !lyOf((P.rack[i] || {}).sound) ? `${ch.name} is ready. Update FL to hear it there` : `${ch.name} is in the rack`); if (from) { if (!shows("rack")) goView("rack"); await nap(30); await flyInto(from, () => $(`.row[data-ch="${i}"]`)); } else spring($(`.row[data-ch="${i}"]`), [{ transform: "translateX(-40px)", opacity: 0 }, { transform: "none", opacity: 1 }]); return ch;
   }
   try { let path = what; if (!file) { const hit = (await api("GET", `/plugins?kind=instrument&limit=1&query=${encodeURIComponent(what)}`))[0]; path = hit.path; } await api("POST", "/library/load", { path, replace }); } catch { return null; }
   for (let t = 0; t < 40 && CH.length <= before; t++) { await new Promise(r => setTimeout(r, 250)); await loadChannels(); }
@@ -462,8 +473,8 @@ function connect() {
   ws.onopen = () => { api("POST", "/system/start", undefined, { quiet: true }).then(showSystem).catch(quietly); loadChannels(); };
   ws.onmessage = (m) => {
     const e = JSON.parse(m.data);
-    if (e.event === "tick") { bar = e.bar; frac = e.frac; movePlayhead(); onStep(); recTick(e); humTick(e); loopTick(e); nowPart(); }
-    else if (e.event === "meter") meters(e.levels);
+    if (e.event === "tick") { tock(e); movePlayhead(); onStep(); recTick(e); humTick(e); loopTick(e); nowPart(); }
+    else if (e.event === "meter") { LY.levels = e.levels; meters(e.levels); }
     else if (e.event === "tryout" || (e.event === "player" && e.mode === "tryout")) tryEvent(e);
     else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
     else if (e.event === "system") { showSystem(e); if (e.ready && !CH.length) loadChannels(); }
@@ -617,9 +628,9 @@ function openMenu(e, items) {
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
 const KEYS = [["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play notes on Record. Left and right arrows change octave"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 6", "Playlist, channel rack, piano roll, mixer, plugins, record"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere. [ and ] change octave"], ["Space", "Play or stop"], ["L", "Play the pattern or the song: the PAT and SONG switch, as in FL"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
-  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Tap, then Space", "Tap a channel's rhythm in, on the channel rack"], ["Drag in the piano roll", "Select notes. Click to add one"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
+  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Tap, then Space", "Tap a channel's rhythm in, on the channel rack"], ["Drag in the piano roll", "Select notes. Click to add one"], ["Right-click in the piano roll", "Chords: types, voicings, what fits. Right-drag rubs notes out"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
 function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
-function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (shows("mixer")) renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); renderDeck(); renderArrange(); renderPads(); }
+function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (shows("mixer")) renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); lySync(); renderDeck(); renderArrange(); renderPads(); }
 
 // ── drag and drop, one handler for the whole window ──────────────────────
 function dropTarget(e) {

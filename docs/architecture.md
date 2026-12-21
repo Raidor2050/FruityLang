@@ -2,6 +2,7 @@
 
 This is the shape the code takes from M2 onwards. Each choice was tested before it was picked;
 the measurements are below and the decisions are D8–D14 in [decisions.md](decisions.md).
+How the app and FL take turns, and in which order, is in [the rules](fl-rules.md).
 
 ```
  fruity (CLI)                      fruityd (daemon, one per user)                 FL Studio

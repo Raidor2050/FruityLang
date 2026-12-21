@@ -28,7 +28,7 @@ from fruitylang.flp import build as B
 from fruitylang.flp import events as E
 from fruitylang.flp import facts as F
 from fruitylang.paths import fruity_home
-from fruitylang.studio import assets, model
+from fruitylang.studio import assets, model, suite
 from fruitylang.studio.edits import COLORS
 
 if TYPE_CHECKING:
@@ -67,8 +67,13 @@ def fingerprint(p: model.Project) -> str:
     doc = p.model_dump(exclude={**dict.fromkeys(ours, True), "arrangements": {"__all__": {"take"}}})
     for item in [*doc["rack"], *doc["mixer"].values()]:
         item.pop("fresh", None)
+    for item in [*doc["rack"], *(x for s in doc["mixer"].values() for x in s["effects"].values())]:
+        if item and not item["knobs"]:  # newer than 0.9.8
+            item.pop("knobs")
     for pat in doc["patterns"]:
-        pat.pop("source", None)  # FL's file has no use for it
+        pat.pop("source", None)  # FL's file has no use for these
+        pat.pop("hum", None)
+        pat.pop("genre", None)
     for lane in [*doc["lanes"], *(x for a in doc["arrangements"] for x in a["lanes"])]:
         if not lane["solo"]:  # newer than 0.9.4
             lane.pop("solo")
@@ -105,7 +110,7 @@ def to_song(
             raise ValueError(f"channel {i + 1} ({ins.name}) has no sound")
         c = B.Channel(name=ins.name if new else "")
         if new:
-            c.sound = Path(ins.sound) if ins.sound else None
+            c.sound = suite.file_for(ins.sound, ins.knobs) if ins.sound else None
             if c.sound is not None and not c.sound.is_file():
                 raise FileNotFoundError(f"the sound for {ins.name} is gone: {c.sound}")
             c.color, c.insert, c.volume, c.pan = ins.color, ins.insert, ins.volume, ins.pan
@@ -138,7 +143,9 @@ def to_song(
             if fx is None:
                 ins.effects[int(slot)] = None
             elif fx.fresh:
-                ins.effects[int(slot)] = B.Fx(Path(fx.preset), "", fx.mix, fx.on)
+                ins.effects[int(slot)] = B.Fx(
+                    suite.file_for(fx.preset, fx.knobs), "", fx.mix, fx.on
+                )
         ins.muted = p.silent(key)
         song.inserts[int(key)] = ins
     if known is None:
@@ -387,7 +394,8 @@ class Files:
         return bool(p.linked) and self.title() == p.name
 
     def title(self) -> str:
-        return open_title(self.studio.engine, str(self.info().get("title", "")))
+        engine = self.studio.engine  # the real one says it in its window: no need to ask FL
+        return open_title(engine, str(self.info().get("title", "")) if engine.fake else "")
 
     def stale(self) -> bool:
         p = self.studio.project
@@ -425,6 +433,7 @@ class Files:
 
     def save_in_fl(self, path: Path) -> bool:
         """Ask FL to save our own file, so what was changed by hand in FL is kept."""
+        self.studio.engine.newest.flush()
         if not self.info().get("changed"):
             return False
         before = path.stat().st_mtime_ns

@@ -20,7 +20,7 @@ from fruitylang.studio.model import REST, STEPS_PER_BAR, Cell, Project
 log = logging.getLogger("fruitylang.studio")
 
 Raw = Callable[[str, dict[str, Any] | None], Any]
-POLL = 0.03  # s between position reads
+POLL = 0.04  # s between position reads. The page moves its playhead by itself in between
 
 
 class Player:
@@ -40,6 +40,10 @@ class Player:
         self.number = number
         self._round: Any = None  # that pattern as FL plays it: a change is heard with steps
         self._bars = 0  # and how many bars FL goes round
+        # playing by ourselves, without FL (studio/here.py), and when to
+        self.here: Any = None
+        self.here_now: Callable[[], bool] = lambda: False
+        self.alone = False
         self.in_fl = False
         self.mode = "song"  # or "pattern"
         self.pattern_id: str | None = None
@@ -60,6 +64,7 @@ class Player:
         self.moved = 0.0  # when it last started or stopped: that flips FL's own mode too
         self.peaks: dict[int, float] = {}  # loudest level per mixer insert since play
         self._inserts: list[int] = [0]
+        self._into = 0.0
 
     # ── what to play ──────────────────────────────────────────────────────
 
@@ -139,6 +144,9 @@ class Player:
         `steps`: the live player, even when FL could play the pattern itself.
         False: a stop or another play came while this one was getting ready."""
         turn = self.stop()
+        if self.here is not None and self.here_now():
+            return self._alone(mode, start, pattern, once, hold, loop, into, turn)
+        self.alone = False
         # can take seconds: FL may open the song first
         copy = None
         if mode != "pattern":
@@ -186,7 +194,10 @@ class Player:
             with self._swap:
                 if turn != self._turn:
                     return False
-                self.raw("transport.play", {})
+                if self.alone:
+                    self.here.play((self.bar + self._into) * 4)
+                else:
+                    self.raw("transport.play", {})
                 self.playing = True
                 halt = self._halt = threading.Event()
                 thread = threading.Thread(
@@ -204,6 +215,54 @@ class Player:
                 return False
             self._armed = start
         return True
+
+    def _alone(
+        self, mode: str, start: int, pattern: str | None, once: bool, hold: bool, loop: int,
+        into: float, turn: int,
+    ) -> bool:  # fmt: skip
+        with self._lock:
+            if turn != self._turn:
+                return False
+            self.once, self.only = once, (start, loop) if loop > 0 else None
+            self.alone, self.in_fl, self._round = True, False, None
+            self.mode = "pattern" if mode == "pattern" else "song"
+            self.pattern_id = pattern
+            self.bar = max(0, min(start, self._length() - 1))
+            self._into = min(0.999, max(0.0, into))
+            if self._spans():
+                first, end = self._looped()
+                if not first <= start < end:
+                    self.bar, self._into = first, 0.0
+            self._load()
+            return self._begin(self._listen, hold, turn)
+
+    def _load(self) -> None:
+        """Give our own player the song as it is now."""
+        p = self.project()
+        first, end = self._looped() if self._spans() else (0, self._length())
+        round_ = self.mode == "pattern" or self._spans() or p.loop
+        self.here.load(p)
+        self.here.song(
+            p, self.pattern_id if self.mode == "pattern" else None, (first * 4.0, end * 4.0),
+            bool(round_ and not self.once), float(p.tempo or 130),
+        )  # fmt: skip
+
+    def _listen(self, halt: threading.Event) -> None:
+        """Our own player plays; we report where it is and how loud."""
+        while not halt.wait(POLL):
+            beat, tracks, buses = self.here.now()
+            if beat < 0:
+                self._ended(halt, tell_fl=False)
+                return
+            if int(beat / 4) != self.bar:
+                self.bar = int(beat / 4)
+                self._announce()
+            self.emit({"event": "tick", "bar": self.bar, "frac": round(beat / 4 % 1, 3)})
+            for i, v in enumerate(buses):
+                self.peaks[i] = max(v, self.peaks.get(i, 0.0))
+            levels = {str(i): round(v, 3) for i, v in enumerate(buses)}
+            hits = {str(i): round(v, 3) for i, v in enumerate(tracks) if v > 0.002}
+            self.emit({"event": "meter", "levels": levels, "channels": hits})
 
     def go(self) -> None:
         """Start what `play(hold=True)` made ready."""
@@ -254,7 +313,8 @@ class Player:
         polls, metering = 0, True
         while not halt.wait(POLL):
             try:
-                state = self.raw("transport.get_state", {})
+                polls += 1
+                state = self._where(metering and polls % 2 == 0)
                 bar_ticks = int(state.get("ppq", 96)) * 4
                 at = int(state.get("ticks", 0)) / bar_ticks
                 spans = self._spans()
@@ -284,9 +344,8 @@ class Player:
                     self.bar = int(at)
                     self._announce()
                 self.emit({"event": "tick", "bar": int(at), "frac": round(at % 1, 3)})
-                polls += 1
-                if metering and polls % 3 == 0:
-                    metering = self._meter()
+                if metering and polls % 2 == 0:
+                    metering = self._meter(state.get("peaks"))
             except Exception as e:
                 log.warning("player: %s", e)
                 time.sleep(0.2)
@@ -295,10 +354,15 @@ class Player:
         """Carry on from another bar without a break. False when it has to be played anew: the
         live player's next bars are already in FL."""
         with self._lock:
-            if not self.playing or not self.in_fl or self.mode != "song":
+            if not self.playing or not (self.in_fl or self.alone) or self.mode != "song":
                 return False
             first, end = self._looped() if self._spans() else (0, self._length())
             bar = bar if first <= bar < end else first
+            if self.alone:
+                self.bar = bar
+                self.here.play(bar * 4.0)
+                self._announce()
+                return True
             ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
             self.raw("transport.set_position", {"ticks": bar * ppq * 4, "mode": "song"})
             self.bar = bar
@@ -353,6 +417,9 @@ class Player:
         return turn
 
     def _silence(self) -> None:
+        if self.alone:
+            self.here.stop()
+            return
         self.raw("transport.stop", {})
         if self.mode == "song" and not self.in_fl:  # it needed FL's pattern mode: give it back
             self.raw("transport.set_loop_mode", {"mode": "song"})
@@ -360,6 +427,10 @@ class Player:
     def refresh(self) -> None:
         """The project changed: rewrite what's sounding now and next."""
         if not self.playing:
+            return
+        if self.alone:
+            with self._lock:
+                self._load()
             return
         if self.in_fl:  # FL's own playlist catches up on the next play
             was = self._round
@@ -370,10 +441,16 @@ class Player:
             self._write(self._half, self.bar)
             self._write(1 - self._half, self._next(self.bar))
 
-    def _meter(self) -> bool:
-        """Read FL's live levels. False when the script in FL is too old to have them."""
+    def _where(self, levels: bool) -> dict[str, Any]:
+        """FL's place, with the levels in the same message when it's time for them."""
+        return self.raw("transport.get_state", {"tracks": self._inserts} if levels else {})
+
+    def _meter(self, levels: Any = None) -> bool:
+        """FL's live levels, asked for when they didn't come along: FL's script is from before
+        0.10.0. False when it's too old to have them at all."""
         try:
-            levels: Any = self.raw("mixer.peaks", {"tracks": self._inserts})
+            if levels is None:
+                levels = self.raw("mixer.peaks", {"tracks": self._inserts})
         except Exception as e:
             log.info("no meters: %s", e)
             return False
@@ -402,7 +479,8 @@ class Player:
         polls, metering = 0, True
         while not halt.wait(POLL):
             try:
-                state = self.raw("transport.get_state", {})
+                polls += 1
+                state = self._where(metering and polls % 3 == 0)
                 if bar_ticks is None:
                     bar_ticks = int(state.get("ppq", 96)) * 4
                 if not state.get("playing"):
@@ -423,9 +501,8 @@ class Player:
                         self._write(1 - half, self._next(self.bar))
                     self._announce()
                 self.emit({"event": "tick", "bar": self.bar, "frac": round(frac, 3)})
-                polls += 1
-                if metering and polls % 4 == 0:
-                    metering = self._meter()
+                if metering and polls % 3 == 0:
+                    metering = self._meter(state.get("peaks"))
             except Exception as e:  # a hiccup on the link: keep going, FL keeps looping
                 log.warning("player: %s", e)
                 time.sleep(0.2)

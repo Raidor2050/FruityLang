@@ -4,7 +4,8 @@
 // note is the first beat. While the song plays, the notes land where you sang them over it. The
 // line you see is a quick reading of your voice; when you stop, the daemon reads the whole take
 // again with care (studio/hum.py), puts it in the song's key and on its grid, and the notes fly
-// from the screen into their clip. The sound of your voice is not kept.
+// from the screen into their clip. The recording is kept beside them: the clip switches between
+// the notes and your voice, and the voice can go on a track of its own.
 "use strict";
 
 const HUM = { on: false, phase: "", lane: 0, start: 0, sync: false, bar: 2, z: null, seen: [], from: 0, next: 0, tick: 0, ring: new Float32Array(3072), line: [], notes: [], cur: null, maybe: null, level: 0, mid: 60, range: 9, first: 0, last: 0, said: "", raf: 0, beats: [], at: 0, sparks: [] };
@@ -31,6 +32,11 @@ function laneButtons(li) {
 }
 
 // ── listening ────────────────────────────────────────────────────────────
+/** From the Record page: the playlist slides in and the hum opens on the track picked there. */
+async function humFromRecord() {
+  if (RC.phase !== "idle" || LS.on) return toast("Finish the recording first"); const li = RC.lane ?? nextLane(), b = $("#rec-hum");
+  spring(b, [{ transform: "scale(.9)" }, { transform: "none" }], { ms: 300 }); goView("playlist"); await new Promise(r => setTimeout(r, still.matches ? 0 : 360)); humStart(li);
+}
 const humToggle = (li) => (HUM.on ? (HUM.lane === li ? humDone() : humCancel()) : humStart(li));
 /** Where the tune goes: from the start marker, or just after what is there. A track that is full for longer gives it to the next one with room. */
 function humSpot(li) {
@@ -97,7 +103,7 @@ async function humLand(made) {
   await pullSong().catch(quietly); loadChannels(); sel = made.pattern; selClip = made.clip; const clip = $(`#lanes .clip[data-id="${made.clip}"]`);
   humEnd(); if (clip) { clip.scrollIntoView({ block: "nearest", inline: "nearest" }); if (!still.matches && shows("playlist")) await humFly(made, from, clip); }
   const p = pat(made.pattern), n = made.notes.length, ch = CH.find(c => c.index === made.channel) || { index: made.channel, name: made.sound };
-  say(`${n} ${n === 1 ? "note" : "notes"}${made.key ? " in " + made.key : ""}, played by ${made.sound}.${made.lane !== HUM.lane ? ` Track ${HUM.lane + 1} was full there, so it went on track ${made.lane + 1}.` : ""}`, [["Hear it", () => { dismiss(); if (playing) stop(); paused = null; startBar = made.start; mode = "song"; renderNums(); play(); }], ["Another sound", (e) => openPicker(e.currentTarget, ch)], ["Hum again", () => { dismiss(); timeTravel(undo, redo); save().then(() => humStart(HUM.lane)); }], ["Undo", () => { dismiss(); timeTravel(undo, redo); }]]); if (p) renderAll();
+  say(`${n} ${n === 1 ? "note" : "notes"}${made.key ? " in " + made.key : ""}, played by ${made.sound}${made.from !== undefined && made.from !== made.lane ? `, the sound of ${P.lanes[made.from]?.name || "track " + (made.from + 1)}` : ""}.${made.lane !== HUM.lane ? ` Track ${HUM.lane + 1} was full there, so it went on track ${made.lane + 1}.` : ""}`, [["Hear it", () => { dismiss(); if (playing) stop(); paused = null; startBar = made.start; mode = "song"; renderNums(); play(); }], ["Use the recording", () => { dismiss(); humSwap(made.clip); }], ["Split to a track", () => { dismiss(); humSplit(made.clip); }], ["Another sound", (e) => openPicker(e.currentTarget, ch)], ["Hum again", () => { dismiss(); timeTravel(undo, redo); save().then(() => humStart(HUM.lane)); }], ["Undo", () => { dismiss(); timeTravel(undo, redo); }]]); if (p) renderAll();
 }
 function humFly(made, from, clip) {
   const face = $("canvas", clip) || clip, r = face.getBoundingClientRect(), all = made.notes.map(n => n[2]), lo = Math.min(...all), hi = Math.max(...all), sw = r.width / (made.bars * STEPS), cv = el("canvas", "hum-fly"), dpr = Math.min(1.5, devicePixelRatio || 1), g = cv.getContext("2d"), n = from.length, gap = Math.min(26, 420 / n), one = 430, t0 = performance.now(); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; document.body.append(cv);
@@ -115,6 +121,30 @@ function humFly(made, from, clip) {
       else { cv.remove(); clip.style.opacity = ""; spring(clip, [{ transform: "scale(1.04, .7)", filter: "brightness(2.6)" }, { transform: "none", filter: "none" }], { ms: 640 }); done(); }
     }; requestAnimationFrame(draw);
   });
+}
+
+// ── the notes, or the voice ──────────────────────────────────────────────
+const humOf = (c) => { const p = c && pat(c.pattern); return p && p.hum && p.hum.wav ? p.hum : null; };
+/** The switch on a hummed clip: notes or recording. */
+function humSwitch(c) {
+  const h = humOf(c); if (!h) return null; const b = btn("", "hum-sw" + (h.voice ? " voice" : ""), (e) => { e.stopPropagation(); humSwap(c.id); }, h.voice ? "Playing the recording. Click for the notes" : "Playing the notes. Click for the recording"); b.innerHTML = '<svg viewBox="0 0 34 14"><path class="n" d="M4 10h4M7 6h4M11 3h3"/><path class="w" d="M21 5v4M24 3v8M27 1.5v11M30 4.5v5"/></svg><i></i>'; b.ariaLabel = b.title;
+  b.onpointerdown = (e) => e.stopPropagation(); b.ondblclick = (e) => e.stopPropagation(); return b;
+}
+const humMenu = (c) => { const h = humOf(c); return h ? [[h.voice ? "Play the notes" : "Play the recording", () => humSwap(c.id)], ["Split the recording to a track", () => humSplit(c.id)]] : []; };
+const humAsk = async (body) => { await save(); let r; try { r = await api("POST", "/record/hum/voice", body); } catch { return null; } await pullSong().catch(quietly); loadChannels(); return r; };
+async function humSwap(id) {
+  const c = P.clips.find(x => x.id === id), was = c && pat(c.pattern); if (!was) return; const r = await humAsk({ clip: id }); if (!r) return; const now = pat(r.pattern); sel = r.pattern; await humMorph(id, r.voice ? was : now, r.voice); renderPlaylist(); squash($(`#lanes .clip[data-id="${id}"] .hum-sw`)); toast(r.voice ? "Playing the recording" : "Playing the notes");
+}
+async function humSplit(id) {
+  const r = await humAsk({ clip: id, split: true }); if (!r) return; const a = $(`#lanes .clip[data-id="${id}"]`), b = $(`#lanes .clip[data-id="${r.split}"]`); if (!a || !b) return; b.scrollIntoView({ block: "nearest" }); const f = a.getBoundingClientRect(), t = b.getBoundingClientRect();
+  spring(b, [{ transform: `translateY(${f.top - t.top}px) scale(1, 1)`, opacity: .2, filter: "brightness(2.4)" }, { transform: `translateY(${(f.top - t.top) * .5}px) scale(1.03, .8)`, opacity: 1, offset: .3 }, { transform: "none", opacity: 1, filter: "none" }], { ms: 820 }); spring(a, [{ transform: "scale(1, .62)", filter: "brightness(1.8)" }, { transform: "none", filter: "none" }]); if (!still.matches) for (let x = t.left + 8; x < Math.min(t.right, innerWidth); x += 22) sparkle(x, t.top + 6, "#ffd9a0", 2, 1.2); toast("The recording has its own track");
+}
+/** The notes bend into the shape of the voice, or the voice falls back into notes. */
+async function humMorph(id, notes, toVoice) {
+  const box = $(`#lanes .clip[data-id="${id}"]`), cv = box && $("canvas", box); if (!cv || still.matches || !cv.clientWidth) return; const c = P.clips.find(x => x.id === id), wave = await readWave(notes.hum.wav).catch(() => null); if (!wave) return;
+  const over = el("canvas", "hum-morph"), w = cv.clientWidth, h = cv.clientHeight, all = Object.keys(notes.roll || {}).flatMap(k => notesOf(notes, k)), lo = Math.min(...all.map(n => n[2])), hi = Math.max(...all.map(n => n[2])), n = Math.min(240, Math.floor(w / 3)), span = c.bars * STEPS, secs = c.bars * barLen(), ink = [toVoice ? notes.color : (pat(notes.hum.twin) || notes).color, "#ffd9a0"]; box.append(over); cv.style.visibility = "hidden"; const g = sizeCanvas(over, w, h);
+  const cols = Array.from({ length: n }, (_, i) => { const st = i / n * span, on = all.find(q => st >= q[0] && st < q[0] + q[1]), k = Math.floor(i / n * secs / wave.secs * wave.out.length), v = k < wave.out.length ? Math.max(2, Math.sqrt(wave.out[k] / wave.top) * (h - 4)) : 0; return [on ? (hi > lo ? (1 - (on[2] - lo) / (hi - lo)) * (h - 3) : h / 2) : h / 2, on ? 2.5 : 0, (h - v) / 2, v]; }), t0 = performance.now(), one = 460, lag = 260;
+  await new Promise(done => { const draw = (t) => { g.clearRect(0, 0, w, h); cols.forEach(([y0, h0, y1, h1], i) => { let k = Math.max(0, Math.min(1, (t - t0 - i / n * lag) / one)); const kick = Math.sin(k * Math.PI); k = 1 - (1 - k) ** 3; if (!toVoice) k = 1 - k; g.fillStyle = kick > .5 ? ink[1] : ink[0]; g.globalAlpha = .75 + .25 * kick; const y = y0 + (y1 - y0) * k, tall = h0 + (h1 - h0) * k + kick * 3; g.fillRect(i * w / n, y - kick * 1.5, Math.max(1.4, w / n - 1), tall); }); if (t - t0 < one + lag) requestAnimationFrame(draw); else { over.remove(); cv.style.visibility = ""; done(); } }; requestAnimationFrame(draw); });
 }
 
 // ── what you see while you hum ───────────────────────────────────────────

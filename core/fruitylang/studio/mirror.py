@@ -25,16 +25,16 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from fruitylang.bridge import rules
 from fruitylang.flp import build as B
 from fruitylang.flp import facts as F
-from fruitylang.studio import model
+from fruitylang.studio import model, suite
 from fruitylang.studio.edits import COLORS, new_id
 
 if TYPE_CHECKING:
     from fruitylang.studio.service import Studio
 
 log = logging.getLogger("fruitylang.studio")
-EVERY = 0.4  # seconds between looks at FL
 SETTLE = 2.0  # quiet this long before FL is asked to save: saving holds FL up
 CHANNEL = ("name", "color", "mixer", "volume", "pan", "muted")
 STRIP = ("name", "color", "volume", "pan", "muted", "solo", "effects")
@@ -177,7 +177,11 @@ def _channels(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) 
                 if not _same(before[field], c[field]) and (c[field] or field != "color"):
                     setattr(ins, field, c[field])
                     changed = True
-            if (before["sample"], before["plugin"]) != (c["sample"], c["plugin"]):
+            state = c.get("state")
+            if state and state != before.get("state"):  # one of our own, turned in FL
+                ins.sound, ins.knobs, ins.fresh = suite.sound_of(state), dict(state[2]), False
+                changed = True
+            elif (before["sample"], before["plugin"]) != (c["sample"], c["plugin"]):
                 # what FL loaded there itself: the file keeps it, we keep the name of the sample
                 ins.sound, ins.source, ins.pitch, ins.fresh = c["sample"], "", 0, False
                 changed = True
@@ -190,6 +194,8 @@ def _channels(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) 
             name=c["name"] or f"Channel {i + 1}", sound=c["sample"], color=c["color"],
             insert=c["insert"], volume=c["volume"], pan=c["pan"], fresh=False,
         )  # fmt: skip
+        if state := c.get("state"):
+            row.sound, row.knobs = suite.sound_of(state), dict(state[2])
         song.rack.insert(min(i, len(song.rack)), row)
         if cid not in was:
             what.append(row.name)
@@ -399,6 +405,14 @@ def _mixer(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> 
         for slot in {*a["effects"], *b["effects"]}:
             if a["effects"].get(slot) != b["effects"].get(slot):
                 s.effects.pop(slot, None)  # FL's own now: its name comes from FL
+        for slot, state in b.get("states", {}).items():
+            if state != a.get("states", {}).get(slot):
+                was = s.effects.get(slot)
+                s.effects[slot] = model.Effect(
+                    name=suite.plugins()[state[0]]["name"], preset=suite.sound_of(state),
+                    knobs=dict(state[2]), mix=was.mix if was else 1.0, on=was.on if was else True,
+                    fresh=False,
+                )  # fmt: skip
         what.append(b["name"] or ("Master" if i == "0" else f"Insert {i}"))
 
 
@@ -524,6 +538,12 @@ class Mirror:
         self._live: Row | None = None
         self._live_of = ""
         self._looked = 0.0  # when `_live` was read
+        self._rev = 0  # FL's own count of changes at that moment
+        self._changed: int | None = None  # FL has unsaved changes. None: ask
+        self._short = True  # FL's script can answer in a few words
+        self._news: list[Any] = []
+        self._wake = threading.Event()
+        self._ended = 0.0  # when the last look was done
         self._since: float | None = None  # FL has had unsaved changes since
         self._next = 0.0
         self._told = ""
@@ -695,15 +715,36 @@ class Mirror:
 
     # ── live ──────────────────────────────────────────────────────────────
 
-    def _look(self) -> Row | None:
+    def _look(self, full: bool = True) -> Row | None:
+        """What FL's scripts can see of the project. Unless `full`, FL only answers in a few words
+        when nothing changed since the last look."""
         raw = self.studio.engine.raw
-        tracks = min(60, len(self.studio.project.lanes))
-        seen: Row = raw("project.snapshot", {"mixer": 0, "playlist": tracks}) or {}
-        strips: list[Row] = raw("mixer.strips", {"count": self._count()}) or []
+        ask: Row = {"playlist": min(60, len(self.studio.project.lanes)), "count": self._count()}
+        if self._short:
+            last = self._live
+            ask["seen"] = 0 if full or last is None else self._rev
+            try:
+                seen: Row = raw("project.look", ask) or {}
+            except Exception as e:
+                if getattr(e, "code", "") != "unsupported":
+                    raise
+                self._short = False  # FL still runs a script from before 0.10.0
+                return self._look(full)
+            self._changed = int(seen.get("changed") or 0)
+            self._rev = int(seen.get("rev") or 0)
+            if "channels" not in seen:
+                now = {k: seen[k] for k in ("tempo", "playing", "loop")}
+                return {**(last or {}), **now}
+            strips: list[Row] = seen["strips"]
+        else:
+            got: Row = raw("project.snapshot", {**ask, "mixer": 0}) or {}
+            seen = {**got, **got["state"]}
+            strips = raw("mixer.strips", {"count": ask["count"]}) or []
+            self._changed = None
         return {
-            "tempo": seen["state"].get("tempo"),
-            "playing": seen["state"].get("playing"),
-            "loop": seen["state"].get("loop"),
+            "tempo": seen.get("tempo"),
+            "playing": seen.get("playing"),
+            "loop": seen.get("loop"),
             "channels": [{k: c.get(k) for k in CHANNEL} for c in seen["channels"]],
             "strips": {str(s["index"]): {k: s.get(k) for k in STRIP} for s in strips},
             "patterns": {
@@ -717,9 +758,9 @@ class Mirror:
         used = [*(int(k) for k in p.mixer), *(r.insert or 0 for r in p.rack), 14]
         return min(127, max(used) + 2)
 
-    def live(self, *, mine: bool) -> list[str]:
+    def live(self, *, mine: bool, full: bool = True) -> list[str]:
         """Compare what FL's scripts can see with the last look. `mine`: FL has this song."""
-        now = self._look()
+        now = self._look(full)
         song = self.studio.project
         of = song.linked or song.base or song.name
         before, self._live = self._live, now
@@ -734,7 +775,7 @@ class Mirror:
         if all(same.values()):
             return []
         if time.monotonic() - self.touched < 1.2:  # a fader held here: FL is only following
-            self._live = before
+            self._live, self._rev = before, 0  # and the next look brings all of it again
             return []
         what: list[str] = []
         if mine:
@@ -800,23 +841,56 @@ class Mirror:
 
     def start(self) -> None:
         if self._thread is None:
+            self.studio.engine.on_event(self.heard)
             self._thread = threading.Thread(target=self._run, name="fl-mirror", daemon=True)
             self._thread.start()
 
     def close(self) -> None:
         self._stop.set()
+        self._wake.set()
         if self._thread is not None:
             self._thread.join(timeout=3)
 
+    def heard(self, name: str, event: Row) -> None:
+        """FL said something changed: look now, not at the next round."""
+        if name in ("ready", "linked", "fl_started"):
+            self._short = True  # maybe another script than before
+        if name != "state":
+            return
+        state: Row = event.get("data") or {}
+        player = self.studio.player
+        if state.get("playing") and player.playing and player.alone:
+            # Play was pressed in FL while we play by ourselves: FL has it now, never both at once
+            threading.Thread(target=player.stop, name="fruity-yield", daemon=True).start()
+        news = [state.get(k) for k in ("rev", "loop", "playing", "tempo", "counts")]
+        if news != self._news:
+            self._news = news
+            self._wake.set()
+
+    def _rest(self) -> None:
+        """Until it's worth looking again. FL says when something changes; it doesn't say
+        everything, so it's also looked at now and then."""
+        calm = self._changed == 0 and time.monotonic() - self.touched > 5
+        if self._wake.wait(rules.CALM if calm else rules.BUSY):
+            self._stop.wait(max(rules.GATHER, self._ended + rules.APART - time.monotonic()))
+            self._wake.clear()
+
     def _run(self) -> None:
-        while not self._stop.wait(EVERY):
+        swept = 0.0
+        while not self._stop.is_set():
+            self._rest()
+            if self._stop.is_set():
+                return
+            full = time.monotonic() - swept > rules.SWEEP
+            swept = time.monotonic() if full else swept
             try:
-                self.step()
+                self.step(full=full)
             except Exception as e:  # FL busy, loading or closing: look again in a moment
                 log.debug("mirror: %s", e)
                 self._stop.wait(1.0)
+            self._ended = time.monotonic()
 
-    def step(self) -> None:
+    def step(self, *, full: bool = True) -> None:
         """One look at FL."""
         studio = self.studio
         files = studio.files
@@ -830,7 +904,7 @@ class Mirror:
         theirs = not song.linked and bool(song.base) and title == Path(song.base).stem
         stepping = studio.player.playing and not studio.player.in_fl
         if not stepping:  # the live player is busy writing steps: nobody else's changes
-            self.live(mine=ours or theirs or studio.engine.fake)
+            self.live(mine=ours or theirs or studio.engine.fake, full=full)
         if studio.engine.fake:
             return
         if not ours and not theirs:
@@ -850,7 +924,10 @@ class Mirror:
     def _ask(self, path: Path) -> None:
         """Have FL save our file once it has changes and a quiet moment."""
         files, now = self.studio.files, time.monotonic()
-        if not int(files.info().get("changed") or 0):  # 2: changed, and FL made a backup
+        changed = self._changed  # it came along with the look
+        if changed is None:
+            changed = int(files.info().get("changed") or 0)
+        if not changed:  # 2: changed, and FL made a backup
             self._since = None
             return
         if self._since is None:

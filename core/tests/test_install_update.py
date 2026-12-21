@@ -10,6 +10,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import pytest
 
@@ -201,7 +202,8 @@ def test_vsts_are_told_apart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(catalog, "_vst_files", lambda: {"Serum", "Vital"})
     got = catalog.overview(refresh=True)
     monkeypatch.setattr(catalog, "_items", None)
-    assert [(p["name"], p["vst"], p["group"]) for p in got["plugins"]] == [
+    others = [p for p in got["plugins"] if not p["ours"]]
+    assert [(p["name"], p["vst"], p["group"]) for p in others] == [
         ("Serum", True, "VST3"),
         ("3x Osc", False, "Synth"),
         ("Fruity Reeverb 2", False, ""),
@@ -301,3 +303,25 @@ def test_the_releases_own_card_is_read_first(monkeypatch: pytest.MonkeyPatch) ->
     ):
         card = {**good, field: bad}  # a card that can't be trusted: ask GitHub itself
         assert update.fetch_latest()["version"] == "1.2.3"
+
+
+def test_an_update_refreshes_an_older_fl_script(tmp_path: Path) -> None:
+    from fruitylang.setup import install
+
+    fl = tmp_path / "FL"
+    target = install.hardware_target(fl)
+    install.install(fl)
+    old = target / "device_FruityLang.py"
+    old.write_text('SCRIPT_VERSION = "0.8.1"\n', encoding="utf-8")
+    with mock.patch.object(install, "find_fl_user_dir", return_value=fl):
+        done = install.refresh_quietly()
+    assert [d.action for d in done if d.name == old.name] == ["updated"]
+    assert set(install.installed_state(fl).values()) == {install.FileState.CURRENT}
+
+
+def test_no_script_in_fl_is_left_to_the_installer(tmp_path: Path) -> None:
+    from fruitylang.setup import install
+
+    with mock.patch.object(install, "find_fl_user_dir", return_value=tmp_path):
+        assert install.refresh_quietly() == []
+    assert not install.hardware_target(tmp_path).exists()

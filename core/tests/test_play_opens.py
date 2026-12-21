@@ -29,6 +29,7 @@ class FL:
     """Stands in for FL opening project files: which one it has, and when it was told to play."""
 
     def __init__(self, engine: Engine, monkeypatch: pytest.MonkeyPatch, takes: float = 0.3) -> None:
+        engine.client()  # linked, as the watcher does it
         studio = engine.studio
         self.has, self.played, self.opened, self.takes = "", [], 0, takes
         chord: Any = {"0": [(0, 16, n, 100) for n in (60, 64, 67)]}

@@ -86,12 +86,53 @@ def test_it_lands_on_the_track_with_the_lead_playing_it(studio: Studio) -> None:
     assert out["key"] == "A minor" and not out["added"]
 
 
-def test_it_never_covers_a_clip_and_leaves_no_recording(studio: Studio, tmp_path: Path) -> None:
+def test_it_never_covers_a_clip(studio: Studio, tmp_path: Path) -> None:
     out = studio.recorder.hum(sing(TUNE, 124), 0, 0, 124, 0.5)
     song = studio.project
     others = [c for c in song.clips if c.lane == out["lane"] and c.id != out["clip"]]
     assert all(c.start >= 2 or c.start + c.bars <= 0 for c in others)
-    assert not list(tmp_path.rglob("*.wav"))
+    assert [f.name for f in tmp_path.rglob("Hum*.wav")] == ["Hum voice 1.wav"]
+
+
+def test_a_hum_switches_to_its_recording_and_back_and_splits(studio: Studio) -> None:
+    out = studio.recorder.hum(sing(TUNE, 124), 7, 0, 124, 0.5)
+    was, sounds = len(studio.project.clips), len(studio.project.rack)
+    on = studio.recorder.voice(out["clip"])
+    song = studio.project
+    voice = song.pattern(on["pattern"])
+    assert on["voice"] and voice is not None and voice.hum["twin"] == out["pattern"]
+    ch = next(iter(voice.rows))
+    assert Path(song.rack[int(ch)].sound).name == "Hum voice 1.wav" and voice.rows[ch][0] == 100
+    off = studio.recorder.voice(out["clip"])
+    assert off["pattern"] == out["pattern"] and not off["voice"]
+    split = studio.recorder.voice(out["clip"], split=True)
+    song = studio.project
+    assert len(song.clips) == was + 1 and len(song.rack) == sounds + 1  # one channel for it all
+    a = next(c for c in song.clips if c.id == out["clip"])
+    b = next(c for c in song.clips if c.id == split["split"])
+    assert (a.start, a.bars) == (b.start, b.bars) and a.lane != b.lane
+    assert a.pattern == out["pattern"] and b.pattern == voice.id
+    with pytest.raises(ValueError, match="no recording"):
+        studio.recorder.voice(next(c.id for c in song.clips if c.id not in (a.id, b.id)))
+
+
+def test_the_recording_lines_up_with_the_notes() -> None:
+    import io
+
+    import numpy as np
+    import soundfile  # pyright: ignore[reportMissingTypeStubs]
+
+    data = sing([(4, 4, 60), (8, 8, 64)], 120, late=0.0)
+    tune = heard_at(data, 120)
+    raw, rate = soundfile.read(io.BytesIO(hum.cut(data, tune.zero, 2.0)))  # pyright: ignore
+    loud = np.abs(np.asarray(raw)).reshape(len(raw), -1).max(axis=1)
+    assert len(raw) == 2 * rate
+    first = float(np.argmax(loud > 0.1)) / rate
+    assert abs(first - tune.notes[0][0] * 0.125) < 0.09
+
+
+def heard_at(data: bytes, tempo: float) -> hum.Tune:
+    return hum.transcribe(hum.load(data), tempo, 0.5)
 
 
 def test_without_an_instrument_it_brings_keys(studio: Studio) -> None:
@@ -103,3 +144,20 @@ def test_without_an_instrument_it_brings_keys(studio: Studio) -> None:
     studio.put(song)
     out = studio.recorder.hum(sing(TUNE, 124), 6, 0, 124, 0.5)
     assert out["added"] and studio.project.rack[int(out["channel"])].name == "Keys"
+
+
+def test_a_track_with_notes_lends_its_sound(studio: Studio) -> None:
+    song = studio.project
+    lane = next(i for i, x in enumerate(song.lanes) if x.name == "Chords")
+    out = studio.recorder.hum(sing(TUNE, 124), lane, 0, 124, 0.5)
+    assert studio.project.rack[int(out["channel"])].name == "Chords" and out["from"] == lane
+
+
+def test_an_empty_track_hums_in_the_nearest_tracks_sound(studio: Studio) -> None:
+    song = studio.project.model_dump()
+    lead = next(i for i, x in enumerate(song["lanes"]) if x["name"] == "Lead")
+    song["clips"] = [c for c in song["clips"] if c["lane"] != lead]
+    studio.put(song)
+    out = studio.recorder.hum(sing(TUNE, 124), lead + 1, 0, 124, 0.5)
+    chords = next(i for i, x in enumerate(studio.project.lanes) if x.name == "Chords")
+    assert studio.project.rack[int(out["channel"])].name == "Chords" and out["from"] == chords

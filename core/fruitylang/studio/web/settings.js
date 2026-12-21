@@ -31,6 +31,11 @@ function takeUpdate(u) {
   if (u.busy === "Restarting") job("working", "Restarting into the new version");
 }
 
+/** How the app looks. The CRT button in the corner goes through the same three. */
+function lookPick() {
+  const row = el("div", "sort"), seg = el("div", "seg"); row.append(el("span", "", "Look"), seg);
+  for (const [t, m] of [["Plain", ""], ["CRT", "crt"], ["Psychedelic", "trip"]]) seg.append(btn(t, m === CRT.mode ? "on" : "", () => { closePop(); CRT.set(m); })); return row;
+}
 async function openSettings() {
   const s = await api("GET", "/settings"); UPD = s.update;
   const fl = s.checks.map(c => { const r = el("div", "check" + (c.ok ? " ok" : "")); r.append(el("i"), el("span", "", c.text)); return r; });
@@ -43,7 +48,7 @@ async function openSettings() {
     toggle("Side panel", document.body.classList.contains("browse"), (v) => showBrowser(null, v)),
     toggle("Dial clicks", localStorage.clicks !== "0", (v) => { localStorage.clicks = v ? "1" : "0"; detent(120); }),
     layoutPick(),
-    toggle("CRT mode", CRT.on, () => { closePop(); CRT.toggle(); })], "settings-pop");
+    lookPick()], "settings-pop");
   if (!UPD.checked) api("POST", "/update/check", undefined, { quiet: true }).then(takeUpdate).catch(quietly);
 }
 
@@ -51,5 +56,5 @@ function wireSettings() {
   $("#settings-btn").onclick = () => openSettings().catch(quietly);
   $("#side-toggle").onclick = () => showBrowser(null, !document.body.classList.contains("browse"));
   $("#crt-toggle").onclick = () => CRT.toggle();
-  if (localStorage.crtMode === "1") CRT.set(true, false);
+  if (localStorage.crtMode === "1") CRT.set("crt", false);
 }

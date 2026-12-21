@@ -65,6 +65,7 @@ class InstrumentEdit(BaseModel):
     volume: float | None = Field(default=None, ge=0, le=1)
     pan: float | None = Field(default=None, ge=-1, le=1)
     cut: bool | None = None
+    knobs: dict[str, float] | None = None  # one of FruityLang's own plugins: 0 to 1 each
 
 
 class StripEdit(BaseModel):
@@ -87,6 +88,7 @@ class EffectEdit(BaseModel):
     effect: str | None = None
     mix: float | None = Field(default=None, ge=0, le=1)
     on: bool | None = None
+    knobs: dict[str, float] | None = None
 
 
 class AutomationEdit(BaseModel):
@@ -238,11 +240,14 @@ def _instrument(proj: Project, e: InstrumentEdit) -> None:
     if sound is not None:
         ins.sound = str(sound)
         ins.source, ins.pitch = "", 0  # any re-pitching belonged to the old sound
+        ins.knobs = {}
         ins.name = e.name or (sound.stem if index < n else ins.name)
     for key in ("name", "color", "insert", "volume", "pan", "cut"):
         v = getattr(e, key)
         if v is not None:
             setattr(ins, key, v)
+    if e.knobs is not None:
+        ins.knobs = {**ins.knobs, **{k: max(0.0, min(1.0, v)) for k, v in e.knobs.items()}}
 
 
 def _strip(proj: Project, e: StripEdit) -> None:
@@ -278,6 +283,8 @@ def _effect(proj: Project, e: EffectEdit) -> None:
         old.mix = e.mix
     if e.on is not None:
         old.on = e.on
+    if e.knobs is not None:
+        old.knobs = {**old.knobs, **{k: max(0.0, min(1.0, v)) for k, v in e.knobs.items()}}
 
 
 def _automation(proj: Project, e: AutomationEdit) -> None:

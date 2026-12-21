@@ -28,7 +28,8 @@ Project layout (tempo, names, colours, mixer routing, levels, markers): fl_run_s
 FruityLang DSL, or fl_op for one op (fl_ops lists them). Both are undoable with fl_undo.
 New sounds: sounds_search, then sound_load adds the sound to FL's channel rack as a new channel.
 The Studio's song is written to FL as a real project (project_open): instruments, effects,
-playlist clips and automation included. song_new starts one from a genre; song_arrange changes its
+playlist clips and automation included. song_new starts one from a genre;
+song_genre adds a genre to the open one; song_arrange changes its
 arrangement; project_export renders it to mp3 or wav.
 plugins_search, plugin_params and plugin_set reach every effect and synth.
 Say what you changed in plain words."""
@@ -152,6 +153,14 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
             ["how"],
         ),
         lambda a: _rpc("studio.arrange", a),
+    ),
+    (
+        "song_genre",
+        "Turn the open song into a genre by adding what it lacks (drums, bass, chords, lead) "
+        "in its own key and over its own chords. Nothing the user made is replaced. Genres as "
+        "in song_new.",
+        _schema({"genre": STR}, ["genre"]),
+        lambda a: _rpc("studio.genre", a),
     ),
     (
         "song_new",

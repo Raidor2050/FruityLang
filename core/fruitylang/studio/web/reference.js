@@ -7,7 +7,7 @@
 "use strict";
 
 const REF = {
-  open: false, mode: "finding", tab: "recent", list: [], recent: JSON.parse(localStorage.refRecent || "[]"), notes: [], song: null, now: null, queue: [], query: 0,
+  open: false, mode: "finding", tab: "home", list: [], recent: JSON.parse(localStorage.refRecent || "[]"), notes: [], song: null, now: null, queue: [], query: 0,
   to: null, genre: "", bars: 8, parts: new Set(["drums", "bass", "chords", "melody"]), useTempo: null, busy: false, taps: [], ear: new Set(), earOpen: false, asking: "", looking: "", mine: {},
   vid: "down", loaded: "", ytReady: false, ytWant: null, playing: false, t: 0, d: 0, tAt: 0, one: 0, why: "", tried: new Set(), pinned: false, moved: 0, loud: +(localStorage.refVolume ?? 80),
   spin: 0, pv: null, pvKey: "", pvAt: 0, raf: 0, hear: null, lay: null, drawn: 0,
@@ -44,7 +44,7 @@ function refToggle(on = !REF.open) {
   if (on === REF.open) return; REF.open = on; const s = $("#ref"); document.body.classList.toggle("referring", on); $("#ref-tab").setAttribute("aria-expanded", on);
   if (on) {
     s.hidden = false; spring(s, [{ transform: "translateX(-104%)", opacity: .6 }, { transform: "none", opacity: 1 }], { ms: 620 });
-    refMode(REF.song ? "song" : "finding"); if (!REF.song) setTimeout(() => $("#ref-q").focus(), 60);
+    refMode(REF.song ? "song" : "finding"); if (!REF.song) setTimeout(() => $("#ref-hq").focus({ preventScroll: true }), 60);
   } else {
     refHush(); if (REF.vid === "full") REF.vid = "up";
     s.animate([{ transform: "none", opacity: 1 }, { transform: "translateX(-104%)", opacity: .5 }], { duration: still.matches ? 0 : 300, easing: "cubic-bezier(.6, 0, .9, .5)" }).finished.then(() => { if (!REF.open) s.hidden = true; }).catch(quietly);
@@ -57,18 +57,18 @@ function refMode(mode) {
   $("#ref-back").title = mode === "song" ? "Back to the results (Esc)" : "Back to the studio (Esc)";
   if (mode === "song") refRender(); else refWall(); refPlace(); refBar();
 }
-const refBack = () => (REF.mode === "song" ? refMode("finding") : REF.tab.startsWith("list:") ? refTab("playlists") : refToggle(false));
+const refBack = () => (REF.mode === "song" ? refMode("finding") : REF.tab.startsWith("list:") ? refTab("playlists") : REF.tab === "results" ? refTab("home") : refToggle(false));
 async function refSearch(q) {
-  q = (q || "").trim(); if (!q) return; const n = ++REF.query, link = /youtu\.?be/.test(q); REF.notes = []; REF.list = []; REF.tab = "results"; refMode("finding"); refWall(true);
+  q = (q || "").trim(); if (!q) return; const n = ++REF.query, link = /youtu\.?be/.test(q); REF.notes = []; REF.list = []; REF.more = 0; REF.tab = "results"; $("#ref-q").value = $("#ref-hq").value = q; refMode("finding"); refWall(true);
   try { const r = await api("GET", "/songs/lookup?q=" + encodeURIComponent(q), undefined, { quiet: true }); if (n !== REF.query) return; REF.list = r.results; REF.notes = r.notes; REF.found = q; }
   catch (e) { if (n !== REF.query) return; REF.notes = [e.message]; }
   if (link && REF.list[0]) refPick(REF.list[0]); else refWall();
 }
-const REF_TABS = [["results", "Results"], ["recent", "Recent"], ["library", "Library"], ["playlists", "Playlists"], ["liked", "Liked"], ["history", "History"]];
+const REF_TABS = [["home", "Home"], ["results", "Results"], ["recent", "Recent"], ["library", "Library"], ["playlists", "Playlists"], ["liked", "Liked"], ["history", "History"]];
 const refOwn = () => ["playlists", "liked", "history"].includes(REF.tab) || REF.tab.startsWith("list:");
 /** The wall shows one thing at a time: what was found, what was opened, what is kept, or the user's own YouTube. */
 async function refTab(id, title) {
-  REF.tab = id; REF.notes = []; if (title) REF.listName = title; if (id === "results" || id === "recent") return refWall();
+  REF.tab = id; REF.notes = []; if (title) REF.listName = title; if (id === "home" || id === "results" || id === "recent") return refWall();
   const had = REF.mine[id]; if (had) refWall(); else refWall(true);
   try {
     if (id === "library") { REF.mine[id] = { rows: (await api("GET", "/songs/library", undefined, { quiet: true })).songs }; }
@@ -80,25 +80,64 @@ async function refTab(id, title) {
 /** Called by the app window when the user has signed in on YouTube's page. */
 function refSigned() { for (const k in REF.mine) if (k !== "library") delete REF.mine[k]; toast("Signed in to YouTube"); if (REF.open && REF.mode === "finding") refTab(refOwn() ? REF.tab : "playlists"); }
 function refWall(waiting) {
-  const box = $("#ref-tiles"), own = REF.mine[REF.tab] || {}, rows = REF.tab === "results" ? REF.list : REF.tab === "recent" ? REF.recent : own.rows || [], ask = $("#ref-ask"), quiet = REF.tab === "recent" && !rows.length;
-  ask.textContent = REF.tab.startsWith("list:") ? REF.listName : "What are we listening to?"; ask.hidden = !(quiet || REF.tab.startsWith("list:")); $("#ref").classList.toggle("blank", quiet);
+  const box = $("#ref-tiles"), own = REF.mine[REF.tab] || {}, rows = REF.tab === "results" ? REF.list : REF.tab === "recent" ? REF.recent : own.rows || [], ask = $("#ref-ask"), top = REF.tab === "home" || REF.tab === "results";
+  ask.textContent = REF.listName || ""; ask.hidden = !REF.tab.startsWith("list:"); $("#ref").classList.toggle("athome", top); $("#ref").classList.toggle("found", REF.tab === "results"); box.classList.toggle("shelves", REF.tab === "home" && !waiting);
   const tabs = REF_TABS.filter(([id]) => id !== "results" || REF.found || waiting).map(([id, name]) => btn(name, id === REF.tab || (id === "playlists" && REF.tab.startsWith("list:")) ? "on" : "", () => refTab(id)));
   if (REF.tab === "library" && rows.length) tabs.push(btn("Open the folder", "end", () => api("POST", "/songs/library/open", {}).catch(quietly), "The MIDI files, one per part"));
   if (refOwn() && own.signed) tabs.push(btn("Sign out", "end", () => { REF.mine = { library: REF.mine.library }; pywebview.api.youtube("signout").then(() => refTab("recent")).catch(quietly); }, "Sign out of YouTube in FruityLang"));
   $("#ref-tabs").replaceChildren(...tabs);
   if (waiting) { box.replaceChildren(...Array.from({ length: 8 }, (_, i) => { const w = el("div", "ref-tile wait"); w.style.setProperty("--i", i); w.append(el("i"), el("b"), el("small")); return w; })); return; }
   if (refOwn() && !REF.notes.length && !own.signed && REF.mine[REF.tab]) { box.replaceChildren(refDoor(own.away)); return; }
-  const tiles = rows.map((s, i) => {
+  if (REF.tab === "home") { refShelves(); return; }
+  const tiles = rows.map((s, i) => refTile(s, i, rows));
+  const none = { results: REF.found ? "YouTube has nothing for that. Try other words." : "", recent: "Songs you open show up here.", library: "Songs you look up or send to the playlist are kept here, with a MIDI file for each part.", playlists: "No playlists yet.", liked: "No liked videos yet.", history: "Your history is empty, or paused on YouTube." }[REF.tab.startsWith("list:") ? "none" : REF.tab] || "";
+  box.replaceChildren(...REF.notes.map(n => el("p", "ref-note", n)), ...tiles); $("#ref-wall").scrollTop = 0; refScrolled(); if (!rows.length && !REF.notes.length && none) box.append(el("p", "ref-note", none));
+}
+function refTile(s, i, rows) {
     const list = s.list, b = btn("", "ref-tile" + (!list && REF.now && REF.now.video && REF.now.video === s.video ? " on" : ""), () => (list ? refTab("list:" + list, s.title) : refPick(s, b, REF.tab === "results" ? null : rows))); b.style.setProperty("--i", Math.min(i, 14));
     const pic = el("i"); if (s.video) pic.style.backgroundImage = refArtUrl(s.video, "mqdefault"); else if (s.art) { pic.style.backgroundImage = `url("${s.art}")`; pic.classList.add("pile"); } if (s.length || s.count) pic.append(el("em", "", s.length || s.count));
     const facts = [s.key && refShort(s.key), s.tempo && refBpm(s.tempo)].filter(Boolean).join("  "); if (facts) pic.append(el("em", "f", facts));
     b.append(pic, el("b", "", s.title), el("small", "", [s.artist || s.channel, s.views && s.views + " views", s.age].filter(Boolean).join("  ·  "))); b.title = s.full || s.title;
     if (s.saved) b.oncontextmenu = (e) => { e.preventDefault(); openMenu(e, [["Open its MIDI files", () => api("POST", "/songs/library/open", { name: s.saved }).catch(quietly)], ["Remove from the library", () => api("DELETE", "/songs/library?name=" + encodeURIComponent(s.saved)).then(() => { delete REF.mine.library; refTab("library"); }).catch(quietly), "danger"]]); };
     return b;
-  });
-  const none = { results: REF.found ? "YouTube has nothing for that. Try other words." : "", library: "Songs you look up or send to the playlist are kept here, with a MIDI file for each part.", playlists: "No playlists yet.", liked: "No liked videos yet.", history: "Your history is empty, or paused on YouTube." }[REF.tab.startsWith("list:") ? "none" : REF.tab] || "";
-  box.replaceChildren(...REF.notes.map(n => el("p", "ref-note", n)), ...tiles); $("#ref-wall").scrollTop = 0; if (!rows.length && !REF.notes.length && none) box.append(el("p", "ref-note", none));
 }
+
+// ── home: the search in the middle, and shelves that keep coming as you scroll ─
+/** What the shelves are filled with: the song's own genre first, then the others, new each day. */
+function refAisles() {
+  const own = REF.genre || Object.keys(REF_GENRES).find(g => REF_GENRES[g] === (P.genre || "").toLowerCase()) || "", day = Math.floor(Date.now() / 864e5), year = new Date().getFullYear();
+  const all = Object.keys(REF_GENRES).filter(g => g !== own), turned = all.map((_, i) => all[(i + day) % all.length]), name = (g) => REF_GENRES[g][0].toUpperCase() + REF_GENRES[g].slice(1);
+  const ways = [(g) => [`New in ${name(g)}`, `new ${REF_GENRES[g]} songs ${year}`], (g) => [`${name(g)} classics`, `best ${REF_GENRES[g]} songs of all time`], (g) => [`${name(g)}, live`, `${REF_GENRES[g]} live session`]];
+  return ways.flatMap(w => [...(own ? [own] : []), ...turned].map(w));
+}
+function refShelf(title, rows) {
+  const s = el("section", "ref-shelf"), g = el("div", "ref-grid"); g.append(...rows.map((x, i) => refTile(x, i, rows))); s.append(el("h2", "", title), g); return s;
+}
+const refWaiting = (n) => Array.from({ length: n }, (_, i) => { const w = el("div", "ref-tile wait"); w.style.setProperty("--i", i); w.append(el("i"), el("b"), el("small")); return w; });
+function refShelves() {
+  const box = $("#ref-tiles"), out = REF.recent.length ? [refShelf("Jump back in", REF.recent.slice(0, 5))] : [];
+  REF.shelves = REF.shelves || []; box.replaceChildren(...out, ...REF.shelves.map(s => refShelf(s.title, s.rows))); refQuick(); refScrolled();
+}
+/** The next lot, when the end comes near: another shelf at home, more of the same in a search. */
+async function refMore() {
+  if (REF.fetching || REF.mode !== "finding" || !REF.open) return; const home = REF.tab === "home", q = REF.query, box = $("#ref-tiles");
+  if (home ? REF.dry > 2 : REF.tab !== "results" || !REF.list.length || REF.more >= 6) return;
+  const aisles = home ? refAisles() : [], next = home ? aisles[REF.aisle = (REF.aisle ?? -1) + 1] : ["", `${REF.found} ${["official audio", "live", "remix", "cover", "instrumental", "lyrics"][REF.more++]}`]; if (!next) return;
+  REF.fetching = true; const wait = home ? refShelf(next[0], []) : null, ghosts = refWaiting(4); if (wait) { wait.lastChild.append(...ghosts); box.append(wait); } else box.append(...ghosts);
+  let rows = []; try { rows = (await api("GET", "/songs/lookup?q=" + encodeURIComponent(next[1]), undefined, { quiet: true })).results || []; REF.dry = 0; } catch { REF.dry = (REF.dry || 0) + 1; }
+  REF.fetching = false; const had = new Set((home ? REF.shelves.flatMap(s => s.rows) : REF.list).map(s => s.video)); rows = rows.filter(s => s.video && !had.has(s.video)); if (home) rows = rows.slice(0, 10);
+  if (home && rows.length) REF.shelves.push({ title: next[0], rows }); ghosts.forEach(g => g.remove());
+  if (home ? REF.tab !== "home" : q !== REF.query || REF.tab !== "results") return;
+  if (home) { if (rows.length && wait.isConnected) wait.lastChild.append(...rows.map((x, i) => refTile(x, i, rows))); else if (rows.length) return refShelves(); else wait.remove(); }
+  else { const from = REF.list.length; REF.list.push(...rows); box.append(...rows.map((x, i) => refTile(x, i, null))); if (!from) return; }
+  refScrolled();
+}
+/** The big search gives way to the small one in the header as it leaves; the end calls for more. */
+function refScrolled() {
+  const w = $("#ref-wall"), h = $("#ref-home"), tall = h.offsetHeight || 1, k = Math.min(1, w.scrollTop / tall); h.style.setProperty("--gone", k); $("#ref").classList.toggle("passed", k > .62);
+  if (w.clientHeight && w.scrollHeight - w.scrollTop - w.clientHeight < 600) refMore();
+}
+function refQuick() { $("#ref-quick").replaceChildren(...Object.entries(REF_GENRES).map(([g, name]) => btn(name, g === REF.genre ? "on" : "", () => refSearch(`${name} songs`)))); }
 /** Not signed in yet: one door, to YouTube's own page. */
 function refDoor(away) {
   const d = el("div", "ref-door"); d.append(el("h2", "", "Your YouTube, right here"), el("p", "", away ? "Signing in works in FruityLang's own window, not in a browser." : "Your playlists, liked songs and history. You sign in on Google's page; FruityLang never sees your password."));
@@ -225,9 +264,9 @@ function refDrag(e) {
 }
 /** CRT mode tints the whole window: leave the video out of it. */
 function refHole() {
-  const glass = ["#crt-tint", "#crt-glass"].map(s => $(s)).filter(Boolean);
+  const glass = ["#crt-tint", "#crt-glass", "#trip-warp", "#trip-glass"].map(s => $(s)).filter(Boolean);
   const put = () => {
-    if (REF.vid === "down" || !document.body.classList.contains("crt")) { glass.forEach(h => (h.style.clipPath = "")); return; }
+    if (REF.vid === "down" || !CRT.mode) { glass.forEach(h => (h.style.clipPath = "")); return; }
     const r = $("#ref-yt").getBoundingClientRect(), [L, T, R, B] = [r.left, r.top, r.right, r.bottom].map(Math.round);
     glass.forEach(h => (h.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${L}px ${T}px, ${L}px ${B}px, ${R}px ${B}px, ${R}px ${T}px, ${L}px ${T}px)`));
   };
@@ -456,7 +495,9 @@ function openSongBox(pid) {
 function wireReference() {
   refBarBuild(); $("#ref-tab").onclick = () => refToggle(); $("#ref-back").onclick = refBack; const q = $("#ref-q");
   q.onkeydown = (e) => { if (e.key === "Enter") { refSearch(q.value); q.blur(); } if (e.key === "Escape") { e.stopPropagation(); q.blur(); } }; q.onfocus = () => { q.select(); if (REF.mode === "song" && REF.list.length) refMode("finding"); };
-  q.onpaste = () => setTimeout(() => { if (/youtu\.?be/.test(q.value)) refSearch(q.value); }, 0); $("#ref-keys").onclick = (e) => refKeysPop(e.currentTarget); $("#ref-veil").onclick = () => refVideo("up"); $("#ref-slot").onclick = () => refVideo("up", true);
+  const big = $("#ref-hq"); big.onkeydown = (e) => { if (e.key === "Enter") { refSearch(big.value); big.blur(); } if (e.key === "Escape") { e.stopPropagation(); big.blur(); } }; big.onfocus = () => big.select(); $("#ref-hgo").onclick = () => refSearch(big.value);
+  for (const i of [q, big]) i.onpaste = () => setTimeout(() => { if (/youtu\.?be/.test(i.value)) refSearch(i.value); }, 0); $("#ref-wall").addEventListener("scroll", refScrolled, { passive: true });
+  $("#ref-keys").onclick = (e) => refKeysPop(e.currentTarget); $("#ref-veil").onclick = () => refVideo("up"); $("#ref-slot").onclick = () => refVideo("up", true);
   addEventListener("keydown", (e) => {
     if (e.defaultPrevented || (e.target.closest && e.target.closest("input, textarea, [contenteditable]")) || e.ctrlKey || e.altKey || e.metaKey) return; const take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (e.key === "Escape" && REF.vid === "full") { take(); refVideo("up"); } else if (e.key === "Escape" && REF.open && !$(".ref-menu, .ref-pop")) { take(); refBack(); } else if (e.key === " " && REF.open && REF.now && REF.now.video) { take(); refPlayPause(); }

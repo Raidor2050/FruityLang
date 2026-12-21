@@ -51,13 +51,16 @@ MIDI_CONSTANTS: dict[str, int] = {
     "REC_Tempo": 1073741829,
     "REC_UpdateControl": 16,
     "REC_Control": 973,
+    "HW_Dirty_Mixer_Controls": 4,
     "HW_Dirty_LEDs": 256,
+    "HW_Dirty_Names": 16384,
     "UF_None": 0,
     "FFNEP_FindFirst": 0,
     "FFNEP_DontPromptName": 2,
     "FPT_Metronome": 110,
 }
 
+CHANGED = ("HW_Dirty_LEDs", "HW_Dirty_Mixer_Controls", "HW_Dirty_Names")
 IDLE_INTERVAL = 0.01
 STEP_DEFAULTS = {0: 60, 1: 100}  # per-step pitch (C5) and velocity, FakeFL's defaults
 DEFAULT_GREY = 0x565148
@@ -329,7 +332,7 @@ class FakeFL:
         with self._lock:
             if self._dirty:
                 self._dirty = False
-                self._call("OnRefresh", MIDI_CONSTANTS["HW_Dirty_LEDs"])
+                self._call("OnRefresh", sum(MIDI_CONSTANTS[f] for f in CHANGED))
             self._call("OnIdle")
 
     def _call(self, name: str, *args: object) -> None:
@@ -477,6 +480,7 @@ class FakeFL:
             getVersion=lambda: self.api_version,
             getRecPPQ=lambda: p.ppq,
             getUseMetronome=lambda: p.metronome,
+            getChangedFlag=lambda: 0,
             processRECEvent=processRECEvent,
             saveUndo=saveUndo,
             undoUp=self._undo_up,

@@ -1,0 +1,675 @@
+# Every FruityLang plugin: "@ id | name | role | genre | tag | line | colours", its macros ("* name:start = knob+far"),
+# words its next presets share ("= …") and its presets ("group | name | knob=value …"). See defs.cpp.
+# Songs save presets by number and plugins by place: only ever add at the end of a plugin, or of the file.
+
+@ langlibrary | The LangLibrary | synth | | Instrument/Synth | Every sound for every genre | ff8a3d ffd9a0 b6f36a
+* Bright:.5 = f_cut+.5 body_tone+.9 high+.3
+* Air = rev+.3 shimmer+.35 high+.18
+* Weight = sub+.6 low+.25
+* Motion = chorus+.45 l_cut+.12 l_pan+.4 wow+.2
+* Space = rev+.55 rev_size+.25 delay+.2
+* Dirt = drive+.55 dust+.3
+* Snap:.5 = e_a-.55 g_d-.2 body_decay-.7
+* Tail:.5 = e_r+.6 body_decay+.7
+= a_level=0 e_s=1 e_r=.32 body_decay=.55 rev=.18 rev_size=.5 vel=.75
+Pianos | Heavenly Grand | body=Grand body_tone=.5 rev=.46 rev_size=.86 shimmer=.3 body_decay=.72 e_r=.7 high=1.5 volume=0.4
+Pianos | Studio Grand | body=Grand body_tone=.62 rev=.14 rev_size=.4 volume=1.8
+Pianos | Cloud Piano | body=Grand body_tone=.3 rev=.62 rev_size=.95 shimmer=.55 chorus=.25 e_a=.03 e_r=1.4 volume=3.1
+Pianos | Bright Pop Piano | body=Grand body_tone=.88 low=-3 high=3 glue=.5 rev=.12 volume=-0.5
+Pianos | House Piano | body=Grand body_tone=.95 low=-4 high=4 glue=.7 body_decay=.35 chorus=.18 rev=.2 volume=0.5
+Pianos | Midnight Felt | body=Felt body_tone=.35 rev=.3 rev_size=.7 noise=0 dust=.12 volume=1.0
+Pianos | Close Felt | body=Felt body_tone=.45 rev=.08 rev_size=.3 low=1.5 volume=1.1
+Pianos | Snowfall Piano | body=Felt body_tone=.6 rev=.55 rev_size=.9 shimmer=.45 delay=.18 d_time=1/4_dot volume=1.6
+Pianos | Tape Piano | body=Grand body_tone=.4 wow=.42 dust=.35 drive=.12 high=-3 rev=.2 volume=-2.9
+Pianos | Broken Upright | body=Felt body_tone=.7 a_fine=6 wow=.55 crush=.12 dust=.5 locut=140 volume=0.1
+Pianos | Dark Hall Piano | body=Grand body_tone=.12 rev=.5 rev_size=1 rev_tone=.2 low=2 volume=1.4
+Pianos | Reverse Angels | body=Grand body_tone=.6 e_a=.9 rev=.7 rev_size=.95 shimmer=.6 e_r=1.5 volume=12.0
+Keys | Velvet Rhodes | body=Electric body_tone=.45 chorus=.3 phaser=.15 rev=.16 volume=-7.5
+Keys | Dream Electric | body=Electric body_tone=.6 l_pan=.7 l_rate=4.6 rev=.35 rev_size=.75 shimmer=.2 volume=-5.1
+Keys | Bark Electric | body=Electric body_tone=.9 drive=.3 drive_type=Tube rev=.1 volume=-14.0
+Keys | Neo Soul Keys | body=Electric body_tone=.4 wow=.25 chorus=.45 rev=.2 low=1 volume=-8.2
+Keys | Sunday Organ | body=Organ body_tone=.6 chorus=.5 vib=.25 rev=.25 vel=.1 volume=-10.7
+Keys | Drawbar Growl | body=Organ body_tone=.9 drive=.35 drive_type=Tube chorus=.6 vel=.1 volume=-16.6
+Bells | Glass Bells | body=Bell body_tone=.6 rev=.4 rev_size=.8 volume=-10.5
+Bells | Music Box | body=Music_box body_tone=.6 rev=.3 rev_size=.6 volume=-6.2
+Bells | Frozen Lake | body=Glass body_tone=.65 rev=.6 rev_size=.95 shimmer=.5 delay=.2 volume=-6.6
+Bells | Temple Bowl | body=Bell body_tone=.2 a_semi=0 body_decay=1 rev=.5 rev_size=.9 low=3 volume=-8.6
+Bells | Trap Bell | body=Bell body_tone=.8 body_decay=.35 drive=.12 delay=.15 d_time=1/8_dot rev=.18 volume=-12.9
+Bells | Toy Chimes | body=Music_box body_tone=.95 crush=.15 wow=.3 rev=.2 volume=-7.8
+Mallets | Warm Marimba | body=Marimba body_tone=.45 rev=.2 volume=1.8
+Mallets | Thumb Piano | body=Kalimba body_tone=.55 rev=.22 rev_size=.5 volume=-4.8
+Mallets | Island Kalimba | body=Kalimba body_tone=.8 delay=.22 d_time=1/8_dot rev=.25 volume=-5.0
+Mallets | Glass Marimba | body=Glass body_tone=.4 body_decay=.35 rev=.3 volume=-6.1
+Strings Plucked | Nylon Guitar | body=Guitar body_tone=.42 rev=.16 volume=-2.1
+Strings Plucked | Sad Guitar | body=Guitar body_tone=.35 rev=.42 rev_size=.8 delay=.2 d_time=1/4 chorus=.2 volume=-2.1
+Strings Plucked | Concert Harp | body=Harp body_tone=.6 rev=.35 rev_size=.75 volume=-3.5
+Strings Plucked | Muted Pluck | body=Pluck body_tone=.4 body_decay=.2 rev=.12 volume=6.0
+Strings Plucked | Steel Strum | body=Guitar body_tone=.85 body_decay=.7 chorus=.25 rev=.2 high=2 volume=-2.2
+= a_level=.6 a_uni=5 a_det=.3 a_wide=.9 e_a=.9 e_d=2 e_s=.85 e_r=2.4 f_type=Low_12 rev=.45 rev_size=.85 vel=.3
+Pads | Heaven's Gate | a_wave=Voice_Ah b_wave=Soft_saw b_level=.35 b_uni=5 b_semi=12 f_cut=5k shimmer=.55 rev=.6 volume=0.2
+Pads | Warm Analog | a_wave=Saw f_cut=1100 f_env=.1 g_a=1.2 g_d=3 g_s=.6 b_wave=Saw b_level=.4 b_semi=-12 b_uni=3 volume=-1.4
+Pads | Silk Choir | a_wave=Voice_Oh b_wave=Voice_Ah b_level=.4 b_uni=5 b_det=.35 f_cut=4k vib=.25 rev=.5 volume=4.2
+Pads | Deep Ocean | a_wave=Warm f_cut=520 l_cut=.25 l_rate=.09 sub=.25 rev=.6 rev_size=1 chorus=.4 volume=-1.4
+Pads | Northern Lights | a_wave=Glass b_wave=Super b_level=.3 b_uni=7 f_cut=7k shimmer=.7 l_pan=.4 l_rate=.13 rev=.65 volume=-1.0
+Pads | Dusk Strings | a_wave=Soft_saw a_uni=7 e_a=.45 e_r=1.2 f_cut=3200 b_wave=Saw b_level=.35 b_uni=7 b_semi=12 vib=.2 volume=-0.9
+Pads | Film Tension | a_wave=Hollow a_det=.6 f_type=Band f_cut=900 f_res=.3 l_cut=.3 l_rate=.07 noise=.12 rev=.6 volume=-0.6
+Pads | Dirty Halo | a_wave=Buzz f_cut=1800 drive=.4 chorus=.5 wow=.3 rev=.55 volume=3.0
+Pads | Pulse Garden | a_wave=Pulse l_warp=.7 l_rate=.22 f_cut=2600 rev=.4 chorus=.3 volume=0.3
+Pads | Breath of Glass | a_wave=Glass noise=.22 noise_tone=.75 f_cut=6k shimmer=.4 e_a=1.6 volume=0.4
+Pads | Orion Sweep | a_wave=Super a_uni=9 f_type=Low_24 f_cut=300 f_env=.55 g_a=4 g_d=5 g_s=.7 f_res=.25 rev=.5 volume=-0.5
+Pads | Lost Tape Pad | a_wave=Warm wow=.6 dust=.4 f_cut=1900 high=-4 rev=.4 volume=-0.3
+= a_level=.7 e_a=.002 e_d=.32 e_s=0 e_r=.25 f_type=Low_24 f_cut=600 f_env=.55 g_d=.16 rev=.28 rev_size=.65 delay=.18 d_time=1/8_dot
+Plucks | Crystal Pluck | a_wave=Saw a_uni=7 a_det=.25 f_cut=900 f_env=.6 e_d=.4 volume=12.0
+Plucks | Future Pluck | a_wave=Super a_uni=7 a_det=.35 f_cut=700 f_env=.7 rev=.35 volume=12.0
+Plucks | Rubber Pluck | a_wave=Square f_cut=250 f_env=.45 f_res=.4 g_d=.09 delay=.1 volume=8.2
+Plucks | Glassy Drops | a_wave=Sine b_wave=Sine b_semi=19 fm=.45 g_d=.12 f_type=Off rev=.4 e_d=.6 volume=10.0
+Plucks | Trance Gate Pluck | a_wave=Saw a_uni=9 a_det=.4 f_cut=1400 f_env=.45 delay=.3 rev=.35 volume=12.0
+Plucks | Water Drop | a_wave=Sine p_amt=14 p_time=.03 e_d=.18 f_type=Off rev=.45 delay=.3 volume=12.0
+Plucks | Nylon Synth | a_wave=Warm b_wave=Digital b_level=.2 b_semi=12 f_cut=500 f_env=.4 e_d=.5 volume=11.6
+= a_level=.75 e_a=.004 e_d=.4 e_s=.85 e_r=.18 mode=Legato glide=.06 f_type=Low_24 f_cut=6k vib=.25 rev=.24 delay=.2 d_time=1/4
+Leads | Stadium Saw | a_wave=Saw a_uni=9 a_det=.42 a_wide=.9 b_wave=Saw b_level=.3 b_uni=5 b_semi=12 f_cut=14k mode=Poly glide=0 rev=.32 volume=2.1
+Leads | Laser Lead | a_wave=Square p_amt=12 p_time=.03 f_cut=8k delay=.28 volume=2.8
+Leads | Whistle | a_wave=Sine noise=.05 noise_tone=.8 vib=.4 glide=.09 rev=.4 volume=2.6
+Leads | Flute Dreams | a_wave=Triangle noise=.12 noise_tone=.6 e_a=.05 f_cut=3500 vib=.35 rev=.4 volume=2.8
+Leads | Acid Line | a_wave=Saw f_cut=260 f_res=.75 f_env=.5 g_d=.18 e_s=.6 drive=.35 glide=.05 vib=0 rev=.08 volume=-14.2
+Leads | Theremin | a_wave=Sine glide=.22 vib=.6 vib_rate=6 rev=.45 e_a=.06 volume=2.7
+Leads | Hyper Lead | a_wave=Super a_uni=9 a_det=.55 mode=Poly glide=0 drive=.25 f_cut=16k high=2 rev=.3 volume=-4.7
+Leads | Talkbox | a_wave=Growl f_type=Vowel f_cut=900 l_cut=.35 l_sync=1/8 l_shape=Triangle f_res=.5 drive=.2 volume=-9.4
+Leads | Lonely Square | a_wave=Hollow f_cut=2800 vib=.3 glide=.07 rev=.5 rev_size=.85 volume=3.2
+Leads | Vocal Chop | a_wave=Voice_Ah b_wave=Voice_Ee b_level=.35 p_amt=-5 p_time=.05 e_s=.4 e_d=.25 rev=.3 mode=Poly volume=11.7
+= a_wave=Sine a_level=.9 mode=Mono glide=0 e_a=.003 e_d=.6 e_s=1 e_r=.09 f_type=Off width=0 vel=.2 rev=0 delay=0
+Subs | Deep Sub | a_wave=Sine volume=1.4
+Subs | Clean Sub | a_wave=Triangle f_type=Low_24 f_cut=160 f_key=1 volume=12.0
+Subs | Warm Sub | a_wave=Sine drive=.22 f_type=Low_12 f_cut=600 volume=-6.1
+Subs | Earthquake | a_wave=Sine sub=.6 sub_oct=-1 drive=.15 low=3 volume=-6.9
+Subs | Punch Sub | a_wave=Sine p_amt=24 p_time=.018 e_s=.85 volume=1.5
+Subs | Gliding Sub | a_wave=Sine mode=Legato glide=.12 drive=.12 volume=-3.3
+Subs | Tube Sub | a_wave=Sine drive=.5 drive_type=Tube f_type=Low_12 f_cut=900 volume=-10.7
+Subs | Pressure | a_wave=Square f_type=Low_24 f_cut=95 f_key=1 f_drive=.3 low=2 volume=12.0
+Subs | Garage Sub | a_wave=Triangle e_d=.25 e_s=.3 p_amt=7 p_time=.03 drive=.18 volume=1.8
+Subs | Festival Sub | a_wave=Sine b_wave=Saw b_level=.1 b_semi=12 f_type=Low_24 f_cut=420 pump=.7 drive=.25 volume=-4.8
+= a_wave=Sine a_level=1 mode=Mono glide=0 e_a=.001 e_s=0 e_d=1.7 e_r=.12 p_amt=26 p_time=.028 f_type=Off width=0 vel=.25
+808 | Long 808 | e_d=2.6 drive=.22 volume=-4.4
+808 | Hard 808 | e_d=1.4 drive=.6 drive_type=Tube p_amt=32 volume=-8.9
+808 | Distorted 808 | e_d=1.8 drive=.78 drive_type=Fuzz f_type=Low_12 f_cut=3200 volume=-11.3
+808 | Sliding 808 | mode=Legato glide=.11 e_d=2.8 drive=.32 volume=-6.9
+808 | Soft 808 | e_d=1.6 drive=.05 p_amt=14 volume=0.5
+808 | Tight 808 | e_d=.55 drive=.3 p_amt=30 volume=-0.8
+808 | Zay Bounce | e_d=.9 drive=.42 p_amt=36 p_time=.04 volume=-5.4
+808 | Rage 808 | e_d=1.5 drive=.9 drive_type=Hard high=3 glue=.5 volume=-13.0
+= a_level=.7 mode=Mono e_a=.003 e_d=.5 e_s=.9 e_r=.1 f_type=Low_24 f_cut=900 sub=.5 sub_oct=-1 width=.35 vel=.3
+Basses | Reese | a_wave=Saw a_uni=3 a_det=.55 b_wave=Saw b_level=.5 b_fine=14 f_cut=700 l_cut=.12 l_rate=.2 phaser=.25 volume=0.2
+Basses | Wobble | a_wave=Saw b_wave=Square b_level=.5 f_cut=320 f_res=.45 l_cut=.75 l_sync=1/8 l_shape=Triangle drive=.4 volume=-11.0
+Basses | Growl | a_wave=Growl b_wave=Sine fm=.5 g_s=1 f_type=Vowel f_cut=700 l_cut=.5 l_sync=1/4_trip drive=.45 volume=-8.7
+Basses | Rolling House Bass | a_wave=Saw f_cut=240 f_env=.42 g_d=.14 e_s=.3 e_d=.24 drive=.18 volume=3.4
+Basses | FM Donk | a_wave=Sine b_wave=Sine b_semi=12 fm=.75 g_d=.07 f_type=Off e_d=.28 e_s=0 volume=9.6
+Basses | Slap Bass | body=Pluck body_tone=.7 body_decay=.35 a_level=.15 a_wave=Square f_cut=700 sub=.3 e_s=.5 volume=2.2
+Basses | Neon Bass | a_wave=Pulse a_shape=.4 f_cut=420 f_env=.3 g_d=.25 chorus=.15 volume=4.4
+Basses | Hoover | a_wave=Super a_uni=7 a_det=.7 b_wave=Pulse b_level=.5 b_semi=-12 p_amt=-7 p_time=.09 f_cut=4500 mode=Legato glide=.09 chorus=.4 volume=4.2
+Basses | Hollow Bass | a_wave=Hollow f_cut=600 sub=.7 rev=.05 volume=3.5
+Basses | Speaker Rattle | a_wave=Buzz f_cut=380 f_drive=.6 drive=.5 drive_type=Fuzz sub=.7 volume=-9.0
+Basses | Upright | body=Pluck body_tone=.15 body_decay=.5 a_level=0 sub=.35 e_s=.2 e_d=.7 f_cut=20k volume=-0.6
+= a_level=.65 a_uni=5 a_det=.3 e_a=.004 e_d=.5 e_s=.7 e_r=.3 f_type=Low_12 f_cut=6k rev=.3 rev_size=.7
+Chords | Supersaw Wall | a_wave=Super a_uni=9 a_det=.5 b_wave=Saw b_level=.4 b_uni=7 b_semi=12 f_cut=15k low=-2 rev=.35 volume=4.2
+Chords | Deep House Stab | a_wave=Saw a_uni=1 b_wave=Square b_level=.4 f_cut=700 f_env=.35 g_d=.18 e_s=0 e_d=.3 chord=Minor_9 delay=.28 d_time=1/8_dot volume=6.4
+Chords | Rave Stab | a_wave=Super a_uni=7 f_cut=9k e_s=0 e_d=.35 chord=Minor drive=.2 rev=.3 volume=5.4
+Chords | Lo-fi Chord | body=Electric a_level=0 wow=.45 dust=.4 high=-5 f_cut=20k chord=Minor_7 crush=.08 volume=-7.4
+Chords | Garage Organ | body=Organ a_level=0 body_tone=.7 e_s=1 e_r=.06 f_cut=20k chord=Minor_7 chorus=.2 volume=-9.9
+Chords | Neo Chord | a_wave=Triangle a_uni=3 f_cut=2600 chord=Major_9 chorus=.45 phaser=.2 volume=2.9
+= a_level=.65 a_uni=3 e_a=.002 e_d=.25 e_s=.2 e_r=.15 f_type=Low_24 f_cut=1800 f_env=.3 g_d=.14 delay=.25 d_time=1/8_dot rev=.25
+Arps | Starlight Arp | a_wave=Saw arp=Up arp_rate=1/16 arp_oct=2 f_cut=2400 volume=7.5
+Arps | Glass Arp | a_wave=Glass arp=Up_and_down arp_oct=2 f_cut=9k rev=.45 shimmer=.3 volume=6.2
+Arps | Retro Runner | a_wave=Pulse a_shape=.3 arp=Up arp_rate=1/16 arp_oct=2 f_cut=1100 chorus=.4 volume=9.0
+Arps | Random Rain | a_wave=Sine b_wave=Sine b_semi=12 fm=.35 arp=Random arp_oct=3 f_type=Off rev=.5 delay=.35 volume=5.7
+Arps | Trance Engine | a_wave=Super a_uni=7 arp=Repeat arp_rate=1/16 arp_gate=.4 f_cut=9k rev=.3 volume=5.5
+Arps | Harp Clouds | body=Harp a_level=0 arp=Up arp_oct=3 arp_rate=1/16 f_type=Off rev=.5 shimmer=.35 e_s=1 e_r=.8 volume=-7.0
+Brass and Winds | Synth Brass | a_wave=Saw a_uni=5 a_det=.2 e_a=.06 e_s=.85 e_r=.2 f_type=Low_24 f_cut=700 f_env=.35 g_a=.08 g_d=.6 g_s=.6 delay=0 volume=5.7
+Brass and Winds | Big Horns | a_wave=Saw a_uni=7 b_wave=Saw b_level=.5 b_semi=-12 b_uni=5 e_a=.03 e_s=.8 f_cut=900 f_env=.4 g_a=.05 g_d=.5 g_s=.5 drive=.3 delay=0 volume=-5.2
+Brass and Winds | Reed Solo | a_wave=Reed a_uni=1 mode=Legato glide=.05 e_a=.04 e_s=.9 vib=.35 f_cut=3800 f_env=0 rev=.35 volume=5.7
+Effects | Riser | a_wave=Super a_uni=9 noise=.4 e_a=4 e_s=1 e_r=.6 f_type=Low_24 f_cut=200 f_env=.8 g_a=6 g_s=1 p_amt=-24 p_time=1.8 delay=.2 rev=.5 volume=-0.6
+Effects | Noise Sweep | a_level=0 noise=1 noise_tone=1 f_type=Band f_cut=300 f_res=.4 f_env=.8 g_a=5 g_s=1 e_a=2.5 e_s=1 e_r=1 rev=.5 volume=-7.7
+Effects | Impact | a_wave=Sine a_uni=1 noise=.7 noise_tone=.3 p_amt=30 p_time=.12 e_d=1.8 e_s=0 e_r=1.5 f_type=Low_12 f_cut=2200 f_env=.2 drive=.5 rev=.7 rev_size=1 delay=0 volume=-9.1
+Effects | Downlifter | a_level=0 noise=1 noise_tone=.9 f_type=Low_24 f_cut=300 f_env=.7 g_d=3.5 e_d=4 e_s=0 e_r=2 f_res=.4 rev=.6 delay=0 volume=-5.6
+Effects | Siren | a_wave=Square a_uni=1 l_pitch=.7 l_rate=.4 l_shape=Sine e_s=1 f_cut=3k f_env=0 delay=.35 rev=.3 volume=0.2
+= a_level=0 vel=.7
+Drums | Trap Kit | kit=Trap volume=-9.1
+Drums | House Kit | kit=House volume=-9.1
+Drums | Techno Kit | kit=Techno volume=-6.7
+Drums | Breaks Kit | kit=Drum_and_bass volume=-7.1
+Drums | Dusty Kit | kit=Lo-fi volume=-9.1
+Drums | Synthwave Kit | kit=Synthwave volume=-7.6
+
+@ trapdoor | Trapdoor | synth | Trap | Instrument/Synth | 808s, dark bells and hats that fall through the floor | ff4d3a ffb199 7a1020
+* Boom = drive+.5 low+.2
+* Slide = glide+.55
+* Length:.5 = e_d+.6 body_decay+.7
+* Dark:.5 = f_cut-.6 body_tone-.9 high-.4
+* Grit = drive+.35 crush+.4
+* Haunt = rev+.55 rev_size+.3 delay+.25
+* Drop:.3 = p_amt+.4
+* Wide = chorus+.5 width+.25
+= a_wave=Sine a_level=1 mode=Legato glide=.02 e_a=.001 e_s=0 e_d=1.9 e_r=.14 p_amt=26 p_time=.028 f_type=Low_12 f_cut=12k width=0 vel=.25
+808 | Trapdoor 808 | drive=.35 volume=-6.0
+808 | Basement 808 | drive=.5 drive_type=Tube e_d=2.6 low=2 volume=-10.8
+808 | Spinz Punch | e_d=.8 p_amt=34 drive=.4 volume=-5.0
+808 | Clipped 808 | drive=.85 drive_type=Hard e_d=1.4 volume=-10.2
+808 | Gliding 808 | glide=.13 e_d=3 drive=.3 volume=-6.8
+808 | Phonk 808 | drive=.95 drive_type=Fuzz e_d=1.2 crush=.15 high=2 volume=-10.5
+= a_level=0 e_s=1 e_r=.4 rev=.3 rev_size=.7 vel=.6
+Bells | Haunted Bell | body=Bell body_tone=.55 wow=.3 delay=.2 d_time=1/8_dot volume=-10.2
+Bells | Icy Bell | body=Glass body_tone=.8 rev=.45 shimmer=.25 volume=-6.6
+Bells | Plugg Bell | body=Music_box body_tone=.7 chorus=.4 rev=.35 volume=-5.0
+Keys | Dark Piano | body=Grand body_tone=.15 low=1 rev=.35 volume=1.4
+Keys | Crooked Keys | body=Felt body_tone=.5 wow=.5 crush=.12 dust=.3 volume=1.3
+Plucks | Night Guitar | body=Guitar body_tone=.4 delay=.22 rev=.4 volume=-1.1
+= a_level=.7 e_a=.01 e_s=.8 e_r=.3 f_type=Low_24 f_cut=5k rev=.35 delay=.2 d_time=1/4_dot
+Leads | Rage Lead | a_wave=Super a_uni=9 a_det=.6 drive=.55 drive_type=Hard f_cut=15k e_s=.9 crush=.1 volume=-10.2
+Leads | Ghost Flute | a_wave=Triangle noise=.14 mode=Legato glide=.07 vib=.35 f_cut=2800 volume=2.4
+Leads | Siren Lead | a_wave=Square mode=Legato glide=.12 vib=.4 f_cut=3200 volume=3.6
+Pads | Fog | a_wave=Voice_Oh a_uni=5 e_a=1 e_r=2 f_cut=1400 rev=.6 wow=.25 volume=11.2
+Pads | Phantom Choir | a_wave=Voice_Ah a_uni=7 a_det=.4 e_a=.4 e_r=1.4 f_cut=2600 rev=.55 volume=9.2
+Brass and Winds | Horror Brass | a_wave=Saw a_uni=7 b_wave=Saw b_level=.6 b_semi=-12 b_uni=5 f_cut=700 f_env=.4 g_d=.5 g_s=.4 drive=.4 volume=-9.9
+= a_level=0 vel=.7
+Drums | Trapdoor Kit | kit=Trap volume=-9.1
+
+@ slidewinder | Slidewinder | synth | Drill | Instrument/Synth | Sliding basses and cold strings | 5ad1ff e6f7ff 1a3a7a
+* Slide:.4 = glide+.5
+* Bite = drive+.6 high+.15
+* Rumble = low+.3 sub+.5
+* Length:.5 = e_d+.6 body_decay+.7
+* Cold:.5 = f_cut+.5 body_tone+.8 high+.3
+* Fog = rev+.55 rev_size+.3
+* Vibrato = vib+.7
+* Echo = delay+.5
+= a_wave=Sine a_level=1 mode=Legato glide=.09 e_a=.001 e_s=.15 e_d=1.6 e_r=.12 p_amt=20 p_time=.022 f_type=Low_12 f_cut=9k width=0 vel=.2
+808 | Slidewinder | drive=.42 volume=-7.6
+808 | Brixton Slide | drive=.6 drive_type=Tube glide=.14 volume=-9.9
+808 | Brooklyn Growl | drive=.75 drive_type=Tube b_wave=Saw b_level=.12 f_cut=2200 glide=.11 volume=-10.8
+808 | Short Slide | e_d=.7 e_s=0 glide=.06 drive=.5 volume=-5.9
+808 | Frozen Sub | drive=.1 e_d=2.4 e_s=.4 volume=-2.9
+= a_level=.6 a_uni=7 a_det=.28 e_a=.12 e_s=.85 e_r=.6 f_type=Low_12 f_cut=3600 rev=.4 rev_size=.8 vib=.2
+Strings | Cold Strings | a_wave=Soft_saw b_wave=Saw b_level=.35 b_semi=12 b_uni=5 volume=-0.6
+Strings | Staccato Strings | a_wave=Saw e_a=.01 e_d=.22 e_s=0 e_r=.18 f_env=.2 g_d=.15 volume=11.7
+Strings | Tremolo Strings | a_wave=Soft_saw l_amp=.75 l_sync=1/16 l_shape=Sine volume=2.8
+Choir | Winter Choir | a_wave=Voice_Ah b_wave=Voice_Oh b_level=.45 b_uni=5 e_a=.35 rev=.55 volume=5.7
+Choir | Monk Choir | a_wave=Voice_Oh b_wave=Voice_Oh b_level=.5 b_semi=-12 f_cut=1500 rev=.6 volume=5.9
+= a_level=0 e_s=1 e_r=.45 rev=.36 rev_size=.75 vel=.6
+Keys | Empty Hall Piano | body=Grand body_tone=.3 rev=.5 volume=2.0
+Keys | Detuned Piano | body=Felt body_tone=.6 wow=.45 delay=.15 volume=1.5
+Bells | Sleet | body=Bell body_tone=.7 delay=.25 d_time=1/8_trip volume=-9.9
+Plucks | Icicle | body=Harp body_tone=.8 body_decay=.4 rev=.4 volume=-2.4
+Plucks | Drill Guitar | body=Guitar body_tone=.55 chorus=.2 delay=.18 volume=-1.1
+= a_level=.7 e_a=.02 e_s=.85 e_r=.2 mode=Legato glide=.07 f_type=Low_24 f_cut=3400 rev=.38 vib=.35 delay=.18
+Leads | Night Flute | a_wave=Triangle noise=.12 noise_tone=.6 volume=2.6
+Leads | Sorrow Lead | a_wave=Hollow a_uni=3 volume=2.1
+Leads | Ghost Voice | a_wave=Voice_Ee f_cut=2600 rev=.5 volume=12.0
+= a_level=0 vel=.7
+Drums | Drill Kit | kit=Drill volume=-8.6
+
+@ housekeys | House Keys | synth | House | Instrument/Synth | Pianos, organs and basslines for four to the floor | ffc23d fff0c2 ff5f8f
+* Shine:.5 = body_tone+.9 f_cut+.5 high+.3
+* Pump = pump+.9
+* Punch = glue+.7 low+.1
+* Body = low+.35 sub+.4
+* Length:.5 = e_d+.6 body_decay+.7 e_r+.3
+* Disco = phaser+.6 chorus+.3
+* Room = rev+.5 rev_size+.2
+* Echo = delay+.5
+= a_level=0 e_s=1 e_r=.16 rev=.16 rev_size=.45 vel=.55
+Keys | Piano House | body=Grand body_tone=.95 body_decay=.4 low=-4 high=4 glue=.65 chorus=.15 volume=0.1
+Keys | Classic M Piano | body=Grand body_tone=1 body_decay=.3 low=-6 high=5 glue=.8 crush=.08 volume=-0.5
+Keys | Warm Upright House | body=Felt body_tone=.85 glue=.5 volume=-1.6
+Keys | Deep Electric | body=Electric body_tone=.4 chorus=.35 rev=.25 volume=-8.3
+Organs | Bump Organ | body=Organ body_tone=.55 e_r=.05 e_d=.3 glue=.3 volume=-11.3
+Organs | Gospel Organ | body=Organ body_tone=.8 chorus=.6 vib=.2 drive=.2 volume=-15.9
+= a_level=.75 mode=Mono e_a=.002 e_d=.24 e_s=.25 e_r=.07 f_type=Low_24 f_cut=280 f_env=.4 g_d=.13 sub=.5 sub_oct=-1 width=.3 vel=.35
+Basses | Jackin Bass | a_wave=Saw f_res=.25 volume=8.3
+Basses | Organ Bass | a_wave=Organ f_cut=900 f_env=.2 e_s=.6 volume=5.9
+Basses | Bassline Wobble | a_wave=Square l_cut=.6 l_sync=1/8 f_res=.4 f_cut=300 f_env=0 e_s=.9 drive=.3 volume=-8.1
+Basses | Slap House | a_wave=Pulse b_wave=Sine b_semi=12 fm=.4 f_cut=700 p_amt=12 p_time=.02 drive=.3 volume=2.2
+Basses | Donk | a_wave=Sine b_wave=Sine b_semi=12 fm=.8 g_d=.06 f_type=Off e_s=0 volume=8.4
+= a_level=.6 a_uni=3 a_det=.2 e_a=.002 e_d=.3 e_s=0 e_r=.2 f_type=Low_24 f_cut=900 f_env=.35 g_d=.18 delay=.25 d_time=1/8_dot rev=.25
+Chords | Minor Nine Stab | a_wave=Saw b_wave=Square b_level=.35 chord=Minor_9 volume=9.1
+Chords | Vinyl Stab | a_wave=Super chord=Minor_7 dust=.3 crush=.1 high=-3 volume=11.8
+Chords | French Filter | a_wave=Saw a_uni=5 chord=Major_7 e_s=.8 f_cut=1300 l_cut=.35 l_sync=1_bar f_res=.35 pump=.7 phaser=.35 volume=2.6
+Leads | Funk Lead | a_wave=Square a_uni=1 mode=Legato glide=.05 e_s=.8 f_cut=2200 vib=.3 volume=4.9
+Leads | Diva Chop | a_wave=Voice_Ah a_uni=3 e_s=.3 p_amt=-4 p_time=.05 f_cut=6k volume=12.0
+Strings | Disco Strings | a_wave=Soft_saw a_uni=7 b_wave=Saw b_level=.4 b_uni=5 b_semi=12 e_a=.08 e_s=.9 e_r=.35 f_cut=7k f_env=0 vib=.25 delay=0 volume=-1.2
+= a_level=0 vel=.7
+Drums | House Kit | kit=House volume=-9.1
+
+@ skyhook | Skyhook | synth | Trance | Instrument/Synth | Supersaws with the ceiling taken off | 7a6bff d9d4ff 3df2ff
+* Lift:.5 = f_cut+.6 high+.2
+* Spread = a_det+.4 b_det+.4 width+.25
+* Sky = rev+.5 rev_size+.25 shimmer+.4
+* Pump = pump+.9
+* Pluck = e_s-.8 e_d-.3
+* Gate = l_amp+1
+* Echo = delay+.5
+* Drive = drive+.5
+= a_level=.65 a_uni=9 a_det=.42 a_wide=.95 e_a=.004 e_d=.5 e_s=.85 e_r=.35 f_type=Low_12 f_cut=12k rev=.34 rev_size=.8 delay=.22 d_time=1/4_dot l_sync=1/16 l_shape=Square
+Leads | Uplift Saw | a_wave=Saw b_wave=Saw b_level=.4 b_uni=7 b_semi=12 volume=2.0
+Leads | Anthem | a_wave=Super b_wave=Saw b_level=.35 b_semi=12 b_uni=7 low=-2 glue=.4 volume=0.7
+Leads | Sunrise Lead | a_wave=Saw a_uni=5 mode=Legato glide=.06 vib=.25 rev=.45 volume=3.2
+Leads | Hands Up | a_wave=Super b_wave=Square b_level=.3 b_semi=12 drive=.2 glue=.5 volume=-7.3
+Leads | Psy Lead | a_wave=Digital a_uni=3 b_wave=Sine b_semi=7 fm=.45 f_type=Low_24 f_cut=2200 f_res=.4 l_cut=.4 volume=7.0
+Plucks | Classic Pluck | a_wave=Saw e_d=.28 e_s=0 f_type=Low_24 f_cut=900 f_env=.55 g_d=.15 delay=.35 volume=12.0
+Plucks | Crystal Gate | a_wave=Super e_d=.2 e_s=0 f_cut=5k delay=.4 volume=12.0
+Plucks | Dream Pluck | a_wave=Glass a_uni=5 e_d=.6 e_s=0 f_cut=8k shimmer=.4 rev=.5 volume=12.0
+Pads | Stratosphere | a_wave=Soft_saw e_a=1 e_r=2.5 b_wave=Voice_Ah b_level=.35 b_uni=5 f_cut=4k rev=.6 shimmer=.4 delay=0 volume=-0.7
+Pads | Trance Gate Pad | a_wave=Super e_a=.1 e_r=1 f_cut=6k l_amp=1 rev=.45 volume=3.4
+Pads | Breakdown Choir | a_wave=Voice_Ah a_uni=7 b_wave=Voice_Oh b_level=.5 e_a=.5 e_r=2 f_cut=5k rev=.6 volume=4.1
+Arps | Arp of Joy | a_wave=Saw a_uni=5 arp=Up arp_oct=2 e_s=.2 e_d=.2 f_cut=3200 f_env=.3 volume=7.8
+Arps | Rolling Sixteens | a_wave=Pulse a_uni=3 arp=Repeat arp_gate=.4 e_s=.4 f_cut=2600 f_env=.25 volume=1.4
+= a_level=.75 a_uni=1 mode=Mono e_a=.002 e_d=.2 e_s=.3 e_r=.05 f_type=Low_24 f_cut=300 f_env=.35 g_d=.1 sub=.5 sub_oct=-1 width=.3
+Basses | Offbeat Bass | a_wave=Saw volume=11.5
+Basses | Rolling Bass | a_wave=Saw f_cut=220 e_d=.13 e_s=.1 volume=12.0
+Basses | Psy Bass | a_wave=Saw f_cut=180 f_env=.5 g_d=.05 e_d=.12 e_s=0 f_res=.2 drive=.2 volume=12.0
+= a_level=0 vel=.7
+Drums | Trance Kit | kit=Trance volume=-9.1
+
+@ steelworks | Steelworks | synth | Techno | Instrument/Synth | Machines, rumbles and metal | b8c4cc ffffff ff3b1f
+* Force = drive+.6 glue+.4
+* Cut:.5 = f_cut+.7
+* Bite = f_res+.6
+* Metal = fm+.6
+* Rumble = sub+.6 low+.25 rev+.15
+* Decay:.5 = e_d+.6 g_d+.4 body_decay+.6
+* Warehouse = rev+.6 rev_size+.35
+* Echo = delay+.55 d_fb+.2
+= a_level=.75 e_a=.001 e_d=.22 e_s=.1 e_r=.08 f_type=Low_24 f_cut=500 f_env=.4 g_d=.12 rev=.12 delay=.16 d_time=1/8_dot vel=.4
+Basses | Acid Box | a_wave=Saw mode=Legato glide=.05 f_cut=240 f_res=.78 f_env=.5 drive=.45 volume=-2.1
+Basses | Square Acid | a_wave=Square mode=Legato glide=.05 f_cut=260 f_res=.7 f_env=.5 drive=.35 volume=0.4
+Basses | Rumble | a_wave=Sine f_type=Low_24 f_cut=140 f_env=0 rev=.6 rev_size=.9 rev_tone=.05 drive=.5 e_d=.6 sub=.4 width=.2 volume=-0.1
+Basses | Industrial Drive | a_wave=Buzz f_cut=700 drive=.8 drive_type=Hard mode=Mono sub=.5 volume=2.7
+Basses | Pulse Bass | a_wave=Pulse a_shape=.5 f_cut=380 mode=Mono sub=.4 volume=7.1
+Stabs | Dub Chord | a_wave=Saw a_uni=3 chord=Minor f_cut=700 f_env=.3 f_res=.25 delay=.55 d_fb=.62 rev=.4 e_d=.28 e_s=0 volume=6.7
+Stabs | Warehouse Stab | a_wave=Super a_uni=7 chord=Minor f_cut=3500 drive=.4 rev=.4 e_s=0 volume=1.4
+Stabs | Detroit Stab | a_wave=Saw a_uni=5 chord=Minor_7 f_cut=2200 chorus=.35 rev=.3 e_s=0 volume=3.6
+Stabs | Metal Hit | a_wave=Metal b_wave=Sine b_semi=17 fm=.7 f_type=Band f_cut=1800 f_res=.3 e_s=0 rev=.45 rev_size=.8 volume=12.0
+Leads | Ping | a_wave=Sine b_wave=Sine b_semi=22 fm=.5 f_type=Off e_d=.12 e_s=0 delay=.4 d_fb=.6 volume=12.0
+Leads | Alarm | a_wave=Square l_pitch=.5 l_sync=1/8 l_shape=Square f_cut=2600 e_s=1 drive=.4 volume=-9.7
+Leads | Hypnotic Loop | a_wave=Digital arp=Up arp_oct=2 f_cut=900 f_res=.5 l_cut=.3 l_sync=2_bars delay=.35 volume=6.3
+Leads | Screech | a_wave=Saw f_cut=1500 f_res=.92 l_cut=.5 l_sync=1/4 drive=.7 drive_type=Fuzz e_s=1 volume=-15.4
+Pads | Concrete Drone | a_wave=Growl a_uni=5 a_det=.6 e_a=1.5 e_s=1 e_r=2 f_cut=420 f_env=0 l_cut=.3 l_rate=.08 rev=.6 drive=.4 volume=-5.6
+Pads | Night Shift | a_wave=Warm a_uni=5 e_a=.8 e_s=.9 e_r=1.6 f_cut=1100 f_env=0 chorus=.4 rev=.5 volume=-1.7
+Effects | Steam | a_level=0 noise=1 noise_tone=.9 f_type=High_12 f_cut=2500 f_env=0 e_a=.05 e_d=.8 e_s=0 e_r=.6 rev=.5 volume=1.3
+= a_level=0 vel=.7
+Drums | Techno Kit | kit=Techno volume=-6.7
+
+@ breakneck | Breakneck | synth | Drum and bass | Instrument/Synth | Reeses, neuro growls and breaks at full tilt | 9dff3d f0ffd6 114a2a
+* Snarl = drive+.6
+* Mouth = f_res+.4 l_warp+.7
+* Move:.4 = l_cut+.8
+* Low End = sub+.6 low+.2
+* Cut:.5 = f_cut+.7
+* Tear = fm+.6
+* Width = width+.4 a_det+.3
+* Space = rev+.5 delay+.2
+= a_level=.7 mode=Mono e_a=.003 e_d=.5 e_s=.95 e_r=.09 f_type=Low_24 f_cut=700 sub=.6 sub_oct=-1 width=.35 vel=.25 l_sync=1/4
+Basses | Classic Reese | a_wave=Saw a_uni=3 a_det=.55 b_wave=Saw b_level=.55 b_fine=-16 l_cut=.1 l_sync=2_bars volume=1.0
+Basses | Neuro Growl | a_wave=Growl b_wave=Saw fm=.45 g_s=1 f_type=Notch f_cut=900 f_res=.4 drive=.6 drive_type=Fold l_cut=.5 l_sync=1/8 volume=-10.1
+Basses | Liquid Sub | a_wave=Sine f_type=Off sub=0 a_level=.95 drive=.15 volume=-4.7
+Basses | Foghorn | a_wave=Super a_uni=5 a_det=.5 f_cut=500 f_env=.4 g_a=.06 g_d=.4 drive=.55 p_amt=-3 p_time=.09 volume=-7.8
+Basses | Jump Up | a_wave=Square b_wave=Sine b_semi=7 fm=.55 f_type=Vowel f_cut=800 l_cut=.6 l_sync=1/8_trip drive=.45 volume=-6.2
+Basses | Wobbler | a_wave=Saw f_cut=300 l_cut=.8 l_sync=1/8 f_res=.4 drive=.4 volume=-8.2
+Basses | Tear Out | a_wave=Metal b_wave=Growl b_semi=-12 fm=.7 g_s=1 drive=.75 drive_type=Hard f_type=Band f_cut=1100 l_cut=.45 l_sync=1/16 volume=-7.3
+Basses | Phase Reese | a_wave=Saw a_uni=5 a_det=.6 phaser=.7 f_cut=1400 drive=.35 volume=-8.7
+= a_level=.6 a_uni=5 a_det=.3 e_a=.6 e_s=.85 e_r=1.8 f_type=Low_12 f_cut=3500 rev=.5 rev_size=.85
+Pads | Liquid Skies | a_wave=Soft_saw b_wave=Voice_Ah b_level=.3 b_uni=5 chorus=.3 shimmer=.25 volume=1.6
+Pads | Jungle Mist | a_wave=Warm wow=.3 dust=.2 f_cut=1700 volume=0.2
+Pads | Rollers Pad | a_wave=Super e_a=.2 e_r=.8 f_cut=2200 l_cut=.2 l_sync=1_bar volume=1.7
+= a_level=0 e_s=1 e_r=.4 rev=.3 rev_size=.65 vel=.6 delay=.18 d_time=1/8_dot
+Keys | Liquid Keys | body=Electric body_tone=.55 chorus=.35 volume=-7.4
+Keys | Rave Piano | body=Grand body_tone=1 low=-5 high=4 glue=.7 body_decay=.3 volume=0.8
+Plucks | Dew Pluck | body=Pluck body_tone=.7 body_decay=.35 volume=3.4
+Bells | Liquid Bell | body=Bell body_tone=.6 body_decay=.4 chorus=.3 volume=-9.4
+= a_level=.7 e_a=.004 e_d=.3 e_s=.7 e_r=.2 f_type=Low_24 f_cut=7k rev=.3 delay=.2
+Stabs | Hoover Stab | a_wave=Super a_uni=7 a_det=.7 b_wave=Pulse b_level=.4 b_semi=-12 p_amt=-7 p_time=.08 chorus=.4 e_s=.4 volume=7.8
+Stabs | Rave Chord | a_wave=Super a_uni=5 chord=Minor e_s=0 e_d=.4 drive=.2 volume=4.2
+Leads | Siren Dub | a_wave=Square l_pitch=.6 l_sync=1/4 l_shape=Triangle delay=.5 d_fb=.6 rev=.35 volume=4.0
+= a_level=0 vel=.7
+Drums | Breaks Kit | kit=Drum_and_bass volume=-7.1
+
+@ raincheck | Rain Check | synth | Lo-fi | Instrument/Synth | Dusty keys for a window seat | c79bff ffe9d1 5a4a8a
+* Rain = dust+.8 noise+.04
+* Wobble:.3 = wow+.7
+* Age:.4 = high-.6 crush+.25
+* Warm = low+.25 drive+.3
+* Soft:.5 = body_tone-.9 f_cut-.5
+* Sleep = rev+.5 rev_size+.25
+* Length:.5 = body_decay+.7 e_r+.4
+* Echo = delay+.45
+= a_level=0 e_s=1 e_r=.35 wow=.35 dust=.35 high=-4 rev=.2 rev_size=.5 vel=.6
+Keys | Rainy Rhodes | body=Electric body_tone=.42 chorus=.25 volume=-8.2
+Keys | Bedroom Piano | body=Felt body_tone=.5 volume=1.3
+Keys | Cassette Grand | body=Grand body_tone=.35 drive=.15 volume=-3.6
+Keys | Study Hall Keys | body=Electric body_tone=.3 l_pan=.6 l_rate=3.8 volume=-7.7
+Keys | Sleepy Organ | body=Organ body_tone=.25 chorus=.4 vel=.1 volume=-7.9
+Keys | Broken Toy | body=Music_box body_tone=.6 crush=.2 wow=.6 volume=-10.6
+Plucks | Window Guitar | body=Guitar body_tone=.4 rev=.3 volume=-1.6
+Plucks | Tea Kalimba | body=Kalimba body_tone=.45 volume=-4.7
+Plucks | Dusty Harp | body=Harp body_tone=.45 rev=.35 volume=-4.2
+Bells | Vibes After Dark | body=Marimba body_tone=.5 body_decay=.9 l_amp=.35 l_rate=4.2 volume=-0.5
+= a_level=.6 a_uni=3 a_det=.25 e_a=.3 e_s=.8 e_r=1 f_type=Low_12 f_cut=1500 wow=.45 dust=.3 high=-3 rev=.35
+Pads | Tape Clouds | a_wave=Warm chorus=.35 volume=0.5
+Pads | Old Film | a_wave=Soft_saw b_wave=Voice_Oh b_level=.3 b_uni=3 volume=0.8
+Pads | Blanket | a_wave=Triangle sub=.2 f_cut=900 volume=0.2
+Leads | Muted Horn | a_wave=Reed a_uni=1 e_a=.05 e_r=.25 mode=Legato glide=.06 vib=.35 f_cut=1300 volume=10.4
+Leads | Whistling Home | a_wave=Sine a_uni=1 e_a=.05 e_r=.2 mode=Legato glide=.08 vib=.4 f_type=Off volume=5.0
+= a_level=.9 mode=Mono e_a=.004 e_d=.6 e_s=.6 e_r=.1 f_type=Low_24 f_cut=420 width=.2 wow=.2
+Basses | Sofa Bass | a_wave=Triangle sub=.4 volume=4.8
+Basses | Upright Nap | body=Pluck body_tone=.15 body_decay=.5 a_level=0 sub=.35 e_s=.2 f_cut=20k volume=2.2
+= a_level=0 vel=.7
+Drums | Dusty Kit | kit=Lo-fi dust=.25 volume=-9.1
+
+@ cratedigger | Cratedigger | synth | Boom bap | Instrument/Synth | Sampled-sounding keys, horns and basses | e0a15a fff1d8 4a2a14
+* Vinyl = dust+.8
+* Sampler:.3 = crush+.5
+* Warped = wow+.7
+* Filter:.5 = f_cut-.6 body_tone-.8
+* Knock = low+.3 glue+.5
+* Drive = drive+.5
+* Room = rev+.45
+* Length:.5 = body_decay+.7 e_d+.4
+= a_level=0 e_s=1 e_r=.2 dust=.3 crush=.14 high=-3 rev=.12 rev_size=.4 vel=.6 glue=.3
+Keys | Soul Rhodes | body=Electric body_tone=.55 volume=-10.2
+Keys | Dusty Grand | body=Grand body_tone=.5 wow=.2 volume=-0.7
+Keys | Smoky Organ | body=Organ body_tone=.55 chorus=.55 drive=.25 vel=.1 volume=-15.8
+Keys | Jazz Upright Piano | body=Felt body_tone=.7 volume=-2.4
+Plucks | Sampled Guitar | body=Guitar body_tone=.5 locut=180 volume=-4.0
+Plucks | Harp Loop | body=Harp body_tone=.5 wow=.3 volume=-6.8
+Bells | Vibraphone | body=Marimba body_tone=.7 body_decay=1 l_amp=.4 l_rate=5 volume=-3.6
+= a_level=.65 a_uni=3 e_a=.03 e_d=.5 e_s=.75 e_r=.18 f_type=Low_24 f_cut=1200 f_env=.3 g_a=.03 g_d=.4 g_s=.4 dust=.25 crush=.14 high=-3 rev=.18
+Horns | Crate Horns | a_wave=Saw a_uni=5 b_wave=Saw b_level=.4 b_semi=-12 volume=2.3
+Horns | Stab Horns | a_wave=Saw a_uni=7 e_s=0 e_d=.3 chord=Minor_7 volume=9.4
+Horns | Mute Trumpet | a_wave=Reed a_uni=1 mode=Legato glide=.04 vib=.35 f_type=Band f_cut=1700 f_env=.1 volume=10.9
+Strings | Soul Strings | a_wave=Soft_saw a_uni=7 b_wave=Saw b_level=.3 b_semi=12 b_uni=5 e_a=.12 e_r=.4 f_cut=2600 f_env=0 vib=.25 volume=-0.1
+Leads | Flute Sample | a_wave=Triangle a_uni=1 noise=.16 mode=Legato glide=.05 vib=.4 f_cut=2400 f_env=0 volume=4.6
+Pads | Smoke | a_wave=Warm e_a=.4 e_r=1 f_cut=900 f_env=0 wow=.4 volume=1.6
+= a_level=.9 mode=Mono e_a=.003 e_d=.5 e_s=.7 e_r=.09 f_type=Low_24 f_cut=360 width=.15 vel=.35 glue=.3
+Basses | Boom Bass | a_wave=Triangle sub=.4 drive=.15 volume=-3.7
+Basses | Upright Walk | body=Pluck body_tone=.2 body_decay=.55 a_level=0 sub=.35 e_s=.2 f_cut=20k volume=-1.7
+Basses | Filtered Loop Bass | a_wave=Square f_cut=200 sub=.5 crush=.2 volume=2.8
+Basses | Moog Walk | a_wave=Saw f_cut=300 f_env=.25 g_d=.25 sub=.3 volume=2.6
+= a_level=0 vel=.7
+Drums | Boom Bap Kit | kit=Boom_bap dust=.15 volume=-7.6
+
+@ kaleido | Kaleido | synth | Future bass | Instrument/Synth | Chords that breathe in colour | ff6bd6 ffe0f7 6bf0ff
+* Wobble:.5 = l_amp+.9 l_cut+.4
+* Bloom:.5 = f_cut+.6 high+.2
+* Spread = a_det+.35 b_det+.35 width+.3
+* Pump = pump+.9
+* Sparkle = shimmer+.5 high+.2 rev+.2
+* Crush = crush+.5 drive+.3
+* Bend = p_amt-.35
+* Space = rev+.4 delay+.3
+= a_level=.6 a_uni=9 a_det=.42 a_wide=.95 b_level=.4 b_uni=7 b_semi=12 e_a=.02 e_d=.6 e_s=.9 e_r=.3 f_type=Low_12 f_cut=8k rev=.3 rev_size=.7 low=-1 glue=.4 l_shape=Sine
+Chords | Kaleido Chord | a_wave=Super b_wave=Saw l_amp=.4 l_sync=1/8 l_cut=.15 volume=2.5
+Chords | Triplet Wobble | a_wave=Super b_wave=Saw l_amp=.7 l_sync=1/8_trip volume=3.6
+Chords | Quarter Swell | a_wave=Saw b_wave=Super l_amp=.6 l_sync=1/4 l_shape=Rise l_cut=.25 volume=2.1
+Chords | Candy Wall | a_wave=Super b_wave=Square b_level=.25 crush=.1 high=2 volume=2.5
+Chords | Kawaii Keys | body=Music_box body_level=.5 a_wave=Square a_level=.25 b_level=0 a_uni=3 f_cut=6k crush=.08 volume=-4.3
+Chords | Vocal Chords | a_wave=Voice_Ah b_wave=Voice_Ee b_level=.3 l_amp=.4 l_sync=1/8 volume=8.5
+= a_level=.7 e_a=.003 e_d=.35 e_s=.6 e_r=.22 f_type=Low_24 f_cut=7k rev=.35 delay=.25 d_time=1/8_dot
+Leads | Vox Chop | a_wave=Voice_Ah a_uni=3 b_wave=Voice_Ee b_level=.3 p_amt=-7 p_time=.05 volume=10.6
+Leads | Bendy Lead | a_wave=Super a_uni=5 mode=Legato glide=.09 vib=.35 volume=6.5
+Leads | Chirp | a_wave=Square p_amt=19 p_time=.04 e_s=.2 crush=.12 volume=9.6
+Plucks | Bubble Pluck | a_wave=Sine b_wave=Sine b_semi=12 fm=.4 p_amt=7 p_time=.02 e_s=0 f_type=Off volume=10.3
+Plucks | Prism Pluck | a_wave=Super a_uni=7 e_s=0 f_cut=1200 f_env=.5 g_d=.14 volume=12.0
+Bells | Sugar Bell | body=Glass a_level=0 e_s=1 body_tone=.8 shimmer=.3 rev=.45 volume=-8.6
+Pads | Aurora | a_wave=Glass a_uni=7 b_wave=Voice_Ah b_level=.4 b_uni=5 e_a=.9 e_s=.9 e_r=2 shimmer=.5 rev=.6 volume=-1.8
+Arps | Pixel Arp | a_wave=Square arp=Up arp_oct=2 e_s=.2 f_cut=4k crush=.15 volume=6.2
+= a_level=.9 mode=Mono e_a=.003 e_d=.6 e_s=.9 e_r=.1 f_type=Low_24 f_cut=600 width=.2 vel=.25
+Basses | Soft Sub | a_wave=Sine f_type=Off drive=.12 volume=-2.6
+Basses | Future Reese | a_wave=Saw a_uni=5 a_det=.5 sub=.6 f_cut=900 l_cut=.2 l_sync=1/2 volume=1.3
+= a_level=0 vel=.7
+Drums | Future Kit | kit=Future_bass volume=-9.1
+
+@ sunsetgrid | Sunset Grid | synth | Synthwave | Instrument/Synth | Chrome, neon and gated everything | ff3d8b ffd166 3b1a7a
+* Neon:.5 = f_cut+.6
+* Chorus:.5 = chorus+.8
+* Tape = wow+.5 drive+.2
+* Resonance = f_res+.6
+* Gate = l_amp+1
+* Drive = drive+.5
+* Night = rev+.5 rev_size+.3
+* Echo = delay+.5
+= a_level=.65 a_uni=3 a_det=.22 e_a=.004 e_d=.5 e_s=.8 e_r=.3 f_type=Low_24 f_cut=4k chorus=.4 rev=.28 rev_size=.7 delay=.22 d_time=1/8_dot l_sync=1/16 l_shape=Square
+Leads | Neon Lead | a_wave=Saw b_wave=Square b_level=.4 b_fine=7 mode=Legato glide=.05 vib=.35 volume=4.7
+Leads | Chrome Lead | a_wave=Pulse a_shape=.3 mode=Legato glide=.06 vib=.3 drive=.2 volume=-3.0
+Leads | Turbo Solo | a_wave=Saw a_uni=5 b_wave=Saw b_level=.4 b_semi=7 mode=Legato glide=.05 drive=.45 delay=.3 volume=-7.2
+Brass and Winds | Skyline Brass | a_wave=Saw a_uni=5 e_a=.05 f_cut=700 f_env=.45 g_a=.07 g_d=.7 g_s=.5 volume=4.0
+Brass and Winds | Hero Brass | a_wave=Saw a_uni=7 b_wave=Saw b_level=.5 b_semi=-12 f_cut=900 f_env=.5 g_a=.05 g_d=.5 g_s=.6 rev=.4 volume=3.7
+Pads | Outrun Pad | a_wave=Saw a_uni=5 e_a=.7 e_r=1.8 f_cut=1600 chorus=.6 rev=.45 delay=0 volume=2.5
+Pads | Miami Dusk | a_wave=Pulse a_uni=5 l_warp=.5 l_sync=2_bars l_shape=Triangle e_a=.5 e_r=1.6 f_cut=2200 delay=0 volume=0.8
+Pads | VHS Dream | a_wave=Warm a_uni=5 wow=.45 dust=.2 e_a=.6 e_r=2 f_cut=1800 rev=.5 volume=1.6
+Keys | FM Electric | body=Electric a_level=0 body_tone=.75 f_type=Off e_s=1 chorus=.55 volume=-7.3
+Keys | Digital Bell Keys | body=Bell a_level=0 body_tone=.5 body_decay=.4 f_type=Off e_s=1 chorus=.5 volume=-13.1
+Arps | Grid Runner | a_wave=Saw arp=Up arp_oct=2 e_s=.2 e_d=.18 f_cut=1300 f_env=.25 g_d=.12 volume=8.6
+Arps | Night Drive | a_wave=Pulse arp=Up_and_down arp_oct=2 e_s=.3 f_cut=2000 volume=7.2
+= a_level=.75 mode=Mono e_a=.002 e_d=.22 e_s=.5 e_r=.07 f_type=Low_24 f_cut=420 f_env=.3 g_d=.15 sub=.45 sub_oct=-1 width=.35 vel=.3
+Basses | Pulse Runner | a_wave=Saw b_wave=Square b_level=.4 b_fine=6 volume=5.0
+Basses | Arp Bass | a_wave=Saw arp=Repeat arp_rate=1/16 arp_gate=.55 volume=6.9
+Basses | Octave Bass | a_wave=Square arp=Up arp_rate=1/8 arp_oct=2 f_cut=600 volume=6.7
+Basses | Deep Neon | a_wave=Pulse a_shape=.4 e_s=.9 f_cut=300 volume=4.3
+= a_level=0 vel=.7
+Drums | Gated Kit | kit=Synthwave volume=-7.7
+
+@ calor | Calor | synth | Reggaeton | Instrument/Synth | Dembow heat: plucks, brass and round bass | ff7a1a fff09a d61f5a
+* Fuego = drive+.5 high+.15
+* Brillo:.5 = f_cut+.6 body_tone+.9
+* Bajo = sub+.6 low+.25
+* Largo:.5 = e_d+.5 body_decay+.7 e_r+.4
+* Perreo = pump+.9
+* Eco = delay+.55
+* Playa = rev+.5 rev_size+.25
+* Dulce = chorus+.6
+= a_level=0 e_s=1 e_r=.25 rev=.24 rev_size=.55 delay=.18 d_time=1/8_dot vel=.5
+Plucks | Marimba Caliente | body=Marimba body_tone=.65 volume=1.5
+Plucks | Guitarra | body=Guitar body_tone=.55 volume=-2.4
+Plucks | Requinto | body=Guitar body_tone=.85 body_decay=.4 chorus=.2 rev=.3 volume=-1.3
+Plucks | Kalimba Sol | body=Kalimba body_tone=.7 volume=-5.2
+Keys | Piano Montuno | body=Grand body_tone=.9 body_decay=.35 glue=.5 delay=0 volume=0.8
+Keys | Rhodes Suave | body=Electric body_tone=.45 chorus=.35 volume=-8.7
+Bells | Campanas | body=Bell body_tone=.6 body_decay=.4 volume=-9.9
+= a_level=.7 a_uni=3 e_a=.003 e_d=.35 e_s=.5 e_r=.2 f_type=Low_24 f_cut=5k rev=.28 delay=.2 d_time=1/8_dot
+Leads | Perreo Lead | a_wave=Square mode=Legato glide=.06 e_s=.8 vib=.25 volume=3.6
+Leads | Flauta | a_wave=Triangle a_uni=1 noise=.12 mode=Legato glide=.05 e_a=.03 e_s=.85 vib=.35 f_cut=3k volume=2.5
+Leads | Voz | a_wave=Voice_Ah p_amt=-5 p_time=.05 f_cut=6k volume=12.0
+Plucks | Neon Tropical | a_wave=Saw a_uni=7 e_s=0 f_cut=900 f_env=.5 g_d=.14 volume=12.0
+Brass and Winds | Metales | a_wave=Saw a_uni=5 b_wave=Saw b_level=.4 b_semi=-12 f_cut=900 f_env=.45 g_a=.03 g_d=.4 g_s=.4 e_s=.7 delay=0 volume=2.2
+Pads | Atardecer | a_wave=Soft_saw a_uni=5 e_a=.6 e_s=.85 e_r=1.6 f_cut=2600 rev=.5 delay=0 volume=-2.2
+= a_level=.95 mode=Mono glide=.03 e_a=.002 e_d=.7 e_s=.5 e_r=.1 f_type=Low_24 f_cut=500 width=.1 vel=.25
+Basses | Bajo Redondo | a_wave=Sine drive=.25 p_amt=10 p_time=.02 volume=-4.0
+Basses | Bajo Sucio | a_wave=Triangle drive=.6 drive_type=Tube f_cut=1500 volume=-9.5
+Basses | Bajo Largo | a_wave=Sine e_d=1.8 e_s=0 p_amt=22 drive=.3 volume=-5.1
+Basses | Bajo Pluck | a_wave=Saw f_cut=260 f_env=.4 g_d=.12 e_s=.2 sub=.6 volume=4.7
+= a_level=0 vel=.7
+Drums | Dembow Kit | kit=Reggaeton volume=-7.9
+
+@ palmwine | Palmwine | synth | Afrobeats | Instrument/Synth | Highlife guitars, talking bass and warm wood | 2fd67a f7ffd1 ff9f1a
+* Sun:.5 = body_tone+.9 f_cut+.5 high+.2
+* Palm:.5 = body_decay-.8 e_d-.3
+* Talk = f_res+.4 l_cut+.4
+* Roots = low+.3 sub+.5
+* Sway = chorus+.5 l_pan+.4
+* Echo = delay+.5
+* Village = rev+.5 rev_size+.2
+* Heat = drive+.45
+= a_level=0 e_s=1 e_r=.22 rev=.2 rev_size=.5 delay=.14 d_time=1/8_dot vel=.6
+Guitars | Highlife Guitar | body=Guitar body_tone=.75 body_decay=.4 chorus=.3 volume=-1.0
+Guitars | Palm Muted | body=Guitar body_tone=.55 body_decay=.15 volume=0.9
+Guitars | Juju Lead Guitar | body=Guitar body_tone=.9 drive=.15 delay=.25 volume=-7.5
+Mallets | Balafon | body=Marimba body_tone=.75 body_decay=.35 volume=0.6
+Mallets | Kalimba Village | body=Kalimba body_tone=.6 volume=-4.9
+Mallets | Lagos Mallet | body=Marimba body_tone=.4 chorus=.2 rev=.3 volume=1.5
+Keys | Afro Rhodes | body=Electric body_tone=.5 chorus=.35 volume=-7.8
+Keys | Church Organ | body=Organ body_tone=.5 chorus=.4 vel=.1 volume=-9.8
+Keys | Sunny Piano | body=Grand body_tone=.75 body_decay=.4 volume=2.9
+Harps | Kora | body=Harp body_tone=.75 body_decay=.5 volume=-4.3
+= a_level=.65 a_uni=3 e_a=.02 e_d=.4 e_s=.8 e_r=.25 f_type=Low_24 f_cut=3800 rev=.3 delay=.16 d_time=1/8_dot
+Leads | Log Flute | a_wave=Triangle a_uni=1 noise=.15 mode=Legato glide=.06 vib=.35 volume=4.1
+Leads | Afro Sax | a_wave=Reed a_uni=1 mode=Legato glide=.05 vib=.4 f_cut=2600 drive=.15 volume=2.4
+Leads | Choir Shout | a_wave=Voice_Ah a_uni=5 e_a=.03 volume=11.1
+Pads | Golden Hour | a_wave=Soft_saw a_uni=5 e_a=.6 e_r=1.6 f_cut=2200 rev=.5 delay=0 volume=-0.5
+Plucks | Synth Drop | a_wave=Sine p_amt=9 p_time=.03 e_s=0 e_d=.3 f_type=Off a_uni=1 volume=12.0
+Brass and Winds | Afrobeat Horns | a_wave=Saw a_uni=5 b_wave=Saw b_level=.4 b_semi=-12 f_cut=800 f_env=.45 g_a=.03 g_d=.35 g_s=.4 volume=2.8
+= a_level=.9 mode=Mono glide=.04 e_a=.003 e_d=.4 e_s=.5 e_r=.09 f_type=Low_24 f_cut=450 width=.15 vel=.35
+Basses | Talking Bass | a_wave=Saw f_type=Vowel f_cut=600 sub=.6 f_env=.25 g_d=.2 volume=6.3
+Basses | Round Bass | a_wave=Triangle sub=.4 volume=5.4
+Basses | Log Bass | body=Log body_tone=.4 a_level=0 f_cut=20k e_s=1 volume=2.5
+= a_level=0 vel=.7
+Drums | Afro Kit | kit=Afrobeats volume=-6.7
+
+@ timber | Timber | synth | Amapiano | Instrument/Synth | Log drums and jazz keys, sanded smooth | d9843b ffe6c7 2a7a6b
+* Knock = drive+.5 body_tone+.4
+* Length:.5 = body_decay+.8 e_d+.4
+* Slide = glide+.5
+* Sub = sub+.6 low+.25
+* Wood:.5 = f_cut-.6 body_tone-.7
+* Jazz = chorus+.5 phaser+.2
+* Lounge = rev+.5 rev_size+.25
+* Echo = delay+.45
+= a_level=0 e_s=1 e_r=.12 f_type=Low_12 f_cut=20k width=.15 vel=.6
+Log Drums | Classic Log | body=Log body_tone=.5 drive=.15 volume=-2.2
+Log Drums | Deep Log | body=Log body_tone=.2 body_decay=.75 sub=.3 e_d=.5 volume=0.0
+Log Drums | Angry Log | body=Log body_tone=.9 drive=.6 drive_type=Tube volume=-9.7
+Log Drums | Short Log | body=Log body_tone=.55 body_decay=.25 volume=0.9
+Log Drums | Singing Log | body=Log body_tone=.45 body_decay=.9 rev=.12 volume=1.4
+Log Drums | FM Log | body=Off a_level=.9 a_wave=Sine b_wave=Sine b_semi=0 fm=.55 g_d=.09 e_s=0 e_d=.5 p_amt=9 p_time=.03 drive=.25 volume=3.1
+Log Drums | Sliding Log | body=Off a_level=1 a_wave=Sine mode=Legato glide=.1 fm=.35 b_wave=Sine g_d=.12 e_s=.4 e_d=.8 p_amt=12 p_time=.03 drive=.35 volume=-5.2
+= a_level=0 e_s=1 e_r=.35 rev=.26 rev_size=.6 vel=.55
+Keys | Lounge Rhodes | body=Electric body_tone=.45 chorus=.4 volume=-9.0
+Keys | Amapiano Piano | body=Grand body_tone=.7 body_decay=.45 delay=.12 volume=2.2
+Keys | Sunday Organ Bed | body=Organ body_tone=.35 chorus=.5 vel=.1 rev=.35 volume=-8.4
+Keys | Soft Jazz Keys | body=Electric body_tone=.3 phaser=.2 rev=.35 volume=-8.6
+Bells | Wooden Bell | body=Marimba body_tone=.7 body_decay=.6 delay=.2 volume=0.5
+Guitars | Private School Guitar | body=Guitar body_tone=.5 rev=.35 delay=.18 volume=-2.2
+= a_level=.6 a_uni=5 a_det=.25 e_a=.4 e_s=.85 e_r=1.2 f_type=Low_12 f_cut=2200 rev=.45 rev_size=.75
+Pads | Pretoria Night | a_wave=Soft_saw b_wave=Voice_Oh b_level=.35 b_uni=5 volume=1.3
+Pads | Dust Road | a_wave=Warm wow=.25 f_cut=1300 volume=1.0
+Strings | Soulful Strings | a_wave=Soft_saw a_uni=7 e_a=.12 e_r=.5 f_cut=4k vib=.25 volume=1.3
+Leads | Flute Solo | a_wave=Triangle a_uni=1 noise=.14 mode=Legato glide=.06 e_a=.03 e_r=.2 vib=.4 f_cut=3k volume=3.9
+Leads | Sax Solo | a_wave=Reed a_uni=1 mode=Legato glide=.05 e_a=.03 e_r=.2 vib=.4 f_cut=2400 drive=.12 volume=2.5
+Plucks | Shaker Pluck | a_wave=Saw a_uni=3 e_a=.002 e_d=.2 e_s=0 e_r=.15 f_type=Low_24 f_cut=900 f_env=.4 g_d=.1 delay=.25 volume=12.0
+= a_level=0 vel=.7
+Drums | Yanos Kit | kit=Amapiano volume=-6.9
+
+@ halo | Halo | halo | | Effect/Reverb | Rooms, halls and heaven | 8fd0ff ffffff 6b7bff
+Rooms | Warm Room | mix=.22 size=.25 decay=.7 tone=.5 pre=.005
+Rooms | Vocal Booth | mix=.14 size=.15 decay=.4 tone=.6 locut=200
+Rooms | Drum Room | mix=.25 size=.3 decay=.6 tone=.7 locut=150
+Halls | Vocal Hall | mix=.28 size=.65 decay=2.4 tone=.6 pre=.03 duck=.3
+Halls | Cathedral | mix=.42 size=1 decay=7 tone=.45 pre=.04
+Halls | Dark Hall | mix=.36 size=.85 decay=4 tone=.15
+Plates | Bright Plate | mix=.28 size=.4 decay=1.7 tone=.95 move=.2
+Plates | Snare Plate | mix=.32 size=.35 decay=1.1 tone=.85 locut=300
+Heaven | Shimmer | mix=.42 size=.9 decay=6 tone=.6 shimmer=.6
+Heaven | Heaven's Door | mix=.6 size=1 decay=12 tone=.65 shimmer=.9 move=.8
+Heaven | Angel Pad | mix=1 size=1 decay=9 tone=.5 shimmer=.7
+Special | Ducked Space | mix=.5 size=.9 decay=4.5 duck=.9 tone=.55
+Special | Frozen | mix=.6 size=1 decay=20 freeze=On tone=.6
+
+@ boomerang | Boomerang | boomerang | | Effect/Delay | Echoes that come back different | 3df2c8 e0fff7 ff8a3d
+Echoes | Quarter Ping | mix=.28 time=1/4 fb=.42
+Echoes | Dotted Eighth | mix=.3 time=1/8_dot fb=.45 cross=0
+Echoes | Slapback | mix=.25 time=1/16 fb=.05 cross=0 tone=.6
+Echoes | Vocal Throw | mix=.35 time=1/4_dot fb=.55 tone=.4 duck=.7
+Echoes | Wide Eighths | mix=.3 time=1/8 time_r=1/8_dot fb=.4 cross=0
+Dub | Dub Siren | mix=.45 time=1/8_dot fb=.78 tone=.3 grit=.5 wow=.4
+Dub | Tape Echo | mix=.32 time=1/4 fb=.55 tone=.35 grit=.35 wow=.5 cross=0
+Dub | Endless | mix=.4 time=1/4 fb=.97 tone=.5 grit=.3
+Backwards | Boomerang | mix=.5 time=1/4 back=1 fb=.4
+Backwards | Reverse Half | mix=.55 time=1/2 back=1 fb=.3 smear=.4
+Clouds | Smeared | mix=.45 time=1/8_dot fb=.6 smear=.9 tone=.6
+Clouds | Ghost Trail | mix=.4 time=1/4_dot fb=.7 smear=.7 back=.5 tone=.45 duck=.6
+
+@ juicer | Juicer | juicer | | Effect/Dynamics | Squeezes everything a track has | ff5f3d ffe08a a3ff3d
+Everyday | Fresh | juice=.3 clip=.1
+Everyday | Loud and Clear | juice=.45 clip=.25 high=.6
+Everyday | Glue | juice=.22 speed=.25 clip=.08
+Bass | Fat Bass | juice=.55 low=.7 high=.35 clip=.35 mono=1
+Bass | 808 Squeeze | juice=.5 low=.6 mid=.65 clip=.5 mono=1
+Drums | Smack | juice=.5 speed=.8 mid=.6 clip=.3
+Drums | Crushed Room | juice=.85 speed=.7 clip=.5 mix=.45
+Synths | Over the Top | juice=.8 high=.7 clip=.2 width=.6
+Synths | Neuro | juice=1 speed=.75 clip=.4 high=.6
+Vocals | Front Row | juice=.35 mid=.6 high=.6 speed=.4
+Master | Sweet Master | juice=.18 clip=.15 speed=.3 width=.54
+Master | Loud Master | juice=.32 clip=.4 width=.56 mono=.6
+
+@ pulp | Pulp | pulp | | Effect/Distortion | From a warm glow to torn speakers | ff8a3d ffd9a0 d61f1f
+Warm | Glow | type=Warm drive=.22 mix=.8
+Warm | Tube Warmth | type=Tube drive=.35 bias=.2
+Warm | 808 Heat | type=Tube drive=.5 mix=.7
+Hard | Clipped | type=Hard drive=.6
+Hard | Phonk | type=Hard drive=.9 bits=.15 hicut=9k
+Hard | Torn Speaker | type=Rectify drive=.6 locut=90 hicut=6k
+Fold | Folded | type=Fold drive=.55
+Fold | Metal Fold | type=Fold drive=.85 bias=.4 mix=.7
+Fuzz | Fuzz Box | type=Fuzz drive=.6 hicut=7k
+Digital | Eight Bit | type=Warm drive=.1 bits=.7 rate=.35
+Digital | Old Sampler | type=Warm drive=.2 bits=.3 rate=.2 hicut=11k
+Digital | Phone Call | type=Hard drive=.4 bits=.25 locut=400 hicut=3k
+
+@ breather | Breather | breather | | Effect/Dynamics | The pump, without a kick to trigger it | b6f36a f4ffe0 2fb0ff
+Pump | Classic Pump | depth=.85 rate=1/4
+Pump | Gentle Breath | depth=.45 rate=1/4 curve=.3 smooth=.4
+Pump | Hard Duck | depth=1 rate=1/4 hold=.25 curve=.7
+Pump | Lows Only | depth=.95 rate=1/4 low=1
+Pump | Offbeat | depth=.9 rate=1/4 shift=.5
+Slow | Half Time | depth=.8 rate=1/2 curve=.6
+Slow | Bar Swell | depth=.9 rate=1_bar curve=.8 smooth=.5
+Fast | Eighths | depth=.85 rate=1/8
+Fast | Triplets | depth=.85 rate=1/8_trip
+Fast | Sixteenth Chop | depth=1 rate=1/16 curve=.4 hold=.2
+Dark | Underwater Pump | depth=.8 rate=1/4 dark=.8
+
+@ drift | Drift | drift | | Effect/Chorus | Chorus, tape and thirty years on a shelf | ff9bd2 ffeef8 6bffea
+Chorus | Wide Chorus | chorus=.5 rate=.5 mix=.5
+Chorus | Dimension | chorus=.35 rate=.25 width=.75
+Chorus | Fast Shimmer | chorus=.6 rate=3
+Tape | Tape Wobble | mix=1 chorus=0 wow=.5 flutter=.3 age=.25
+Tape | Cassette | mix=1 chorus=.1 wow=.35 flutter=.5 age=.55 dust=.25
+Tape | Seasick | mix=1 chorus=0 wow=.9 flutter=.4
+Vinyl | Vinyl | mix=1 chorus=0 wow=.25 age=.4 dust=.6
+Vinyl | Found in the Attic | mix=1 chorus=0 wow=.5 flutter=.4 age=.85 dust=.9 width=.2
+Phaser | Slow Phase | chorus=0 phaser=.8 rate=.12
+Phaser | Jet | chorus=.2 phaser=1 rate=.4
+
+@ timepeel | Timepeel | timepeel | | Effect/Time | Peel back the last bar, 32 steps at a time | ffd23d fff7cf ff3d8b
+Start | Nothing Yet | mix=1
+Gates | Eighth Chop | gate=1,1,0,0
+Gates | Sixteenth Chop | gate=1,0
+Gates | Trance Gate | gate=1,1,0,1,1,0,1,0
+Gates | Swell | gate=0,.02,.04,.07,.1,.14,.18,.22,.27,.32,.37,.42,.47,.52,.57,.62,.67,.71,.75,.79,.83,.86,.89,.92,.94,.96,.98,1,1,1,1,1 smooth=.7
+Gates | Sidechain | gate=0,.25,.5,.75,.9,1,1,1 smooth=.55
+Gates | Triplet Feel | gate=1,1,.6,0,0,1,1,.6,0,0,1,1,1,0,0,0
+Stutters | Last Beat Stutter | time=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,4,4,6,6
+Stutters | Half Bar Repeat | time=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16
+Stutters | Roll Up | time=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,0,0,2,2,4,5,6,7
+Stutters | Machine Gun | time=0,1,2,3,4,5,6,7,0,1,2,3,4,5,6,7
+Half Speed | Half Time | length=2_bars time=0,-1 speed=.5
+Half Speed | Half Time Beat | length=1_bar time=0,-1 speed=.5
+Half Speed | Slow End | time=0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,-1 speed=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,.5
+Tape | Tape Stop | time=0,-1 speed=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,.87,.75,.62,.5,.37,.25,.12,0 tone=.6
+Tape | Tape Start | time=16,-1 speed=0,.12,.25,.37,.5,.62,.75,.87,1 tone=.5
+Tape | Beat Brake | time=0,-1,-1,-1,-1,-1,-1,-1 speed=1,1,1,1,.8,.55,.3,.05 tone=.4
+Scratch | Scratch | time=0,-1,-1,-1 speed=1,-1,1,-1 smooth=.05
+Scratch | Turntable | time=0,-1,-1,-1,-1,-1,-1,-1 speed=1,1,-1,-1,1,-1,1,.3
+Scratch | Baby Scratch | time=0,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0 speed=1,-.8,1,-.8,1,-.8,1,.4,1,1,1,1,1,1,1,1 gate=1,.5,1,.5,1,.5,1,1,1,1,1,1,1,1,1,1
+Backwards | Reverse Bar | time=0,-1 speed=-1
+Backwards | Reverse Beat | time=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-1 speed=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,-1,-1,-1,-1,-1,-1,-1,-1
+Backwards | Answer Back | time=0,0,0,0,0,-1,-1,-1 speed=1,1,1,1,-1,-1,-1,-1
+
+@ takeone | Take One | takeone | | Effect/Recorder | Press record. It was already listening | ff3d4d ffffff 3a0d12
+Start | Clean | print=On
+Voice | Singer | gate=.15 deess=.4 level=.5 warm=.2 air=.4 room=.18
+Voice | Rap Up Close | gate=.3 deess=.45 level=.75 warm=.4 air=.35 locut=110
+Voice | Podcast | gate=.35 deess=.4 level=.7 warm=.25 locut=90
+Voice | Whisper | gate=0 deess=.5 level=.85 air=.6 room=.25 gain=6
+Voice | Drenched | deess=.4 level=.55 air=.5 room=.75
+Instrument | Guitar In | level=.35 warm=.35 locut=70
+Instrument | Raw Bass | level=.5 warm=.3 locut=25
+Instrument | Room Mic | gain=6 level=.4 room=.1

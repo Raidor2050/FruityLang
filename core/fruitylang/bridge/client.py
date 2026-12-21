@@ -110,6 +110,7 @@ class BridgeClient:
         self._hb_stop = threading.Event()
         self._hb_thread: threading.Thread | None = None
         self.last_pong: float | None = None
+        self._heard = 0.0  # when FL last answered anything
 
     # ── connection ───────────────────────────────────────────────────────
 
@@ -161,6 +162,11 @@ class BridgeClient:
             self._open = False
         self.link = None
         self._fail_pending(BridgeError("closed", "bridge closed"))
+
+    @property
+    def ready(self) -> bool:
+        """Linked, with nothing to set up before the next request."""
+        return self._open and self.link is not None and not self._needs_handshake
 
     @property
     def link_state(self) -> LinkState:
@@ -312,6 +318,7 @@ class BridgeClient:
     def _settle(self, msg_type: int, req_id: int, payload: object) -> None:
         with self._lock:
             future = self._pending.get(req_id)
+        self._heard = time.monotonic()
         if future is None or future.done():
             return  # late reply to a request that already timed out
         if msg_type == wire.T_ERROR:
@@ -362,6 +369,9 @@ class BridgeClient:
 
     def _heartbeat(self, interval: float) -> None:
         while not self._hb_stop.wait(interval):
+            if not self._missed and time.monotonic() - self._heard < interval:
+                self.last_pong = self._heard
+                continue
             try:
                 self._roundtrip(wire.T_PING, None, min(interval, self.timeout))
                 if self._missed >= MISSED_BEATS_STALE:
