@@ -78,6 +78,17 @@ class Pattern(BaseModel):
     def channels(self) -> set[int]:
         return {int(k) for k in (*self.rows, *self.roll)}
 
+    def plain(self, samples: set[int]) -> bool:
+        """Can a step sequencer play all of it? One note at a time per channel, on the grid, and
+        short: except on `samples`, which ring out however long a note is."""
+        for key, notes in self.roll.items():
+            starts = [n[0] for n in notes]
+            if len(set(starts)) < len(starts) or any(not float(s).is_integer() for s in starts):
+                return False
+            if int(key) not in samples and any(n[1] > 1.01 for n in notes):
+                return False
+        return True
+
 
 class Lane(BaseModel):
     name: str = "Track"

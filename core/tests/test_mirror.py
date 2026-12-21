@@ -111,6 +111,9 @@ def test_fl_measuring_a_pattern_again_changes_no_clips() -> None:
         {"do": "clip", "id": "c2", "pattern": "b", "lane": 1, "start": 0, "bars": 8},
     ])  # fmt: skip
     old, ids = _written(song)
+    for row in old["patterns"]["1"]["notes"].values():
+        assert row[0][1] == 1.0  # cut at the pattern's end since 0.9.7
+        row[0][1] = 2.0
     saved = _saved_by_fl(old)
     assert [c[4] for c in saved["clips"] if c[0] == "p"] == [2.0] * 4 + [3.0] * 2
     assert mirror.merge(song, old, saved, ids)[0].clips != song.clips  # the bug, as it was

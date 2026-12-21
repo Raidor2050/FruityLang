@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+### 0.9.7 · Drum patterns, a pattern/song switch, and clearer playback (22 December 2026)
+
+- **PAT / SONG, left of Play.** Like FL Studio's own switch: SONG plays the playlist, PAT goes round the
+  pattern you have picked, and its clips light up. Click another pattern or clip and it follows. L
+  switches too. Click the switch in FL and this one moves with it.
+- **Drums, at the top of Arrange.** 78 patterns in 13 genres. The small button plays one first; a click
+  puts it on the playlist, each drum on a new track of its own with its own mixer track. It starts at
+  the orange arrow and runs for 4 bars, 8 bars or to the end, or fills the part that loops. Use each
+  pattern's own sounds or the drums already in your song. Undo takes it all back.
+- **Patterns sound complete.** Chords, held notes, swing and quick rolls are now played by FL Studio
+  itself, from its own copy of the pattern. Before, a chord played only its top note this way. When you
+  change that pattern while it plays, you hear the change at once as steps, and FL plays all of it
+  again the next time. As in FL, empty bars at the end of a pattern are left out in PAT.
+- **Previews of FL's own samples work.** FL keeps most of them in a form that nothing else reads, so they
+  stayed silent in FruityLang. That also goes for changing a sample's key.
+- **No more crackle or clicks in previews**: many sounds at once no longer go over full level, and a new
+  preview fades the last one out.
+- **One press on Play is enough again.** Since 0.9.6, when FL had to open the song first (after changing
+  a melody, for example), it opened but didn't start until you pressed Play a second time.
+- **The music carries on after a new sound or effect.** FL has to open the song again for those, which
+  used to stop it. Play pressed right after adding one waits for it, about 2 seconds, instead of starting
+  the old version and cutting it off.
+- **Playing a song opens it in FL first** when FL has another project open. It used to play your beat on
+  that project's sounds. Songs with audio clips made in FL now play with them.
+- Notes that ring over the end of a pattern are written to FL up to that end, so FL no longer counts
+  such a pattern as a bar longer. Songs are written again the first time you play or open them.
+- The top bar always fits: Export and full screen were cut off in narrower windows.
+
 ### 0.9.6 · Your clips stay as long as you made them (22 December 2026)
 
 - **Clips no longer change by themselves when FL Studio saves.** A note that rang over the end of its

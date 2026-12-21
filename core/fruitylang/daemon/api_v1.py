@@ -25,6 +25,7 @@ from pydantic import ValidationError
 from fruitylang import __version__
 from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
+from fruitylang.studio import assets
 from fruitylang.studio.model import MAX_BARS
 
 JsonBody = Annotated[dict[str, Any], Body()]
@@ -230,6 +231,17 @@ def build(
         FL doesn't play its own playlist: then play from there instead."""
         return wrap(lambda: {"moved": engine.studio.player.seek(int(body["bar"]))})
 
+    @api.post("/transport/mode")
+    def loop_mode(body: JsonBody) -> Any:
+        """{"mode": "song"|"pattern"}: FL's own pattern/song switch, for when nothing plays."""
+
+        def flip() -> Any:
+            if body.get("mode") not in ("song", "pattern"):
+                raise ValueError('mode is "song" or "pattern"')
+            return engine.raw("transport.set_loop_mode", {"mode": body["mode"]})
+
+        return wrap(flip)
+
     @api.post("/transport/metronome")
     def metronome(body: JsonBody) -> Any:
         """{"on": true|false}: FL's own metronome."""
@@ -393,6 +405,22 @@ def build(
         "copy" | "keep"}, {"how": "open" | "rename" | "delete", "id", "name"?} or {"how": "move" |
         "repeat" | "double" | "halve" | "remove" | "rename" | "shuffle", "section": 0, "to"?}."""
         return wrap(lambda: engine.studio.arrange(body))
+
+    @api.get("/studio/drums")
+    def studio_drums(genre: str = "", sounds: str = "kit") -> Any:
+        """The ready drum patterns of a genre (or of the song's own): their parts, the samples
+        they use and when each one hits. With `sounds=song`, the song's own drums play them."""
+        from fruitylang.studio import drums
+
+        return wrap(lambda: drums.listing(genre, engine.studio, sounds))
+
+    @api.post("/studio/drums")
+    def studio_drums_add(body: JsonBody) -> Any:
+        """{"id", "start"?: bar, "bars"?: 0 = to the end of the loop or the song, "sounds"?:
+        "kit" | "song"}: a pattern on new tracks, one for each drum."""
+        from fruitylang.studio import drums
+
+        return wrap(lambda: drums.add(engine.studio, body))
 
     @api.get("/studio/tryouts")
     def tryouts() -> Any:
@@ -673,7 +701,12 @@ def build(
     def library_audio(path: str) -> Any:
         """The audio of a library sample, to preview it (free sounds download on first use)."""
         try:
-            return FileResponse(engine.studio.sound_file(path))
+            file = engine.studio.sound_file(path)
+            data = assets.for_browser(file)
+            fresh = {"Cache-Control": "no-store"}  # a browser would keep it for months
+            if data is None:
+                return FileResponse(file, headers=fresh)
+            return Response(data, media_type="audio/wav", headers=fresh)
         except (ValueError, FileNotFoundError) as e:
             raise HTTPException(404, str(e)) from None
 

@@ -164,7 +164,7 @@ function muteItem(c) {
 function clipEl(c) {
   const p = pat(c.pattern) || { name: "?", color: "#666666", bars: 1, rows: {}, notes: {} };
   const ins = together() ? clipInserts(p) : null, top = ins && ins.size ? (MIXSEL !== null && ins.has(MIXSEL) ? MIXSEL : [...ins].sort((a, b) => b[1] - a[1])[0][0]) : null;
-  const box = el("div", "clip" + (c.id === selClip ? " sel" : "") + (c.mute ? " mute" : "") + (ins && MIXSEL !== null ? (ins.has(MIXSEL) ? " linked" : " unlinked") : "")); box.dataset.id = c.id; box.style.setProperty("--c", top === null ? p.color : insertHex(top));
+  const box = el("div", "clip" + (c.id === selClip ? " sel" : "") + (c.mute ? " mute" : "") + (ins && MIXSEL !== null ? (ins.has(MIXSEL) ? " linked" : " unlinked") : "")); box.dataset.id = c.id; box.dataset.p = c.pattern; box.style.setProperty("--c", top === null ? p.color : insertHex(top));
   const place = () => { box.style.left = c.start * barPx + 1 + "px"; box.style.width = c.bars * barPx - 2 + "px"; };
   place(); box.title = "Drag to move, drag the edge to resize, Alt-drag to copy, double-click to edit. Right-click mutes, hold it for the menu";
   const cv = el("canvas"), grip = el("div", "grip"); box.append(el("span", "", p.name), cv, grip);
@@ -206,7 +206,7 @@ function clipEl(c) {
       if (moved && copy) { const id = uid("c"); P.clips.push({ ...c, id: c.id, start: from.start, lane: from.lane, bars: from.bars }); c.id = selClip = id; }
       if (moved) { snapshot(before); queueSave(); }
       // keep the element on a plain click, or a double-click would never reach it
-      if (moved) { renderAll(); squash($(`.clip[data-id="${selClip}"]`)); } else { renderStrip(); renderFocus(); drawClip(cv, p, c); if (refSourceOf(p)) openSongBox(p.id); }
+      if (moved) { renderAll(); squash($(`.clip[data-id="${selClip}"]`)); } else { followPattern(); renderStrip(); renderFocus(); drawClip(cv, p, c); if (refSourceOf(p)) openSongBox(p.id); }
     };
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   };
@@ -243,7 +243,7 @@ function drawEnergy() {
   e.forEach((v, b) => g.fillRect(b * barPx, h - v * h * .8, barPx - 1, v * h * .8));
 }
 function movePlayhead() {
-  const ph = $("#playhead"); if (!ph) return;
+  const ph = $("#playhead"); settleMode(); if (!ph) return;
   const at = mode === "song";
   const still_ = !playing && at ? paused : null, b = playing ? bar : still_ ? still_.bar : at ? startBar : 0, f = playing ? frac : still_ ? still_.frac : 0;
   ph.hidden = !((playing || still_) && at); ph.classList.toggle("paused", !!still_); ph.style.left = HEAD + (b + f) * barPx + "px";
@@ -256,7 +256,7 @@ function renderStrip() {
   for (const p of P.patterns) {
     const c = el("div", "chip" + (p.id === sel ? " on" : ""), p.name); c.draggable = true; c.style.setProperty("--c", p.color);
     c.dataset.id = p.id; c.tabIndex = 0; c.title = "Click to edit, drag onto a track, right-click for more";
-    c.onclick = () => { sel = p.id; selClip = null; view === "playlist" ? openPattern(p.id) : renderAll(); if (playing && mode === "pattern") play(); };
+    c.onclick = () => { sel = p.id; selClip = null; view === "playlist" ? openPattern(p.id) : renderAll(); followPattern(); };
     c.onkeydown = (e) => { if (e.key === "Enter") c.click(); };
     c.ondragstart = (e) => { e.dataTransfer.setData("text/fl-pattern", p.id); e.dataTransfer.effectAllowed = "copy"; };
     c.ondblclick = () => rename(c, p);
@@ -464,12 +464,13 @@ function connect() {
     if (e.event === "tick") { bar = e.bar; frac = e.frac; movePlayhead(); onStep(); recTick(e); humTick(e); loopTick(e); nowPart(); }
     else if (e.event === "meter") meters(e.levels);
     else if (e.event === "tryout" || (e.event === "player" && e.mode === "tryout")) tryEvent(e);
-    else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; if (playing) paused = null; setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
+    else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
     else if (e.event === "system") { showSystem(e); if (e.ready && !CH.length) loadChannels(); }
     else if (e.event === "assistant") onAssistant(e);
     else if (e.event === "update") takeUpdate(e);
     else if (e.event === "art") onArt();
     else if (e.event === "fl") { fromFL(e); }
+    else if (e.event === "mode") { if (!playing) hearMode(e.mode, true); }
     else if (e.event === "fl_project") offerProject(e);
     else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); showMetro(e.data.metronome); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
@@ -599,9 +600,10 @@ function meters(levels) {
 }
 
 // ── transport ────────────────────────────────────────────────────────────
-async function play() { if (view === "playlist") mode = "song"; document.documentElement.style.setProperty("--beat", 60 / (+$("#bpm").value || 120) + "s"); await save(); api("POST", "/transport/play", { mode, start: mode !== "song" ? 0 : paused ? paused.bar : startBar, into: mode === "song" && paused ? paused.frac : 0, pattern: sel }).catch(quietly); }
+async function play() { settleMode(true); heardPat = sel; if (mode === "pattern" && !pat(sel)) return toast("Make a pattern first (N)"); document.documentElement.style.setProperty("--beat", 60 / (+$("#bpm").value || 120) + "s"); await save(); api("POST", "/transport/play", { mode, start: mode !== "song" ? 0 : paused ? paused.bar : startBar, into: mode === "song" && paused ? paused.frac : 0, pattern: sel }).catch(quietly); }
 function stop() { if (LS.on) return loopStop(); api("POST", "/transport/stop").catch(quietly); playing = false; setPlaying(); }
 function setPlaying() {
+  if (playing && DR.on) drumHush();
   const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
   if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); meters({}); analyzeSoon(0); }
 }
@@ -613,7 +615,7 @@ function openMenu(e, items) {
   m.hidden = false; m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + "px";
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
-const KEYS = [["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play notes on Record. Left and right arrows change octave"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 6", "Playlist, channel rack, piano roll, mixer, plugins, record"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere. [ and ] change octave"], ["Space", "Play or stop"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
+const KEYS = [["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play notes on Record. Left and right arrows change octave"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 6", "Playlist, channel rack, piano roll, mixer, plugins, record"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere. [ and ] change octave"], ["Space", "Play or stop"], ["L", "Play the pattern or the song: the PAT and SONG switch, as in FL"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
   ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
 function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
 function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (shows("mixer")) renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); renderDeck(); renderArrange(); renderPads(); }
@@ -707,8 +709,9 @@ function wire() {
     else if (ctrl && k === "y") timeTravel(redo, undo);
     else if (ctrl && k === "d") { if (clip) duplicate(clip); }
     else if (ctrl || e.altKey) hit = false;
-    else if (k === " ") { if (playing || TRY.playing) stop(); else play(); }
+    else if (k === " ") { if (DR.on) drumHush(); else if (playing || TRY.playing) stop(); else play(); }
     else if (k === "m") setMetro(!METRO);
+    else if (k === "l") setMode(mode === "song" ? "pattern" : "song");
     else if (/^Digit[1-6]$/.test(e.code) || "123456".includes(k)) goView(VIEWS[+(/^Digit[1-6]$/.test(e.code) ? e.code[5] : k) - 1]);
     else if (k === "/") { if (document.body.classList.contains("nopill") || view === "record") togglePill(true); else input.focus(); }
     else if (k === "y") openKeys();

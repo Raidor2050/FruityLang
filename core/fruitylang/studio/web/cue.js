@@ -5,10 +5,36 @@
 let METRO = false, paused = null;  // paused: { bar, frac } where the song was left
 const rulerBar = (x, how = Math.floor) => Math.max(0, Math.min(511, how((x - $("#ruler").getBoundingClientRect().left) / barPx)));
 
+// PAT or SONG, like FL's own switch: play the picked pattern round and round, or the playlist.
+let lent = false, heardPat = null, modeAt = 0;  // lent: "Play pattern" borrowed it, the playlist wants it back
+function setMode(to) {
+  if (to === mode || !P) return; if (to === "pattern" && !pat(sel)) return toast("Make a pattern first (N)");
+  if (RC.phase !== "idle" || LS.on || HUM.on) return toast("Finish the recording first");
+  mode = to; lent = false; modeAt = performance.now(); squash($("#patsong")); movePlayhead();
+  if (playing) play(); else api("POST", "/transport/mode", { mode }, { quiet: true }).catch(quietly);
+}
+/** The mode something else started or chose: Claude, the command line, or the switch in FL itself. */
+function hearMode(to, chosen) {
+  if ((to !== "song" && to !== "pattern") || to === mode || performance.now() - modeAt < 1500 || (to === "pattern" && !pat(sel))) return;
+  mode = to; lent = to === "pattern" && !chosen; heardPat = sel; movePlayhead();
+}
+function settleMode(now) { if (lent && view === "playlist" && (now || !playing)) { lent = false; mode = "song"; } }
+function hearPattern() {
+  const was = playing && mode === "pattern"; if (mode !== "pattern") { if (!pat(sel)) return toast("Make a pattern first (N)"); mode = "pattern"; lent = true; } modeAt = performance.now(); was ? stop() : play();
+}
+/** Another pattern was picked while one goes round: that one, then. */
+function followPattern() { if (playing && mode === "pattern" && sel !== heardPat && pat(sel)) play(); }
+function showMode() {
+  const b = $("#patsong"), song = mode === "song", round = playing && !song; document.body.classList.toggle("patmode", !song);
+  if (b.dataset.mode !== mode) { b.dataset.mode = mode; b.setAttribute("aria-checked", song); b.ariaLabel = song ? "Play the song" : "Play the pattern"; }
+  const p = P && pat(sel); b.title = song ? "Playing the song, from the playlist. Click for the pattern (L)" : `Playing the pattern${p ? `, ${p.name}` : ""}. Click for the song (L)`;
+  $$("#lanes .clip").forEach(c => c.classList.toggle("round", round && c.dataset.p === sel));
+}
+
 /** The arrow, the line under it, and the small head that runs along while it plays. */
 function placeCue() {
-  const root = document.documentElement.style, at = playing ? bar + frac : paused ? paused.bar + paused.frac : 0, now = $("#now"); root.setProperty("--cue", startBar * barPx + "px");
-  now.hidden = mode !== "song" || !(playing || paused); if (!now.hidden) now.style.left = at * barPx + "px"; $("#cue b").textContent = startBar + 1;
+  showMode(); const root = document.documentElement.style, at = playing ? bar + frac : paused ? paused.bar + paused.frac : 0, now = $("#now"); root.setProperty("--cue", startBar * barPx + "px");
+  now.hidden = mode !== "song" || !(playing || paused); if (!now.hidden) now.style.left = at * barPx + "px"; $("#cue b").textContent = startBar + 1; if (side === "arrange" && !playing) drumNote();
 }
 /** Start there. While the song plays it carries on from there at once. */
 async function startAt(b) {
@@ -38,12 +64,18 @@ function dragLoop(e, still) {
 }
 function pause() { const at = { bar, frac }; stop(); if (mode === "song") paused = at; movePlayhead(); }
 function stopSong() {
-  const on = playing || TRY.playing || LS.on; if (on) stop(); else if (!paused) { startBar = P.span && P.loop && startBar !== P.span[0] ? P.span[0] : 0; $("#stage").scrollTo({ left: Math.max(0, startBar * barPx - 120), behavior: "smooth" }); }
+  if (DR.on) { squash($("#stop")); return drumHush(); } const on = playing || TRY.playing || LS.on; if (on) stop(); else if (!paused) { startBar = P.span && P.loop && startBar !== P.span[0] ? P.span[0] : 0; $("#stage").scrollTo({ left: Math.max(0, startBar * barPx - 120), behavior: "smooth" }); }
   paused = null; squash($("#stop")); renderNums(); movePlayhead();
 }
 function showMetro(on) { if (on === undefined) return; METRO = !!on; const m = $("#metro"); m.classList.toggle("on", METRO); m.ariaPressed = METRO; m.title = METRO ? "Metronome is on (M)" : "Metronome (M)"; }
 async function setMetro(on) { const was = METRO; showMetro(on); squash($("#metro")); try { await api("POST", "/transport/metronome", { on }); } catch { showMetro(was); } }
+/** The top bar tightens a step at a time until everything on it fits, whatever the key or status says. */
+function fitTop() {
+  const t = $("#top"), last = $("#full"); for (let i = 0; i < 4; i++) { t.dataset.fit = i; if (last.getBoundingClientRect().right <= innerWidth - 6) break; }
+  movePuck();
+}
 function wireCue() {
+  const ro = new ResizeObserver(() => fitTop()); ro.observe($("#top")); for (const e of $("#top").children) if (!e.matches("#views, .grow")) ro.observe(e);
   $("#ruler").onpointerdown = (e) => { if (e.button) return; e.shiftKey || e.ctrlKey || e.metaKey ? dragLoop(e) : dragCue(e); };
-  $("#stop").onclick = stopSong; $("#metro").onclick = () => setMetro(!METRO);
+  $("#patsong").onclick = () => setMode(mode === "song" ? "pattern" : "song"); $("#stop").onclick = stopSong; $("#metro").onclick = () => setMetro(!METRO);
 }

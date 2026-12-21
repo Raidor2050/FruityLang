@@ -8,7 +8,7 @@ FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second)
 and lets you control, lay out and arrange your project with natural language, a tiny DSL, a CLI and a
 library of MIDI templates.
 
-> **Status: 0.9.6.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
+> **Status: 0.9.7.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
 > FL Studio 21, export it. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
@@ -20,7 +20,7 @@ from its maker if it's missing (Windows asks first), and connects FL. No admin r
 The app isn't code-signed: if Windows warns, choose **More info**, then **Run anyway**.
 
 Updates come from this repo's releases, under **Settings** in the Studio. To publish one, write its
-section in CHANGELOG.md and run `uv run python ../tools/release.py 0.9.6` in `core/`;
+section in CHANGELOG.md and run `uv run python ../tools/release.py 0.9.7` in `core/`;
 `--folder` only refreshes the local "Install FruityLang" folder.
 
 ## FruityLang Studio
@@ -36,6 +36,8 @@ It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
   the whole request. "tempo 128" or "change the key to F minor" run at once, without Claude.
 - **Views** (Ctrl+Tab, or 1 to 6): Playlist, Channel rack, Piano roll (chords, long notes,
   velocity, stays in key), Mixer (effects, every plugin control, automation), Plugins/VSTs and Record.
+- **PAT / SONG** (left of Play, or L): the playlist, or round and round the pattern you picked, like
+  FL's own switch, which moves with it. FL Studio plays both.
 - **Record**: your microphone, or an instrument played with your keys or a MIDI keyboard. Pick a
   track at the bottom, press the button (Space), and it lands there with its own mixer track.
 - **Hum a tune** (H on a playlist track): it becomes notes in the song's key, on the beat, played by
@@ -48,6 +50,8 @@ It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
   shuffle, rename, remove or loop them. A song can hold several arrangements like FL's own (open,
   copy, new, rename, delete). **Hear five new ones** loads five into FL together so you can jump
   between them, then **Use** keeps one.
+- **Drums** (top of Arrange): 78 patterns in 13 genres. Hear one, click it, and each drum lands on a
+  new track with its own mixer track, from the start arrow on.
 - **Windows and devices**: VST windows, effects and audio clips open inside FruityLang, live, and
   take the mouse. They slide in from the left and minimize to a tab in the side panel or into the
   rack along the bottom (D). The rack shows a sound's instrument and effects left to right, with

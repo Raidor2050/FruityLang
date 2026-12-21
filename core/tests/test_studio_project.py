@@ -155,7 +155,7 @@ def test_a_clip_cut_short_stays_short_in_fl() -> None:
     ("bars", "notes", "clip", "follows"),
     [
         (1, [(0, 2), (14, 2)], 1, True),
-        (1, [(0, 2), (15, 2)], 1, False),  # rings over the bar line: two bars, says FL
+        (1, [(0, 2), (15, 2)], 1, True),  # rang over the bar line: written up to it
         (4, [(0, 2)], 4, False),  # three empty bars: one bar, says FL
         (1, [(0, 2), (14, 2)], 4, False),  # repeats: each would grow over the next
     ],

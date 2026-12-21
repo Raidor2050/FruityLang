@@ -681,7 +681,8 @@ def sketch(studio: Any, body: dict[str, Any]) -> dict[str, Any]:
     data = midi_file(w["pace"], tracks)
     with studio.lock:
         song = studio.project
-        lane = max((c.lane for c in (*song.clips, *song.automation)), default=-1) + 1
+        used = (*song.clips, *song.automation, *song.outside)
+        lane = max((c.lane for c in used), default=-1) + 1
         before = {p.id for p in song.patterns}
         out, report = midi.add_to(
             song,

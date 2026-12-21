@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from fruitylang.paths import fruity_home
-from fruitylang.studio import genres, model
+from fruitylang.studio import assets, genres, model
 from fruitylang.studio.roles import DRUMS, role
 
 AUDIO = (".wav", ".mp3", ".ogg", ".flac", ".aif", ".aiff")
@@ -98,7 +98,7 @@ def shifted(path: Path, semitones: int) -> Path:
     import soundfile
 
     try:
-        raw, rate = soundfile.read(io.BytesIO(path.read_bytes()), dtype="float32", always_2d=True)
+        raw, rate = soundfile.read(io.BytesIO(assets.audio(path)), dtype="float32", always_2d=True)
     except OSError:
         raise ValueError(f"can't find {path.name}") from None
     except Exception:

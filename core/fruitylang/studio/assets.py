@@ -9,6 +9,7 @@ built from FL's own "Sampler/Basic envelope.fst" with the sample-path event adde
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import struct
 import subprocess
@@ -27,6 +28,7 @@ EV_CHAN_TYPE = 21  # byte event that comes right before where we put the sample 
 EV_SAMPLE_PATH = 196
 EV_NAME = 192
 MAX_ITEMS = 6000
+OGG_IN_WAV = {n.to_bytes(2, "little") for n in (0x674F, 0x6750, 0x6751, 0x676F, 0x6770, 0x6771)}
 
 
 @dataclass(frozen=True)
@@ -151,6 +153,41 @@ def library(fl_user_dir: Path | None) -> list[Sound]:
 
 
 # ── loading into FL ────────────────────────────────────────────────────────
+
+
+def audio(path: Path) -> bytes:
+    """A sound file as programs other than FL can read it. Most of FL's own samples are a whole
+    Ogg file packed into a WAV: that Ogg file, then."""
+    data = path.read_bytes()
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        at, ogg = 12, False
+        while at + 8 <= len(data):
+            kind, size = data[at : at + 4], int.from_bytes(data[at + 4 : at + 8], "little")
+            if kind == b"fmt ":
+                ogg = data[at + 8 : at + 10] in OGG_IN_WAV
+            if kind == b"data":
+                body = data[at + 8 : at + 8 + size]
+                return body if ogg and body[:4] == b"OggS" else data
+            at += 8 + size + size % 2
+    return data
+
+
+def for_browser(path: Path) -> bytes | None:
+    """What a browser can't play itself (FL's own samples, and AIFF), as plain audio at the
+    sample's own rate and in full precision. None: the file is fine as it is."""
+    kind = path.suffix.lower()
+    data = audio(path) if kind == ".wav" else b""
+    if data[:4] != b"OggS" and kind not in (".aif", ".aiff"):
+        return None
+    import soundfile  # pyright: ignore[reportMissingTypeStubs]
+
+    out = io.BytesIO()
+    try:
+        raw, rate = soundfile.read(io.BytesIO(data or path.read_bytes()), dtype="float32")  # pyright: ignore
+        soundfile.write(out, raw, rate, format="WAV", subtype="FLOAT")  # pyright: ignore
+    except (RuntimeError, ValueError):
+        return data or None
+    return out.getvalue()
 
 
 def _varint(n: int) -> bytes:

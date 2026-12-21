@@ -523,6 +523,7 @@ class Mirror:
         self._lock = threading.RLock()
         self._live: Row | None = None
         self._live_of = ""
+        self._looked = 0.0  # when `_live` was read
         self._since: float | None = None  # FL has had unsaved changes since
         self._next = 0.0
         self._told = ""
@@ -593,6 +594,13 @@ class Mirror:
             return None
         here = {a.id for a in song.arrangements}
         return {aid: int(n) for n, aid in last["ids"]["arrs"].items() if aid in here}
+
+    def number(self, pid: str) -> int | None:
+        """FL's number for one of the song's patterns, when that's known."""
+        path = self.path()
+        last = self._last(path) if path else None
+        there: dict[str, str] = last["ids"]["patterns"] if last else {}
+        return next((int(n) for n, i in there.items() if i == pid), None)
 
     def _keep(self, path: Path, facts: F.Facts, ids: Row) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
@@ -695,6 +703,7 @@ class Mirror:
         return {
             "tempo": seen["state"].get("tempo"),
             "playing": seen["state"].get("playing"),
+            "loop": seen["state"].get("loop"),
             "channels": [{k: c.get(k) for k in CHANNEL} for c in seen["channels"]],
             "strips": {str(s["index"]): {k: s.get(k) for k in STRIP} for s in strips},
             "patterns": {
@@ -714,9 +723,11 @@ class Mirror:
         song = self.studio.project
         of = song.linked or song.base or song.name
         before, self._live = self._live, now
+        since, self._looked = self._looked, time.monotonic()
         if now is None or before is None or self._live_of != of:
             self._live_of = of
             return []
+        self._mode(before, now, since)
         same = {
             k: before[k] == now[k] for k in ("tempo", "channels", "strips", "patterns", "tracks")
         }
@@ -737,6 +748,12 @@ class Mirror:
                     self.studio.adopt(song)
         self._say(what)
         return what
+
+    def _mode(self, before: Row, now: Row, since: float) -> None:
+        """FL's own pattern/song switch was clicked. Our player flips it too: that says nothing."""
+        player = self.studio.player
+        if before["loop"] != now["loop"] and not player.playing and player.moved < since:
+            self.studio.engine.emit("studio", {"event": "mode", "mode": now["loop"]})
 
     def _apply(self, song: model.Project, before: Row, now: Row, what: list[str]) -> None:
         if before["tempo"] != now["tempo"] and now["tempo"]:

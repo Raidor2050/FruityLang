@@ -25,9 +25,14 @@ const hidden = () => view !== "record" || document.hidden;
 
 // ── the clock, the microphone, sounds ────────────────────────────────────
 function ctx() {
-  if (!RC.ctx) { RC.ctx = new AudioContext({ latencyHint: "interactive" }); RC.bus = RC.ctx.createGain(); RC.bus.connect(RC.ctx.destination); }
+  if (!RC.ctx) { RC.ctx = new AudioContext({ latencyHint: "interactive" }); RC.bus = RC.ctx.createGain(); RC.bus.gain.value = .5; roomFor(RC.bus).connect(RC.ctx.destination); }
   if (RC.ctx.state === "suspended") RC.ctx.resume().catch(quietly);
   return RC.ctx;
+}
+/** Many sounds at once can add up to more than full level, which crackles. This leaves everything below
+ *  80% exactly as it is and bends only the peaks above, without any delay. What comes in is at half level. */
+function roomFor(from) {
+  const s = RC.ctx.createWaveShaper(), n = 4097, curve = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 2, a = Math.abs(x); curve[i] = a <= .8 ? x : Math.sign(x) * (.8 + .19 * Math.tanh((a - .8) / .19)); } s.curve = curve; from.connect(s); return s;
 }
 /** The audio clock at a moment of the page's clock: smoother than reading currentTime. */
 function ctxNow(ms = performance.now()) {
@@ -84,12 +89,14 @@ function onTape(frame, data) {
   if (HUM.on) humTape(frame, data);
   if (RC.tape) { RC.tape.push([frame, data]); if (RC.T) RC.wave.push([frame / RC.ctx.sampleRate - heardAt() - inLag(), top]); }
 }
+async function decodeSound(path) {
+  const r = await fetch("/api/v1/library/audio?path=" + encodeURIComponent(path), { cache: "no-store", headers: { "X-Fruity-Token": TOKEN } });
+  if (!r.ok) throw new Error("gone"); return ctx().decodeAudioData(await r.arrayBuffer());
+}
 const bufs = new Map();
 function loadBuf(path) {
   if (!bufs.has(path)) bufs.set(path, (async () => {
-    const r = await fetch("/api/v1/library/audio?path=" + encodeURIComponent(path), { headers: { "X-Fruity-Token": TOKEN } });
-    if (!r.ok) throw new Error("gone");
-    return ctx().decodeAudioData(await r.arrayBuffer());
+    return decodeSound(path);
   })().catch(() => { bufs.delete(path); return null; }));
   return bufs.get(path);
 }
@@ -552,7 +559,7 @@ function readWave(path) {
   return WAVE_MEMO.get(path);
 }
 async function readWaveNow(path) {
-  const r = await fetch("/api/v1/library/audio?path=" + encodeURIComponent(path), { headers: { "X-Fruity-Token": TOKEN } }); if (!r.ok) throw new Error("gone");
+  const r = await fetch("/api/v1/library/audio?path=" + encodeURIComponent(path), { cache: "no-store", headers: { "X-Fruity-Token": TOKEN } }); if (!r.ok) throw new Error("gone");
   const b = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await r.arrayBuffer()), d = b.getChannelData(0), n = Math.max(1, Math.min(6000, Math.ceil(b.duration * 40))), out = new Float32Array(n); let top = .05;
   for (let i = 0; i < d.length; i++) { const k = Math.min(n - 1, Math.floor(i / d.length * n)), v = Math.abs(d[i]); if (v > out[k]) out[k] = v; if (v > top) top = v; }
   return { out, top, secs: b.duration };

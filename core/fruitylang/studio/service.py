@@ -83,7 +83,9 @@ class Studio:
         self.files = Files(self)
         self.faces = Faces(self)
         self._quieted: set[int] = set()  # the tracks FL was told to silence
-        self.player = Player(engine.raw, lambda: self.project, self.emit, self._native)
+        self.player = Player(
+            engine.raw, lambda: self.project, self.emit, self._native, self._fl_pattern
+        )
         self.tryouts = Tryouts(self)
         self._strips: tuple[str, list[dict[str, Any]]] = ("", [])  # the mixer when last seen
         self.recorder = Recorder(self)
@@ -139,11 +141,7 @@ class Studio:
 
     def _native(self) -> bool:
         """True when FL has exactly this song open, so FL can play its own playlist."""
-        if self.engine.fake or not self.project.linked:
-            return False
-        if self.tryouts.showing():  # FL still has those: the song itself again
-            return bool(self.files.open()["opened"])
-        if not self.files.ours():
+        if not self._in_fl():
             return False
         if self.files.stale():
             if not self._needs_fl(self.project):
@@ -156,7 +154,52 @@ class Studio:
 
     @staticmethod
     def _needs_fl(p: model.Project) -> bool:
-        return bool(p.automation) or any(x.roll for x in p.patterns)
+        """The live player has steps only: no curves, no held notes, none of FL's audio clips."""
+        return bool(p.automation or p.outside) or any(x.roll for x in p.patterns)
+
+    def _in_fl(self) -> bool:
+        """Is this song's project the one FL has open? A song with sounds of its own is opened
+        there first: played on another project's channels it would be the wrong sounds."""
+        p, files = self.project, self.files
+        if self.engine.fake:
+            return False
+        files.settle()
+        if self.tryouts.showing():  # FL still has those: the song itself again
+            return bool(files.open()["opened"])
+        if p.linked and files.ours():
+            return True
+        if not p.rack or not self.engine.link():
+            return False
+        done = files.open()
+        if not done["opened"]:
+            raise ValueError(str(done["text"]))
+        return True
+
+    def _fl_pattern(self, pid: str) -> tuple[int, int] | None:
+        """FL's number for this pattern, and the bars it counts, when FL should play it itself:
+        chords, held notes, swing and quick rolls are more than steps. None: the live player
+        does it, or has to."""
+        if not self._in_fl():
+            return None
+        song = self.project
+        pat = song.pattern(pid)
+        samples = {
+            i for i, r in enumerate(song.rack) if r.sound.lower().endswith((".wav", ".ogg", ".mp3"))
+        }
+        if pat is None or pat.plain(samples):
+            return None
+        if self.files.stale():
+            self.files.open()
+            if self.files.stale():
+                return None
+        n = self.mirror.number(pid)
+        rows: list[dict[str, Any]] = self.engine.raw("patterns.list", {}) or []
+        there = next((r for r in rows if r["index"] == n), None)
+        # FL goes by where the notes end, so it leaves out empty bars at the end
+        if n is None or there is None or there["name"] != pat.name:
+            return None
+        bars = -(-int(there["length"]) // 16)
+        return (n, bars) if 0 < bars <= pat.bars else None
 
     def _hush(self, old: model.Project, new: model.Project) -> None:
         """Mute and solo of the playlist's tracks go to FL at once, so the project doesn't have to

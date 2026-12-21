@@ -19,7 +19,10 @@ tracks, automation points, tempo. Opening someone's project and building it agai
 - A clip with -1.0, -1.0 as its span follows its pattern, and FL measures that by where the notes
   end, rounded up to a bar: a last note over the bar line adds a bar, empty bars at the end go. It
   happens when FL saves. Only a single clip of a whole pattern is written that way, and only when
-  FL's length is ours; every other clip has its real span. Checked in FL 21.2.2.
+  FL's length is ours; every other clip has its real span. Checked in FL 21.2.2. Since 0.9.7 a note
+  is written up to its pattern's end at most, so only empty bars still make a difference.
+- Pattern mode goes by the same measure. There is a length in the pattern (event 164), but FL 21.2.2
+  took no notice of one we wrote.
 - An automation clip is also a channel.
 - A playlist clip's flags are 0x0040; a muted one has 0x3000 added. A playlist track's event (238)
   has its on/off switch in byte 12. Both were checked in FL 21.2.2.

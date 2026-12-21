@@ -168,6 +168,16 @@ Every refusal, a body of the wrong shape or an unknown address included, is now
 `{"ok": false, "error": {"code", "message"}}` with the reason as a sentence. `POST /undo` takes back
 what was done to FL (tempo, levels, scripts). Edits to the song are undone in the Studio (Ctrl+Z).
 
+## Added in 0.9.7
+
+| Route | What it does |
+| --- | --- |
+| `POST /transport/mode` | `{"mode": "song" \| "pattern"}`: FL's own song/pattern switch. A click on it in FL comes over the live socket as `{"event": "mode", "mode"}`. |
+| `GET /studio/drums` | `?genre=&sounds=kit\|song`: the drum patterns of a genre (the song's own without one). Each has `id`, `name`, `bars` and `parts`: `name`, `color`, `volume`, `sound`, and `hits` as `[step, velocity]`. |
+| `POST /studio/drums` | `{"id", "start"?: bar, "bars"?: 0 for the loop or the end of the song, "sounds"?: "kit" \| "song"}`: puts it on new tracks, one for each drum. Answers with the new `lanes`, `clips` and `patterns`. |
+| `POST /transport/play` | With `"mode": "pattern"`, FL plays its own copy when the pattern has chords, held notes, swing or rolls; plain steps go to the live player, which follows edits. |
+| `GET /library/audio` | Always answers with audio a browser can play, whatever way FL packed it. |
+
 ## Added in 0.9.0
 
 | Route | What it does |

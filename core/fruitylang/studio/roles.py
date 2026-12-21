@@ -13,7 +13,7 @@ ROLES: list[tuple[str, str]] = [
     ("hat", r"(\b|hi)hats?\b|\bhh\b|\bch\b|shaker"),
     ("tom", r"\btoms?\b|conga|bongo"),
     ("cymbal", r"crash|\bride\b|cymbal"),
-    ("perc", r"perc|cowbell|block|tamb"),
+    ("perc", r"perc|cowbell|block|tamb|\bclaves?\b|\bclav\b"),
     ("melody", r"lead|melod|pluck|bell|key|piano|arp|osc|synth|guitar|flute|string|pad|chord"),
 ]
 DRUMS = {"kick", "snare", "clap", "hat", "openhat", "tom", "cymbal", "perc"}

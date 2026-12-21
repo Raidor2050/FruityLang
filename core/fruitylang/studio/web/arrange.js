@@ -10,9 +10,9 @@ const partColor = (name, i) => ({ intro: "#4fd8ff", outro: "#4fd8ff", verse: "#a
 function showSide(to, open = true) {
   if (to !== side) spring($("#browser"), [{ opacity: .3, transform: "translateX(26px)" }, { opacity: 1, transform: "none" }], { ms: 460 });
   side = localStorage.side = to; $("#browser").dataset.side = to; $$("#side-modes button").forEach(b => b.classList.toggle("on", b.dataset.side === to)); if (open && !document.body.classList.contains("browse")) showBrowser(null, true);
-  if (to === "arrange") { arrSig = ""; loadForms(); } if (to === "loop") renderPads();
+  if (to === "arrange") { arrSig = ""; loadForms(); } else drumHush(); if (to === "loop") renderPads();
 }
-async function loadForms() { if (!P) return; try { FORMS = await api("GET", `/studio/arrange${arrGenre ? `?genre=${arrGenre}` : ""}`, undefined, { quiet: true }); } catch { return; } drawArrange(); }
+async function loadForms() { if (!P) return; if (side === "arrange") drumLoad(); try { FORMS = await api("GET", `/studio/arrange${arrGenre ? `?genre=${arrGenre}` : ""}`, undefined, { quiet: true }); } catch { return; } drawArrange(); }
 let formT;
 function renderArrange() { const sig = JSON.stringify([P.clips, P.sections, P.arrangement, P.arrangements.map(a => [a.id, a.name]), P.genre]); if (sig === arrSig) return; arrSig = sig; clearTimeout(formT); formT = setTimeout(loadForms, 180); renderMarks(); }
 
@@ -34,7 +34,7 @@ const HEAVY = { intro: 2, outro: 2, break: 2, bridge: 3, verse: 5, groove: 5, bu
 const asParts = (ss) => ss.map(s => [s.name, s.bars, HEAVY[s.name.toLowerCase().split(" ")[0]] || 5]);
 
 function drawArrange() {
-  const box = $("#side-arrange"); if (side !== "arrange" || !FORMS || !P) return; const keep = box.scrollTop, out = [];
+  const box = $("#arr-list"), all = $("#side-arrange"); if (side !== "arrange" || !FORMS || !P) return; const keep = all.scrollTop, out = [];
   const names = el("div", "arrs"); for (const a of P.arrangements) {
     const b = btn(a.name, a.id === P.arrangement ? "on" : "", () => { if (a.id !== P.arrangement) arr({ how: "open", id: a.id }, b); }, "Open this arrangement. Right-click for more");
     b.oncontextmenu = (e) => openMenu(e, [["Rename", () => { const i = el("input", "rename"); i.value = a.name; i.spellcheck = false; b.replaceWith(i); i.focus(); i.select(); let done = false; const ok = () => { if (done) return; done = true; i.value.trim() && i.value !== a.name ? arr({ how: "rename", id: a.id, name: i.value.trim() }) : drawArrange(); }; i.onblur = ok; i.onkeydown = (ev) => { if (ev.key === "Enter") ok(); if (ev.key === "Escape") { done = true; drawArrange(); } }; }], ["Delete", () => arr({ how: "delete", id: a.id }), "danger"]]); names.append(b);
@@ -47,7 +47,7 @@ function drawArrange() {
   if (FORMS.sections.length) { const parts = el("div", "parts"); FORMS.sections.forEach((s, i) => parts.append(partRow(s, i))); out.push(head(`Sections of ${FORMS.name}`), parts); }
   out.push(head("How released tracks are arranged"), ...realForms());
   const own = el("div", "formlist"); for (const f of FORMS.forms) { const b = btn(f.name, "", () => shuffleArr(b, f.name), "Arrange the song like this"); b.append(shape(f.parts)); own.append(b); } out.push(head("Our own ideas"), own);
-  box.replaceChildren(...out); box.scrollTop = keep; moveTry(); nowPart();
+  box.replaceChildren(...out); all.scrollTop = keep; moveTry(); nowPart();
 }
 /** Every genre's real arrangements: measured on released tracks, or from a guide where nobody has. */
 function realForms() {

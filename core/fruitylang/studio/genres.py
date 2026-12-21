@@ -74,6 +74,10 @@ MIX: dict[str, tuple[float, float, float, dict[str, float]]] = {
     "amapiano": (0.14, 0.24, 0.36, {"kick": 0.7, "bass": 0.7, "perc": 0.5}),
 }
 
+LEVELS = {"kick": 0.82, "snare": 0.72, "hat": 0.46, "open": 0.42, "perc": 0.44,
+          "bass": 0.6, "chords": 0.62, "lead": 0.46}  # fmt: skip
+PANS = {"hat": 0.12, "open": -0.14, "perc": -0.28}
+
 GENRES = [
     Genre(
         "trap", "Trap", "Rolling hats, a long 808 and a dark bell", 142, "minor",
@@ -235,7 +239,7 @@ def listing() -> list[dict[str, Any]]:
 # ── sounds ─────────────────────────────────────────────────────────────────
 
 
-def _samples() -> dict[str, Path]:
+def samples() -> dict[str, Path]:
     fl = assets.fl_install_dir()
     if fl is None:
         raise FileNotFoundError("FL Studio isn't installed here, so its sounds can't be used")
@@ -247,7 +251,7 @@ def _samples() -> dict[str, Path]:
     return out
 
 
-def _drum(part: str, name: str, samples: dict[str, Path]) -> Path:
+def drum(part: str, name: str, samples: dict[str, Path]) -> Path:
     folder, spare = DRUMS[part]
     for want in (name.lower(), spare.lower()):
         if want in samples:
@@ -411,13 +415,16 @@ def _lead(
                     move = -move
                 k = min(range(len(ladder)), key=lambda k: abs(ladder[k] - at_note))
                 at_note = ladder[max(0, min(len(ladder) - 1, k + move))]
-            out.append([half * 32 + at, length, at_note, 96 if strong else 84])
+            start = half * 32 + at  # the last one doesn't ring over into the next round
+            ring = min(length, len(prog) * 16 - start)
+            out.append([start, ring, at_note, 96 if strong else 84])
     return out
 
 
 def _swung(row: list[int], swing: float) -> list[list[Any]]:
     """Steps as notes with the off 16ths late, or None when the part is straight."""
-    return [[i + (swing if i % 2 else 0), 1, 60, v] for i, v in enumerate(row) if v]
+    late = [swing if i % 2 else 0 for i in range(len(row))]  # they end where the next step begins
+    return [[i + late[i], 1 - late[i], 60, v] for i, v in enumerate(row) if v]
 
 
 # ── the song ───────────────────────────────────────────────────────────────
@@ -455,7 +462,7 @@ def compose(
     if len(prog) < 4:
         prog = (prog * 4)[:4]
     bpm = tempo or g.tempo
-    samples = _samples()
+    found = samples()
     name = name or f"{g.name} {KEYS[tone]} {mode}"
     edits: list[dict[str, Any]] = [
         {"do": "song", "name": name, "tempo": bpm, "key": f"{KEYS[tone]} {mode}", "genre": genre}
@@ -463,15 +470,13 @@ def compose(
 
     # rack: five drums, then bass, chords, lead. Each gets its own insert.
     room, echo, hall, loud = MIX[genre]
-    levels = {"kick": 0.82, "snare": 0.72, "hat": 0.46, "open": 0.42, "perc": 0.44,
-              "bass": 0.6, "chords": 0.62, "lead": 0.46, **loud}  # fmt: skip
-    pans = {"hat": 0.12, "open": -0.14, "perc": -0.28}
+    levels = {**LEVELS, **loud}
     parts = list(DRUMS)
     for i, part in enumerate(parts):
         edits.append(
             {"do": "instrument", "index": i, "name": part.title() if part != "open" else "Open hat",
-             "sound": str(_drum(part, g.kit[part], samples)), "color": COLOR[part],
-             "insert": i + 1, "volume": levels[part], "pan": pans.get(part, 0.0),
+             "sound": str(drum(part, g.kit[part], found)), "color": COLOR[part],
+             "insert": i + 1, "volume": levels[part], "pan": PANS.get(part, 0.0),
              "cut": part in ("open",)}
         )  # fmt: skip
     tonal = [("bass", "Bass", g.bass_sound), ("chords", "Chords", g.chord_sound),

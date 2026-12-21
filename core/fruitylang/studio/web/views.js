@@ -80,15 +80,13 @@ function togglePill(on = view === "record" ? !document.body.classList.contains("
 }
 
 // ── listening to sounds without FL ───────────────────────────────────────
-let audio, voice;
+let voice, heardLast = 0;
 async function hear(path, semis = 0) {
-  audio = audio || new AudioContext();
+  const turn = ++heardLast;
   try {
-    const r = await fetch("/api/v1/library/audio?path=" + encodeURIComponent(path), { headers: { "X-Fruity-Token": TOKEN } });
-    if (!r.ok) throw new Error();
-    const buf = await audio.decodeAudioData(await r.arrayBuffer());
-    if (voice) voice.stop();
-    voice = audio.createBufferSource(); voice.buffer = buf; voice.detune.value = semis * 100; voice.connect(audio.destination); voice.start();
+    const buf = await decodeSound(path), A = ctx(), g = A.createGain(), s = A.createBufferSource(); if (turn !== heardLast) return;
+    if (voice) { voice[1].gain.setTargetAtTime(0, A.currentTime, .004); voice[0].stop(A.currentTime + .03); }  // cut short, it would click
+    s.buffer = buf; s.detune.value = semis * 100; s.connect(g).connect(RC.bus); s.start(); voice = [s, g];
   } catch { toast("That sound can't be previewed here", true); }
 }
 const isSample = (p) => /\.(wav|mp3|ogg|flac|aiff?)$/i.test(p || "");
@@ -567,7 +565,7 @@ function wireViews() {
   $("#key").onclick = () => ($("#pop").className === "keys-pop" && !$("#pop").hidden ? closePop() : openKeys()); $("#song").onclick = openSongs; $("#open-fl").onclick = openInFL; $("#export").onclick = openExport; $("#full").onclick = fullScreen;
   $("#browser-toggle").onclick = () => showBrowser(null, !document.body.classList.contains("browse")); $$("#kinds button").forEach(b => (b.onclick = () => showBrowser(b.dataset.kind))); if (localStorage.side === "loop") localStorage.side = "sounds";
   $("#lib-search").oninput = () => { clearTimeout(lookT); lookT = setTimeout(renderLibrary, 120); };
-  $$("[data-hear]").forEach(b => (b.onclick = () => { mode = "pattern"; playing ? stop() : play(); }));
+  $$("[data-hear]").forEach(b => (b.onclick = hearPattern));
   wireRoll(); wireRecord();
   pillFor(view);
   if (VIEWS.includes(localStorage.view)) { view = localStorage.view; document.body.dataset.view = view; }

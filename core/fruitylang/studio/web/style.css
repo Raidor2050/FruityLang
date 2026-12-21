@@ -175,8 +175,7 @@ body.moving #prompt { opacity: .12; pointer-events: none; } body.nopill #prompt,
 body.files::after { content: "Drop a MIDI file, a recording or a sound"; position: fixed; inset: 8px; z-index: 24; display: grid; place-items: center; border: 2px dashed var(--peel); border-radius: 24px; pointer-events: none; color: var(--peel); font-size: 20px; }
 .empty { padding: 14px; color: var(--dim); }
 
-@media (max-width: 1340px) { #sys span { display: none; } #sys.todo span { display: block; } #top { gap: 9px; } #views button { padding: 7px 11px; } }
-@media (max-width: 1120px) { #tempo span, #pos { display: none; } body.browse { --side: 290px; } #sys.todo span { display: none; } }
+@media (max-width: 1120px) { body.browse { --side: 290px; } }
 @media (max-height: 700px) { #foot { display: none; } .slots { height: 92px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01s !important; animation: none !important; } #answer.working p { color: var(--ink); } .lit { outline: 2px solid var(--c); } }
 body:not(.nopill) #roll { padding-bottom: calc(var(--float) + 30px); }
@@ -276,6 +275,5 @@ body:not(.nopill) #roll { padding-bottom: calc(var(--float) + 30px); }
 .rec-fly { position: fixed; left: 0; top: 0; z-index: 30; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 38% 26%, #ff6a62, #ea0d1c 44%, #a3000d); box-shadow: 0 0 40px #ea0d1c; pointer-events: none; }
 .rec-pop { width: 300px; } .rec-pop .pick-list button.on { color: var(--peel); } .rec-pop .dot::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; background: var(--c); }
 @media (max-height: 700px) { #rec-top { padding-top: 5px; gap: 4px; } #rec-mid { min-height: 130px; } .pk-side { display: none; } }
-@media (max-width: 1240px) { #views button { padding: 7px 9px; } }
-@media (max-width: 1120px) { #top { gap: 6px; padding: 0 10px; } #views button { padding: 6px 6px; font-size: 13px; } #song { max-width: 122px; gap: 6px; } #top .btn { padding: 7px 10px; font-size: 13px; } #browser { width: 290px; } }
+@media (max-width: 1120px) { #browser { width: 290px; } }
 @media (prefers-reduced-motion: reduce) { body, #browser, #prompt, #side-toggle { transition: none !important; } #rec-metro .arm { animation: none !important; } }

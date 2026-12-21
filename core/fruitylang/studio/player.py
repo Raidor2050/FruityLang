@@ -30,11 +30,16 @@ class Player:
         project: Callable[[], Project],
         emit: Callable[[dict[str, Any]], None],
         native: Callable[[], bool] = lambda: False,
+        number: Callable[[str], tuple[int, int] | None] = lambda _: None,
     ) -> None:
         self.raw = raw
         self.project = project
         self.emit = emit
         self.native = native  # FL has this exact song: let it play its own playlist
+        # FL's own copy of a pattern, for one that steps can't play in full: its number and bars
+        self.number = number
+        self._round: Any = None  # that pattern as FL plays it: a change is heard with steps
+        self._bars = 0  # and how many bars FL goes round
         self.in_fl = False
         self.mode = "song"  # or "pattern"
         self.pattern_id: str | None = None
@@ -52,6 +57,7 @@ class Player:
         self.only: tuple[int, int] | None = None  # a loop session's bars: (first, how many)
         self.own_loop = False  # FL's script can't loop a range: we do it
         self._asked = (0, 0)
+        self.moved = 0.0  # when it last started or stopped: that flips FL's own mode too
         self.peaks: dict[int, float] = {}  # loudest level per mixer insert since play
         self._inserts: list[int] = [0]
 
@@ -59,6 +65,8 @@ class Player:
 
     def _length(self) -> int:
         if self.mode == "pattern":
+            if self._round is not None:
+                return self._bars
             pat = self.project().pattern(self.pattern_id or "")
             return pat.bars if pat else 1
         return self.project().length()
@@ -124,12 +132,20 @@ class Player:
         hold: bool = False,
         loop: int = 0,
         into: float = 0.0,
+        steps: bool = False,
     ) -> bool:
         """With `hold`, everything is made ready and `go` starts it: one message, so on time.
         `into`: how far into the first bar, 0 to 1. Only FL's own playlist can start there.
+        `steps`: the live player, even when FL could play the pattern itself.
         False: a stop or another play came while this one was getting ready."""
         turn = self.stop()
-        in_fl = mode != "pattern" and self.native()  # can take seconds: FL may open the song first
+        # can take seconds: FL may open the song first
+        copy = None
+        if mode != "pattern":
+            in_fl = self.native()
+        else:
+            copy = None if steps or once or loop else self.number(pattern or "")
+            in_fl = copy is not None
         with self._lock:
             if turn != self._turn:
                 return False
@@ -138,12 +154,21 @@ class Player:
             self.in_fl = in_fl
             self.mode = "pattern" if mode == "pattern" else "song"
             self.pattern_id = pattern
+            self._round = self.project().pattern(pattern or "") if copy else None
+            self._bars = copy[1] if copy else 0
             self.bar = max(0, min(start, self._length() - 1))
             if self._spans():
                 first, end = self._looped()
                 if not first <= start < end:
                     start, into = first, 0.0
                 self.bar = start
+            if copy:
+                self._find_inserts()
+                self.raw("patterns.select", {"index": copy[0]})
+                ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
+                ticks = self.bar * ppq * 4
+                self.raw("transport.set_position", {"ticks": ticks, "mode": "pattern"})
+                return self._begin(self._follow, hold, turn)
             if self.in_fl:
                 self._ready_native(min(0.999, max(0.0, into)))
                 return self._begin(self._follow, hold, turn)
@@ -219,12 +244,13 @@ class Player:
             if halt.is_set():
                 return
             if tell_fl:
-                self.raw("transport.stop", {})
+                self._silence()
             self.playing = False
+            self.moved = time.monotonic()
         self._announce()
 
     def _follow(self, halt: threading.Event) -> None:
-        """FL plays its own playlist; we report where it is."""
+        """FL plays its own playlist, or its own copy of a pattern; we report where it is."""
         polls, metering = 0, True
         while not halt.wait(POLL):
             try:
@@ -244,6 +270,8 @@ class Player:
                     self.raw("transport.set_position", {"ticks": first * bar_ticks, "mode": "song"})
                     at = float(first)
                 over = not spans and at >= self._length()
+                if self.mode == "pattern":  # FL goes round by itself
+                    at, over = at % self._length(), False
                 if self.once:  # a little early, or FL's own loop starts the song again
                     over = at >= self._length() - 0.03 or at < self.bar - 1
                 if over and not self.once and self.project().loop and state.get("playing"):
@@ -295,24 +323,48 @@ class Player:
             self._armed = None
             return self._turn
 
-    def stop(self) -> int:
+    def spot(self) -> tuple[str, int, str | None, int] | None:
+        """What plays and where, to go on from there after FL opened the song again."""
+        if not self.playing or self.once or self.only:
+            return None
+        return self.mode, self.bar, self.pattern_id, self._turn
+
+    def resume(self, spot: tuple[str, int, str | None, int]) -> None:
+        mode, bar, pattern, turn = spot
+        if turn == self._turn and not self.playing:  # nobody pressed stop or play since
+            self.play(mode, bar, pattern)
+
+    def stop(self, *, keep: bool = False) -> int:
+        """`keep`: only what sounds now. A play that is getting ready still starts."""
         with self._swap:
-            turn = self.cancel()
+            turn = self._turn if keep else self.cancel()
+            self._armed = None
             thread, self._thread = self._thread, None
             self._halt.set()
             was, self.playing = self.playing, False
+            self.moved = time.monotonic()
             if was:
                 with contextlib.suppress(Exception):
-                    self.raw("transport.stop", {})
+                    self._silence()
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=2)
         if was:
             self._announce()
         return turn
 
+    def _silence(self) -> None:
+        self.raw("transport.stop", {})
+        if self.mode == "song" and not self.in_fl:  # it needed FL's pattern mode: give it back
+            self.raw("transport.set_loop_mode", {"mode": "song"})
+
     def refresh(self) -> None:
         """The project changed: rewrite what's sounding now and next."""
-        if not self.playing or self.in_fl:  # FL's own playlist catches up on the next play
+        if not self.playing:
+            return
+        if self.in_fl:  # FL's own playlist catches up on the next play
+            was = self._round
+            if was is not None and self.project().pattern(was.id) != was:
+                self.play("pattern", self.bar, was.id, steps=True)
             return
         with self._lock:
             self._write(self._half, self.bar)

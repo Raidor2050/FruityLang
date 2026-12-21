@@ -58,7 +58,7 @@ def blank() -> B.Base:
 
 
 # Raise this when a fix changes the files we write, so songs already built are built again.
-WRITER = 5
+WRITER = 6
 
 
 def fingerprint(p: model.Project) -> str:
@@ -123,7 +123,10 @@ def to_song(
                     part.notes.append(B.Note(int(key), ticks(s), ticks(1), note, v))
         for key, notes in pat.roll.items():
             for start, length, note, vel in notes:
-                part.notes.append(B.Note(int(key), ticks(start), ticks(length), note, vel))
+                # nothing rings past the pattern's end: FL would take it for a bar longer
+                room = pat.steps() - start
+                end = min(length, room) if room > 0 else length
+                part.notes.append(B.Note(int(key), ticks(start), ticks(end), note, vel))
         index[pat.id] = len(song.parts)
         song.parts.append(part)
 
@@ -334,6 +337,7 @@ class Files:
         self.studio = studio
         self._sync = threading.Lock()
         self._syncing, self._due = False, 0.0
+        self._spot: tuple[str, int, str | None, int] | None = None  # what played before a sync
         self._lock = threading.RLock()
         self.busy = ""
         self.last: dict[str, Any] = {}
@@ -506,7 +510,8 @@ class Files:
         with self._lock:
             self.busy = "Opening in FL"
             try:
-                studio.player.stop()
+                self._spot = studio.player.spot() or self._spot
+                studio.player.stop(keep=True)  # it may be a play that has it opened
                 if path is None:
                     linked = studio.project.linked
                     fresh = self.stale() or not linked or not Path(linked).is_file()
@@ -555,21 +560,37 @@ class Files:
             self._syncing = True
 
         def go() -> None:
+            self._spot, ok = None, False
             while True:
                 while (wait := self._due - time.monotonic()) > 0:
                     time.sleep(min(wait, 0.1))
                 asked = self._due
                 try:
-                    self.open()
+                    ok = bool(self.open().get("opened"))
                 except Exception as e:
+                    ok = False
                     log.exception("sync")
                     self._say("error", text=str(e)[:300])
                 with self._sync:
                     if self._due == asked:
                         self._syncing = False
-                        return
+                        break
+            if ok and self._spot:  # it was playing: carry on, now with the new sound
+                with contextlib.suppress(Exception):
+                    self.studio.player.resume(self._spot)
 
         threading.Thread(target=go, name="fruity-sync", daemon=True).start()
+
+    def settle(self) -> None:
+        """Wait until FL has what is on its way to it. Music that starts before then would be the
+        song as it was, and cut off."""
+        with self._sync:
+            if self._syncing:
+                self._due = min(self._due, time.monotonic())  # no need to wait for more changes
+        while self._syncing:
+            time.sleep(0.03)
+        with self._lock:  # opened by hand
+            pass
 
     # ── importing ─────────────────────────────────────────────────────────
 
