@@ -67,6 +67,11 @@ def fingerprint(p: model.Project) -> str:
     doc = p.model_dump(exclude={**dict.fromkeys(ours, True), "arrangements": {"__all__": {"take"}}})
     for item in [*doc["rack"], *doc["mixer"].values()]:
         item.pop("fresh", None)
+    for pat in doc["patterns"]:
+        pat.pop("source", None)  # FL's file has no use for it
+    for lane in [*doc["lanes"], *(x for a in doc["arrangements"] for x in a["lanes"])]:
+        if not lane["solo"]:  # newer than 0.9.4
+            lane.pop("solo")
     for strip in doc["mixer"].values():
         for fx in strip["effects"].values():
             if fx:
@@ -137,7 +142,7 @@ def to_song(
         known = {a.id: b[0].int for a, b in zip(p.arrangements, base.arrs, strict=False)}
     for n, a in enumerate(p.every()):
         arr = B.Arr(a.name, tracks=[lane.name for lane in a.lanes], base=known.get(a.id))
-        arr.off = {i for i, lane in enumerate(a.lanes) if lane.mute}
+        arr.off = model.silent_lanes(a.lanes)
         arr.marks = [(ticks(x.start * 16), x.name) for x in a.sections]
         arr.clips = _placed(p, a, index, ticks, song)
         song.arrs.append(arr)

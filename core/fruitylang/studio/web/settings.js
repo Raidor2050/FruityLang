@@ -42,6 +42,7 @@ async function openSettings() {
     toggle("Start with Windows", s.autostart, (v, box) => api("PATCH", "/settings", { autostart: v }).catch(() => (box.checked = !v))),
     toggle("Side panel", document.body.classList.contains("browse"), (v) => showBrowser(null, v)),
     toggle("Dial clicks", localStorage.clicks !== "0", (v) => { localStorage.clicks = v ? "1" : "0"; detent(120); }),
+    layoutPick(),
     toggle("CRT mode", CRT.on, () => { closePop(); CRT.toggle(); })], "settings-pop");
   if (!UPD.checked) api("POST", "/update/check", undefined, { quiet: true }).then(takeUpdate).catch(quietly);
 }

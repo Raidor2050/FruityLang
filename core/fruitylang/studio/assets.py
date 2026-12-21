@@ -75,6 +75,20 @@ def fl_install_dir() -> Path | None:
     return exe.parent if exe else None
 
 
+def real_path(path: str) -> Path:
+    """A path as FL writes it, with its own names for its folders filled in."""
+    if "%FLStudio" in path:
+        from fruitylang.setup.install import find_fl_user_dir
+
+        for name, folder in (
+            ("%FLStudioFactoryData%", fl_install_dir()),
+            ("%FLStudioUserData%", find_fl_user_dir()),
+        ):
+            if name in path and folder is not None:
+                path = path.replace(name, str(folder))
+    return Path(os.path.expandvars(path))
+
+
 def extra_vst_folders() -> list[Path]:
     """The VST folder the person chose in FL."""
     vst = _shared_paths().get("VST plugins")

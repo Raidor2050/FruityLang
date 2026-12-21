@@ -2,6 +2,53 @@
 
 ## [Unreleased]
 
+### 0.9.5 · Hum a tune, a song screen, collage, quicker plugins (21 December 2026)
+
+- **H on a playlist track: hum or sing, and it becomes notes.** With nothing playing, a click runs and
+  your first note is the first beat; over a playing song the notes land where you sang them. FruityLang
+  tunes the take to itself, puts it in the song's key and on its beat, and the notes fly into a clip
+  played by your lead (or by what already plays on that track). Your voice isn't kept, and no internet is
+  used. Then: Hear it, Another sound, Hum again or Undo.
+- **S on a playlist track: solo.** One track alone, Shift+click for several. In FL it is heard at once
+  while the song plays.
+- **Collage view**, chosen in Settings under View: the playlist on top, the channel rack and piano roll
+  under it, and the mixer down the right, all on one screen, the way MAGIX docks its mixer and keyboard
+  under the arranger. Click a pane to work in it: the keys and the prompt follow it.
+- Drag the gaps between the panes to resize them; double-click a gap to put them back. The sizes are kept.
+- Plugins/VSTs and Record still fill the screen; going back brings the collage back.
+- **Playlist above the mixer**: the new button at the top right of the Mixer tab. Clips take the colour
+  of the mixer track they sound through, and small dots show every track a clip uses. Click a track and
+  its clips and notes light up while the rest step back; Esc lets go. Hover a clip to see its tracks.
+- **Plugin windows are quicker**: only the part that changed travels (a turning knob is about 1/40 of the
+  window), pictures come up to 60 times a second while you use one, the copy itself is quicker, and a
+  plugin opens with one question less to FL.
+- **A song screen**: the small arrow on the left edge slides it in. Search YouTube or paste a link and the
+  video plays right there, over a background that moves with the music. The bar at the bottom has play,
+  next, the time and the volume; pull it up or press its arrow to raise the video, drag it down to tuck
+  it away.
+- **Key, tempo and chords.** What is known comes up by itself. **Look it up** asks your own Claude for the
+  rest, about half a minute, only when you press it. Or tap the tempo and find the key by ear.
+- **The song in parts**: drums, bass, chords and melody as an animated sheet that follows the video, in the
+  key you pick on the wheel. They are FruityLang's own, written over the song's key, tempo and chords,
+  not copied from it.
+- **A MIDI library**: a song you looked up or sent is kept with one MIDI file per part, so nothing is
+  asked twice. Find it under Library, or in the MIDI folder.
+- **Your YouTube**: sign in on Google's own page to see your playlists, liked songs and history.
+- **Send to Playlist** writes the parts in your key and the song's tempo, on free tracks, played by your
+  own sounds.
+- Click a clip that came from a song and the bar shows the song again: its own key next to the key it was
+  written in, and its parts. The piano roll marks the song's own key in amber beside the notes.
+- A free GetSongBPM key adds keys and tempos, and a YouTube key makes the search use YouTube's official
+  service: the sliders button on the song screen. Both are optional and stay on this computer.
+- **Plugin windows and audio clips come up at once**: a plugin shows how it looked last time while FL
+  opens it, and a recording's waveform is read once.
+- The ask box is hidden at first in the collage and on the song screen; Ctrl+K or / brings it up.
+- Fixed: pressing play and stop quickly could fail with a server error; play and stop now wait their turn.
+- Fixed: the drum sounds in FL's own folders (909 Kick and the like) wouldn't preview or load.
+- Fixed: in the collage, opening a pattern didn't redraw the piano roll.
+- Audit: every API route was sent wrong input; two crashed instead of saying what was wrong
+  (`/plugins/preset`, a channel preview with a bad note). Fixed, and a test now sends junk to all of them.
+
 ### 0.9.3 · Start where you want (20 December 2026)
 
 - **Stop and metronome buttons** next to play. The metronome is FL's own, so it is always in time;

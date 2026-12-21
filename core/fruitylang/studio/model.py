@@ -37,6 +37,9 @@ class Pattern(BaseModel):
     # FL channel index -> free notes: chords, any start and length (the piano roll)
     roll: dict[str, list[RollNote]] = Field(default_factory=dict)
     made: str = ""  # set on patterns the arranger made: what they held then
+    # a song looked up on the Reference screen that this was sketched from: title, artist,
+    # key (its own), to (the key written in), tempo, genre, video, part
+    source: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("color")
     @classmethod
@@ -79,6 +82,13 @@ class Pattern(BaseModel):
 class Lane(BaseModel):
     name: str = "Track"
     mute: bool = False
+    solo: bool = False
+
+
+def silent_lanes(lanes: list[Lane]) -> set[int]:
+    """The tracks that don't sound: muted ones, and while any is soloed, all the others."""
+    alone = any(x.solo for x in lanes)
+    return {i for i, x in enumerate(lanes) if x.mute or (alone and not x.solo)}
 
 
 class Clip(BaseModel):
@@ -275,10 +285,11 @@ class Project(BaseModel):
     def song_bar(self, bar: int) -> dict[int, list[Cell]]:
         """Everything that sounds in one song bar, merged per channel (loudest step wins)."""
         merged: dict[int, list[Cell]] = {}
+        off = silent_lanes(self.lanes)
         for clip in self.clips:
             if clip.mute or not clip.start < bar + 1 or clip.start + clip.bars <= bar:
                 continue
-            if clip.lane < len(self.lanes) and self.lanes[clip.lane].mute:
+            if clip.lane in off:
                 continue
             pat = self.pattern(clip.pattern)
             if pat is None:

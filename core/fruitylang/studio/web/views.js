@@ -45,15 +45,15 @@ const drafts = {}, answers = {};
 let lastView = "rack";
 const viewBox = (v) => $(v === "playlist" ? "#stage" : "#" + v);
 function goView(v) {
-  if (v === view) return; const left = view;
+  if (v === view) return; const left = view, calm = inCollage(v) && inCollage(view);  // panes side by side: no slide, no redraw
   const dir = Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(view)), input = $("#say"), box = $("#answer");
   drafts[view] = input.value; answers[view] = box.hidden ? null : { cls: box.className, nodes: [...box.childNodes] };
   lastView = view; view = v; document.body.dataset.view = v; localStorage.view = v;
   input.value = drafts[v] || ""; grow();
-  const old = answers[v]; box.hidden = !old; if (old) { box.className = old.cls; box.replaceChildren(...old.nodes); } showPanel();
-  movePuck(); renderAll(); if (v === "mixer") loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord();
-  spring(viewBox(v), [{ opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)` }, { opacity: 1, transform: "none" }], { ms: 640 });
-  spring($("#ask"), [{ transform: "scale(.94, .84)" }, { transform: "none" }]);
+  const old = answers[v]; box.hidden = !old; if (old) { box.className = old.cls; box.replaceChildren(...old.nodes); } showPanel(); syncCollage(true);
+  movePuck(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord();
+  if (!inCollage(v)) spring(viewBox(v), [{ opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)` }, { opacity: 1, transform: "none" }], { ms: 640 });
+  if (!calm) spring($("#ask"), [{ transform: "scale(.94, .84)" }, { transform: "none" }]);
 }
 function movePuck() {
   const b = $(`#views [data-view="${view}"]`), p = $("#puck"); p.style.width = b.offsetWidth + "px"; p.style.transform = `translateX(${b.offsetLeft}px)`;
@@ -74,7 +74,7 @@ function switchStep(back) {
 function switchEnd() { if (!order) return; const v = order[at_]; order = null; $("#switcher").hidden = true; goView(v); }
 function togglePill(on = view === "record" ? !document.body.classList.contains("asking") : document.body.classList.contains("nopill")) {
   if (view === "record") document.body.classList.toggle("asking", on);  // it covers the tracks there, so only when asked for
-  document.body.classList.toggle("nopill", !on); localStorage.pill = on ? "" : "off"; drawRoll();
+  document.body.classList.toggle("nopill", !on); if (inCollage(view)) localStorage.pillCollage = on ? "on" : ""; else localStorage.pill = on ? "" : "off"; drawRoll();
   if (!on) { $("#say").blur(); return; }
   $("#say").focus(); spring($("#prompt"), [{ opacity: 0, transform: "translateX(-50%) translateY(90px) scale(.8, .6)" }, { opacity: 1, transform: "translateX(-50%)" }]);
 }
@@ -121,7 +121,7 @@ function rollReady(p) {  // the channel's notes as free notes, ready to change
 const bright = (hex) => Math.max(...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) || 0)) > 90;
 const hexOf = (c, p) => { const h = c.hex || (c.color ? cssColor(c.color) : ""); return h && bright(h) ? h : COLORS[c.index % COLORS.length] || (p && p.color); };
 function renderRoll() {
-  if (view !== "roll") return;
+  if (!shows("roll")) return;
   const p = pat(sel), box = $("#roll-ch"); box.replaceChildren(); if (!p) { drawRoll(); return; }
   if (!CH.some(c => String(c.index) === R.ch)) R.ch = null;
   if (R.ch === null) { const c = CH.find(c => isTune(c) && notesOf(p, c.index).length) || CH.find(isTune) || CH[0]; R.ch = c ? String(c.index) : null; }
@@ -150,6 +150,9 @@ function drawRoll() {
     if (root) { g.fillStyle = "#ff8a3d"; g.beginPath(); g.arc(KEYW - 14, y + R.row / 2, 3, 0, 7); g.fill(); }
     if (root || n % 12 === 0) { g.fillStyle = black ? "#d8d0c2" : "#2a261f"; g.fillText(noteName(n), 6, y + R.row / 2 + 1); }
   }
+  const src = refSourceOf(p), was = src && src.key !== src.to ? refScale(src.key) : null;  // a song's own key, lit beside the keys
+  if (was) for (let n = R.top, y = 0; y < body && n >= 0; n--, y += R.row) if (was.includes(n % 12)) { g.fillStyle = n % 12 === refKey(src.key).root ? "#ffc46b" : "#ffc46b66"; g.fillRect(KEYW - 5, y + 1, 3, R.row - 3); }
+  if (was) { g.fillStyle = "#ffc46b"; g.textAlign = "right"; g.fillText(`${src.title}: its own key ${src.key}, written in ${src.to}`, w - 14, 12); g.textAlign = "left"; }
   if (!p || R.ch === null) { g.fillStyle = "#b0a899"; g.fillText(p ? "Add a synth from Sounds, then draw its notes here" : "Make a pattern to start", KEYW + 24, 40); return; }
   for (let t = Math.floor(R.x); X(t) < w; t++) { if (t % 4 && R.step < 14) continue; g.fillStyle = t % 16 === 0 ? "#4a453c" : t % 4 === 0 ? "#2b2721" : "#15130f"; if (X(t) >= KEYW) g.fillRect(X(t), 0, 1, h); }
   g.fillStyle = "#000000a6"; g.fillRect(Math.max(KEYW, X(p.bars * STEPS)), 0, w, h);
@@ -264,16 +267,16 @@ function rollKey(e) {
 let MX = [], fxAt = null;
 /** FL may be busy for a moment: what was shown stays, and it's asked again. */
 let mxT = 0;
-async function loadMixer(tries = 3) { clearTimeout(mxT); try { const got = await api("GET", "/mixer", undefined, { quiet: true }); if (got.length) MX = got; } catch { if (tries) mxT = setTimeout(() => loadMixer(tries - 1), 900); } renderMixer(); renderRecMix(); refreshBoxes(); renderDeck(); }
+async function loadMixer(tries = 3) { clearTimeout(mxT); try { const got = await api("GET", "/mixer", undefined, { quiet: true }); if (got.length) { MX = got; mixColours(); } } catch { if (tries) mxT = setTimeout(() => loadMixer(tries - 1), 900); } renderMixer(); renderRecMix(); refreshBoxes(); renderDeck(); }
 const strip = (i) => (P.mixer[i] = P.mixer[i] || { name: null, color: "", volume: null, pan: null, effects: {} });
 // FL's fader: 0.8 is 0 dB, the top is +5.6 dB
 const dB = (v) => (v < .005 ? "-inf" : (v >= .8 ? (v - .8) * 28 : 50 * Math.log10(v / .8)).toFixed(1));
 function renderMixer() {
-  if (view !== "mixer") return;
+  if (!shows("mixer")) return;
   const box = $("#strips"), x = box.scrollLeft; box.replaceChildren();
   for (const m of MX) {
-    const i = String(m.index), c = m.hex || (m.color ? cssColor(m.color) : m.index ? "#b0a899" : "#ff8a3d");
-    const s = el("div", "strip" + (m.index ? "" : " master") + (fxAt && fxAt[0] === i ? " on" : "")); s.dataset.insert = i; s.style.setProperty("--c", c);
+    const i = String(m.index), c = insertHex(m.index);
+    const s = el("div", "strip" + (m.index ? "" : " master") + (fxAt && fxAt[0] === i ? " on" : "") + (MIXSEL === m.index ? " picked" : "")); s.dataset.insert = i; s.style.setProperty("--c", c); s.addEventListener("pointerdown", () => pickInsert(m.index));
     const name = el("input"); name.value = m.name; name.spellcheck = false; name.ariaLabel = "Insert name"; name.onchange = () => { m.name = name.value; edit(() => (strip(i).name = name.value.trim() || null)); };
     const slots = el("div", "slots");
     for (let k = 0; k < 10; k++) {
@@ -352,7 +355,7 @@ function automate(target, name, value = .5) {
   goView("playlist"); requestAnimationFrame(() => landClips([id])); toast("Drag the points to shape it. Double-click adds one");
 }
 function autoEl(a) {
-  const box = el("div", "auto" + (a.mute ? " mute" : "")), cv = el("canvas"), grip = el("div", "grip"); box.dataset.id = a.id; box.append(cv, el("span", "", a.name), grip);
+  const box = el("div", "auto" + (a.mute ? " mute" : "") + (together() && MIXSEL !== null ? (autoInsert(a) === MIXSEL ? " linked" : " unlinked") : "")), cv = el("canvas"), grip = el("div", "grip"); box.dataset.id = a.id; box.append(cv, el("span", "", a.name), grip);
   const w = () => a.bars * barPx - 2, h = () => box.clientHeight, beats = () => a.bars * 4, X = (b) => b / beats() * w(), Y = (v) => 5 + (1 - v) * (h() - 10);
   const place = () => { box.style.left = a.start * barPx + 1 + "px"; box.style.width = w() + "px"; }; place();
   const draw = () => {
@@ -502,7 +505,7 @@ function showBrowser(kind, on = true) {
   if (on) loadLibrary(); if (!P || was === on) return;
   // The panel slides and the page follows it, in one movement (style.css). What is drawn to
   // measure keeps up by itself (wireWidths) and gets its final drawing when it has settled.
-  const p = pat(sel); if (view === "rack" && p) $("#rows").style.setProperty("--cell", Math.max(18, Math.min(46, Math.floor((mainWide() - 385) / Math.min(p.bars * STEPS, 32)))) + "px");
+  const p = pat(sel); if (shows("rack") && p) $("#rows").style.setProperty("--cell", rackCell(p.bars * STEPS) + "px");
   document.body.classList.add("sliding"); clearTimeout(slideT); slideT = setTimeout(() => { document.body.classList.remove("sliding"); if (view !== "plugins") renderAll(); }, still.matches ? 0 : 400);
 }
 let slideT;
@@ -520,7 +523,7 @@ document.addEventListener("fullscreenchange", () => fullNow(!!document.fullscree
 /** How wide the main area is, or will be once the side panel has finished moving. */
 const mainWide = () => innerWidth - (parseFloat(getComputedStyle(document.body).getPropertyValue("--side")) || 0);
 function wireWidths() {
-  new ResizeObserver(() => { if (view === "roll" && P) drawRoll(); }).observe($("#piano"));
+  new ResizeObserver(() => { if (shows("roll") && P) drawRoll(); }).observe($("#piano"));
   new ResizeObserver(() => { if (view === "record" && P) fitSong(); }).observe($("#rec-lanes"));
 }
 async function loadLibrary() {
@@ -566,8 +569,9 @@ function wireViews() {
   $("#lib-search").oninput = () => { clearTimeout(lookT); lookT = setTimeout(renderLibrary, 120); };
   $$("[data-hear]").forEach(b => (b.onclick = () => { mode = "pattern"; playing ? stop() : play(); }));
   wireRoll(); wireRecord();
-  if (localStorage.pill === "off") document.body.classList.add("nopill");
+  pillFor(view);
   if (VIEWS.includes(localStorage.view)) { view = localStorage.view; document.body.dataset.view = view; }
+  wireCollage(); wireReference();
   if (TIP[localStorage.kind]) libKind = localStorage.kind;
   new ResizeObserver(movePuck).observe($("#views")); wireWidths();
   addEventListener("pointerdown", (e) => { if (!$("#pop").hidden && !e.target.closest("#pop, #key, #tempo")) closePop(); }, true);

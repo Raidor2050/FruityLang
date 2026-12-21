@@ -372,6 +372,7 @@ def _one(proj: Project, e: dict[str, Any]) -> None:
                 raise ValueError(f"there's no track {i}")
             proj.lanes[i].name = str(e.get("name") or proj.lanes[i].name)
             proj.lanes[i].mute = bool(e.get("mute", proj.lanes[i].mute))
+            proj.lanes[i].solo = bool(e.get("solo", proj.lanes[i].solo))
         case "loop":
             proj.loop = bool(e.get("on", True))
             if "bars" in e:  # 0 bars: the whole song again

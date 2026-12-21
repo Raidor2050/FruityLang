@@ -25,6 +25,7 @@ GET   /api/v1/library                FL's synths, channel presets, samples, VSTs
 POST  /api/v1/library/load           {"path"}: add a sound to FL's channel rack (new channel)
 POST  /api/v1/assistant              {"prompt"}: natural language, run by your Claude Code session
 WS    /api/v1/live                   realtime events (below)
+WS    /api/v1/levels                 the computer's sound, 40 times a second: 16 bands, loudness, beat (18 bytes)
 GET   /studio                        the Studio UI (static; token goes in the URL fragment #t=)
 ```
 
@@ -88,7 +89,7 @@ and an open Studio window updates live.
 
 Edits: `{"do": "pattern", "id", "name", "color", "bars", "rows", "notes"}`, `delete_pattern`,
 `{"do": "clip", "id", "pattern", "lane", "start", "bars"}`, `delete_clip`, `clear_clips`,
-`{"do": "lane", "index", "name", "mute"}`, `{"do": "loop", "on"}`. Rows are velocities or text
+`{"do": "lane", "index", "name", "mute", "solo"}`, `{"do": "loop", "on"}`. Rows are velocities or text
 (`x` 100, `X` 120, `o` 60, `.` rest). Notes are MIDI numbers or FL names (`C5` = 60). Short rows repeat.
 
 ```json
@@ -121,6 +122,13 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 | `POST /studio/key` | `{"to": "F# minor", "+2", "relative" or "original"}`. |
 | `POST /rack/{index}/pitch` | `{"semitones"}`: same length, new pitch. |
 | `GET /songs/find?query=` | Your own MIDI and audio files for a song. |
+| `GET /songs/lookup?q=` | YouTube's results for words or a link: `results` (title, artist, video, length, views, and the key, tempo and chords that are known). |
+| `GET /songs/next?video=` | What YouTube plays after a video. |
+| `GET /songs/facts?title=&artist=` | Key, tempo, time, year, genres and chords from what was kept or listed. Never asks Claude. `POST` with `key` or `tempo` keeps the user's own. |
+| `POST /songs/look` | `{"title","artist"}`: the user's own Claude searches the web for what is missing, about half a minute. The answer is kept. |
+| `POST /songs/preview` | The parts as notes, without touching the song. Takes what `/songs/sketch` takes. |
+| `POST /songs/sketch` | Send to Playlist: `{"title","artist","key","to","tempo","chords","genre","parts":["drums","bass","chords","melody"],"bars","start","video","use_tempo"}`. Adds new patterns on free tracks of the open song, each with `source` (the song it came from). |
+| `GET /songs/library` | The MIDI library, newest first. `POST` a song to keep it, `DELETE ?name=` to take it out. |
 | `POST /songs/import` | `{"path"}`: MIDI or a recording, as editable notes. |
 | `POST /studio/listen?name=&tempo=` | Body: a recording. The same, for a dropped file. |
 | `POST /system/repair_ports` | Restarts loopMIDI when a port has stopped passing messages. |
@@ -134,6 +142,7 @@ Each of these has a CLI command (`fruity --help`) and an MCP tool.
 | --- | --- |
 | `POST /record/ready` | `{"start": bar}`. Brings FL up to date and its tempo to the song's. Returns `backing` (`fl`, `studio` or `none`), `fl` (can FL sound this song's channels) and `tempo`. |
 | `POST /record/audio?lane=&start=&bars=&insert=` | Body: a WAV that starts on its first beat. Makes a channel, a mixer track (the next free one without `insert`), a pattern and a clip. |
+| `POST /record/hum?lane=&start=&tempo=&zero=&free=` | Body: a WAV of a hummed or sung tune. Its notes, in the song's key and on its grid, become a clip on that track. `zero` is when bar `start` begins, in seconds of the recording; with `free=true` any beat, and the first note is the first beat. The WAV isn't kept. |
 | `POST /record/notes` | `{"channel", "notes": [[step, length, note, velocity]], "lane", "start", "bars", "insert"?}`: a pattern and a clip. |
 | `POST /transport/play` | Also takes `"once": true`: stop at the end even if the song loops. With `"hold": true` it only gets ready, and `POST /transport/go` starts it on time. |
 | `POST /system/mic_settings` | Opens Windows' microphone privacy page. |
@@ -176,6 +185,8 @@ what was done to FL (tempo, levels, scripts). Edits to the song are undone in th
 | `POST /transport/play` | Also takes `"into"`: how far into the first bar to start, 0 to 1, when FL plays its own playlist. |
 | `POST /transport/seek` | `{"bar"}`: carry on from there while it plays. `"moved": false` means play from there instead. |
 | `POST /transport/metronome` | `{"on": true}` or `false`: FL's own metronome. |
+| `GET /faces/{window}` | Also takes `band=1`: a third number, the first row, then only the rows that changed since `seen`. |
+| `POST /faces` | Also takes `"name"`: the channel's or insert's name, so FL needn't be asked for it. |
 | `POST /studio/edit` | `{"do": "loop", "on", "start", "bars"}` sets the playlist loop (4, 8, 16, 32 or 64 bars). |
 
 The live socket also listens for `{"do": "mouse", "id", "what", "x", "y", "by"?}` (the mouse, sent to an open

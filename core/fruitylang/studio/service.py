@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import logging
 import os
 import re
 import threading
@@ -36,6 +37,8 @@ from fruitylang.update import Updater
 
 if TYPE_CHECKING:
     from fruitylang.daemon.engine import Engine
+
+log = logging.getLogger("fruitylang.studio")
 
 
 def _channel_op(index: int, field: str, value: Any) -> tuple[str, dict[str, Any]]:
@@ -79,6 +82,7 @@ class Studio:
         self._last_form: dict[str, str] = {}  # so a genre's next song is laid out differently
         self.files = Files(self)
         self.faces = Faces(self)
+        self._quieted: set[int] = set()  # the tracks FL was told to silence
         self.player = Player(engine.raw, lambda: self.project, self.emit, self._native)
         self.tryouts = Tryouts(self)
         self._strips: tuple[str, list[dict[str, Any]]] = ("", [])  # the mixer when last seen
@@ -122,6 +126,7 @@ class Studio:
         out = {"saved": True, "length": project.length(), "rev": rev}
         if follow and project.linked and project.linked == old.linked and not self.engine.fake:
             out["sync"] = self._follow(old, project)
+            self._hush(old, project)
         return out
 
     def adopt(self, project: model.Project) -> None:
@@ -144,11 +149,49 @@ class Studio:
             if not self._needs_fl(self.project):
                 return False  # plain beats: the live player follows edits while they play
             self.files.open()
-        return not self.files.stale()
+        if self.files.stale():
+            return False
+        self._tell_lanes(self.project)  # a file from before a solo doesn't know of it
+        return True
 
     @staticmethod
     def _needs_fl(p: model.Project) -> bool:
         return bool(p.automation) or any(x.roll for x in p.patterns)
+
+    def _hush(self, old: model.Project, new: model.Project) -> None:
+        """Mute and solo of the playlist's tracks go to FL at once, so the project doesn't have to
+        be opened again for them."""
+        if model.silent_lanes(old.lanes) == model.silent_lanes(new.lanes):
+            return
+        in_step = not self.engine.fake and self.files.ours() and self._only_lanes(old, new)
+        if (in_step or (self.player.playing and self.player.in_fl)) and self._tell_lanes(new):
+            with self.lock:
+                if in_step and self.project is new:
+                    new.built = self.files.fingerprint(new)
+                    model.save(new, self.path)
+
+    def _only_lanes(self, old: model.Project, new: model.Project) -> bool:
+        """True when FL had the song as it was, and only mutes and solos changed since."""
+        if len(old.lanes) != len(new.lanes):
+            return False
+        same = new.model_copy()
+        same.lanes = [
+            n.model_copy(update={"mute": o.mute, "solo": o.solo})
+            for o, n in zip(old.lanes, new.lanes, strict=True)
+        ]
+        return self.files.fingerprint(same) == old.built
+
+    def _tell_lanes(self, song: model.Project) -> bool:
+        """FL's tracks on and off as the song has them. FL counts them from 1."""
+        now = model.silent_lanes(song.lanes)
+        try:
+            for i in sorted(now | self._quieted):
+                self.engine.raw("playlist.mute", {"index": i + 1, "on": i in now})
+        except Exception as e:
+            log.info("FL's tracks: %s", e)
+            return False
+        self._quieted = now
+        return True
 
     def _follow(self, old: model.Project, new: model.Project) -> bool:
         """Mirror a mixer or rack change in FL. Levels and names go live; a new sound or effect
@@ -543,7 +586,10 @@ class Studio:
         known = {s.path for s in self._library or []} | {r.sound for r in self.project.rack}
         if p.suffix.lower() not in AUDIO or path not in known:
             raise ValueError("only samples can be previewed here")
-        return p
+        real = assets.real_path(path)
+        if not real.is_file():
+            raise FileNotFoundError(f"{p.name} isn't on this PC any more")
+        return real
 
     def load(self, path: str, replace: int | None = None) -> dict[str, Any]:
         """Add a sound as a new channel, or put it in place of channel `replace`."""

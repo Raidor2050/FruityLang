@@ -106,7 +106,16 @@ def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
         window.toggle_fullscreen()
         return bool(getattr(window.native, "is_fullscreen", False))
 
-    window.expose(fullscreen)
+    from fruitylang.studio.tube import Tube
+
+    tube = Tube(window, _dress)
+
+    def youtube(what: str) -> dict[str, Any]:
+        """The song screen's Playlists, Liked and History, and signing in for them."""
+        return tube.ask(str(what))
+
+    window.expose(fullscreen, youtube)
+    window.events.closed += tube.close
     note_window()
     if sys.platform == "win32":
         hooked: list[bool] = []

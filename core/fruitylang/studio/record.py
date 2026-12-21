@@ -18,6 +18,7 @@ import soundfile  # pyright: ignore[reportMissingTypeStubs]
 from fruitylang.paths import fruity_home
 from fruitylang.studio import assets, model
 from fruitylang.studio.edits import new_id
+from fruitylang.studio.roles import DRUMS, role
 
 if TYPE_CHECKING:
     from fruitylang.studio.service import Studio
@@ -47,6 +48,9 @@ def free_insert(project: model.Project, live: list[dict[str, Any]]) -> int:
     used = {0} | {r.insert or 0 for r in project.rack} | {int(c.get("mixer") or 0) for c in live}
     used |= {int(k) for k, s in project.mixer.items() if s.name or any(s.effects.values())}
     return next((i for i in range(1, 127) if i not in used), 126)
+
+
+TUNES = ("lead", "melod", "hum", "pluck", "bell", "key", "piano", "flute", "synth")  # best first
 
 
 def free_lane(project: model.Project, lane: int, start: float, bars: float) -> int:
@@ -183,6 +187,76 @@ class Recorder:
                 return index
         raise ValueError(f"FL didn't take the recording. It's kept as {path.name} under Samples")
 
+    def _singer(self, song: model.Project, lane: int) -> int | None:
+        """The channel that plays a tune on that track: what already plays there, else the best
+        melody sound of the rack. None: there is only drums."""
+        live = [] if song.rack else self.studio.channels()
+        names = {i: r.name for i, r in enumerate(song.rack)} or {
+            int(c["index"]): str(c.get("name", "")) for c in live
+        }
+        pitched = [i for i, n in names.items() if role(n) not in DRUMS]
+        for clip in song.clips:
+            pat = song.pattern(clip.pattern) if clip.lane == lane else None
+            for key in (*pat.roll, *pat.notes) if pat else ():
+                if int(key) in pitched:
+                    return int(key)
+        best = [i for i in pitched if role(names[i]) == "melody"]
+        best.sort(key=lambda i: next((n for n, p in enumerate(TUNES) if p in names[i].lower()), 9))
+        plain = [i for i in pitched if role(names[i]) != "bass" and not self._take(song, i)]
+        return next(iter([*best, *plain]), None)
+
+    @staticmethod
+    def _take(song: model.Project, i: int) -> bool:
+        return i < len(song.rack) and is_take(song.rack[i].sound)
+
+    def hum(
+        self, data: bytes, lane: int, start: int, tempo: float, zero: float, free: bool = True
+    ) -> dict[str, Any]:
+        """A hummed or sung tune as notes on that track. The recording itself isn't kept."""
+        from fruitylang.studio import analysis, catalog, hum
+        from fruitylang.studio.reference import key_name
+
+        s = self.studio
+        song = s.project
+        channel = self._singer(song, lane)
+        added = channel is None
+        if channel is None:
+            if not song.rack and s.channels():  # FL's own project, with only drums in it
+                raise ValueError("Add an instrument first: this project only has drums")
+            sound = catalog.sound("FL Keys")
+            with s.lock:
+                song = s.project.model_copy(deep=True)
+                channel, insert = len(song.rack), free_insert(song, [])
+                color = COLORS[channel % len(COLORS)]
+                song.rack.append(
+                    model.Instrument(name="Keys", sound=str(sound), color=color, insert=insert)
+                )
+                self._strip(song, insert, "Keys", color)
+        name = song.rack[channel].name if channel < len(song.rack) else ""
+        said = key_name(song.key) or str(analysis.analyze(song, []).get("key") or "")
+        root, _, scale = said.partition(" ")
+        key = (analysis.PITCHES.index(root), scale) if root in analysis.PITCHES else None
+        tune = hum.transcribe(
+            hum.load(data),
+            tempo,
+            zero,
+            free=free,
+            key=key,
+            middle=43 if role(name) == "bass" else 67,
+        )
+        at = max(0, start + tune.first)
+        room = min(
+            (c.start - at for c in song.clips if c.lane == lane and c.start > at), default=999
+        )
+        bars = next((b for b in (1, 2, 4, 8) if b >= tune.bars), -(-tune.bars // 4) * 4)
+        bars = bars if bars <= room else tune.bars
+        if added:
+            with s.lock:
+                s.put(song.model_dump())
+        out = self.notes(channel, tune.notes, lane, at, bars, name="Hum")
+        return {**out, "start": at, "bars": bars, "notes": tune.notes, "times": tune.times,
+                "key": key_name(tune.key), "sound": name or "Keys", "added": added}  # fmt: skip
+
     def notes(
         self,
         channel: int,
@@ -191,6 +265,8 @@ class Recorder:
         start: float,
         bars: float,
         insert: int | None = None,
+        *,
+        name: str = "",
     ) -> dict[str, Any]:
         """Played notes ([step, length, note, velocity]) as a pattern for that channel."""
         if not notes:
@@ -216,7 +292,7 @@ class Recorder:
             pattern = model.Pattern.model_validate(
                 {
                     "id": new_id("p"),
-                    "name": free_name(song, f"{base} take"),
+                    "name": free_name(song, name or f"{base} take"),
                     "color": color,
                     "bars": whole,
                     "roll": {str(channel): notes},

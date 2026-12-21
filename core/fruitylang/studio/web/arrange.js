@@ -21,7 +21,7 @@ function renderArrange() { const sig = JSON.stringify([P.clips, P.sections, P.ar
 async function arr(body, from) {
   if (arrBusy) return; arrBusy = true; const was = playing; if (from) squash(from);
   try {
-    await save(); await api("POST", "/studio/arrange", body); await pullSong(); await loadForms(); if (view === "playlist") landClips(P.clips.map(c => c.id));
+    await save(); await api("POST", "/studio/arrange", body); await pullSong(); await loadForms(); if (shows("playlist")) landClips(P.clips.map(c => c.id));
     if (was || TRY.playing) { startBar = Math.min(startBar, songLen() - 1); play(); }
   } catch { /* shown */ } finally { arrBusy = false; }
 }
@@ -73,7 +73,7 @@ function partRow(s, i) {
   const r = el("div", "part"), go = (how, more) => arr({ how, section: i, ...more }); r.style.setProperty("--c", partColor(s.name, i)); r.dataset.start = s.start; r.dataset.end = s.start + s.bars; r.draggable = true; r.title = "Click to play from here, drag to move it, right-click for more"; r.tabIndex = 0;
   const dice = btn("", "ib", (e) => { e.stopPropagation(); arr({ how: "shuffle", section: i }, r); }, "Other parts for this section"); dice.ariaLabel = "Shuffle this section"; dice.innerHTML = '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="3"/><path d="M5.6 5.6h0M10.4 10.4h0M10.4 5.6h0M5.6 10.4h0"/></svg>';
   r.append(el("i"), el("b", "", s.name), el("small", "", s.bars === 1 ? "1 bar" : `${s.bars} bars`), dice);
-  r.onclick = () => { startBar = Math.floor(s.start); paused = null; if (view === "playlist") { renderPlaylist(); $("#stage").scrollTo({ left: Math.max(0, startBar * barPx - 120), behavior: "smooth" }); } mode = "song"; play(); }; r.onkeydown = (e) => { if (e.key === "Enter") r.click(); };
+  r.onclick = () => { startBar = Math.floor(s.start); paused = null; if (shows("playlist")) { renderPlaylist(); $("#stage").scrollTo({ left: Math.max(0, startBar * barPx - 120), behavior: "smooth" }); } mode = "song"; play(); }; r.onkeydown = (e) => { if (e.key === "Enter") r.click(); };
   r.oncontextmenu = (e) => openMenu(e, [["Loop it", () => setSpan(Math.floor(s.start), Math.max(1, Math.round(s.bars)))], ["Repeat it", () => go("repeat")], ["Twice as long", () => go("double")], ["Half as long", () => go("halve")], ["Other parts", () => go("shuffle")], ["Rename", () => { const b = $("b", r), n = el("input", "rename"); n.value = s.name; b.replaceWith(n); r.draggable = false; n.focus(); n.select(); n.onclick = (ev) => ev.stopPropagation(); n.onblur = () => (n.value.trim() && n.value !== s.name ? go("rename", { name: n.value.trim() }) : drawArrange()); n.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === "Enter") n.blur(); }; }], ["Remove", () => go("remove"), "danger"]]);
   r.ondragstart = (e) => { partHeld = i; e.dataTransfer.setData("text/fl-part", String(i)); e.dataTransfer.effectAllowed = "move"; r.classList.add("gone"); }; r.ondragend = () => { partHeld = null; r.classList.remove("gone"); $$(".part.over").forEach(x => x.classList.remove("over")); };
   r.ondragover = (e) => { if (partHeld === null || partHeld === i) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "move"; $$(".part.over").forEach(x => x !== r && x.classList.remove("over")); r.classList.add("over"); const q = r.getBoundingClientRect(); r.classList.toggle("below", e.clientY > q.top + q.height / 2); };
@@ -117,7 +117,7 @@ function moveTry() {
 // ── looping a few bars of the playlist ───────────────────────────────────
 const SPANS = [4, 8, 16, 32, 64];
 function setSpan(start, n) {
-  edit(() => { P.span = n ? [Math.max(0, start), n] : null; P.loop = true; }); if (n) { if (startBar < start || startBar >= start + n) { startBar = start; paused = null; } } if (view === "playlist") renderPlaylist(); toast(n ? `Looping bars ${start + 1} to ${start + n}` : "Looping the whole song");
+  edit(() => { P.span = n ? [Math.max(0, start), n] : null; P.loop = true; }); if (n) { if (startBar < start || startBar >= start + n) { startBar = start; paused = null; } } if (shows("playlist")) renderPlaylist(); toast(n ? `Looping bars ${start + 1} to ${start + n}` : "Looping the whole song");
 }
 function openSpan() {
   const now = P.span && P.loop ? P.span[1] : 0, box = el("div", "grids"), from = P.span && P.loop ? P.span[0] : Math.floor(startBar); for (const n of SPANS) box.append(btn(`${n} bars`, n === now ? "on" : "", () => { closePop(); setSpan(from, n); })); box.append(btn("Whole song", P.loop && !now ? "on" : "", () => { closePop(); setSpan(0, 0); }));

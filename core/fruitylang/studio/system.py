@@ -184,6 +184,9 @@ class System:
             "fl_exe": str(exe) if exe else None,
             "fl_version": locate.fl_version(exe) if exe else None,
             "claude": assistant.claude_cli(),
+            "song_keys": {
+                k: bool(locate.load_config().get(k)) for k in ("getsongbpm_key", "youtube_key")
+            },
             "update": self.engine.studio.updates.state(),
             "checks": self.status()["checks"],
         }
@@ -196,6 +199,9 @@ class System:
                 autostart.enable()
             else:
                 autostart.disable()
+        for k in ("getsongbpm_key", "youtube_key"):  # the user's own keys for song lookups
+            if k in want:
+                locate.save_config(**{k: str(want[k] or "").strip()[:120]})
         if want.get("fl_exe"):
             locate.choose_fl(str(want["fl_exe"]))
         return self.settings()

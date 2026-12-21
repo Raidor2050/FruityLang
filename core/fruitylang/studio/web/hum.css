@@ -1,0 +1,12 @@
+/* M, S and H on a playlist track */
+.m.s.on { background: #ffd84d; } .m.h { transition: background .2s, color .2s, scale .35s var(--spring); } .m.h:hover { color: #000; background: var(--peel); scale: 1.12; } .m.h.on { background: var(--peel); animation: hum-beat .9s ease-in-out infinite alternate; }
+@keyframes hum-beat { to { box-shadow: 0 0 0 5px #ff8a3d2e, 0 0 22px #ff8a3d; } }
+/* the track opens up while you hum into it */
+#hum { position: fixed; z-index: 21; overflow: hidden; border-radius: 22px; background: linear-gradient(100deg, #1a0f07f5, #0b0907f7 34%, #070605f7); box-shadow: 0 0 0 1px #ff8a3d3d, 0 40px 110px -20px #000, 0 0 90px -30px #ff8a3d99; } #hum[hidden] { display: none; }
+#hum canvas { position: absolute; inset: 0; width: 100%; height: 100%; mask-image: linear-gradient(90deg, #0000 150px, #000 330px); }
+.hum-orb { position: absolute; left: 32px; top: 50%; width: 62px; height: 62px; margin-top: -31px; padding: 0; border-radius: 50%; cursor: pointer; } .hum-orb i { position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(#ff8a3d 20%, #ff8a3d00 70%); will-change: transform; } .hum-orb b { position: absolute; inset: 0; border-radius: 50%; background: var(--peel); box-shadow: inset 0 2px 0 #fff6, 0 10px 30px -8px #ff8a3d; transition: border-radius .35s var(--spring), inset .35s var(--spring); } .hum-orb:hover b { inset: 13px; border-radius: 9px; }
+.hum-says { position: absolute; left: 124px; top: 50%; translate: 0 -50%; display: grid; gap: 5px; pointer-events: none; text-shadow: 0 2px 20px #000; } .hum-says b { font-size: 25px; font-weight: 600; letter-spacing: -.03em; color: #fff; } .hum-says b.note { font-size: 50px; line-height: .9; color: var(--peel); } .hum-says small { min-height: 1.3em; color: #b8ae9e; font-size: 13px; white-space: pre; }
+.hum-x { position: absolute; right: 14px; top: 12px; width: 30px; height: 30px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: #b8ae9e; cursor: pointer; background: #0008; transition: background .2s, color .2s; } .hum-x:hover { background: #ffffff1f; color: #fff; } .hum-x svg { width: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.hum-fly { position: fixed; inset: 0; z-index: 30; width: 100vw; height: 100vh; pointer-events: none; }
+#stage { transition: opacity .3s; } body.humming #stage { opacity: .42; } body.humming #prompt { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .m.h.on { animation: none; } }

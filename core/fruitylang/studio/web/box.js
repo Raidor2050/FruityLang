@@ -15,6 +15,25 @@ const ICON = {
 };
 const icon = (name, title, act, cls = "") => { const b = btn("", "ib " + cls, act, title); b.innerHTML = ICON[name]; b.ariaLabel = title; return b; };
 const chOf = (b) => CH.find(c => c.index === b.index);
+const FACES = new Map();  // box key -> its last picture, this session
+const faceKey = (b, a) => `face:${b.kind}:${(a.plugin || a.name || "").toLowerCase()}`;
+/** The plugin as it looked last time, drawn here first: FL's own window takes its place when it comes. */
+function ghostFace(b, a) {
+  const img = FACES.get(b.key); let url = ""; if (!img) { try { url = localStorage[faceKey(b, a)] || ""; } catch { url = ""; } if (!url) return null; }
+  b.ghost = true; b.pic.classList.add("ghost");
+  if (img) { b.pic.width = img.width; b.pic.height = img.height; b.pic.getContext("2d").putImageData(img, 0, 0); }
+  else { const im = new Image(); im.onload = () => { if (!b.ghost || b.id) return; b.pic.width = im.naturalWidth; b.pic.height = im.naturalHeight; b.pic.getContext("2d").drawImage(im, 0, 0); fitBox(b); }; im.src = url; }
+  const w = el("div", "bx-ghost"); w.append(b.pic, el("span", "", "Opening in FL")); return w;
+}
+/** Keep a picture of it for next time (the newest dozen plugins). */
+function keepFace(b) {
+  const a = about(b); if (!a || !b.pic.width || b.ghost || b.page !== "window") return;
+  try {
+    const k = faceKey(b, a), keys = JSON.parse(localStorage.faceKeys || "[]").filter(x => x !== k); keys.unshift(k);
+    for (const old of keys.splice(12)) localStorage.removeItem(old);
+    localStorage[k] = b.pic.toDataURL("image/jpeg", .74); localStorage.faceKeys = JSON.stringify(keys);
+  } catch { /* full: it's only a head start */ }
+}
 
 // ── what a box is about ──────────────────────────────────────────────────
 function about(b) {
@@ -47,7 +66,7 @@ function place(b) {
 }
 /** Never larger than the room there is; the picture keeps its shape. */
 function fitBox(b) {
-  const w = b.pic.width, h = b.pic.height; if (!b.id || b.page !== "window" || !w) { b.el.style.width = ""; return; }
+  const w = b.pic.width, h = b.pic.height; if (!(b.id || b.ghost) || b.page !== "window" || !w) { b.el.style.width = ""; return; }
   const dpr = devicePixelRatio || 1, roomW = mainWide() - 50, roomH = innerHeight - 190 - (DECK.on ? $("#deck").offsetHeight || 236 : 0), s = Math.min(1 / dpr, roomW / w, roomH / h), min = Math.max(w * s, 340);
   b.el.style.width = Math.round(min) + "px"; b.pic.style.width = Math.round(w * s) + "px"; b.pic.style.height = Math.round(h * s) + "px";
   const r = b.el.getBoundingClientRect(); if (!b.moved && r.right > mainWide() - 8) b.el.style.left = Math.max(10, mainWide() - r.width - 14) + "px";
@@ -73,7 +92,7 @@ function show(b, page) {
   const pages = a.sample ? [["wave", "Wave"], ["window", "In FL"]] : [["window", "Window"], ["knobs", "Controls"]];
   b.tabs.replaceChildren(...pages.map(([p, t]) => btn(t, p === page ? "on" : "", () => { if (b.page !== p) { show(b, p); spring(b.body, [{ opacity: 0, transform: "translateX(26px)" }, { opacity: 1, transform: "none" }], { ms: 420 }); } })));
   b.steps.hidden = page !== "window" || !b.id || a.sample;
-  if (page === "wave") b.body.replaceChildren(...wavePage(b, a)); else if (page === "knobs") b.body.replaceChildren(knobPage(b, a)); else { b.body.replaceChildren(b.id ? b.pic : waiting(b, a)); if (b.id) b.hot = performance.now() + 500; else if (b.tried) connectBox(b); }
+  if (page === "wave") b.body.replaceChildren(...wavePage(b, a)); else if (page === "knobs") b.body.replaceChildren(knobPage(b, a)); else { b.body.replaceChildren(b.id ? b.pic : ghostFace(b, a) || waiting(b, a)); if (b.id) b.hot = performance.now() + 500; else if (b.tried) connectBox(b); }
   fitBox(b);
 }
 function waiting(b, a, text) {
@@ -86,28 +105,30 @@ async function connectBox(b) {
   if (b.joining) return; const a = about(b); if (!a) return; b.tried = true;
   if (a.away) { b.id = 0; if (b.page === "window") b.body.replaceChildren(waiting(b, a, "This song isn't open in FL Studio, where its window lives.")); return; }
   b.joining = true; let r = null, why = "";
-  try { r = await api("POST", "/faces", b.kind === "ch" ? { channel: b.index } : { insert: b.insert, slot: b.slot }, { quiet: true }); } catch (e) { why = e.message; }
+  try { r = await api("POST", "/faces", b.kind === "ch" ? { channel: b.index, name: (chOf(b) || {}).name || "" } : { insert: b.insert, slot: b.slot, name: (MX.find(m => m.index === b.insert) || {}).name || "" }, { quiet: true }); } catch (e) { why = e.message; }
   b.joining = false; if (BOXES.get(b.key) !== b) { if (r && !BOXES.has(b.key)) api("DELETE", `/faces/${r.id}`, undefined, { quiet: true }).catch(quietly); return; }
   if (!r) {
     b.id = 0; if (b.page !== "window") return;
     if (b.kind === "fx" && /no window/.test(why)) return show(b, "knobs");  // a few of FL's own effects won't open by themselves
     b.body.replaceChildren(waiting(b, a, why)); return;
   }
-  b.id = r.id; b.mark = ""; b.pic.width = r.width; b.pic.height = r.height; if (b.page === "window") { show(b, "window"); } watchFace(b);
+  const keep = b.ghost && b.pic.width === r.width && b.pic.height === r.height;  // same size: the old picture stays until the new one is in
+  b.ghost = false; b.pic.classList.toggle("ghost", false); b.id = r.id; b.mark = ""; if (!keep) { b.pic.width = r.width; b.pic.height = r.height; } if (b.page === "window") { show(b, "window"); } watchFace(b);
 }
 async function watchFace(b) {
   if (b.watching) return; b.watching = true; const own = b.id; let image = null, misses = 0;
   while (BOXES.get(b.key) === b && b.id) {
     const seen = !document.hidden && (b.page === "window" || b.docked), t = performance.now(), live = t < b.hot; if (!seen) { await nap(300); continue; }
-    let r; try { r = await fetch(`/api/v1/faces/${b.id}?seen=${b.mark}&front=${!b.docked && b.el.classList.contains("front")}`, { headers: { "X-Fruity-Token": TOKEN } }); } catch { if (++misses > 5) break; await nap(600); continue; }
+    let r; try { r = await fetch(`/api/v1/faces/${b.id}?band=1&seen=${b.mark}&front=${!b.docked && b.el.classList.contains("front")}`, { headers: { "X-Fruity-Token": TOKEN } }); } catch { if (++misses > 5) break; await nap(600); continue; }
     if (r.status === 410) { b.id = 0; break; }
     if (r.status === 200) {
-      const d = await r.arrayBuffer(), head = new Uint32Array(d, 0, 2), w = head[0], h = head[1], px = new Uint32Array(d, 8); b.mark = r.headers.get("X-Mark") || "";
+      // Only the rows that changed come: a knob that turns is a few rows, not the whole window.
+      const d = await r.arrayBuffer(), head = new Uint32Array(d, 0, 3), w = head[0], h = head[1], top = head[2], px = new Uint32Array(d, 12), rows = w ? px.length / w : 0;
       if (!image || image.width !== w || image.height !== h) { image = new ImageData(w, h); b.pic.width = w; b.pic.height = h; fitBox(b); }
-      const out = new Uint32Array(image.data.buffer); for (let i = 0; i < px.length; i++) { const v = px[i]; out[i] = 0xff000000 | (v & 0xff) << 16 | v & 0xff00 | v >> 16 & 0xff; }
-      b.pic.getContext("2d").putImageData(image, 0, 0); thumb(b);
+      const out = new Uint32Array(image.data.buffer, top * w * 4, px.length); for (let i = 0; i < px.length; i++) { const v = px[i]; out[i] = 0xff000000 | (v & 0xff) << 16 | v & 0xff00 | v >> 16 & 0xff; }
+      b.mark = r.headers.get("X-Mark") || ""; if (rows) b.pic.getContext("2d").putImageData(image, 0, 0, 0, top, w, rows); FACES.set(b.key, image); clearTimeout(b.thumbT); b.thumbT = setTimeout(() => thumb(b), 150);
     }
-    await nap(b.docked ? 700 : Math.max(0, (live ? 33 : playing ? 90 : 220) - (performance.now() - t)));
+    await nap(b.docked ? 700 : Math.max(0, (live ? 16 : playing ? 60 : 200) - (performance.now() - t)));
   }
   b.watching = false;
   if (BOXES.get(b.key) === b && !b.id && own) {  // closed in FL, or FL opened the song again: ask once more
@@ -117,7 +138,7 @@ async function watchFace(b) {
 const nap = (ms) => new Promise(r => setTimeout(r, ms));
 function wireFace(b) {
   const c = b.pic, at = (e) => { const r = c.getBoundingClientRect(); return { x: Math.round((e.clientX - r.left) * c.width / r.width), y: Math.round((e.clientY - r.top) * c.height / r.height) }; };
-  const send = (what, e, by) => { if (b.id && LIVE && LIVE.readyState === 1) { LIVE.send(JSON.stringify({ do: "mouse", id: b.id, what, by, ...at(e) })); b.hot = performance.now() + 900; } };
+  const send = (what, e, by) => { if (b.id && LIVE && LIVE.readyState === 1) { LIVE.send(JSON.stringify({ do: "mouse", id: b.id, what, by, ...at(e) })); b.hot = performance.now() + 1500; } };
   let moved = 0, last = null, due = 0;
   c.onpointerdown = (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); send(e.button === 2 ? "rdown" : e.detail > 1 ? "double" : "down", e); };
   c.onpointermove = (e) => { last = e; if (due) return; due = requestAnimationFrame(() => { due = 0; if (e.buttons || performance.now() - moved > 40) { moved = performance.now(); send("move", last); } }); };
@@ -185,7 +206,7 @@ function restore(b) {
   if (tab) spring(b.el, [{ transform: `translate(${tab.left + tab.width / 2 - to.left - to.width / 2}px, ${tab.top - to.top - to.height / 2}px) scale(.16, .12)`, opacity: .3 }, { transform: "none", opacity: 1 }], { ms: 640 });
 }
 async function closeBox(b) {
-  if (BOXES.get(b.key) === b) BOXES.delete(b.key); if (b.id) api("DELETE", `/faces/${b.id}`, undefined, { quiet: true }).catch(quietly); if (b.kind === "fx" && fxAt && +fxAt[0] === b.insert && fxAt[1] === b.slot) { fxAt = null; renderMixer(); }
+  keepFace(b); if (BOXES.get(b.key) === b) BOXES.delete(b.key); if (b.id) api("DELETE", `/faces/${b.id}`, undefined, { quiet: true }).catch(quietly); if (b.kind === "fx" && fxAt && +fxAt[0] === b.insert && fxAt[1] === b.slot) { fxAt = null; renderMixer(); }
   renderDocks(); if (!b.el.hidden && !still.matches) await b.el.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-b.el.getBoundingClientRect().right - 40}px) rotate(-2deg)`, opacity: .5 }], { duration: 300, easing: "cubic-bezier(.6, 0, .9, .5)" }).finished.catch(quietly); b.el.remove();
 }
 /** The tabs in the side panel, and the row of open sounds at the bottom. */

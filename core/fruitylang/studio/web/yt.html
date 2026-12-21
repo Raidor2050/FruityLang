@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Player</title>
+<!-- YouTube's own player for the song screen. It lives on "localhost" because YouTube won't play most
+     music videos for a page whose address is a bare 127.0.0.1. The page around it says when to play:
+     only while the player is in sight. -->
+<style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden; } #p { width: 100%; height: 100%; }</style>
+<div id="p"></div>
+<script>
+"use strict";
+let player = null, live = false, ready = false, want = null, last = -2, loud = 100;
+const tell = (m) => parent.postMessage(m, "*");
+const ours = (o) => /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(o);
+const clean = (v) => String(v).replace(/[^\w-]/g, "").slice(0, 11);
+window.onYouTubeIframeAPIReady = () => { ready = true; tell({ ready: true }); if (want) go(want); };
+function go(w) {
+  want = w; if (!ready) return;
+  if (live) { want = null; w.play ? player.loadVideoById(w.v) : player.cueVideoById(w.v); return; }
+  if (player) return;  // still being made: it takes the newest wish when it's ready
+  player = new YT.Player("p", { videoId: w.v, width: "100%", height: "100%", playerVars: { playsinline: 1, rel: 0, origin: location.origin }, events: {
+    onReady: (e) => { live = true; e.target.setVolume(loud); if (!loud) e.target.mute(); const n = want; want = null; if (n && n.v !== w.v) go(n); else if (n && n.play) e.target.playVideo(); },
+    onError: (e) => tell({ error: e.data }),
+    onStateChange: (e) => { last = e.data; tell({ state: e.data, t: player.getCurrentTime(), d: player.getDuration() }); },
+  } });
+}
+setInterval(() => { if (live && last === 1) tell({ t: player.getCurrentTime(), d: player.getDuration() }); }, 250);
+addEventListener("message", (e) => {
+  if (!ours(e.origin)) return; const m = e.data || {};
+  if (typeof m.volume === "number") { loud = Math.max(0, Math.min(100, m.volume)); if (live) { loud ? player.unMute() : player.mute(); player.setVolume(loud); } }
+  if (m.load) go({ v: clean(m.load), play: true });
+  if (m.cue) go({ v: clean(m.cue), play: false });
+  if (!live) { if (m.play && want) want.play = true; return; }
+  if (m.play) player.playVideo();
+  if (m.pause) player.pauseVideo();
+  if (m.stop) player.stopVideo();
+  if (typeof m.seek === "number") player.seekTo(Math.max(0, m.seek), true);
+});
+const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; s.onerror = () => tell({ error: "offline" }); document.head.append(s);
+</script>

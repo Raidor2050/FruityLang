@@ -8,7 +8,7 @@ FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second)
 and lets you control, lay out and arrange your project with natural language, a tiny DSL, a CLI and a
 library of MIDI templates.
 
-> **Status: 0.9.3.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
+> **Status: 0.9.5.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
 > FL Studio 21, export it. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
@@ -20,7 +20,7 @@ from its maker if it's missing (Windows asks first), and connects FL. No admin r
 The app isn't code-signed: if Windows warns, choose **More info**, then **Run anyway**.
 
 Updates come from this repo's releases, under **Settings** in the Studio. To publish one, write its
-section in CHANGELOG.md and run `uv run python ../tools/release.py 0.9.3` in `core/`;
+section in CHANGELOG.md and run `uv run python ../tools/release.py 0.9.5` in `core/`;
 `--folder` only refreshes the local "Install FruityLang" folder.
 
 ## FruityLang Studio
@@ -38,6 +38,11 @@ It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
   velocity, stays in key), Mixer (effects, every plugin control, automation), Plugins/VSTs and Record.
 - **Record**: your microphone, or an instrument played with your keys or a MIDI keyboard. Pick a
   track at the bottom, press the button (Space), and it lands there with its own mixer track.
+- **Hum a tune** (H on a playlist track): it becomes notes in the song's key, on the beat, played by
+  your lead. Over a playing song they land where you sang them. **S** solos a track.
+- **Song screen** (the arrow on the left edge): watch a song from YouTube with its key, tempo and
+  chords beside it, and send drums, bass, chords and a melody of FruityLang's own over them to the
+  playlist, in any key. Songs you look up are kept as MIDI files in a library.
 - **Arrange** (side panel): every click on a genre makes a different arrangement. Shuffle (any,
   short, medium or long), pick a form to copy, and edit the sections: drag, repeat, double, halve,
   shuffle, rename, remove or loop them. A song can hold several arrangements like FL's own (open,

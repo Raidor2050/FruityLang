@@ -156,8 +156,9 @@ class Player:
             self.raw("transport.play", {})
             self.playing = True
             self._stop.clear()
-            self._thread = threading.Thread(target=follow, name="fruity-player", daemon=True)
-            self._thread.start()
+            thread = threading.Thread(target=follow, name="fruity-player", daemon=True)
+            thread.start()
+            self._thread = thread  # only once it runs: a stop in between has nothing to wait for
             self._announce()
 
         if hold:
@@ -272,7 +273,8 @@ class Player:
         thread = self._thread
         if thread is not None:
             self._stop.set()
-            thread.join(timeout=2)
+            if thread.is_alive() and thread is not threading.current_thread():
+                thread.join(timeout=2)
         self._thread = None
         if self.playing:
             self.playing = False

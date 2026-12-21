@@ -5,7 +5,7 @@
 const TOKEN = new URLSearchParams(location.hash.slice(1)).get("t") || "";
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const STEPS = 16, HEAD = 148, ROOT = 60;
+const STEPS = 16, HEAD = 190, ROOT = 60;
 const COLORS = ["#ff8a3d", "#4fd8ff", "#ff7ad9", "#ffd84d", "#a98bff", "#a6f04f", "#ff6370", "#4ff0b8"];
 const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = (n) => NOTE[n % 12] + Math.floor(n / 12);  // FL's naming: 60 = C5
@@ -58,7 +58,7 @@ async function save() {
 }
 function timeTravel(from, to) {
   if (!from.length) return;
-  to.push(JSON.stringify(P)); setSong(JSON.parse(from.pop())); if (view === "mixer" || DECK.on) { dirty = true; save().then(loadMixer); } else queueSave();
+  to.push(JSON.stringify(P)); setSong(JSON.parse(from.pop())); if (shows("mixer") || DECK.on) { dirty = true; save().then(loadMixer); } else queueSave();
 }
 function setSong(p) {
   P = p; if (!pat(sel)) sel = P.patterns[0] ? P.patterns[0].id : null;
@@ -82,11 +82,11 @@ function analyzeSoon(wait = 400) {
 // ── playlist ─────────────────────────────────────────────────────────────
 function bars() { return Math.max(songLen() + 8, Math.ceil((innerWidth - HEAD) / barPx)); }
 function renderNums() {
-  if (view !== "playlist") return; const n = bars(), nums = $("#nums"), every = barPx < 26 ? 4 : barPx < 44 ? 2 : 1; nums.replaceChildren();
+  if (!shows("playlist")) return; const n = bars(), nums = $("#nums"), every = barPx < 26 ? 4 : barPx < 44 ? 2 : 1; nums.replaceChildren();
   for (let b = 0; b < n; b += every) { const s = el("span", (b % 4 ? "" : "four") + (b === startBar ? " start" : ""), b + 1); s.style.left = b * barPx + "px"; nums.append(s); }
 }
 function renderPlaylist() {
-  if (view !== "playlist") return;
+  if (!shows("playlist")) return;
   const n = bars(), w = n * barPx, root = document.documentElement.style;
   root.setProperty("--bar", barPx + "px"); const fine = snapOn && grid < 1 && grid * barPx >= 7; $("#stage").classList.toggle("fine", fine); root.setProperty("--grid", grid * barPx + "px");
   const stage = $("#stage");
@@ -95,10 +95,10 @@ function renderPlaylist() {
   renderNums();
   const lanes = $("#lanes"); lanes.replaceChildren();
   P.lanes.forEach((lane, li) => {
-    const row = el("div", "lane" + (lane.mute ? " muted" : "")), head = el("div", "lane-head"), body = el("div", "lane-body");
+    const row = el("div", "lane" + (laneOff(li) ? " muted" : "")), head = el("div", "lane-head"), body = el("div", "lane-body");
     const name = el("input"); name.value = lane.name; name.spellcheck = false; name.ariaLabel = "Track name";
     name.onchange = () => edit(() => (lane.name = name.value.trim() || `Track ${li + 1}`));
-    head.append(btn("M", "m" + (lane.mute ? " on" : ""), () => edit(() => (lane.mute = !lane.mute)), "Mute track"), name);
+    head.append(...laneButtons(li), name);
     body.style.width = w + "px"; body.dataset.lane = li;
     body.onpointerdown = (e) => { if (e.target !== body || e.button) return; const put = () => { if (sel) placeClip(sel, li, spotAt(e, body)); }; if (e.shiftKey) dragLoop(e, put); else put(); };
     for (const c of P.clips) if (c.lane === li) body.append(clipEl(c));
@@ -163,10 +163,17 @@ function muteItem(c) {
 }
 function clipEl(c) {
   const p = pat(c.pattern) || { name: "?", color: "#666666", bars: 1, rows: {}, notes: {} };
-  const box = el("div", "clip" + (c.id === selClip ? " sel" : "") + (c.mute ? " mute" : "")); box.dataset.id = c.id; box.style.setProperty("--c", p.color);
+  const ins = together() ? clipInserts(p) : null, top = ins && ins.size ? (MIXSEL !== null && ins.has(MIXSEL) ? MIXSEL : [...ins].sort((a, b) => b[1] - a[1])[0][0]) : null;
+  const box = el("div", "clip" + (c.id === selClip ? " sel" : "") + (c.mute ? " mute" : "") + (ins && MIXSEL !== null ? (ins.has(MIXSEL) ? " linked" : " unlinked") : "")); box.dataset.id = c.id; box.style.setProperty("--c", top === null ? p.color : insertHex(top));
   const place = () => { box.style.left = c.start * barPx + 1 + "px"; box.style.width = c.bars * barPx - 2 + "px"; };
   place(); box.title = "Drag to move, drag the edge to resize, Alt-drag to copy, double-click to edit. Right-click mutes, hold it for the menu";
   const cv = el("canvas"), grip = el("div", "grip"); box.append(el("span", "", p.name), cv, grip);
+  if (refSourceOf(p)) { box.append(el("i", "src")); box.title = `From "${p.source.title}", its own key ${p.source.key || "unknown"}. Click to see the song. ` + box.title; }
+  if (ins && ins.size) {  // which mixer tracks it sounds through; hovering shows them on the mixer
+    const dots = el("b", "ins"), names = [...ins.keys()].map(i => (MX.find(m => m.index === i) || {}).name || (i ? `Insert ${i}` : "Master"));
+    for (const i of ins.keys()) { const d = el("i"); d.style.background = insertHex(i); dots.append(d); } box.append(dots); box.title = `Mixer: ${names.join(", ")}. ` + box.title;
+    box.onpointerenter = () => $$(".strip").forEach(s => s.classList.toggle("hint", ins.has(+s.dataset.insert))); box.onpointerleave = () => $$(".strip.hint").forEach(s => s.classList.remove("hint"));
+  }
   requestAnimationFrame(() => drawClip(cv, p, c));
   box.ondblclick = () => openPattern(c.pattern);
   rightClick(box, () => muteItem(c), (e) => openMenu(e, [
@@ -199,7 +206,7 @@ function clipEl(c) {
       if (moved && copy) { const id = uid("c"); P.clips.push({ ...c, id: c.id, start: from.start, lane: from.lane, bars: from.bars }); c.id = selClip = id; }
       if (moved) { snapshot(before); queueSave(); }
       // keep the element on a plain click, or a double-click would never reach it
-      if (moved) { renderAll(); squash($(`.clip[data-id="${selClip}"]`)); } else { renderStrip(); renderFocus(); drawClip(cv, p, c); }
+      if (moved) { renderAll(); squash($(`.clip[data-id="${selClip}"]`)); } else { renderStrip(); renderFocus(); drawClip(cv, p, c); if (refSourceOf(p)) openSongBox(p.id); }
     };
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   };
@@ -207,7 +214,7 @@ function clipEl(c) {
 }
 /** A clip that only FL has: audio, or FL's own automation. */
 function outsideEl(o) {
-  const b = el("div", "clip outside" + (o.mute ? " mute" : "")); b.style.setProperty("--c", o.color || "#b0a899"); b.style.left = o.start * barPx + 1 + "px"; b.style.width = Math.max(4, o.bars * barPx - 2) + "px";
+  const b = el("div", "clip outside" + (o.mute ? " mute" : "") + (together() && MIXSEL !== null ? " unlinked" : "")); b.style.setProperty("--c", o.color || "#b0a899"); b.style.left = o.start * barPx + 1 + "px"; b.style.width = Math.max(4, o.bars * barPx - 2) + "px";
   b.append(el("span", "", o.name)); b.title = (o.automation ? "Automation" : "An audio clip") + " in FL Studio. Change it there"; return b;
 }
 function duplicate(c) { const id = uid("c"); selClip = id; edit(() => P.clips.push({ ...c, id, start: c.start + c.bars })); }
@@ -219,13 +226,13 @@ function sizeCanvas(cv, w, h) {
 function drawClip(cv, p, c) {
   const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || drawWave(cv, p, c)) return;
   const g = sizeCanvas(cv, w, h), n = STEPS * c.bars, len = p.bars * STEPS, sw = w / n;
-  g.fillStyle = c.id === selClip ? "#000" : p.color;
+  const mix = together(), ink = (k) => (c.id === selClip ? "#000" : mix ? insertHex(insertOf(k)) : p.color), dim = (k) => (mix && MIXSEL !== null && insertOf(k) !== MIXSEL ? .2 : 1);
   const drums = Object.keys(p.rows).filter(k => !(p.notes || {})[k]), tunes = [...Object.keys(p.rows).filter(k => (p.notes || {})[k]), ...Object.keys(p.roll || {})];
-  const all = tunes.flatMap(k => notesOf(p, k)), lo = Math.min(...all.map(x => x[2])), hi = Math.max(...all.map(x => x[2]));
+  const all = tunes.flatMap(k => notesOf(p, k).map(x => [...x.slice(0, 4), k])), lo = Math.min(...all.map(x => x[2])), hi = Math.max(...all.map(x => x[2]));
   const rh = h / Math.max(1, drums.length), off = (c.offset || 0) * STEPS;
-  for (let i = 0; i < n; i++) drums.forEach((k, r) => { const v = p.rows[k][(i + off) % len]; if (v) { g.globalAlpha = .35 + .65 * v / 127; g.fillRect(i * sw, r * rh + 1, Math.max(1.2, sw - 1), Math.max(1.5, Math.min(rh - 2, 8))); } });
-  for (let t0 = -off; t0 < n; t0 += len) for (const [st, ln, note, v] of all) {
-    const x = (t0 + st) * sw; if (x < 0 || x >= w) continue; g.globalAlpha = .5 + .5 * v / 127;
+  for (let i = 0; i < n; i++) drums.forEach((k, r) => { const v = p.rows[k][(i + off) % len]; if (v) { g.fillStyle = ink(k); g.globalAlpha = (.35 + .65 * v / 127) * dim(k); g.fillRect(i * sw, r * rh + 1, Math.max(1.2, sw - 1), Math.max(1.5, Math.min(rh - 2, 8))); } });
+  for (let t0 = -off; t0 < n; t0 += len) for (const [st, ln, note, v, k] of all) {
+    const x = (t0 + st) * sw; if (x < 0 || x >= w) continue; g.fillStyle = ink(k); g.globalAlpha = (.5 + .5 * v / 127) * dim(k);
     g.fillRect(x, hi > lo ? (1 - (note - lo) / (hi - lo)) * (h - 3) : h / 2, Math.max(1.5, ln * sw - .7), 2.5);
   }
 }
@@ -271,24 +278,24 @@ function newPattern(copy) {
   const id = uid("p"), n = P.patterns.length, base = copy ? structuredClone(copy) : { bars: 1, rows: {}, notes: {}, roll: {} };
   sel = id; selClip = null;
   edit(() => P.patterns.push({ ...base, id, name: copy ? copy.name + " 2" : `Pattern ${n + 1}`, color: COLORS[n % COLORS.length] }));
-  if (view === "playlist") goView("rack"); popIn($(`.chip[data-id="${id}"]`));
+  if (view === "playlist" && !inCollage("rack")) goView("rack"); popIn($(`.chip[data-id="${id}"]`));
 }
 /** Open a pattern where it is best edited: notes in the piano roll, drums in the rack. */
-function openPattern(id) { sel = id; R.auto = ""; const p = pat(id); goView(p && Object.keys(p.roll || {}).length ? "roll" : "rack"); }
+function openPattern(id) { sel = id; R.auto = ""; const p = pat(id); const to = p && Object.keys(p.roll || {}).length ? "roll" : "rack", calm = inCollage(to) && inCollage(view); goView(to); if (calm || to === view) renderAll(); }
 
 // ── steps and notes ──────────────────────────────────────────────────────
 let paint = null;
 const isTune = (ch) => !["kick", "snare", "clap", "hat", "openhat", "tom", "cymbal", "perc"].includes((AN.roles || {})[ch.index]);
 function renderRack() {
   const p = pat(sel); $$(".pat-name").forEach(b => { b.textContent = p ? p.name : ""; if (p) b.style.setProperty("--c", p.color); });
-  if (view !== "rack") return;
+  if (!shows("rack")) return;
   const rows = $("#rows"); rows.replaceChildren();
   $$("#bars button").forEach(b => b.classList.toggle("on", !!p && +b.dataset.bars === p.bars));
   const more = btn("", "add-row", () => openPicker(more), "An audio clip, an instrument or a VST"); more.innerHTML = '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>'; more.append("Add channel");
   if (!CH.length) { rows.append(el("div", "empty", "No channels yet. Add one, drag a sound in from the right, or pick a genre."), more); return; }
   if (!p) { rows.append(el("div", "empty", "Make a pattern to start."), more); return; }
   p.notes = p.notes || {}; p.roll = p.roll || {};
-  const n = Math.min(p.bars, 64) * STEPS, size = Math.max(18, Math.min(46, Math.floor((mainWide() - 385) / Math.min(n, 32))));
+  const n = Math.min(p.bars, 64) * STEPS, size = rackCell(n);
   rows.style.setProperty("--cell", size + "px");
   for (const ch of CH) rows.append(rowEl(ch, p, n, size));
   rows.append(more);
@@ -412,7 +419,7 @@ async function transcribe(f) {
 // ── FL ───────────────────────────────────────────────────────────────────
 /** Something was changed in FL Studio itself. The song comes by its own event; this is the rest. */
 let flT = 0;
-function fromFL(e) { if (e.text) toast(e.text); clearTimeout(flT); flT = setTimeout(() => { loadChannels(); if (view === "mixer" || DECK.on || (view === "record" && RC.mixing)) loadMixer(); }, 60); }
+function fromFL(e) { if (e.text) toast(e.text); clearTimeout(flT); flT = setTimeout(() => { loadChannels(); if (shows("mixer") || DECK.on || (view === "record" && RC.mixing)) loadMixer(); }, 60); }
 function offerProject(e) {
   job("ask", `FL has "${e.name}" open`); const b = $("#job button"); b.hidden = false; b.textContent = "Bring it in"; clearTimeout(jobT);
   b.onclick = () => { $("#job").className = ""; api("POST", "/project/load", { path: e.path }).then(() => pullSong()).then(loadChannels).catch(quietly); }; jobT = setTimeout(() => ($("#job").className = ""), 12000);
@@ -445,7 +452,7 @@ async function pullSong(litClips = [], litPatterns = []) {
   if (JSON.stringify(p) !== old) { if (old !== "null") snapshot(old); R.sel.clear(); setSong(p); }
   for (const id of litClips) $(`.clip[data-id="${id}"]`)?.classList.add("lit");
   for (const id of litPatterns) { $(`.chip[data-id="${id}"]`)?.classList.add("lit"); P.clips.filter(c => c.pattern === id).forEach(c => $(`.clip[data-id="${c.id}"]`)?.classList.add("lit")); }
-  landClips(litClips); analyzeSoon(0); if (view === "mixer" || DECK.on || (view === "record" && RC.mixing)) loadMixer(); loadProject();
+  landClips(litClips); analyzeSoon(0); if (shows("mixer") || DECK.on || (view === "record" && RC.mixing)) loadMixer(); loadProject();
 }
 
 function connect() {
@@ -454,10 +461,10 @@ function connect() {
   ws.onopen = () => { api("POST", "/system/start", undefined, { quiet: true }).then(showSystem).catch(quietly); loadChannels(); };
   ws.onmessage = (m) => {
     const e = JSON.parse(m.data);
-    if (e.event === "tick") { bar = e.bar; frac = e.frac; movePlayhead(); onStep(); recTick(e); loopTick(e); nowPart(); }
+    if (e.event === "tick") { bar = e.bar; frac = e.frac; movePlayhead(); onStep(); recTick(e); humTick(e); loopTick(e); nowPart(); }
     else if (e.event === "meter") meters(e.levels);
     else if (e.event === "tryout" || (e.event === "player" && e.mode === "tryout")) tryEvent(e);
-    else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; if (playing) paused = null; setPlaying(); }
+    else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; if (playing) paused = null; setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
     else if (e.event === "system") { showSystem(e); if (e.ready && !CH.length) loadChannels(); }
     else if (e.event === "assistant") onAssistant(e);
     else if (e.event === "update") takeUpdate(e);
@@ -583,12 +590,12 @@ function onStep() {
   if (s % 4 === 0) spring($("#play"), [{ transform: s ? "scale(1.07)" : "scale(1.16)" }, { transform: "none" }], { ms: 380 });
   const p = pat(sel); if (!p) return;
   const c = mode === "song" ? P.clips.find(c => c.pattern === sel && c.start <= bar && bar < c.start + c.bars) : { start: 0 };
-  R.now = c ? ((bar - c.start) % p.bars + frac) * STEPS : null; if (view === "roll") drawRoll();
+  R.now = c ? ((bar - c.start) % p.bars + frac) * STEPS : null; if (shows("roll")) drawRoll();
   if (c) $$(`.cell[data-i="${(bar - c.start) % p.bars * STEPS + s}"]`).forEach(x => x.classList.add("now"));
 }
 function meters(levels) {
   $$("#deck .wire, .pad[data-insert]").forEach(l => l.style.setProperty("--lv", Math.min(1, levels[l.dataset.insert] || 0)));
-  $$(view === "mixer" ? ".strip" : view === "record" ? ".rmx" : ".led").forEach(l => l.style.setProperty("--lv", Math.min(1, levels[l.dataset.insert] || 0)));
+  $$(shows("mixer") ? ".strip, .led" : view === "record" ? ".rmx" : ".led").forEach(l => l.style.setProperty("--lv", Math.min(1, levels[l.dataset.insert] || 0)));
 }
 
 // ── transport ────────────────────────────────────────────────────────────
@@ -607,9 +614,9 @@ function openMenu(e, items) {
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
 const KEYS = [["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play notes on Record. Left and right arrows change octave"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 6", "Playlist, channel rack, piano roll, mixer, plugins, record"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere. [ and ] change octave"], ["Space", "Play or stop"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
-  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"]];
+  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
 function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
-function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (view === "mixer") renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); renderDeck(); renderArrange(); renderPads(); }
+function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (shows("mixer")) renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); renderDeck(); renderArrange(); renderPads(); }
 
 // ── drag and drop, one handler for the whole window ──────────────────────
 function dropTarget(e) {
@@ -712,7 +719,7 @@ function wire() {
     else if (k === "n") newPattern(e.shiftKey && !typing ? pat(sel) : null);
     else if (k === "c") $("#crt-toggle").click();
     else if (k === "?") help($("#help").hidden);
-    else if (k === "escape") { help(false); closePop(); $("#menu").hidden = true; if (selClip) { selClip = null; renderAll(); } }
+    else if (k === "escape") { if (MIXSEL !== null) pickInsert(null); help(false); closePop(); $("#menu").hidden = true; if (selClip) { selClip = null; renderAll(); } }
     else if (k === "home") { startBar = 0; paused = null; $("#stage").scrollLeft = 0; renderPlaylist(); }
     else if ((k === "delete" || k === "backspace") && clip) removeClip(clip.id);
     else hit = false;
@@ -728,6 +735,6 @@ function resize(p, n) {
 async function boot() {
   wire();
   if (!TOKEN) { showSystem({ next: { text: "Open the Studio from FruityLang.exe" }, checks: [] }); return; }
-  setSong(await api("GET", "/studio")); loadTries(); showBrowser(null, localStorage.browse !== "0"); if (view === "mixer") loadMixer();
+  setSong(await api("GET", "/studio")); loadTries(); showBrowser(null, localStorage.browse !== "0"); if (shows("mixer")) loadMixer();
   connect();
 }

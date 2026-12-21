@@ -1,0 +1,354 @@
+"""A hummed or sung tune -> notes.
+
+Signal processing only (numpy), on this computer, and the recording is not kept. The pitch comes
+from YIN (de Cheveigne and Kawahara, 2002) with a smooth path through its candidates; the notes
+from the cheapest way to explain that path. Singers drift, scoop into notes and come in a little
+late, so the tune is tuned to itself first, then to the song's key, then to its grid.
+"""
+
+# pyright: basic
+from __future__ import annotations
+
+import io
+import itertools
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+
+from fruitylang.studio import analysis
+
+RATE, HOP, WIN = 16000, 160, 800  # a frame every 10 ms, 50 ms long
+LOWEST, HIGHEST = 55.0, 1150.0  # Hz: a low man to a high whistle-ish hum
+FRAME = HOP / RATE
+MOST = 180  # seconds
+PICKS = 5  # pitch candidates per frame
+QUIET = "No tune was heard. Hum a little louder, or closer to the microphone"
+
+
+@dataclass
+class Sung:
+    """One note as it was sung: seconds, MIDI number, loudness in dB."""
+
+    on: float
+    off: float
+    note: int
+    loud: float
+
+
+@dataclass
+class Tune:
+    notes: list[list[float]] = field(default_factory=list)  # [step, length, note, velocity]
+    times: list[list[float]] = field(default_factory=list)  # [on, off] in the recording
+    first: int = 0  # the bar the tune starts in, counted from the recording's own
+    bars: int = 1
+    key: str = ""
+    moved: int = 0  # semitones it was moved to fit the song's key
+
+
+def load(data: bytes) -> Any:
+    """A recording as mono at 16 kHz."""
+    import soundfile
+
+    try:
+        raw, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=True)  # pyright: ignore
+    except Exception:
+        raise ValueError("that isn't a recording (send a WAV)") from None
+    x = np.asarray(raw, np.float32).mean(axis=1)[: int(rate) * MOST]
+    if len(x) < rate * 0.2:
+        raise ValueError(QUIET)
+    n = max(1, round(rate / RATE))
+    if n > 1:
+        x = np.convolve(x, np.ones(n, np.float32) / n, "same")
+    at = np.arange(0, len(x) - 1, rate / RATE)
+    return np.interp(at, np.arange(len(x)), x).astype(np.float32)
+
+
+def _loudness(x: Any, n: int) -> Any:
+    power = np.concatenate([[0.0], np.cumsum(x.astype(np.float64) ** 2)])
+    mid = np.arange(n) * HOP
+    a, b = np.clip(mid - 160, 0, len(x)), np.clip(mid + 160, 0, len(x))
+    return 10 * np.log10((power[b] - power[a]) / np.maximum(1, b - a) + 1e-10)
+
+
+def pitches(x: Any) -> tuple[Any, Any]:
+    """The pitch of each frame as a MIDI number (nan: nothing sung), and its loudness in dB."""
+    lags = int(RATE / LOWEST) + 2
+    least = int(RATE / HIGHEST)
+    n = 1 + len(x) // HOP
+    loud = _loudness(x, n)
+    top, floor = float(np.percentile(loud, 96)), float(np.percentile(loud, 8))
+    if top < -62:
+        raise ValueError(QUIET)
+    gate = min(max(floor + 7, top - 34), top - 16)
+    span = WIN + lags
+    pad = np.pad(x, (span // 2, span))
+    size = 2048
+    lag = np.full((n, PICKS), 1.0)
+    cost = np.full((n, PICKS), 9.0)
+    tau = np.arange(lags)
+    for a in range(0, n, 512):
+        rows = np.arange(a, min(n, a + 512))
+        f = pad[rows[:, None] * HOP + np.arange(span)[None, :]].astype(np.float64)
+        f = f - f.mean(axis=1, keepdims=True)
+        spec = np.fft.rfft(f, size, axis=1)
+        same = np.fft.irfft(np.conj(np.fft.rfft(f[:, :WIN], size, axis=1)) * spec, size, axis=1)
+        energy = np.concatenate([np.zeros((len(rows), 1)), np.cumsum(f**2, axis=1)], axis=1)
+        d = energy[:, WIN : WIN + lags] - energy[:, :lags] + energy[:, WIN : WIN + 1]
+        d = np.maximum(0, d - 2 * same[:, :lags])
+        d = d * tau / (np.cumsum(d, axis=1) + 1e-12)
+        d[:, 0] = 1
+        dip = np.full(d.shape, 9.0)
+        inner = d[:, 1:-1]
+        low = (inner <= d[:, :-2]) & (inner < d[:, 2:]) & (inner < 0.6)
+        # a period twice as long fits just as well: the shorter one is the note
+        dip[:, 1:-1][low] = inner[low]
+        dip += 0.05 * np.log2(np.maximum(tau, least) / least)
+        dip[:, :least] = 9
+        best = np.argpartition(dip, PICKS, axis=1)[:, :PICKS]
+        r = np.arange(len(rows))[:, None]
+        left, mid, right = d[r, best - 1], d[r, best], d[r, np.minimum(best + 1, lags - 1)]
+        bend = left - 2 * mid + right
+        shift = np.where(np.abs(bend) > 1e-9, 0.5 * (left - right) / np.where(bend, bend, 1), 0)
+        lag[rows] = best + np.clip(shift, -0.5, 0.5)
+        cost[rows] = dip[r, best]
+    note = 69 + 12 * np.log2(RATE / np.maximum(lag, 1) / 440)
+    return _path(note, cost, loud > gate), loud
+
+
+def _path(note: Any, cost: Any, sounds: Any) -> Any:
+    """The smoothest cheap way through the candidates. The last state is "nothing sung"."""
+    n, k = note.shape
+    none = np.where(sounds, 0.42, 0.0)
+    cost = np.where(sounds[:, None], cost, cost + 1.0)
+    score = np.append(cost[0], none[0])
+    back = np.zeros((n, k + 1), np.int16)
+    for i in range(1, n):
+        move = np.minimum(1.2, 0.11 * np.abs(note[i][None, :] - note[i - 1][:, None]))
+        into = score[:k, None] + move
+        rest = score[k] + 0.1
+        best = into.argmin(axis=0)
+        value = into[best, np.arange(k)]
+        fresh = rest < value
+        back[i, :k] = np.where(fresh, k, best)
+        out = score[:k].min() + 0.1
+        back[i, k] = k if score[k] <= out else int(score[:k].argmin())
+        score = np.append(np.where(fresh, rest, value) + cost[i], min(score[k], out) + none[i])
+    at = int(score.argmin())
+    line = np.full(n, np.nan)
+    for i in range(n - 1, -1, -1):
+        if at < k:
+            line[i] = note[i, at]
+        at = int(back[i, at])
+    return line
+
+
+def _runs(line: Any) -> list[tuple[int, int]]:
+    """Stretches of singing without a break of 30 ms or more."""
+    on = ~np.isnan(line)
+    out: list[tuple[int, int]] = []
+    for i in np.flatnonzero(on):
+        if out and i - out[-1][1] < 3:
+            out[-1] = (out[-1][0], int(i) + 1)
+        else:
+            out.append((int(i), int(i) + 1))
+    return [(a, b) for a, b in out if b - a >= 6]
+
+
+def _smooth(v: Any, width: int) -> Any:
+    pad = width // 2
+    p = np.pad(v, pad, mode="edge")
+    return np.median(np.lib.stride_tricks.sliding_window_view(p, width), axis=1)
+
+
+def _settle(p: Any, scale: set[int] | None) -> list[tuple[int, int, int]]:
+    """One stretch of pitch as (from, to, note): few notes, each close to what was sung."""
+    lo, hi = int(np.floor(p.min())) - 1, int(np.ceil(p.max())) + 1
+    notes = np.arange(lo, hi + 1)
+    off = np.minimum(np.abs(p[:, None] - notes[None, :]), 1.6)
+    if scale is not None:
+        off = off + np.array([0.0 if m % 12 in scale else 0.22 for m in notes])[None, :]
+    score, back = off[0].copy(), np.zeros(off.shape, np.int32)
+    for i in range(1, len(p)):
+        jump = int(score.argmin())
+        change = score[jump] + 3.2 < score
+        back[i] = np.where(change, jump, np.arange(len(notes)))
+        score = np.where(change, score[jump] + 3.2, score) + off[i]
+    at = int(score.argmin())
+    path = np.zeros(len(p), int)
+    for i in range(len(p) - 1, -1, -1):
+        path[i] = notes[at]
+        at = int(back[i, at])
+    edges = [0, *(np.flatnonzero(np.diff(path)) + 1).tolist(), len(p)]
+    return [(a, b, int(path[a])) for a, b in itertools.pairwise(edges)]
+
+
+def _again(loud: Any) -> list[int]:
+    """Where the same note is sung again: the voice dips and comes back ("da da")."""
+    cuts, last = [], 0
+    for i in range(7, len(loud) - 6):
+        near = loud[max(0, i - 3) : i + 4]
+        if loud[i] > near.min() or i - last < 8:
+            continue
+        before, after = loud[max(last, i - 22) : i].max(), loud[i + 1 : i + 23].max()
+        if min(before, after) - loud[i] > 5.5:
+            cuts.append(i)
+            last = i
+    return cuts
+
+
+def sung(line: Any, loud: Any, scale: set[int] | None = None) -> list[Sung]:
+    """The notes in a pitch line."""
+    voiced = ~np.isnan(line)
+    if voiced.sum() < 8:
+        return []
+    turn = np.exp(2j * np.pi * line[voiced])  # how far the singer is from concert pitch
+    tuning = float(np.angle(turn.mean()) / (2 * np.pi)) if abs(turn.mean()) > 0.15 else 0.0
+    even = np.convolve(np.pad(loud, 1, mode="edge"), np.ones(3) / 3, "valid")
+    out: list[Sung] = []
+    for a, b in _runs(line):
+        at = np.arange(a, b)
+        ok = voiced[a:b]
+        p = _smooth(np.interp(at, at[ok], line[a:b][ok]) - tuning, 7)
+        parts = _settle(p, scale)
+        tidy: list[tuple[int, int, int]] = []
+        for s, e, note in parts:  # a scoop up into a note belongs to that note
+            if tidy and tidy[-1][1] - tidy[-1][0] < 8:
+                s = tidy.pop()[0]
+            if tidy and tidy[-1][2] == note:
+                s = tidy.pop()[0]
+            tidy.append((s, e, note))
+        if len(tidy) > 1 and tidy[-1][1] - tidy[-1][0] < 8:  # and a fall at the end to the last
+            s, e, _ = tidy.pop()
+            tidy[-1] = (tidy[-1][0], e, tidy[-1][2])
+        for s, e, note in tidy:
+            cuts = [0, *_again(even[a + s : a + e]), e - s]
+            for x, y in itertools.pairwise(cuts):
+                on, off = a + s + x, a + s + y
+                out.append(Sung(on * FRAME, off * FRAME, note, float(even[on:off].max())))
+    top = max((n.loud for n in out), default=0.0)
+    return [n for n in out if n.off - n.on >= 0.055 and n.loud > top - 26]
+
+
+def _weights(notes: list[Sung], shift: int = 0) -> list[float]:
+    out = [0.0] * 12
+    for n in notes:
+        out[(n.note + shift) % 12] += n.off - n.on
+    return out
+
+
+def _scale(root: int, name: str) -> set[int]:
+    return {(root + d) % 12 for d in analysis.SCALES[name]}
+
+
+def _fit(notes: list[Sung], key: tuple[int, str], free: bool) -> int:
+    """How far to move a tune so it is in the song's key. One sung over the song is at most a
+    semitone out."""
+
+    scale = _scale(*key)
+    home = {key[0], (key[0] + sorted(analysis.SCALES[key[1]])[2]) % 12, (key[0] + 7) % 12}
+
+    def share(shift: int, of: set[int] = scale) -> float:
+        w = _weights(notes, shift)
+        return sum(v for pc, v in enumerate(w) if pc in of) / (sum(w) or 1)
+
+    if share(0) >= (0.93 if free else 0.7):
+        return 0
+    return max(
+        range(-6, 6) if free else (0, -1, 1),
+        key=lambda t: share(t) + 0.3 * share(t, home) - 0.02 * abs(t),
+    )
+
+
+def _beat(start: Any, long: Any) -> int:
+    """Steps to move a tune by so its first note and its long ones are on the beats: none if it
+    was sung to the click, or near enough."""
+
+    def on_beat(by: int) -> float:
+        at = (start + by) % 4
+        held = float((long * ((at == 0) + 0.5 * (at == 2))).sum() / long.sum())
+        return held + 0.35 * float(at[0] == 0)
+
+    return max((0, -1, 1, 2), key=lambda by: on_beat(by) + (0.3 if by == 0 else 0))
+
+
+def transcribe(
+    x: Any,
+    tempo: float,
+    zero: float,
+    *,
+    free: bool = True,
+    key: tuple[int, str] | None = None,
+    middle: int = 67,
+) -> Tune:
+    """`zero`: when a bar starts, in seconds of the recording. `free`: there was only a click, so
+    `zero` is any beat, the tune starts where it was started and may move into the song's `key`.
+    `middle`: about where the instrument that will play it sounds best."""
+    line, loud = pitches(x)
+    scale = _scale(*key) if key and not free else None
+    found = sung(line, loud, scale)
+    if not found:
+        raise ValueError(QUIET)
+    own = key or analysis.find_key(_weights(found))
+    moved = 0
+    if own is not None:
+        scale = _scale(*own)
+        if key is not None:
+            moved = _fit(found, key, free)
+        near = {(pc - moved) % 12 for pc in scale}  # the same scale, where it was sung
+        found = sung(line, loud, near) or found
+    centre = float(np.median([n.note + moved for n in found]))
+    moved += 12 * round((middle - centre) / 12)
+
+    step = 15 / tempo
+    if free:  # the first note is the first beat, wherever the click was
+        zero += round((found[0].on - zero) / (4 * step)) * 4 * step
+    on = np.array([(n.on - zero) / step for n in found])
+    long = np.array([min(4.0, (n.off - n.on) / step) for n in found])
+    # singers come in late, all by about the same. One who didn't listen to the click is anywhere
+    late = np.arange(-0.05, 0.111, 0.01) / step if not free else np.arange(-0.5, 0.5, 0.04)
+    usual = 0.03 / step
+    miss = [
+        float((long * np.abs(on - d - np.round(on - d))).sum() / long.sum())
+        + (0.05 * abs(d - usual) if free else 0.5 * abs(d - usual) * step)
+        for d in late
+    ]
+    d = late[int(np.argmin(miss))]
+    on = on - d
+    end = np.array([(n.off - zero) / step for n in found]) - d
+
+    start = np.round(on)
+    if free:
+        start += _beat(start, long)
+        start -= 4 * np.floor(start[0] / 4)
+    first = int(np.floor(start.min() / 16))
+    top = max(n.loud for n in found)
+    rows: list[list[float]] = []
+    times: list[list[float]] = []
+    for i, n in enumerate(found):
+        at = float(start[i] - first * 16)
+        if rows and at <= rows[-1][0]:
+            if long[i] >= 0.7:  # quick notes: the next step is free
+                at = rows[-1][0] + 1
+            else:
+                continue
+        after = float(start[i + 1] - first * 16) if i + 1 < len(found) else 1e9
+        size = max(1.0, float(np.round(end[i] - on[i])))
+        if after > at and (at + size > after or after - (at + size) <= 1):
+            size = after - at  # sung in one breath: no gaps between the notes
+        note = n.note + moved
+        rows.append([at, size, float(max(12, min(115, note))), _velocity(n.loud - top)])
+        times.append([round(n.on, 3), round(n.off, 3)])
+    for a, b in itertools.pairwise(rows):
+        a[1] = max(1.0, min(a[1], b[0] - a[0]))
+    whole = max(1, int(np.ceil(max(r[0] + r[1] for r in rows) / 16 - 0.13)))
+    for r in rows:
+        r[1] = min(r[1], max(1.0, whole * 16 - r[0]))
+    rows, times = map(list, zip(*[(r, t) for r, t in zip(rows, times, strict=True)
+                                  if r[0] < whole * 16], strict=True))  # fmt: skip
+    name = f"{analysis.PITCHES[own[0]]} {own[1]}" if own else ""
+    return Tune(rows, times, 0 if free else first, whole, name, moved)
+
+
+def _velocity(db: float) -> float:
+    return float(max(62, min(118, round(114 + db * 2.4))))

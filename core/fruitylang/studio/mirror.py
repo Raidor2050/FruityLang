@@ -288,13 +288,17 @@ def _tracks(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) ->
     for i in range(len(song.lanes), min(500, max(high, len(new["tracks"])))):
         song.lanes.append(model.Lane(name=f"Track {i + 1}"))
     blank = {"name": "", "on": True}
+    off = model.silent_lanes(song.lanes)
     for i in range(min(len(song.lanes), max(len(old["tracks"]), len(new["tracks"])))):
         a = old["tracks"][i] if i < len(old["tracks"]) else blank
         b = new["tracks"][i] if i < len(new["tracks"]) else blank
         if a["name"] != b["name"]:
             song.lanes[i].name = b["name"] or f"Track {i + 1}"
             what.append(song.lanes[i].name)
-        if a["on"] != b["on"]:
+        if a["on"] != b["on"] and b["on"] == (i in off):  # not just our own solo coming back
+            for j, lane in enumerate(song.lanes):  # what our solo hid stays hidden in FL
+                lane.mute, lane.solo = j in off, False
+            off = off ^ {i}
             song.lanes[i].mute = not b["on"]
             what.append(song.lanes[i].name)
 

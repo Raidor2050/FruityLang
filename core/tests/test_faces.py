@@ -73,3 +73,18 @@ def test_a_window_that_is_gone_is_closed_not_a_crash(monkeypatch: pytest.MonkeyP
         with pytest.raises(Closed, match="closed in FL"):
             call()
     assert issubclass(Closed, ValueError)
+
+
+def test_only_the_rows_that_changed_travel() -> None:
+    from fruitylang.studio.faces import Picture, changed_rows
+
+    w, h = 40, 30
+    base = bytes(w * h * 4)
+    knob = bytearray(base)
+    for y in (11, 12, 17):  # a knob turned: three rows of it
+        knob[(y * w + 5) * 4] = 255
+    a, b = Picture(w, h, base, "a"), Picture(w, h, bytes(knob), "b")
+    assert changed_rows(a, b) == (11, 18)
+    assert changed_rows(a, a) == (0, 0)
+    assert changed_rows(None, b) == (0, h)
+    assert changed_rows(Picture(w, h - 1, base[: w * (h - 1) * 4], "c"), b) == (0, h)  # resized

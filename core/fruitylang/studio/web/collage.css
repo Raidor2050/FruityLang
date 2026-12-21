@@ -1,0 +1,33 @@
+/* Collage: the playlist on top, then the channel rack, piano roll and mixer, all on one screen. */
+#main > .gutter { display: none; }
+body.collage #main { display: grid; grid-template-rows: var(--cl-top, 50%) 12px minmax(0, 1fr); grid-template-columns: var(--cl-rack, 36%) 12px minmax(0, 1fr) 12px var(--cl-mix, 30%); grid-template-areas: "pl pl pl g2 mx" "gt gt gt g2 mx" "rk g1 rl g2 mx"; padding: 4px 10px 10px; }
+body.collage.settling #main { transition: grid-template-rows .45s var(--spring), grid-template-columns .45s var(--spring); }
+body.mixsplit #main { display: grid; grid-template-rows: var(--cl-top, 50%) 12px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); grid-template-areas: "pl" "gt" "mx"; padding: 4px 10px 10px; }
+body.mixsplit #stage { grid-area: pl; display: block; } body.mixsplit #mixer { grid-area: mx; } body.mixsplit #main > .gutter[data-g=top] { display: block; position: relative; cursor: row-resize; touch-action: none; }
+body:is(.collage, .mixsplit) #main > .pane { position: relative; inset: auto; min-width: 0; min-height: 0; border-radius: 16px; background: #000; outline: 1px solid var(--line); outline-offset: -1px; transition: outline-color .25s, box-shadow .3s; }
+body.collage #stage { grid-area: pl; display: block; } body.collage #rack { grid-area: rk; display: block; padding-bottom: calc(var(--float) + 24px); } body.collage #roll { grid-area: rl; display: flex; flex-direction: column; overflow: hidden; }
+body.collage .pane .bar-head { overflow-x: auto; scrollbar-width: none; } body.collage .row-head { width: 236px; } body.collage .row-head .name { width: 96px; min-width: 0; } body.collage #prompt { width: min(520px, calc(100vw - var(--side) - 40px)); } body.collage .row-head input[type=range] { display: none; }
+body.collage #mixer { grid-area: mx; display: flex; }
+body:is(.collage, .mixsplit) #strips { min-height: 0; padding-bottom: calc(var(--float) + 24px); overflow-y: auto; }
+body.collage[data-view=playlist] #stage, body.collage[data-view=rack] #rack, body.collage[data-view=roll] #roll, body.collage[data-view=mixer] #mixer { outline-color: #ff8a3d80; box-shadow: 0 0 0 4px #ff8a3d0d, 0 0 28px #ff8a3d17; }
+body.collage[data-view=mixer] .mix-head b { color: var(--peel); } body.collage #mix-split { display: none; }
+body.collage #views button:is([data-view=playlist], [data-view=rack], [data-view=roll], [data-view=mixer]) { color: var(--ink); }
+body.collage #main > .gutter { display: block; position: relative; cursor: row-resize; touch-action: none; } .gutter[data-g=top] { grid-area: gt; } .gutter[data-g=rack] { grid-area: g1; cursor: col-resize !important; } .gutter[data-g=mixer] { grid-area: g2; cursor: col-resize !important; }
+.gutter::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 4px; translate: -50% -50%; border-radius: 2px; background: #2d2821; transition: background .15s, scale .45s var(--spring); } .gutter:is([data-g=rack], [data-g=mixer])::after { width: 4px; height: 38px; }
+.gutter:hover::after, .gutter.held::after { background: var(--peel); scale: 1.35; box-shadow: 0 0 12px #ff8a3d99; }
+body.splitting, body.splitting * { user-select: none; } body.split-row * { cursor: row-resize !important; } body.split-col * { cursor: col-resize !important; }
+
+.layout-pick { display: flex; align-items: center; justify-content: space-between; } .layout-pics { display: flex; gap: 6px; }
+.layout-pics button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 10px 6px; border-radius: 12px; color: var(--faint); font-size: 12px; transition: color .15s, background .15s, scale .45s var(--spring); } .layout-pics button:hover { color: var(--ink); background: #1c1915; }
+.layout-pics svg { width: 46px; fill: none; stroke: currentColor; stroke-width: 1.4; } .layout-pics button.on { color: var(--ink); background: #2d2821; } .layout-pics button.on svg rect { fill: #ff8a3d2e; stroke: var(--peel); }
+body.crt .layout-pics button.on svg rect { fill: #3c6b4c; stroke: #d9ffe6; } body.crt .gutter:hover::after, body.crt .gutter.held::after { background: #d9ffe6; box-shadow: 0 0 12px #5dff9a; }
+@media (prefers-reduced-motion: reduce) { body.collage.settling #main { transition: none; } }
+
+/* The mixer's head, its split button, and clips in their mixer colours. */
+#mixer { flex-direction: column; } .mix-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 0 16px; } .mix-head b { font-size: 12px; font-weight: 400; color: var(--faint); }
+#mix-split { width: 30px; height: 28px; display: grid; place-items: center; border-radius: 9px; color: var(--faint); transition: color .15s, background .15s, scale .45s var(--spring); } #mix-split:hover { color: var(--ink); background: #1c1915; scale: 1.08; }
+#mix-split svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; } #mix-split .top { fill: currentColor; stroke: none; opacity: 0; transition: opacity .2s; } #mix-split.on { color: var(--peel); background: #ff8a3d1f; } #mix-split.on .top { opacity: .9; }
+.strip { cursor: pointer; } .strip.picked { background: color-mix(in srgb, var(--c) 14%, #000); box-shadow: inset 0 0 0 1.5px var(--c), 0 0 26px color-mix(in srgb, var(--c) 30%, transparent); } .strip.hint { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent); }
+.clip .ins { position: absolute; right: 7px; top: 6px; display: flex; gap: 3px; pointer-events: none; } .clip .ins i { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 0 1px #000; }
+.clip.linked, .auto.linked { box-shadow: inset 0 0 0 1.5px var(--c), 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); z-index: 1; } .clip.unlinked, .auto.unlinked { opacity: .26; filter: saturate(.35); }
+body.crt .clip.linked { box-shadow: inset 0 0 0 1.5px #d9ffe6, 0 0 16px #5dff9a; } body.crt #mix-split.on { color: #000; background: #d9ffe6; }

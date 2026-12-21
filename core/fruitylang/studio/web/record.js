@@ -52,7 +52,7 @@ async function micOn() {
   const c = ctx(), id = localStorage.mic;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(id ? { deviceId: { ideal: id } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 }, latency: { ideal: 0 } } });
-    if (view !== "record") { stream.getTracks().forEach(t => t.stop()); return false; }  // left while it was opening
+    if (view !== "record" && !HUM.on) { stream.getTracks().forEach(t => t.stop()); return false; }  // left while it was opening
     if (!RC.hasTape) { await c.audioWorklet.addModule("/studio/tape.js"); RC.hasTape = true; }
     const mute = c.createGain(); mute.gain.value = 0; mute.connect(c.destination);
     RC.stream = stream; RC.in = c.createMediaStreamSource(stream);
@@ -81,6 +81,7 @@ function onTape(frame, data) {
   let top = 0; for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i]); if (v > top) top = v; }
   RC.level = Math.max(top, RC.level * .82); if (top > .985) RC.hot = performance.now();
   RC.ring.copyWithin(1, 0); RC.ring[0] = Math.min(1, Math.sqrt(top));
+  if (HUM.on) humTape(frame, data);
   if (RC.tape) { RC.tape.push([frame, data]); if (RC.T) RC.wave.push([frame / RC.ctx.sampleRate - heardAt() - inLag(), top]); }
 }
 const bufs = new Map();
@@ -103,7 +104,7 @@ function hush() { RC.playing.forEach(s => { try { s.stop(); } catch { /* ended *
 function songEvents(from, most = Infinity) {
   const out = [];
   for (const c of P.clips) {
-    const p = pat(c.pattern); if (!p || c.mute || (P.lanes[c.lane] || {}).mute) continue;
+    const p = pat(c.pattern); if (!p || c.mute || laneOff(c.lane)) continue;
     const len = p.bars * STEPS, off = (c.offset || 0) * STEPS, all = [];
     for (const [k, row] of Object.entries(p.rows)) row.forEach((v, i) => { if (v) all.push([k, i, ((p.notes || {})[k] || [])[i] || ROOT, v]); });
     for (const [k, ns] of Object.entries(p.roll || {})) ns.forEach(n => all.push([k, n[0], n[2], n[3]]));
@@ -391,7 +392,7 @@ function renderSong() {
   for (let b = 0; b < n; b += every) { const s = el("span", b % 4 ? "" : "four", b + 1); s.style.left = `calc(var(--bar) * ${b})`; nums.append(s); }
   const lanes = [...P.lanes]; while (lanes.length <= RC.lane) lanes.push({ name: `Track ${lanes.length + 1}` });
   const rows = lanes.map((l, i) => {
-    const row = el("div", "rl" + (i === RC.lane ? " armed" : "") + (l.mute ? " muted" : "")), head = btn("", "rh", () => { if (RC.phase === "idle") { RC.lane = i; picked(); } }, "Record on this track"), body = el("div", "rb"); head.append(el("i"), el("span", "", l.name));
+    const row = el("div", "rl" + (i === RC.lane ? " armed" : "") + (laneOff(i, lanes) ? " muted" : "")), head = btn("", "rh", () => { if (RC.phase === "idle") { RC.lane = i; picked(); } }, "Record on this track"), body = el("div", "rb"); head.append(el("i"), el("span", "", l.name));
     for (const c of P.clips) {
       const p = c.lane === i && pat(c.pattern); if (!p) continue; const d = el("div", "rc"), cv = el("canvas"); d.dataset.id = c.id; d.style.cssText = `left:calc(var(--bar) * ${c.start});width:calc(var(--bar) * ${c.bars} - 1px);--c:${p.color}`;
       d.append(cv); if (c.bars * recPx > 46) d.append(el("span", "", p.name)); body.append(d); requestAnimationFrame(() => drawClip(cv, p, c));
@@ -545,7 +546,12 @@ function recordKey(e) {
 
 /** A recording drawn as the sound it is, on either playlist. */
 const waves = new Map();
-async function readWave(path) {
+const WAVE_MEMO = new Map();  // path -> its wave, read once: a box opens with it drawn at once
+function readWave(path) {
+  if (!WAVE_MEMO.has(path)) { if (WAVE_MEMO.size > 60) WAVE_MEMO.clear(); WAVE_MEMO.set(path, readWaveNow(path).catch(e => { WAVE_MEMO.delete(path); throw e; })); }
+  return WAVE_MEMO.get(path);
+}
+async function readWaveNow(path) {
   const r = await fetch("/api/v1/library/audio?path=" + encodeURIComponent(path), { headers: { "X-Fruity-Token": TOKEN } }); if (!r.ok) throw new Error("gone");
   const b = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await r.arrayBuffer()), d = b.getChannelData(0), n = Math.max(1, Math.min(6000, Math.ceil(b.duration * 40))), out = new Float32Array(n); let top = .05;
   for (let i = 0; i < d.length; i++) { const k = Math.min(n - 1, Math.floor(i / d.length * n)), v = Math.abs(d[i]); if (v > out[k]) out[k] = v; if (v > top) top = v; }

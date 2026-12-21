@@ -183,6 +183,8 @@ def build(
 
     # ── transport ─────────────────────────────────────────────────────────
 
+    transport = threading.Lock()  # one play or stop at a time: two at once raced each other
+
     @api.post("/transport/play")
     def play(body: OptBody = None) -> Any:
         """{"mode": "song"|"pattern", "start": bar, "pattern": id, "loop"?: bars}: the live
@@ -190,6 +192,10 @@ def build(
         body = body or {}
 
         def go() -> dict[str, Any]:
+            with transport:
+                return start()
+
+        def start() -> dict[str, Any]:
             engine.studio.tryouts.stop()
             engine.studio.player.play(
                 str(body.get("mode", "song")),
@@ -230,8 +236,9 @@ def build(
     @api.post("/transport/stop")
     def stop() -> Any:
         def halt() -> dict[str, Any]:
-            engine.studio.tryouts.stop()
-            engine.studio.player.stop()
+            with transport:
+                engine.studio.tryouts.stop()
+                engine.studio.player.stop()
             return {"playing": False}
 
         return wrap(halt)
@@ -272,25 +279,34 @@ def build(
                 int(body["channel"]) if body.get("channel") is not None else None,
                 int(body.get("insert", 0)),
                 int(body.get("slot", 0)),
+                str(body.get("name") or ""),
             )
         )
 
     @api.get("/faces/{window}")
-    def face_picture(window: int, seen: str = "", front: bool = True) -> Response:
+    def face_picture(
+        window: int, seen: str = "", front: bool = True, band: bool = False
+    ) -> Response:
         """Its picture: width, height (4 bytes each, little end first), then BGRX pixels.
 
         204 when it still looks as `seen` says (the X-Mark of the last one), 410 once closed.
-        With `front` false it isn't raised when another of FL's windows lies over it.
+        With `front` false it isn't raised when another of FL's windows lies over it. With
+        `band`, a third number, the first row sent, and only the rows that changed since `seen`.
         """
         try:
-            pic = engine.studio.faces.picture(window, seen, front=front)
+            got = engine.studio.faces.frame(window, seen, front=front)
         except ValueError:
             return Response(status_code=410)
-        if pic is None:
+        if got is None:
             return Response(status_code=204)
-        head = pic.width.to_bytes(4, "little") + pic.height.to_bytes(4, "little")
+        pic, top, end = got
+        if not band:
+            top, end = 0, pic.height
+        row, sizes = pic.width * 4, (pic.width, pic.height, *([top] if band else []))
         return Response(
-            head + pic.pixels, media_type="application/octet-stream", headers={"X-Mark": pic.mark}
+            b"".join(n.to_bytes(4, "little") for n in sizes) + pic.pixels[top * row : end * row],
+            media_type="application/octet-stream",
+            headers={"X-Mark": pic.mark},
         )
 
     @api.delete("/faces/{window}")
@@ -305,13 +321,20 @@ def build(
     @api.post("/plugins/preset")
     def plugin_preset(body: JsonBody) -> Any:
         """{"index", "slot": -1 for a channel, "by": 1 | -1}: the next or previous preset."""
-        args = {k: int(body[k]) for k in ("index", "slot", "by")}
-        return wrap(lambda: engine.raw("plugin.preset", args) or {})
+        return wrap(
+            lambda: (
+                engine.raw("plugin.preset", {k: int(body[k]) for k in ("index", "slot", "by")})
+                or {}
+            )
+        )
 
     @api.post("/channels/{index}/preview")
     def preview(index: int, body: OptBody = None) -> Any:
         body = body or {}
-        args = {"index": index, "note": int(body.get("note", 60)), "velocity": 100}
+        try:
+            args = {"index": index, "note": int(body.get("note", 60)), "velocity": 100}
+        except (TypeError, ValueError):
+            return refuse(400, "bad_request", "note: a MIDI note number, 0 to 127")
 
         def release() -> None:  # velocity 0 = note off, or a synth would drone forever
             with contextlib.suppress(Exception):
@@ -421,6 +444,95 @@ def build(
         """The user's own MIDI and audio files for a song."""
         return wrap(lambda: engine.studio.find_song(query))
 
+    @api.get("/songs/lookup")
+    def songs_lookup(q: str) -> Any:
+        """YouTube's results for a search or a link, each with the key and tempo the song databases
+        have for it. Nothing is taken from the videos."""
+        from fruitylang.setup import locate
+        from fruitylang.studio import reference
+
+        return wrap(lambda: reference.lookup(q, locate.load_config()))
+
+    @api.get("/songs/facts")
+    def songs_facts(title: str, artist: str = "") -> Any:
+        """What is known about one song: key, tempo, time, genres, chord loop. Kept once found."""
+        from fruitylang.setup import locate
+        from fruitylang.studio import facts
+
+        return wrap(lambda: facts.find(title, artist, locate.load_config()))
+
+    @api.post("/songs/facts")
+    def songs_learn(body: JsonBody) -> Any:
+        """{"title", "artist"?, "key"?, "tempo"?}: the user's own key or tempo for a song."""
+        from fruitylang.studio import facts
+
+        def learn() -> Any:
+            who = (str(body.get("title") or ""), str(body.get("artist") or ""))
+            return facts.learn(*who, str(body.get("key") or ""), body.get("tempo"))
+
+        return wrap(learn)
+
+    @api.post("/songs/look")
+    def songs_look(body: JsonBody) -> Any:
+        """{"title", "artist"?}: the user's own Claude looks up what is missing on the web (about
+        half a minute). The answer is kept."""
+        from fruitylang.setup import locate
+        from fruitylang.studio import facts
+
+        who = (str(body.get("title") or ""), str(body.get("artist") or ""))
+        return wrap(lambda: facts.look(*who, locate.load_config()))
+
+    @api.get("/songs/library")
+    def songs_library() -> Any:
+        """The MIDI library: songs that were looked up or sent, with their key, tempo and chords."""
+        from fruitylang.studio import songbook
+
+        return wrap(lambda: {"songs": songbook.rows(), "folder": str(songbook.folder())})
+
+    @api.post("/songs/library")
+    def songs_save(body: JsonBody) -> Any:
+        """The body of /songs/preview: keeps the song's facts and one MIDI file per part."""
+        from fruitylang.studio import songbook
+
+        return wrap(lambda: songbook.save(body))
+
+    @api.delete("/songs/library")
+    def songs_forget(name: str) -> Any:
+        """Takes a song (its "saved" name) out of the library."""
+        from fruitylang.studio import songbook
+
+        return wrap(lambda: songbook.remove(name))
+
+    @api.post("/songs/library/open")
+    def songs_folder(body: OptBody = None) -> Any:
+        """{"name"?}: opens the library's folder, or one song's, in Explorer."""
+        from fruitylang.studio import songbook
+
+        return wrap(lambda: songbook.show(str((body or {}).get("name") or "")))
+
+    @api.get("/songs/next")
+    def songs_next(video: str) -> Any:
+        """The songs YouTube plays after a video."""
+        from fruitylang.studio import facts
+
+        return wrap(lambda: {"results": facts.upnext(video)})
+
+    @api.post("/songs/sketch")
+    def songs_sketch(body: JsonBody) -> Any:
+        """{"title", "artist"?, "key"?, "to"?, "tempo"?, "genre"?, "genres"?, "parts"?: ["drums",
+        "bass", "chords", "melody"], "chords"?: ["Am", "F"], "start"?, "bars"?, "use_tempo"?,
+        "video"?}: parts of our own in that key and tempo, on free tracks of the open song."""
+        from fruitylang.studio import reference
+
+        return wrap(lambda: reference.sketch(engine.studio, body))
+
+    @api.post("/songs/preview")
+    def songs_preview(body: JsonBody) -> Any:
+        """The body of /songs/sketch: what it would write, part by part, without adding it."""
+        from fruitylang.studio import reference
+
+        return wrap(lambda: reference.preview(body))
+
     @api.post("/songs/import")
     def songs_import(body: JsonBody) -> Any:
         """{"path"}: a MIDI file or a recording on this PC, as editable notes."""
@@ -463,6 +575,15 @@ def build(
                 body.get("insert"),
             )
         )
+
+    @api.post("/record/hum")
+    def record_hum(
+        data: Upload, lane: int, start: int, tempo: float, zero: float = 0.0, free: bool = True
+    ) -> Any:
+        """The body is a WAV of a hummed or sung tune: its notes, in the song's key and on its
+        grid, become a clip on that track. `zero`: when bar `start` begins, in seconds of the
+        recording; with `free`, any beat. The recording isn't kept."""
+        return wrap(lambda: engine.studio.recorder.hum(data, lane, start, tempo, zero, free))
 
     # ── everything running, from one window ───────────────────────────────
 
@@ -686,6 +807,44 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
             unsubscribe(q)
             with contextlib.suppress(Exception):
                 await socket.close()
+
+    @app.websocket("/api/v1/levels")
+    async def sound_levels(
+        socket: WebSocket, token_q: str | None = Query(default=None, alias="token")
+    ) -> None:
+        """How loud the computer's sound is, about 40 times a second while connected: 18 bytes,
+        sixteen bands from low to high, the loudness, and 255 on a beat. No sound is sent."""
+        if token_q is None or not secrets.compare_digest(token_q, token):
+            await socket.close(code=4401)
+            return
+        from fruitylang.studio import levels
+
+        await socket.accept()
+        loop, stop = asyncio.get_running_loop(), threading.Event()
+        q: asyncio.Queue[bytes] = asyncio.Queue(4)
+
+        def put(frame: bytes) -> None:
+            if not q.full():
+                q.put_nowait(frame)
+
+        def send(frame: bytes) -> None:
+            loop.call_soon_threadsafe(put, frame)
+
+        threading.Thread(target=levels.watch, args=(send, stop), daemon=True).start()
+
+        async def pump() -> None:
+            while True:
+                await socket.send_bytes(await q.get())
+
+        pumping = asyncio.create_task(pump())
+        try:
+            while True:  # nothing is expected from the page: this ends when it goes
+                await socket.receive()
+        except Exception:
+            pass
+        finally:
+            stop.set()
+            pumping.cancel()
 
     @app.get("/studio", include_in_schema=False)
     def studio_page() -> Any:

@@ -14,10 +14,10 @@ program. Nothing here waits for FL's window: one that is stuck would stop us too
 from __future__ import annotations
 
 import ctypes
+import dataclasses
 import sys
 import threading
 import time
-import zlib
 from ctypes import wintypes
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -148,32 +148,52 @@ class _Windows:
         _x, _y, w, h = self.rect(hwnd)
         if not (2 * EDGE < w <= MAX_SIDE and TITLE + EDGE < h <= MAX_SIDE):
             return None
+        # A copy takes only the inside, so it comes out as it's sent; a window that draws
+        # itself draws all of it, and the border is cut off after.
+        bw, bh = (w, h) if ask else (w - 2 * EDGE, h - TITLE - EDGE)
         screen = u.GetWindowDC(hwnd)
         memory = g.CreateCompatibleDC(screen)
-        bitmap = g.CreateCompatibleBitmap(screen, w, h)
+        bitmap = g.CreateCompatibleBitmap(screen, bw, bh)
         old = g.SelectObject(memory, bitmap)
         try:
             if not (
                 u.PrintWindow(hwnd, memory, PW_RENDERFULLCONTENT)
                 if ask
-                else g.BitBlt(memory, 0, 0, w, h, screen, 0, 0, SRCCOPY)
+                else g.BitBlt(memory, 0, 0, bw, bh, screen, EDGE, TITLE, SRCCOPY)
             ):
                 return None
             g.SelectObject(memory, old)
-            head = _Header(ctypes.sizeof(_Header), w, -h, 1, 32)
-            buf = ctypes.create_string_buffer(w * h * 4)
-            g.GetDIBits(memory, bitmap, 0, h, buf, ctypes.byref(head), 0)
+            head = _Header(ctypes.sizeof(_Header), bw, -bh, 1, 32)
+            buf = ctypes.create_string_buffer(bw * bh * 4)
+            g.GetDIBits(memory, bitmap, 0, bh, buf, ctypes.byref(head), 0)
         finally:
             g.SelectObject(memory, old)
             g.DeleteObject(bitmap)
             g.DeleteDC(memory)
             u.ReleaseDC(hwnd, screen)
+        if not ask:
+            return Picture(bw, bh, buf.raw, "")
         view = memoryview(buf)
         rows = [
             view[(y * w + EDGE) * 4 : (y * w + w - EDGE) * 4] for y in range(TITLE, h - EDGE)
         ]  # fmt: skip
-        pixels = b"".join(rows)
-        return Picture(w - 2 * EDGE, len(rows), pixels, f"{zlib.crc32(pixels):08x}")
+        return Picture(w - 2 * EDGE, len(rows), b"".join(rows), "")
+
+
+def changed_rows(old: Picture | None, new: Picture) -> tuple[int, int]:
+    """The rows that differ: the first, and the one after the last. (0, 0) when none do.
+    A knob that turns changes a band of a few rows; only those need to travel."""
+    if old is None or (old.width, old.height) != (new.width, new.height):
+        return 0, new.height
+    row, a, b = new.width * 4, old.pixels, new.pixels
+    top, end = 0, new.height
+    while top < end and a[top * row : (top + 1) * row] == b[top * row : (top + 1) * row]:
+        top += 1
+    if top == end:
+        return 0, 0
+    while a[(end - 1) * row : end * row] == b[(end - 1) * row : end * row]:
+        end -= 1
+    return top, end
 
 
 class Faces:
@@ -186,6 +206,9 @@ class Faces:
         self._asks: dict[int, bool] = {}  # windows that have to draw themselves
         self._rest: dict[int, float] = {}  # not to be asked again before then
         self.used = -99.0  # when one last got the mouse
+        self._sent: dict[int, Picture] = {}  # the last picture each window gave
+        self._last: dict[int, Picture] = {}  # the last one taken
+        self._marks = 0
 
     @property
     def win(self) -> _Windows:
@@ -210,8 +233,11 @@ class Faces:
         win = self.win
         return [h for h in win.all(main) if win.kind(h) == FORM and win.u.IsWindowVisible(h)]
 
-    def open(self, channel: int | None = None, insert: int = 0, slot: int = 0) -> dict[str, Any]:
-        """Open a channel's window, or an effect's. FL stays behind everything else."""
+    def open(
+        self, channel: int | None = None, insert: int = 0, slot: int = 0, name: str = ""
+    ) -> dict[str, Any]:
+        """Open a channel's window, or an effect's. FL stays behind everything else. `name`:
+        the channel's or the insert's, when the page knows it already (one question less)."""
         win, raw = self.win, self.studio.engine.raw
         with self._lock:
             main, _pid = self._main()
@@ -224,12 +250,14 @@ class Faces:
                 while win.u.IsIconic(main) and time.monotonic() < end:
                     time.sleep(0.05)
             if channel is not None:
-                rack: list[dict[str, Any]] = raw("channels.list", {}) or []
-                name = next((str(c["name"]) for c in rack if int(c["index"]) == channel), "")
+                if not name:
+                    rack: list[dict[str, Any]] = raw("channels.list", {}) or []
+                    name = next((str(c["name"]) for c in rack if int(c["index"]) == channel), "")
                 raw("channels.show_editor", {"index": channel})
             else:
-                strips: list[dict[str, Any]] = raw("mixer.strips", {"count": insert + 1}) or []
-                name = next((str(m["name"]) for m in strips if int(m["index"]) == insert), "")
+                if not name:
+                    strips: list[dict[str, Any]] = raw("mixer.strips", {"count": insert + 1}) or []
+                    name = next((str(m["name"]) for m in strips if int(m["index"]) == insert), "")
                 name = (
                     f"{raw('mixer.show_editor', {'index': insert, 'slot': slot})['plugin']} ({name}"
                 )
@@ -296,7 +324,31 @@ class Faces:
             if time.monotonic() < self._rest.get(hwnd, 0.0):
                 return None
             pic = self._snap(hwnd)
-        return None if pic is None or pic.mark == seen else pic
+            if pic is None:
+                return None
+            # Its mark: the same as before while it looks the same (a compare is far quicker
+            # than a checksum of a few megabytes).
+            last = self._last.get(hwnd)
+            if last is not None and last.pixels == pic.pixels:
+                pic = last
+            else:
+                self._marks += 1
+                pic = dataclasses.replace(pic, mark=f"{self._marks:x}")
+                self._last[hwnd] = pic
+        return None if pic.mark == seen else pic
+
+    def frame(
+        self, hwnd: int, seen: str = "", *, front: bool = True
+    ) -> tuple[Picture, int, int] | None:
+        """Like `picture`, with the rows that changed since `seen`, when that was the last one."""
+        pic = self.picture(hwnd, seen, front=front)
+        if pic is None:
+            return None
+        with self._lock:
+            old = self._sent.get(hwnd)
+            top, end = changed_rows(old if old is not None and old.mark == seen else None, pic)
+            self._sent[hwnd] = pic
+        return pic, top, end
 
     def _snap(self, hwnd: int) -> Picture | None:
         win = self.win
