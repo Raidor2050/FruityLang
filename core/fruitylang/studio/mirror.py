@@ -820,6 +820,7 @@ class Mirror:
         """One look at FL."""
         studio = self.studio
         files = studio.files
+        files.skip_boxes()
         if files.busy or studio.engine.link() is None:
             self._live = None
             return

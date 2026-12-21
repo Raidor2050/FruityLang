@@ -185,13 +185,19 @@ function wireRoll() {
     if (s.x < KEYW) return audition(ch, s.n);
     let under = hit(s); const notes = rollReady(p), len = p.bars * STEPS;
     if (under) under = notes.find(n => n.every((v, i) => v === under[i]));
-    const run = (move) => {
+    const run = (move, end) => {
       const up = () => {
-        removeEventListener("pointermove", move); removeEventListener("pointerup", up); R.band = null;
+        removeEventListener("pointermove", move); removeEventListener("pointerup", up); R.band = null; if (end) end();
         if (!(p.roll[R.ch] || []).length) delete p.roll[R.ch];
         if (changed) { snapshot(before); queueSave(); renderRoll(); } else drawRoll();
       };
       addEventListener("pointermove", move); addEventListener("pointerup", up);
+    };
+    const write = () => {
+      const key = scaleNow(), stack = [fit(s.n)];
+      if (R.chord && key) for (let n = stack[0] + 1, d = 0; stack.length < 3 && n < 127; n++) if (inKey(n, key) && ++d % 2 === 0) stack.push(n);
+      for (const n of stack) { const note = [snap(s.t), R.len, n, 100]; notes.push(note); R.sel.add(note); }
+      changed = true; audition(ch, stack[0]);
     };
     if (s.vel) {
       const set = (ev) => {
@@ -205,22 +211,15 @@ function wireRoll() {
       const rub = (ev) => { const q = spot(ev), i = notes.findIndex(n => n[2] === q.n && q.t >= n[0] && q.t < n[0] + n[1]); if (i >= 0) { R.sel.delete(notes[i]); notes.splice(i, 1); changed = true; drawRoll(); } };
       rub(e); return run(rub);
     }
-    if (e.shiftKey && !under) {
-      R.sel.clear();
+    if (!under) {  // drag for a box around notes; a plain click writes one
+      let boxed = e.shiftKey; const kept = e.shiftKey ? [...R.sel] : []; if (!e.shiftKey) R.sel.clear();
       return run((ev) => {
-        const q = spot(ev); R.band = { x: Math.min(s.x, q.x), y: Math.min(s.y, q.y), w: Math.abs(q.x - s.x), h: Math.abs(q.y - s.y) };
-        R.sel = new Set(notes.filter(n => n[2] <= Math.max(s.n, q.n) && n[2] >= Math.min(s.n, q.n) && n[0] < Math.max(s.t, q.t) && n[0] + n[1] > Math.min(s.t, q.t))); drawRoll();
-      });
+        const q = spot(ev); if (!boxed && Math.hypot(q.x - s.x, q.y - s.y) < 6) return; boxed = true; R.band = { x: Math.min(s.x, q.x), y: Math.min(s.y, q.y), w: Math.abs(q.x - s.x), h: Math.abs(q.y - s.y) };
+        R.sel = new Set(notes.filter(n => kept.includes(n) || n[2] <= Math.max(s.n, q.n) && n[2] >= Math.min(s.n, q.n) && n[0] < Math.max(s.t, q.t) && n[0] + n[1] > Math.min(s.t, q.t))); drawRoll();
+      }, () => { if (!boxed && s.t < len) write(); });
     }
     let size = false;
-    if (under) { if (!R.sel.has(under)) { if (!e.shiftKey) R.sel.clear(); R.sel.add(under); } size = onEdge(s, under); }
-    else {
-      if (s.t >= len) return; R.sel.clear();
-      const key = scaleNow(), stack = [fit(s.n)];
-      if (R.chord && key) for (let n = stack[0] + 1, d = 0; stack.length < 3 && n < 127; n++) if (inKey(n, key) && ++d % 2 === 0) stack.push(n);
-      for (const n of stack) { const note = [snap(s.t), R.len, n, 100]; notes.push(note); R.sel.add(note); }
-      under = notes[notes.length - 1]; changed = size = true; audition(ch, stack[0]);
-    }
+    { if (!R.sel.has(under)) { if (!e.shiftKey) R.sel.clear(); R.sel.add(under); } size = onEdge(s, under); }
     const picked = [...R.sel].map(n => [n, [...n]]); let last = under[2]; drawRoll();
     run((ev) => {
       const q = spot(ev), dt = snap(q.t) - snap(s.t), dn = q.n - s.n;
@@ -446,6 +445,7 @@ async function setKey(to) {
   $$(".clip").forEach((c, i) => spring(c, [{ transform: "translateY(-7px)" }, { transform: "none" }], { delay: Math.min(400, i * 12) }));
 }
 function renderKey() {
+  tapLabels();
   const k = songKey(), b = $("#key"), moved = !!P.original_key && P.original_key !== k; b.textContent = k || "Key"; b.classList.toggle("moved", moved);
   b.title = moved ? `Original: ${P.original_key}. Click to change (Y)` : "Change the key (Y)";
 }

@@ -306,6 +306,12 @@ def open_title(engine: Any, reported: str = "") -> str:
     return ""
 
 
+# FL's boxes that only tell you something: a missing plugin or sample, a file it can't read. FL
+# goes on without it, but answers nothing until the box is closed. "Confirm" asks about unsaved
+# work, so that one is never touched.
+TELLS = ("Problems", "Missing", "Error", "Warning")
+
+
 def _close(hwnd: int) -> None:
     import ctypes
 
@@ -341,6 +347,26 @@ class Files:
         self._lock = threading.RLock()
         self.busy = ""
         self.last: dict[str, Any] = {}
+        self._looked = -9.0
+
+    def skip_boxes(self) -> list[str]:
+        """Close FL's warnings so it can go on, and say so here. Looked for once a second."""
+        now, engine = time.monotonic(), self.studio.engine
+        if engine.fake or now - self._looked < 1:
+            return []
+        self._looked = now
+        shut: list[str] = []
+        for proc in engine.detect_fl():
+            for hwnd, title in _windows(proc.pid):
+                # a channel can be called "Error 808": its window has FL's icons in the title
+                if title.startswith(TELLS) and "FL Studio" not in title and title.isprintable():
+                    _close(hwnd)
+                    shut.append(title)
+        if shut:
+            log.info("closed FL's %s", shut)
+            text = "FL couldn't find a plugin or file in this project, so it went on without it"
+            engine.emit("studio", {"event": "fl", "what": "warning", "text": text})
+        return shut
 
     def _say(self, phase: str, **data: Any) -> None:
         self.last = {"phase": phase, **data}
@@ -531,6 +557,7 @@ class Files:
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             time.sleep(0.25)
+            self.skip_boxes()
             got = self.info()
             if got and int(got.get("loads", -1)) != before and int(got.get("loads", 0)) > 0:
                 return True
@@ -677,7 +704,7 @@ class Files:
         while proc.poll() is None:
             time.sleep(0.4)
             for hwnd, title in _windows(proc.pid):
-                if title.startswith(("Problems", "Missing", "Error")):
+                if title.startswith(TELLS):
                     problem = title  # e.g. a VST that moved: FL goes on without it
                     _close(hwnd)
             if time.monotonic() > end:

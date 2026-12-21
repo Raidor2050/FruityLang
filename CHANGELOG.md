@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### 0.9.8 · Tap a rhythm in, box select, one more track (22 December 2026)
+
+- **Tap, on every channel of the rack.** Press it once to pick the channel, then tap the rhythm with the
+  spacebar. The first tap is beat 1; while the pattern plays, taps land where the music is. Instruments
+  play the root note of the song's key. The small button beside Tap picks another note. Esc when done.
+- **Drag a box in the piano roll to select notes.** A click still adds a note; pull its right edge to
+  make it longer. Hold Shift to add to what's selected.
+- **Add track**, right under the last track in the playlist.
+- **FL's warnings don't stop FruityLang any more.** When FL can't find a plugin or a file it shows a box and
+  waits. FruityLang closes it, FL goes on without that plugin, and you get a line about it here. The
+  "Save changes?" question is still yours to answer.
+
 ### 0.9.7 · Drum patterns, a pattern/song switch, and clearer playback (22 December 2026)
 
 - **PAT / SONG, left of Play.** Like FL Studio's own switch: SONG plays the playlist, PAT goes round the

@@ -90,7 +90,7 @@ function renderPlaylist() {
   const n = bars(), w = n * barPx, root = document.documentElement.style;
   root.setProperty("--bar", barPx + "px"); const fine = snapOn && grid < 1 && grid * barPx >= 7; $("#stage").classList.toggle("fine", fine); root.setProperty("--grid", grid * barPx + "px");
   const stage = $("#stage");
-  root.setProperty("--lane", Math.max(32, Math.min(64, Math.floor((stage.clientHeight - 32 - $("#ask").offsetHeight - 36) / P.lanes.length))) + "px");
+  root.setProperty("--lane", Math.max(32, Math.min(64, Math.floor((stage.clientHeight - 32 - $("#ask").offsetHeight - 76) / P.lanes.length))) + "px");
   $("#ruler").style.width = w + "px";
   renderNums();
   const lanes = $("#lanes"); lanes.replaceChildren();
@@ -106,6 +106,7 @@ function renderPlaylist() {
     for (const o of P.outside || []) if (o.lane === li) body.append(outsideEl(o));
     row.append(head, body); lanes.append(row);
   });
+  lanes.append(addTrackRow());
   if (!P.clips.length && !P.automation.length && !(P.outside || []).length) lanes.append(el("div", "ghost", "Pick a genre, describe a song below, or drop a sound, a recording or a MIDI file here"));
   const ph = el("div"), under = el("div"), line = el("div"); ph.id = "playhead"; under.id = "under"; line.id = "guide"; line.hidden = true; const cue = el("div"); cue.id = "cue-line"; lanes.append(ph, line, under, cue);
   drawEnergy(); movePlayhead(); renderMarks(); renderSpan();
@@ -311,7 +312,7 @@ function rowEl(ch, p, n, size) {
   vol.onchange = () => { ch.volume = +vol.value; if (ins) edit(() => (P.rack[ch.index].volume = ch.volume)); else api("PATCH", `/channels/${k}`, { volume: ch.volume }).catch(quietly); };
   const prev = btn("‹", "step-sound", () => nextSound(ch, -1), "Previous sound like this"), next = btn("›", "step-sound", () => nextSound(ch, 1), "Next sound like this"), swap = btn("", "swap", () => openSwap(ch, swap), "Change the sound");
   swap.ariaLabel = "Change the sound of " + ch.name; swap.innerHTML = '<svg viewBox="0 0 16 16"><path d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3"/></svg>';
-  head.append(led, name, prev, next, swap, mute, vol);
+  head.append(led, name, ...tapButtons(ch), prev, next, swap, mute, vol);
   head.oncontextmenu = (e) => openRowMenu(e); const openRowMenu = (e, from = 0) => openMenu(e, [fillTools(p, k, from), ["Change the sound", () => openSwap(ch, swap)], ["Edit notes", () => { R.ch = k; R.auto = ""; goView("roll"); }],
     ...(ins && isSample(ins.source || ins.sound) ? [[`Pitch ${ins.pitch > 0 ? "+" : ""}${ins.pitch || 0}`, () => openPitch(ch, head)]] : []),
     ["Automate volume", () => automate({ on: "channel", index: ch.index, param: "volume" }, ch.name + " volume", ch.volume)],
@@ -616,7 +617,7 @@ function openMenu(e, items) {
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
 const KEYS = [["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play notes on Record. Left and right arrows change octave"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 6", "Playlist, channel rack, piano roll, mixer, plugins, record"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere. [ and ] change octave"], ["Space", "Play or stop"], ["L", "Play the pattern or the song: the PAT and SONG switch, as in FL"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
-  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
+  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Tap, then Space", "Tap a channel's rhythm in, on the channel rack"], ["Drag in the piano roll", "Select notes. Click to add one"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
 function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
 function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (shows("mixer")) renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); renderDeck(); renderArrange(); renderPads(); }
 
@@ -704,6 +705,8 @@ function wire() {
   addEventListener("keydown", (e) => {
     if (!P || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (rollKey(e)) { e.preventDefault(); return; }
+    if (e.key === " " && TAP.k !== null && shows("rack")) { e.preventDefault(); if (!e.repeat) tapHit(); return; }
+    if (e.key === "Escape" && TAP.k !== null) { e.preventDefault(); tapPick(TAP.k); return; }
     const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, clip = P.clips.find(x => x.id === selClip); let hit = true;
     if (ctrl && k === "z") e.shiftKey ? timeTravel(redo, undo) : timeTravel(undo, redo);
     else if (ctrl && k === "y") timeTravel(redo, undo);
