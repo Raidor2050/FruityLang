@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from typing import Any
 
@@ -220,3 +221,91 @@ def test_only_the_song_changes_what_fl_is_built_from() -> None:
         p = base.model_copy(deep=True)
         change(p)
         assert files.fingerprint(p) != before
+
+
+# ── two at once ───────────────────────────────────────────────────────────
+
+
+def _players() -> int:
+    return sum(t.name == "fruity-player" for t in threading.enumerate())
+
+
+@pytest.mark.parametrize("in_fl", [True, False])
+def test_a_stop_while_the_song_is_still_opening_wins(in_fl: bool) -> None:
+    """Opening a song in FL takes seconds. Pressing stop meanwhile must not end in music."""
+    raw, opening, opened = Raw(), threading.Event(), threading.Event()
+
+    def native() -> bool:
+        opening.set()
+        opened.wait(5)
+        return in_fl
+
+    player = Player(raw, _song, lambda _e: None, native)
+    said: list[bool] = []
+    asked = threading.Thread(target=lambda: said.append(player.play("song")))
+    asked.start()
+    assert opening.wait(5)
+    player.stop()
+    opened.set()
+    asked.join(5)
+    assert said == [False]
+    assert not player.playing and not raw.of("transport.play")
+
+
+def test_of_two_plays_at_once_only_the_newest_plays() -> None:
+    raw, opening, opened, turns = Raw(), threading.Event(), threading.Event(), iter([1, 2])
+
+    def native() -> bool:
+        if next(turns) == 1:
+            opening.set()
+            opened.wait(5)
+        return False
+
+    player, before = Player(raw, _song, lambda _e: None, native), _players()
+    said: list[bool] = []
+    first = threading.Thread(target=lambda: said.append(player.play("song", 0)))
+    first.start()
+    assert opening.wait(5)
+    assert player.play("song", 3) is True
+    opened.set()
+    first.join(5)
+    assert said == [False] and player.playing and player.bar == 3
+    assert len(raw.of("transport.play")) == 1
+    assert _players() == before + 1
+    player.stop()
+    assert _players() == before and not player.playing
+
+
+def test_what_was_made_ready_cant_start_after_a_stop() -> None:
+    raw = Raw()
+    player = Player(raw, _song, lambda _e: None)
+    assert player.play("song", hold=True) is True
+    player.stop()
+    with pytest.raises(ValueError, match="nothing is ready"):
+        player.go()
+    assert not raw.of("transport.play")
+
+
+def test_the_log_says_when(capsys: pytest.CaptureFixture[str]) -> None:
+    import logging
+    import re
+
+    from fruitylang.daemon.__main__ import start_log
+
+    root, quiet = logging.getLogger(), logging.getLogger("asyncio")
+    kept, filters = root.handlers[:], quiet.filters[:]
+    root.handlers.clear()
+    try:
+        start_log()
+        try:
+            raise ConnectionResetError(10054, "closed")
+        except ConnectionResetError:
+            quiet.error("a window went away", exc_info=True)
+        quiet.error("something else")
+    finally:
+        root.handlers[:], quiet.filters[:] = kept, filters
+    err = capsys.readouterr().err
+    assert re.search(
+        r"(?m)^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d WARNING fruityd: FruityLang \S+ started$", err
+    )
+    assert "went away" not in err and "something else" in err

@@ -236,6 +236,33 @@ def _patterns(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: l
             what.append(pat.name)
 
 
+def as_written(old: F.Facts, new: F.Facts) -> F.Facts:
+    """`new` without the clips FL only measured again. In files from before 0.9.6 a clip followed
+    FL's own idea of its pattern's length (see `facts.reach`), so saving alone made clips longer
+    or shorter, and that isn't something anybody did."""
+
+    def reach(facts: F.Facts) -> dict[int, int]:
+        return {
+            int(n): F.reach((x[0] + x[1]) / 16 for notes in p["notes"].values() for x in notes)
+            for n, p in facts["patterns"].items()
+        }
+
+    was, now = reach(old), reach(new)
+    before = {a["id"]: a["clips"] for a in old["arrangements"]}
+    arrs: list[Row] = []
+    for a in new["arrangements"]:
+        there = {(c[0], c[1], c[2], c[3], c[5]): c[4] for c in before.get(a["id"], [])}
+        clips: list[list[Any]] = []
+        for c in a["clips"]:
+            bars = there.get((c[0], c[1], c[2], c[3], c[5]), c[4])
+            size = now.get(c[1])
+            if c[0] == "p" and bars != c[4] == size == was.get(c[1]) and not c[5]:
+                c = [*c[:4], bars, *c[5:]]
+            clips.append(c)
+        arrs.append({**a, "clips": sorted(clips)})
+    return F.view({**new, "arrangements": arrs}, new["arrangement"])
+
+
 def _clips(song: model.Project, old: F.Facts, new: F.Facts, ids: Row, what: list[str]) -> None:
     names: dict[str, str] = ids["patterns"]
     was = [c for c in old["clips"] if c[0] == "p"]
@@ -618,6 +645,7 @@ class Mirror:
                 if song.linked:
                     self.remember(song, path, new, ids_of(song, new))
                 return []
+            new = as_written(last["facts"], new)
             if new == last["facts"]:
                 self._mtime = mtime
                 return []

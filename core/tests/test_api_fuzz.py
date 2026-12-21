@@ -55,3 +55,43 @@ def test_no_route_crashes_on_junk(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         engine.close()
     assert asked > 60
     assert crashed == []
+
+
+def test_song_and_humming_routes_refuse_junk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The routes the test above skips, without the ones that ask the network or Claude."""
+    monkeypatch.setenv("FRUITY_HOME", str(tmp_path / "home"))
+    outside = tmp_path / "keep.txt"
+    outside.write_text("mine")
+    engine = Engine(fake_client_factory(), fake=True)
+    http: Any = TestClient(create_app(engine, "t"), raise_server_exceptions=False)
+    crashed: list[str] = []
+
+    def ask(method: str, path: str, **k: Any) -> None:
+        r = http.request(method, f"/api/v1{path}", headers={"X-Fruity-Token": "t"}, **k)
+        if r.status_code >= 500:
+            crashed.append(f"{method} {path} {str(k)[:90]}: {r.text[:120]}")
+
+    song = {"title": "T", "key": "A minor", "to": "C major", "tempo": 120, "genres": ["house"],
+            "parts": ["drums"], "chords": ["Am", "F"], "start": 0, "bars": 8}  # fmt: skip
+    notes = {"channel": 0, "notes": [[0, 1, 60, 100]], "lane": 0, "start": 0, "bars": 1}
+    try:
+        odds: tuple[Any, ...] = (None, "", 0, -1, 1e308, True, [], {}, "\x00", "../..", {"a": 1})
+        for odd in odds:
+            for k in song:
+                ask("POST", "/songs/preview", json={**song, k: odd})
+                ask("POST", "/songs/sketch", json={**song, k: odd})
+            for k in notes:
+                ask("POST", "/record/notes", json={**notes, k: odd})
+            ask("POST", "/songs/library", json={**song, "title": odd})
+        for name in ("..", "", "../..", "../../keep.txt", str(tmp_path), "\x00"):
+            ask("DELETE", "/songs/library", params={"name": name})
+        for body in (b"", b"RIFF", b"x" * 1000):
+            for tempo in (120, 0, -5, "inf", "nan"):
+                at = {"lane": 0, "start": 0, "tempo": tempo}
+                ask("POST", "/record/hum", params=at, content=body)
+    finally:
+        engine.close()
+    assert crashed == []
+    assert outside.read_text() == "mine"

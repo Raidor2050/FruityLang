@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### 0.9.6 · Your clips stay as long as you made them (22 December 2026)
+
+- **Clips no longer change by themselves when FL Studio saves.** A note that rang over the end of its
+  pattern made FL count one bar more, and empty bars at the end made it count less. FL then stretched or
+  cut every clip of that pattern, and FruityLang copied it into your song. Clips now keep the length you
+  gave them. Songs made with older versions are written again the first time you play or open them.
+  If a song has overlapping clips you didn't make, this is why: earlier copies are in **Songs** and in
+  `Projects`.
+- **Stop works while a song is still opening in FL Studio.** The music used to start for a moment first.
+- **Two plays at the same time** (yours and Claude's, for example) no longer run on top of each other
+  and skip bars. The newest one plays.
+- **The log says when each thing happened**, and leaves out windows that were simply closed.
+- **Scripts get a clear answer** when they send the song screen or humming something that makes no
+  sense, instead of "FruityLang hit a bug".
+
 ### 0.9.5 · Hum a tune, a song screen, collage, quicker plugins (21 December 2026)
 
 - **H on a playlist track: hum or sing, and it becomes notes.** With nothing playing, a click runs and

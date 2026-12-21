@@ -147,7 +147,30 @@ def test_a_clip_cut_short_stays_short_in_fl() -> None:
     pat = song.patterns[0]
     song.clips = [model.Clip(id="c1", pattern=pat.id, lane=0, start=1.25, bars=pat.bars + 0.5)]
     made = files.to_song(song, files.blank(), 120).arrs[0].clips
-    assert [c.cut for c in made if not c.automation] == [False, True]
+    assert [c.cut for c in made if not c.automation] == [True, True]
+
+
+@fl_only
+@pytest.mark.parametrize(
+    ("bars", "notes", "clip", "follows"),
+    [
+        (1, [(0, 2), (14, 2)], 1, True),
+        (1, [(0, 2), (15, 2)], 1, False),  # rings over the bar line: two bars, says FL
+        (4, [(0, 2)], 4, False),  # three empty bars: one bar, says FL
+        (1, [(0, 2), (14, 2)], 4, False),  # repeats: each would grow over the next
+    ],
+)
+def test_fl_cant_make_our_clips_longer_or_shorter(
+    bars: int, notes: list[tuple[float, float]], clip: float, follows: bool
+) -> None:
+    song = edits.apply(model.Project(), genres.compose("house", seed=1))
+    roll = {"0": [(at, long, 60, 100) for at, long in notes]}
+    song.patterns.append(model.Pattern(id="t", name="t", bars=bars, roll=roll))
+    song.clips = [model.Clip(id="c1", pattern="t", lane=0, start=0, bars=clip)]
+    song.automation = []
+    made = files.to_song(song, files.blank(), 120).arrs[0].clips
+    assert {c.cut for c in made} == {not follows}
+    assert sum(c.length for c in made) == clip * made[0].length / min(bars, clip)
 
 
 def test_a_better_writer_rebuilds_old_songs(monkeypatch: pytest.MonkeyPatch) -> None:

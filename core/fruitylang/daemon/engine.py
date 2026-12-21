@@ -571,10 +571,10 @@ class Engine:
             case "studio.analyze":
                 return self.studio.analyze()
             case "studio.play":
-                self.studio.player.play(
+                started = self.studio.player.play(
                     str(p.get("mode", "song")), int(p.get("start", 0)), p.get("pattern")
                 )
-                return {"playing": True}
+                return {"playing": started}
             case "studio.stop":
                 self.studio.player.stop()
                 return {"playing": False}

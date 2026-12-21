@@ -39,13 +39,15 @@ class Player:
         self.mode = "song"  # or "pattern"
         self.pattern_id: str | None = None
         self.playing = False
-        self._armed: Callable[[], None] | None = None  # ready to start: see `go`
+        self._armed: Callable[[], bool] | None = None  # ready to start: see `go`
         self.once = False  # recording: stop at the end, even when the song loops
         self.bar = 0  # song bar now sounding
         self._half = 0
         self._written: set[int] = set()  # channels with steps in the live pattern
         self._thread: threading.Thread | None = None
-        self._stop = threading.Event()
+        self._halt = threading.Event()  # ends the thread that runs now; the next has its own
+        self._turn = 0  # goes up with every play and stop: only the newest may start or end music
+        self._swap = threading.RLock()  # held while one thread takes over from another
         self._lock = threading.RLock()
         self.only: tuple[int, int] | None = None  # a loop session's bars: (first, how many)
         self.own_loop = False  # FL's script can't loop a range: we do it
@@ -122,14 +124,18 @@ class Player:
         hold: bool = False,
         loop: int = 0,
         into: float = 0.0,
-    ) -> None:
+    ) -> bool:
         """With `hold`, everything is made ready and `go` starts it: one message, so on time.
-        `into`: how far into the first bar, 0 to 1. Only FL's own playlist can start there."""
-        self.stop()
-        self.once = once
-        self.only = (start, loop) if loop > 0 else None
-        self.in_fl = mode != "pattern" and self.native()
+        `into`: how far into the first bar, 0 to 1. Only FL's own playlist can start there.
+        False: a stop or another play came while this one was getting ready."""
+        turn = self.stop()
+        in_fl = mode != "pattern" and self.native()  # can take seconds: FL may open the song first
         with self._lock:
+            if turn != self._turn:
+                return False
+            self.once = once
+            self.only = (start, loop) if loop > 0 else None
+            self.in_fl = in_fl
             self.mode = "pattern" if mode == "pattern" else "song"
             self.pattern_id = pattern
             self.bar = max(0, min(start, self._length() - 1))
@@ -140,8 +146,7 @@ class Player:
                 self.bar = start
             if self.in_fl:
                 self._ready_native(min(0.999, max(0.0, into)))
-                self._begin(self._follow, hold)
-                return
+                return self._begin(self._follow, hold, turn)
             self.raw("live.prepare", {})
             self._written = self.project().channels()
             self._half = 0
@@ -149,30 +154,38 @@ class Player:
             self._write(1, self._next(self.bar))
             self._find_inserts()
             self.raw("transport.set_position", {"ticks": 0, "mode": "pattern"})
-            self._begin(self._run, hold)
+            return self._begin(self._run, hold, turn)
 
-    def _begin(self, follow: Callable[[], None], hold: bool) -> None:
-        def start() -> None:
-            self.raw("transport.play", {})
-            self.playing = True
-            self._stop.clear()
-            thread = threading.Thread(target=follow, name="fruity-player", daemon=True)
-            thread.start()
-            self._thread = thread  # only once it runs: a stop in between has nothing to wait for
+    def _begin(self, follow: Callable[[threading.Event], None], hold: bool, turn: int) -> bool:
+        def start() -> bool:
+            with self._swap:
+                if turn != self._turn:
+                    return False
+                self.raw("transport.play", {})
+                self.playing = True
+                halt = self._halt = threading.Event()
+                thread = threading.Thread(
+                    target=follow, args=(halt,), name="fruity-player", daemon=True
+                )
+                thread.start()
+                self._thread = thread
             self._announce()
+            return True
 
-        if hold:
+        if not hold:
+            return start()
+        with self._swap:
+            if turn != self._turn:
+                return False
             self._armed = start
-        else:
-            start()
+        return True
 
     def go(self) -> None:
         """Start what `play(hold=True)` made ready."""
         with self._lock:
             start, self._armed = self._armed, None
-            if start is None:
+            if start is None or not start():
                 raise ValueError("nothing is ready to play")
-            start()
 
     def _find_inserts(self) -> None:
         self.peaks = {}
@@ -200,10 +213,20 @@ class Player:
             log.info("FL can't loop a range yet: %s", e)
             self.own_loop = self._spans()
 
-    def _follow(self) -> None:
+    def _ended(self, halt: threading.Event, *, tell_fl: bool) -> None:
+        """The music is over by itself. Not ours to say once something else has taken over."""
+        with self._swap:
+            if halt.is_set():
+                return
+            if tell_fl:
+                self.raw("transport.stop", {})
+            self.playing = False
+        self._announce()
+
+    def _follow(self, halt: threading.Event) -> None:
         """FL plays its own playlist; we report where it is."""
         polls, metering = 0, True
-        while not self._stop.wait(POLL):
+        while not halt.wait(POLL):
             try:
                 state = self.raw("transport.get_state", {})
                 bar_ticks = int(state.get("ppq", 96)) * 4
@@ -227,10 +250,7 @@ class Player:
                     self.raw("transport.set_position", {"ticks": 0, "mode": "song"})
                     at = 0.0
                 elif over or not state.get("playing"):
-                    if state.get("playing"):
-                        self.raw("transport.stop", {})
-                    self.playing = False
-                    self._announce()
+                    self._ended(halt, tell_fl=bool(state.get("playing")))
                     return
                 if int(at) != self.bar:
                     self.bar = int(at)
@@ -268,19 +288,27 @@ class Player:
             self.bar = bar
             self._announce()
 
-    def stop(self) -> None:
-        self._armed = None
-        thread = self._thread
-        if thread is not None:
-            self._stop.set()
-            if thread.is_alive() and thread is not threading.current_thread():
-                thread.join(timeout=2)
-        self._thread = None
-        if self.playing:
-            self.playing = False
-            with contextlib.suppress(Exception):
-                self.raw("transport.stop", {})
+    def cancel(self) -> int:
+        """A play that is still getting ready won't start. Its number, for whoever comes next."""
+        with self._swap:
+            self._turn += 1
+            self._armed = None
+            return self._turn
+
+    def stop(self) -> int:
+        with self._swap:
+            turn = self.cancel()
+            thread, self._thread = self._thread, None
+            self._halt.set()
+            was, self.playing = self.playing, False
+            if was:
+                with contextlib.suppress(Exception):
+                    self.raw("transport.stop", {})
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=2)
+        if was:
             self._announce()
+        return turn
 
     def refresh(self) -> None:
         """The project changed: rewrite what's sounding now and next."""
@@ -317,27 +345,26 @@ class Player:
             }
         )
 
-    def _run(self) -> None:
+    def _run(self, halt: threading.Event) -> None:
         bar_ticks = None
         polls, metering = 0, True
-        while not self._stop.wait(POLL):
+        while not halt.wait(POLL):
             try:
                 state = self.raw("transport.get_state", {})
                 if bar_ticks is None:
                     bar_ticks = int(state.get("ppq", 96)) * 4
                 if not state.get("playing"):
-                    self.playing = False  # stopped in FL itself
-                    self._announce()
+                    self._ended(halt, tell_fl=False)  # stopped in FL itself
                     return
                 half = (int(state.get("ticks", 0)) // bar_ticks) % 2
                 frac = (int(state.get("ticks", 0)) % bar_ticks) / bar_ticks
                 if half != self._half:
                     with self._lock:
+                        if halt.is_set():
+                            return
                         nxt = self._next(self.bar)
                         if nxt is None:  # song over
-                            self.playing = False
-                            self.raw("transport.stop", {})
-                            self._announce()
+                            self._ended(halt, tell_fl=True)
                             return
                         self._half = half
                         self.bar = nxt

@@ -72,7 +72,7 @@ class Placed:
     length: int
     offset: int = 0
     automation: bool = False
-    cut: bool = False  # ends before its pattern does
+    cut: bool = False  # ends somewhere else than FL would end it by itself
     mute: bool = False
 
 

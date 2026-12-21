@@ -598,10 +598,14 @@ def _write(body: dict[str, Any]) -> dict[str, Any]:
     orig = key_name(str(body.get("key") or ""))
     to = key_name(str(body.get("to") or "")) or orig
     tempo = float(body["tempo"]) if body.get("tempo") else None
-    genre = str(body.get("genre") or "") or guess_genre(list(body.get("genres") or []), tempo)
+    listed = {k: body.get(k) or [] for k in ("genres", "parts")}
+    for k, v in listed.items():
+        if not isinstance(v, list):
+            raise ValueError(f"'{k}' has to be a list")
+    genre = str(body.get("genre") or "") or guess_genre(list(map(str, listed["genres"])), tempo)
     if genre not in genres.BY_ID:
         raise ValueError(f"no genre '{genre}'")
-    parts = [p for p in PARTS if p in set(body.get("parts") or PARTS)]
+    parts = [p for p in PARTS if p in (listed["parts"] or PARTS)]
     if not parts:
         raise ValueError("pick at least one part")
     seed = zlib.crc32(f"{title}|{artist}".encode()) & 0xFFFF

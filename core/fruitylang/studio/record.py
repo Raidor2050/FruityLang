@@ -216,6 +216,8 @@ class Recorder:
         from fruitylang.studio import analysis, catalog, hum
         from fruitylang.studio.reference import key_name
 
+        if not (10 <= tempo <= 999 and math.isfinite(zero)):
+            raise ValueError("That tempo or start time can't be right")
         s = self.studio
         song = s.project
         channel = self._singer(song, lane)

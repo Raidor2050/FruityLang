@@ -58,7 +58,7 @@ def blank() -> B.Base:
 
 
 # Raise this when a fix changes the files we write, so songs already built are built again.
-WRITER = 4
+WRITER = 5
 
 
 def fingerprint(p: model.Project) -> str:
@@ -156,12 +156,17 @@ def _placed(
 ) -> list[B.Placed]:  # fmt: skip
     """An arrangement's clips. Its automation is added to the song on the way."""
     out: list[B.Placed] = []
+    bar = ticks(16)
+    in_fl = [F.reach((n.start + n.length) / bar for n in part.notes) for part in song.parts]
     for c in arr.clips:
         pat = p.pattern(c.pattern)
         if pat is None:
             continue
         # a clip plays its pattern once in FL, so a longer clip becomes several
         at, end, offset = c.start, c.start + c.bars, c.offset % pat.bars
+        # One clip of a whole pattern follows it when it grows in FL. Not when FL measures the
+        # pattern differently, nor for repeats: each would grow over the next one.
+        follows = in_fl[index[pat.id]] == pat.bars and c.bars <= pat.bars + 1e-6
         while at < end - 1e-6:
             n = min(pat.bars - offset, end - at)
             out.append(
@@ -171,7 +176,7 @@ def _placed(
                     ticks(at * 16),
                     ticks(n * 16),
                     ticks(offset * 16),
-                    cut=offset + n < pat.bars - 1e-6,
+                    cut=not follows or offset + n < pat.bars - 1e-6,
                     mute=c.mute,
                 )
             )

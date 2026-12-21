@@ -90,6 +90,47 @@ def test_clips_move_mute_and_go_and_our_own_edits_stay() -> None:
     assert "c2" not in {c.id for c in last.clips} and "c1" in {c.id for c in last.clips}
 
 
+def _saved_by_fl(facts: F.Facts) -> F.Facts:
+    """What FL 21 does to clips that follow their pattern: it measures the pattern itself."""
+    new = copy.deepcopy(facts)
+    for arr in new["arrangements"]:
+        for c in arr["clips"]:
+            if c[0] == "p":
+                notes = new["patterns"][str(c[1])]["notes"].values()
+                c[4] = float(F.reach((x[0] + x[1]) / 16 for row in notes for x in row))
+        arr["clips"].sort()
+    return F.view(new, new["arrangement"])
+
+
+def test_fl_measuring_a_pattern_again_changes_no_clips() -> None:
+    """A one-bar pattern whose last note rings over the bar line is two bars to FL, and four bars
+    with three filled are three. Files from before 0.9.6 let FL decide: saving broke the song."""
+    song = edits.apply(_song(), [
+        {"do": "pattern", "id": "a", "bars": 1, "roll": {"0": [[15, 2, 60, 100]]}},
+        {"do": "pattern", "id": "b", "bars": 4},
+        {"do": "clip", "id": "c2", "pattern": "b", "lane": 1, "start": 0, "bars": 8},
+    ])  # fmt: skip
+    old, ids = _written(song)
+    saved = _saved_by_fl(old)
+    assert [c[4] for c in saved["clips"] if c[0] == "p"] == [2.0] * 4 + [3.0] * 2
+    assert mirror.merge(song, old, saved, ids)[0].clips != song.clips  # the bug, as it was
+    settled = mirror.as_written(old, saved)
+    assert settled["clips"] == old["clips"]
+    after, _ids, what = mirror.merge(song, old, settled, ids)
+    assert not what and after == song
+
+
+def test_clips_changed_by_hand_in_fl_still_count() -> None:
+    song = _song()
+    old, ids = _written(song)
+    new = copy.deepcopy(old)
+    lead = str(old["channels"][1]["id"])
+    new["patterns"]["2"]["notes"][lead].append([40.0, 4.0, 60, 100])  # a third bar, made in FL
+    new = mirror.as_written(old, _saved_by_fl(new))
+    after, _ids, _what = mirror.merge(song, old, new, ids)
+    assert next(c for c in after.clips if c.id == "c2").bars == 3
+
+
 def test_shortening_one_repeat_keeps_the_rest_together() -> None:
     song = _song()
     old, ids = _written(song)

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import secrets
 import threading
 from collections.abc import Callable
@@ -113,6 +114,9 @@ def _let_go(engine: Engine, notes: list[dict[str, int]]) -> None:
 log = logging.getLogger("fruityd")
 
 
+NOT_A_NUMBER = re.compile(r"(int|float)\(\) argument must be|cannot convert float")
+
+
 def refuse(status: int, code: str, message: str) -> JSONResponse:
     body = {"ok": False, "error": {"code": code, "message": message}}
     return JSONResponse(body, status_code=status)
@@ -150,6 +154,11 @@ def build(
         except KeyError as e:
             log.warning("api: %r was missing", e.args[:1], exc_info=True)
             return refuse(400, "bad_request", f"'{e.args[0] if e.args else '?'}' is missing")
+        except (TypeError, OverflowError) as e:
+            if not NOT_A_NUMBER.match(str(e)):
+                log.exception("api")
+                return refuse(500, "internal", f"FruityLang hit a bug: {type(e).__name__}: {e}")
+            return refuse(400, "bad_request", "That request has something else where a number goes")
         except Exception as e:  # a bug: still answer in JSON, and keep it in the log
             log.exception("api")
             return refuse(500, "internal", f"FruityLang hit a bug: {type(e).__name__}: {e}")
@@ -197,7 +206,7 @@ def build(
 
         def start() -> dict[str, Any]:
             engine.studio.tryouts.stop()
-            engine.studio.player.play(
+            started = engine.studio.player.play(
                 str(body.get("mode", "song")),
                 int(body.get("start", 0)),
                 body.get("pattern"),
@@ -206,7 +215,7 @@ def build(
                 loop=int(body.get("loop") or 0),
                 into=float(body.get("into") or 0),
             )
-            return {"playing": not body.get("hold")}
+            return {"playing": started and not body.get("hold")}
 
         return wrap(go)
 
@@ -236,6 +245,7 @@ def build(
     @api.post("/transport/stop")
     def stop() -> Any:
         def halt() -> dict[str, Any]:
+            engine.studio.player.cancel()  # a play still opening the song in FL won't start
             with transport:
                 engine.studio.tryouts.stop()
                 engine.studio.player.stop()

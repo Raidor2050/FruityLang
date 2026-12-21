@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import logging
 import os
 import secrets
 import socket
@@ -54,6 +55,22 @@ def write_run_file(path: Path, data: dict[str, object]) -> None:
             time.sleep(0.05)
 
 
+def start_log() -> None:
+    """Say when each thing happened: the log outlives many runs and versions."""
+    logging.basicConfig(
+        level=logging.WARNING,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+
+    def ours(record: logging.LogRecord) -> bool:
+        """A window or script that closed without saying goodbye is not our fault."""
+        return not (record.exc_info and isinstance(record.exc_info[1], ConnectionResetError))
+
+    logging.getLogger("asyncio").addFilter(ours)
+    logging.getLogger("fruityd").warning("FruityLang %s started", __version__)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="fruityd", description="FruityLang daemon")
     ap.add_argument("--fake", action="store_true", help="run against the FakeFL simulator")
@@ -71,6 +88,7 @@ def main(argv: list[str] | None = None) -> None:
     if running is not None:  # one daemon per mode: a second would fight over the ports
         print(f"fruityd already running (pid {running.get('pid')})")
         return
+    start_log()
     port = args.port or (free_port() if args.fake else usual_port())
     token = secrets.token_urlsafe(24)
     factory = fake_client_factory(args.timeout) if args.fake else real_client_factory(args.timeout)
@@ -79,7 +97,14 @@ def main(argv: list[str] | None = None) -> None:
     engine.studio.mirror.start()
     card = run_file(fake=args.fake)
 
-    config = uvicorn.Config(None, host="127.0.0.1", port=port, log_level="warning", lifespan="on")  # type: ignore[arg-type]
+    config = uvicorn.Config(
+        None,  # type: ignore[arg-type]
+        host="127.0.0.1",
+        port=port,
+        log_level="warning",
+        log_config=None,
+        lifespan="on",
+    )
     server = uvicorn.Server(config)
 
     def stop() -> None:

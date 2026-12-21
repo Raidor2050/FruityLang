@@ -7,7 +7,9 @@ what's gone. Times are in 16ths for notes and in bars for clips.
 
 from __future__ import annotations
 
+import math
 import struct
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -131,6 +133,14 @@ def _arrangement(events: list[E.Event], size: int, bar: float) -> dict[str, Any]
         "tracks": tracks,
         "marks": sorted([round(at / bar, 4), name] for at, name in marks if at < B.SIGNATURE),
     }
+
+
+def reach(ends: Iterable[float]) -> int:
+    """How many bars FL takes a pattern for, from where its notes end (in bars). It doesn't go by
+    the length you gave it: a last note that rings over the bar line makes it a bar longer, and
+    empty bars at the end don't count. Clips left to follow their pattern get that length as soon
+    as FL saves (checked in FL 21.2)."""
+    return max(1, math.ceil(max(ends, default=0.0) - 0.002))
 
 
 def view(facts: Facts, aid: int) -> Facts:
