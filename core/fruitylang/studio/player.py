@@ -20,6 +20,7 @@ from fruitylang.studio.model import REST, STEPS_PER_BAR, Cell, Project
 log = logging.getLogger("fruitylang.studio")
 
 Raw = Callable[[str, dict[str, Any] | None], Any]
+STUCK = 1.5  # s our own player may stand still before the speakers count as taken
 POLL = 0.04  # s between position reads. The page moves its playhead by itself in between
 
 
@@ -29,7 +30,7 @@ class Player:
         raw: Raw,
         project: Callable[[], Project],
         emit: Callable[[dict[str, Any]], None],
-        native: Callable[[], bool] = lambda: False,
+        native: Callable[..., bool] = lambda: False,
         number: Callable[[str], tuple[int, int] | None] = lambda _: None,
     ) -> None:
         self.raw = raw
@@ -44,6 +45,10 @@ class Player:
         self.here: Any = None
         self.here_now: Callable[[], bool] = lambda: False
         self.alone = False
+        self.hush: Callable[[], None] = lambda: None  # FL is quiet when it returns
+        self.no_sound: Callable[[], bool] = lambda: False  # speakers taken: can FL play it?
+        self.taking = False  # a recording or loop session: FL is the clock when it can be
+        self.guest = False  # play was pressed in FL: it starts, stops and loops by itself
         self.in_fl = False
         self.mode = "song"  # or "pattern"
         self.pattern_id: str | None = None
@@ -138,19 +143,23 @@ class Player:
         loop: int = 0,
         into: float = 0.0,
         steps: bool = False,
+        in_fl: bool = False,
     ) -> bool:
         """With `hold`, everything is made ready and `go` starts it: one message, so on time.
         `into`: how far into the first bar, 0 to 1. Only FL's own playlist can start there.
         `steps`: the live player, even when FL could play the pattern itself.
+        `in_fl`: FL plays it, even when we could: play was pressed there.
         False: a stop or another play came while this one was getting ready."""
         turn = self.stop()
-        if self.here is not None and self.here_now():
+        self.guest, self.taking = False, once or hold
+        if not in_fl and self.here is not None and self.here_now():
+            self.hush()
             return self._alone(mode, start, pattern, once, hold, loop, into, turn)
         self.alone = False
         # can take seconds: FL may open the song first
         copy = None
         if mode != "pattern":
-            in_fl = self.native()
+            in_fl = self.native(True) if in_fl else self.native()
         else:
             copy = None if steps or once or loop else self.number(pattern or "")
             in_fl = copy is not None
@@ -189,14 +198,17 @@ class Player:
             self.raw("transport.set_position", {"ticks": 0, "mode": "pattern"})
             return self._begin(self._run, hold, turn)
 
-    def _begin(self, follow: Callable[[threading.Event], None], hold: bool, turn: int) -> bool:
+    def _begin(
+        self, follow: Callable[[threading.Event], None], hold: bool, turn: int, *,
+        tell: bool = True,
+    ) -> bool:  # fmt: skip
         def start() -> bool:
             with self._swap:
                 if turn != self._turn:
                     return False
                 if self.alone:
                     self.here.play((self.bar + self._into) * 4)
-                else:
+                elif tell:
                     self.raw("transport.play", {})
                 self.playing = True
                 halt = self._halt = threading.Event()
@@ -215,6 +227,23 @@ class Player:
                 return False
             self._armed = start
         return True
+
+    def take_up(self, mode: str, pattern: str | None, at: float, *, recording: bool) -> bool:
+        """FL already plays this song, started there: follow it. False when something of ours
+        started meanwhile. FL's own loop and end are left as they are."""
+        with self._lock, self._swap:
+            if self.playing:
+                return False
+            turn = self.cancel()
+            self.once, self.only, self.taking = False, None, False
+            self.alone, self.in_fl, self.guest = False, True, True
+            self.mode, self.pattern_id = mode, pattern
+            pat = self.project().pattern(pattern or "") if mode == "pattern" else None
+            self._round, self._bars = pat, pat.bars if pat else 0
+            self.bar, self.own_loop = int(at), False
+            self._asked = self._looped() if self._spans() and recording else (0, 0)
+        self._find_inserts()
+        return self._begin(self._follow, False, turn, tell=False)
 
     def _alone(
         self, mode: str, start: int, pattern: str | None, once: bool, hold: bool, loop: int,
@@ -249,8 +278,15 @@ class Player:
 
     def _listen(self, halt: threading.Event) -> None:
         """Our own player plays; we report where it is and how loud."""
+        began, first = time.monotonic(), None
         while not halt.wait(POLL):
             beat, tracks, buses = self.here.now()
+            first = beat if first is None else first
+            if began and beat != first:
+                began = 0.0  # it runs
+            elif began and time.monotonic() - began > STUCK:
+                self._no_speakers(halt)
+                return
             if beat < 0:
                 self._ended(halt, tell_fl=False)
                 return
@@ -263,6 +299,15 @@ class Player:
             levels = {str(i): round(v, 3) for i, v in enumerate(buses)}
             hits = {str(i): round(v, 3) for i, v in enumerate(tracks) if v > 0.002}
             self.emit({"event": "meter", "levels": levels, "channels": hits})
+
+    def _no_speakers(self, halt: threading.Event) -> None:
+        """Another program holds the speakers for itself, FL with some ASIO drivers. FL plays the
+        song then, when it has it."""
+        spot = (self.mode, self.bar, self.pattern_id, self._turn)
+        self._ended(halt, tell_fl=False)
+        self.here.stop()
+        if self.no_sound() and spot[3] == self._turn:
+            self.play(*spot[:3], in_fl=True)
 
     def go(self) -> None:
         """Start what `play(hold=True)` made ready."""
@@ -297,8 +342,9 @@ class Player:
             log.info("FL can't loop a range yet: %s", e)
             self.own_loop = self._spans()
 
-    def _ended(self, halt: threading.Event, *, tell_fl: bool) -> None:
-        """The music is over by itself. Not ours to say once something else has taken over."""
+    def _ended(self, halt: threading.Event, *, tell_fl: bool, rest: float | None = None) -> None:
+        """The music is over by itself. Not ours to say once something else has taken over.
+        `rest`: the bar where FL's playhead stands, when it was stopped or paused there."""
         with self._swap:
             if halt.is_set():
                 return
@@ -306,7 +352,7 @@ class Player:
                 self._silence()
             self.playing = False
             self.moved = time.monotonic()
-        self._announce()
+        self._announce(rest)
 
     def _follow(self, halt: threading.Event) -> None:
         """FL plays its own playlist, or its own copy of a pattern; we report where it is."""
@@ -334,11 +380,15 @@ class Player:
                     at, over = at % self._length(), False
                 if self.once:  # a little early, or FL's own loop starts the song again
                     over = at >= self._length() - 0.03 or at < self.bar - 1
+                if self.guest:  # it goes round, or on, as it does without us
+                    over = False
                 if over and not self.once and self.project().loop and state.get("playing"):
                     self.raw("transport.set_position", {"ticks": 0, "mode": "song"})
                     at = 0.0
                 elif over or not state.get("playing"):
-                    self._ended(halt, tell_fl=bool(state.get("playing")))
+                    on = bool(state.get("playing"))
+                    stands = None if on or self.mode != "song" else round(at, 3)
+                    self._ended(halt, tell_fl=on, rest=stands)
                     return
                 if int(at) != self.bar:
                     self.bar = int(at)
@@ -402,7 +452,7 @@ class Player:
         """`keep`: only what sounds now. A play that is getting ready still starts."""
         with self._swap:
             turn = self._turn if keep else self.cancel()
-            self._armed = None
+            self._armed, self.taking = None, False
             thread, self._thread = self._thread, None
             self._halt.set()
             was, self.playing = self.playing, False
@@ -462,9 +512,11 @@ class Player:
         self.emit({"event": "meter", "levels": {str(i): round(v, 3) for i, v in now.items()}})
         return True
 
-    def _announce(self) -> None:
+    def _announce(self, rest: float | None = None) -> None:
         self.emit(
             {
+                **({} if rest is None else {"rest": rest}),
+                "by": "here" if self.alone else "fl",
                 "event": "player",
                 "playing": self.playing,
                 "mode": self.mode,

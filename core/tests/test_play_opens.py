@@ -135,3 +135,14 @@ def test_the_music_goes_on_after_a_new_sound_was_opened(
     assert _until(lambda: fl.opened == 3)
     time.sleep(0.3)
     assert not player.playing and len(fl.played) == 2
+
+
+def test_play_pressed_in_fl_is_fls_own_playlist_and_the_newest(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fl, studio = FL(engine, monkeypatch), engine.studio
+    studio.project.patterns = [model.Pattern(id="p", name="Beat", bars=1, rows={"0": [100] * 16})]
+    assert studio.files.stale() and not studio._needs_fl(studio.project)  # steps would do
+    assert studio.player.play("song", in_fl=True) and studio.player.in_fl
+    assert fl.opened == 1 and fl.played == [studio.project.built]
+    studio.player.stop()

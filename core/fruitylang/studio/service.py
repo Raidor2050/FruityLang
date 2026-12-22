@@ -38,6 +38,7 @@ from fruitylang.studio.player import Player
 from fruitylang.studio.record import Recorder
 from fruitylang.studio.system import System
 from fruitylang.studio.tryouts import Tryouts
+from fruitylang.studio.turns import Turns
 from fruitylang.update import Updater
 
 if TYPE_CHECKING:
@@ -95,6 +96,8 @@ class Studio:
         )
         self.here = Here()
         self.player.here, self.player.here_now = self.here, self.plays_here
+        self.turns = Turns(self)
+        self.player.hush, self.player.no_sound = self.turns.hush, self.turns.no_sound
         self._here_at: tuple[float, bool] = (0.0, False)
         if os.environ.get(HERE_TOO) == "silent" and self.here.able:
             suite.dll().lang_loud(0.0)
@@ -158,12 +161,13 @@ class Studio:
             self.rev += 1
         self.emit({"event": "project", "rev": self.rev})
 
-    def _native(self) -> bool:
-        """True when FL has exactly this song open, so FL can play its own playlist."""
+    def _native(self, sure: bool = False) -> bool:
+        """True when FL has exactly this song open, so FL can play its own playlist. `sure`: play
+        was pressed in FL, so that's what has to play, brought up to date if need be."""
         if not self._in_fl():
             return False
         if self.files.stale():
-            if not self._needs_fl(self.project):
+            if not sure and not self._needs_fl(self.project):
                 return False  # plain beats: the live player follows edits while they play
             self.files.open()
         if self.files.stale():
@@ -172,8 +176,9 @@ class Studio:
         return True
 
     def plays_here(self) -> bool:
-        """Does FruityLang play this song by itself? Yes while FL is closed, and also when FL has
-        something else open and every sound of the song is one we can make."""
+        """Does FruityLang play this song by itself? Yes while FL is closed, and otherwise when
+        every sound of the song is one we can make. FL is quiet then (studio/turns.py). When FL has
+        this song, its effects have to be ours too: FL would do them better than a stand-in."""
         p = self.project
         if not p.rack or not self.here.able or (self.engine.fake and not os.environ.get(HERE_TOO)):
             return False
@@ -181,7 +186,10 @@ class Studio:
             return True
         if self.tryouts.showing() or p.outside or p.automation:
             return False
-        return all(self.here.plays(r) for r in p.rack if r.sound) and not self.files.ours()
+        if self.files.ours():  # a take needs FL's clock; what began as FL's own project is FL's
+            free = not p.base and not self.player.taking and not self.turns.deaf
+            return free and self.here.whole(p)
+        return all(self.here.plays(r) for r in p.rack if r.sound)
 
     def _here(self, sure: bool = False) -> bool:
         """The same, asked with every key played. `sure`: the page knows FL hasn't got it."""
@@ -627,7 +635,10 @@ class Studio:
     def tempo(self, bpm: float) -> dict[str, Any]:
         out: dict[str, Any] = {"bpm": bpm}
         self.mirror.touched = time.monotonic()
-        if self.engine.fake or self.engine.detect_fl():  # with FL closed it's kept in the song
+        # with FL closed it's kept in the song, and another project in FL keeps its own
+        if self.engine.fake or (
+            self.engine.detect_fl() and (not self.project.rack or self.turns.has_song())
+        ):
             out = self.engine.op("transport.set_tempo", {"bpm": bpm})
         with self.lock:
             self.project = self.project.model_copy(update={"tempo": bpm})

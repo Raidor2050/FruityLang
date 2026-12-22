@@ -26,7 +26,8 @@ many messages cost a lot, and a file costs most.
 | Notes, patterns, clips, arrangement, sounds, effects | FruityLang's song | FL gets it in a project file; what's changed by hand in FL is read back from the file FL saves |
 | Levels, pan, mute, names, colours, tempo, plugin knobs | Whoever touched it last | Follows at once |
 | Where the music is, while FL plays | FL | FruityLang shows FL's place |
-| Where the music is, while FL is closed or has another song open | FruityLang | FL isn't involved |
+| Where the music is, while FruityLang plays | FruityLang | FL is stopped, and stays quiet |
+| Where the next play starts | Whoever moved its playhead last | The other playhead goes there too |
 | What's selected, which windows are open | Each for itself | Isn't told |
 | The user's own project files | The user | Never written to. FruityLang only writes new files, in its own folder |
 
@@ -57,11 +58,19 @@ no separate ping. FL's process is found once and then only checked. Its project'
 its window, without asking FL.
 
 **7. A file is the last resort.** Opening a project stops the music for about 2 s. It's only for what FL's
-scripts can't do: another sound, an effect added or removed, notes and clips for FL's own playlist.
+scripts can't do: another sound, an effect added or removed, notes and clips for FL's own playlist. Notes
+and clips wait until FL needs them: play is pressed there, or the user goes over to FL's window.
 Changes in quick succession are one file. If music played, it carries on from the same bar.
 
 **8. Play here first.** FruityLang's own plugins sound in the app without waiting for FL. FL gets the same
-knob a moment later.
+knob a moment later. A song made only of sounds and effects the app can make plays here, also when FL has
+it open. FL plays what only FL can (its own plugins, automation, a song that began as FL's project) and
+recordings, and FruityLang makes no sound then.
+
+**8a. One of the two plays, never both** ([`turns.py`](../core/fruitylang/studio/turns.py)). Whoever was
+told to play last has the turn. Play here stops FL before the first note. Play in FL stops FruityLang,
+which follows FL from there when FL has this song. If the song here is newer, FL gets it first and starts
+from the same bar. What FL says is asked once more before anything is stopped: it may be a moment old.
 
 **9. The page never waits.** It shows a change at once and FL follows. The playhead moves by itself between
 FL's answers.

@@ -397,6 +397,20 @@ class Files:
         engine = self.studio.engine  # the real one says it in its window: no need to ask FL
         return open_title(engine, str(self.info().get("title", "")) if engine.fake else "")
 
+    def in_front(self) -> bool:
+        """Is FL the window the user has in front of them?"""
+        engine = self.studio.engine
+        if engine.fake or sys.platform != "win32":
+            return False
+        import ctypes
+        from ctypes import wintypes
+
+        user, pid = ctypes.WinDLL("user32"), wintypes.DWORD()
+        user.GetForegroundWindow.restype = wintypes.HWND
+        user.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
+        user.GetWindowThreadProcessId(user.GetForegroundWindow(), ctypes.byref(pid))
+        return any(p.pid == pid.value for p in engine.detect_fl())
+
     def stale(self) -> bool:
         p = self.studio.project
         return p.built != fingerprint(p)
@@ -545,8 +559,10 @@ class Files:
         with self._lock:
             self.busy = "Opening in FL"
             try:
-                self._spot = studio.player.spot() or self._spot
-                studio.player.stop(keep=True)  # it may be a play that has it opened
+                alone = studio.player.playing and studio.player.alone
+                if not alone:  # our own player doesn't need FL: it goes on
+                    self._spot = studio.player.spot() or self._spot
+                    studio.player.stop(keep=True)  # it may be a play that has it opened
                 if path is None:
                     linked = studio.project.linked
                     fresh = self.stale() or not linked or not Path(linked).is_file()

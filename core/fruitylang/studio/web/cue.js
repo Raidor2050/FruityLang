@@ -2,6 +2,8 @@
 // held a drag picks the bars that loop. Also the stop button, pause, and FL's metronome.
 "use strict";
 
+let STOPPING = null, BY = null;  // a stop on its way; who makes the sound, "here" or "fl"
+const CUE = { told: undefined, t: 0 };  // where FL was told its playhead goes
 let METRO = false, paused = null;  // paused: { bar, frac } where the song was left
 const rulerBar = (x, how = Math.floor) => Math.max(0, Math.min(511, how((x - $("#ruler").getBoundingClientRect().left) / barPx)));
 
@@ -33,8 +35,19 @@ function showMode() {
 
 /** The arrow, the line under it, and the small head that runs along while it plays. */
 function placeCue() {
-  showMode(); const root = document.documentElement.style, at = playing ? bar + frac : paused ? paused.bar + paused.frac : 0, now = $("#now"); root.setProperty("--cue", startBar * barPx + "px");
+  showMode(); tellCue(); const root = document.documentElement.style, at = playing ? bar + frac : paused ? paused.bar + paused.frac : 0, now = $("#now"); root.setProperty("--cue", startBar * barPx + "px");
   now.hidden = mode !== "song" || !(playing || paused); if (!now.hidden) now.style.left = at * barPx + "px"; $("#cue b").textContent = startBar + 1; if (side === "arrange" && !playing) drumNote();
+}
+/** FL's playhead stands here now (paused, stopped or moved in FL): the song goes on from there. At
+ *  the very start it's as if stopped, and the start arrow counts. */
+function restAt(at) {
+  paused = at > .01 && Math.abs(at - startBar) > .01 ? { bar: Math.floor(at), frac: at % 1 } : null; CUE.told = cueAt(); renderNums();
+}
+const cueAt = () => (paused ? paused.bar + paused.frac : startBar);
+/** And the other way: play in FL starts where it would start here. */
+function tellCue() {
+  if (playing) { CUE.told = null; return; } if (mode !== "song" || !P) return; const at = cueAt(); if (CUE.told === undefined) CUE.told = at; if (at === CUE.told) return;
+  CUE.told = at; clearTimeout(CUE.t); CUE.t = setTimeout(async () => { await STOPPING; if (!playing && cueAt() === at) api("POST", "/transport/cue", { bar: at }, { quiet: true }).catch(quietly); }, 90);
 }
 /** Start there. While the song plays it carries on from there at once. */
 async function startAt(b) {

@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### 0.12.1 · One plays, never both (22 December 2026)
+
+- **FruityLang and FL Studio never play at the same time.** Whoever you told to play last has the music.
+  Play in FruityLang and FL is stopped before the first note, whatever it was playing. Play in FL and
+  FruityLang stops, and follows FL's playhead when FL has the same song open.
+- **FL stays quiet when you play from FruityLang.** A song made of FruityLang's instruments, samples and
+  effects now plays in the app even while FL has it open: at once, with your newest edits. Songs that
+  use FL's own plugins or automation still sound from FL, and FruityLang is silent then. Hover the play
+  button to see which of the two is playing.
+- **The playheads stay together.** Move the start arrow, pause or stop in FruityLang and FL's playhead
+  goes to the same place. Move, pause or stop it in FL and FruityLang follows.
+- **FL always plays the newest version.** Press play in FL after editing in FruityLang and FL gets the
+  changes first, then starts from the same bar. Going over to FL's window brings it up to date too.
+- **Drum previews, plugin demos and recordings** no longer play on top of FL.
+- **Fixed: changing the tempo in FruityLang** also changed it in FL when FL had another project open.
+- If FL keeps the speakers to itself (some ASIO drivers do), FL plays the song instead.
+
 ### 0.12.0 · The playlist in 3D, behind the glass (22 December 2026)
 
 - **New 3D tab: the song as a great wheel of light.** Each track is a ring with your clips on it, and

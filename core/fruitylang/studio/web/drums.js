@@ -44,7 +44,7 @@ function drumPaint(c, at) {
 // ── hearing one here ─────────────────────────────────────────────────────
 function drumHush() { DR.run++; DR.live.forEach(s => { try { s.stop(); } catch { /* ended */ } }); DR.live = []; const c = DR.card; DR.on = DR.card = null; if (c) { c.classList.remove("on"); drumPaint(c, -1); } }
 async function drumHear(p, c) {
-  drumHush(); if (playing || TRY.playing) stop(); const run = DR.run, A = ctx(); DR.on = p.id; DR.card = c; c.classList.add("on");
+  drumHush(); if (playing || TRY.playing) stop(); api("POST", "/transport/hush", {}, { quiet: true }).catch(quietly); const run = DR.run, A = ctx(); DR.on = p.id; DR.card = c; c.classList.add("on");
   const bufs_ = await Promise.all(p.parts.map(x => (x.sound ? loadBuf(x.sound) : null))); if (run !== DR.run) return; if (!bufs_.some(Boolean)) { drumHush(); return toast("FL's drum sounds aren't on this PC", true); }
   const step = 60 / (+$("#bpm").value || DR.data.tempo) / 4, n = p.bars * STEPS, t0 = A.currentTime + .06, all = p.parts.flatMap((x, i) => x.hits.map(([s, v]) => [s, v, i])).sort((a, b) => a[0] - b[0]); let k = 0;
   const more = () => { if (run !== DR.run) return; for (;;) { const [s, v, i] = all[k % all.length], at = t0 + (Math.floor(k / all.length) * n + s) * step; if (at > A.currentTime + .25) break; if (bufs_[i]) DR.live.push(sound(bufs_[i], Math.max(at, A.currentTime), { vel: v, gain: p.parts[i].volume, cut: p.parts[i].part === "open" ? "dr-open" : null })); k++; } DR.live = DR.live.slice(-60); setTimeout(more, 60); };

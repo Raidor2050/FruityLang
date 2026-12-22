@@ -86,6 +86,7 @@ class Recorder:
         s = self.studio
         if s.player.playing:
             s.player.stop()
+        s.turns.hush()  # FL may be playing something else: not under a take
         end = time.monotonic() + 60
         while s.files.busy and time.monotonic() < end:
             time.sleep(0.1)

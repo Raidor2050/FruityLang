@@ -229,6 +229,14 @@ class Here:
         s = ins.sound
         return s.lower().endswith(SAMPLES) or suite.what(s) is not None or foreign.plays(s)
 
+    def whole(self, p: model.Project) -> bool:
+        """Is all of the song ours to play: every sound and every effect, none of them a stand-in
+        for something only FL has?"""
+        if p.automation or p.outside or not all(self.plays(r) for r in p.rack if r.sound):
+            return False
+        effects = [fx for s in p.mixer.values() for fx in s.effects.values() if fx and fx.on]
+        return all(suite.what(f.preset) or self._other_ref(f.preset, False) for f in effects)
+
     def load(self, p: model.Project) -> None:
         """The song's channels and mixer. While it plays, only what changed changes."""
         d = suite.dll()

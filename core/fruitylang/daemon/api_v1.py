@@ -239,6 +239,17 @@ def build(
         FL doesn't play its own playlist: then play from there instead."""
         return wrap(lambda: {"moved": engine.studio.player.seek(int(body["bar"]))})
 
+    @api.post("/transport/cue")
+    def cue(body: JsonBody) -> Any:
+        """{"bar": 4.5}: where the song starts next. FL's playhead goes there too, when it has
+        this song and nothing plays."""
+        return wrap(lambda: {"moved": engine.studio.turns.cue(float(body["bar"]))})
+
+    @api.post("/transport/hush")
+    def hush_fl() -> Any:
+        """The page is about to make sound by itself: FL stops, whatever it plays."""
+        return wrap(lambda: engine.studio.turns.hush() or {})
+
     @api.post("/transport/mode")
     def loop_mode(body: JsonBody) -> Any:
         """{"mode": "song"|"pattern"}: FL's own pattern/song switch, for when nothing plays."""
@@ -902,6 +913,8 @@ def build(
                 str(body["plugin"]), int(body.get("preset", 0)), dict(body.get("knobs") or {})
             )
             if "demo" in body:
+                if body["demo"]:
+                    engine.studio.turns.hush()
                 here.demo(bool(body["demo"]), float(body.get("tempo") or 120))
             return {"at": "try"}
 

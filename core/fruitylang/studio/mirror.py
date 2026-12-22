@@ -542,6 +542,7 @@ class Mirror:
         self._changed: int | None = None  # FL has unsaved changes. None: ask
         self._short = True  # FL's script can answer in a few words
         self._news: list[Any] = []
+        self._front = True  # FL's window was in front at the last look
         self._wake = threading.Event()
         self._ended = 0.0  # when the last look was done
         self._since: float | None = None  # FL has had unsaved changes since
@@ -621,6 +622,13 @@ class Mirror:
         last = self._last(path) if path else None
         there: dict[str, str] = last["ids"]["patterns"] if last else {}
         return next((int(n) for n, i in there.items() if i == pid), None)
+
+    def named(self, number: int) -> str | None:
+        """The song's pattern with that number in FL."""
+        path = self.path()
+        last = self._last(path) if path else None
+        pid = last["ids"]["patterns"].get(str(number)) if last else None
+        return pid if pid and self.studio.project.pattern(pid) else None
 
     def _keep(self, path: Path, facts: F.Facts, ids: Row) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
@@ -761,6 +769,7 @@ class Mirror:
     def live(self, *, mine: bool, full: bool = True) -> list[str]:
         """Compare what FL's scripts can see with the last look. `mine`: FL has this song."""
         now = self._look(full)
+        self.studio.turns.heard(now or {})  # in case FL didn't say it by itself
         song = self.studio.project
         of = song.linked or song.base or song.name
         before, self._live = self._live, now
@@ -858,10 +867,7 @@ class Mirror:
         if name != "state":
             return
         state: Row = event.get("data") or {}
-        player = self.studio.player
-        if state.get("playing") and player.playing and player.alone:
-            # Play was pressed in FL while we play by ourselves: FL has it now, never both at once
-            threading.Thread(target=player.stop, name="fruity-yield", daemon=True).start()
+        self.studio.turns.heard(state)
         news = [state.get(k) for k in ("rev", "loop", "playing", "tempo", "counts")]
         if news != self._news:
             self._news = news
@@ -902,7 +908,8 @@ class Mirror:
         title = files.title()
         ours = bool(song.linked) and title == song.name
         theirs = not song.linked and bool(song.base) and title == Path(song.base).stem
-        stepping = studio.player.playing and not studio.player.in_fl
+        player = studio.player
+        stepping = player.playing and not player.in_fl and not player.alone
         if not stepping:  # the live player is busy writing steps: nobody else's changes
             self.live(mine=ours or theirs or studio.engine.fake, full=full)
         if studio.engine.fake:
@@ -920,6 +927,7 @@ class Mirror:
             self.take()
         if ours:
             self._ask(path)
+            self._catch_up()
 
     def _ask(self, path: Path) -> None:
         """Have FL save our file once it has changes and a quiet moment."""
@@ -947,6 +955,17 @@ class Mirror:
         self._since = None
         if saved:
             self.take()
+
+    def _catch_up(self) -> None:
+        """The user went over to FL, and the song here is newer: FL gets it now, not once play is
+        pressed there."""
+        front, self._front = self._front, self.studio.files.in_front()
+        if not self._front or front or not self.studio.files.stale():
+            return
+        if self.studio.player.playing or time.monotonic() - self.touched < 0.3:
+            self._front = False  # look again
+            return
+        self.studio.files.sync()
 
     def _other(self, title: str) -> None:
         """FL has a different project open: offer to bring it in, once."""

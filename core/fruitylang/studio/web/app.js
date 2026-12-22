@@ -477,7 +477,7 @@ function connect() {
     else if (e.event === "meter") { LY.levels = e.levels; meters(e.levels); crMeter(e); }
     else if (e.event === "speech") crHeard(e);
     else if (e.event === "tryout" || (e.event === "player" && e.mode === "tryout")) tryEvent(e);
-    else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
+    else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; BY = playing ? e.by : null; if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } else if (e.rest !== undefined && e.mode === "song") restAt(e.rest); setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
     else if (e.event === "system") { showSystem(e); if (e.ready && !CH.length) loadChannels(); }
     else if (e.event === "assistant") onAssistant(e);
     else if (e.event === "update") takeUpdate(e);
@@ -485,6 +485,8 @@ function connect() {
     else if (e.event === "fl") { fromFL(e); }
     else if (e.event === "mode") { if (!playing) hearMode(e.mode, true); }
     else if (e.event === "fl_project") offerProject(e);
+    else if (e.event === "head") { if (!playing && mode === "song") { restAt(e.at); movePlayhead(); } }
+    else if (e.event === "yield") { drumHush(); toast(e.text); }
     else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); showMetro(e.data.metronome); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
     else if (e.event === "project") setTimeout(() => { if (!myRevs.has(e.rev)) followSong(); }, 80);  // let our own save's answer land first
@@ -614,11 +616,11 @@ function meters(levels) {
 
 // ── transport ────────────────────────────────────────────────────────────
 async function play() { settleMode(true); heardPat = sel; if (mode === "pattern" && !pat(sel)) return toast("Make a pattern first (N)"); document.documentElement.style.setProperty("--beat", 60 / (+$("#bpm").value || 120) + "s"); await save(); api("POST", "/transport/play", { mode, start: mode !== "song" ? 0 : paused ? paused.bar : startBar, into: mode === "song" && paused ? paused.frac : 0, pattern: sel }).catch(quietly); }
-function stop() { if (LS.on) return loopStop(); api("POST", "/transport/stop").catch(quietly); playing = false; setPlaying(); }
+function stop() { if (LS.on) return loopStop(); STOPPING = api("POST", "/transport/stop").catch(quietly); playing = false; setPlaying(); }
 function setPlaying() {
   renderSpace();
   if (playing && DR.on) drumHush();
-  const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
+  const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); $("#play").title = !on ? "Play or pause (Space)" : BY === "fl" ? "Playing in FL Studio. Click to pause (Space)" : BY === "here" ? "Playing in FruityLang, FL Studio is quiet. Click to pause (Space)" : "Pause (Space)"; document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
   if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); meters({}); analyzeSoon(0); }
 }
 
