@@ -249,23 +249,15 @@ function playWith(index) {
 }
 function markPlayed() {
   const now = playNow(), c = CH.find(x => x.index === now); $$(".row").forEach(r => r.classList.toggle("keys", typing && +r.dataset.ch === now)); $$(".dock").forEach(d => d.classList.toggle("on", d.dataset.ch !== "" && +d.dataset.ch === now)); $$(".pad").forEach(d => d.classList.toggle("on", +d.dataset.ch === now));
-  const t = $("#typing"); t.style.setProperty("--c", c ? hexOf(c, null) : "#ff8a3d"); t.title = typing ? `Your keys play ${c ? c.name : "a sound"}. Click to turn it off` : "Play sounds with your computer's keys";
+  const t = $("#typing"); t.style.setProperty("--c", c ? hexOf(c, null) : "#ff8a3d"); t.title = (typing ? `Your keys play ${c ? c.name : "a sound"}. Click to turn it off` : "Play sounds with your computer's keys") + ". Right-click: scales, chords, drum pads";
 }
 function setTyping(on, quiet_) {
   if (typing === on) { markPlayed(); return; } typing = on; localStorage.typing = on ? "on" : "off"; if (!on) letGo(); const t = $("#typing"); t.classList.toggle("on", on); t.ariaPressed = on; squash(t); markPlayed(); if (on) { ctx(); findKeyboards(); }
-  const c = CH.find(x => x.index === playNow()); if (!quiet_) toast(on ? (c ? `Z to M and Q to P play ${c.name}. Hold Shift for shortcuts` : "Your keys play the sound you pick. Hold Shift for shortcuts") : "Keys are shortcuts again");
-}
-/** Keys that are notes don't reach the shortcuts while this is on, as in FL. */
-function typingKey(e) {
-  if (!typing || !P || view === "record" || /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range" || !$("#help").hidden) return false; const down = e.type === "keydown", n = PIANO[e.code];
-  if (!down) { if (n === undefined) return false; noteOff(lowNote() + n, e.timeStamp); return true; }
-  if (e.ctrlKey || e.metaKey || e.altKey) return false;
-  if (e.code === "BracketLeft" || e.code === "BracketRight") { if (!e.repeat) { shiftKeys(e.code === "BracketLeft" ? -1 : 1); toast(`Keys start at ${noteName(lowNote())}`); } return true; }
-  if (n === undefined || e.shiftKey) return false; if (!e.repeat) { noteOn(lowNote() + n, 100, e.timeStamp); squash($(".dock.on") || $(".row.keys .led")); } return true;
+  const c = CH.find(x => x.index === playNow()); if (!quiet_) toast(on ? (c ? `Your keys play ${c.name}. Right-click the button for scales, chords and drum pads. Hold Shift for shortcuts` : "Your keys play the sound you pick. Hold Shift for shortcuts") : "Keys are shortcuts again");
+  kbShow();
 }
 function wireBoxes() {
   const t = $("#typing"); t.onclick = () => { setTyping(!typing); t.blur(); }; t.classList.toggle("on", typing); t.ariaPressed = typing; markPlayed();
-  for (const kind of ["keydown", "keyup"]) addEventListener(kind, (e) => { if (typingKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   addEventListener("keydown", (e) => { if (e.key !== "Escape" || /INPUT|TEXTAREA/.test(e.target.tagName) || !$("#pop").hidden || !$("#menu").hidden || !$("#help").hidden) return; const b = [...BOXES.values()].filter(x => !x.docked).sort((x, y) => y.el.style.zIndex - x.el.style.zIndex)[0]; if (b) { e.preventDefault(); e.stopImmediatePropagation(); closeBox(b); } }, true);
   addEventListener("resize", () => BOXES.forEach(b => !b.docked && fitBox(b)));
 }

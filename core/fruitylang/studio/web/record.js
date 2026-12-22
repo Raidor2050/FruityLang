@@ -371,7 +371,7 @@ function renderPiano() {
   const box = $("#rec-piano"); if (view !== "record") return; box.hidden = RC.src !== "keys"; if (box.hidden) return;
   const keys = el("div", "pk"), low = lowNote(), whites = 17; box.style.setProperty("--c", chan() ? hexOf(chan(), null) : "#ff8a3d"); keys.style.setProperty("--n", whites); let w = 0;
   for (let i = 0; i < 29; i++) {
-    const black = NOTE[i % 12].includes("#"), k = el("i", black ? "black" : "", CAPS[i] || ""); k.dataset.n = low + i; k.title = noteName(low + i);
+    const black = NOTE[i % 12].includes("#"), k = el("i", black ? "black" : "", KB.mode === "piano" ? CAPS[i] || "" : ""); k.dataset.n = low + i; k.title = noteName(low + i);
     k.style.left = `${(black ? w - .31 : w) * 100 / whites}%`; if (!black) w++; if (RC.held.has(low + i)) k.classList.add("down"); keys.append(k);
   }
   const at = (e) => { const k = document.elementFromPoint(e.clientX, e.clientY); if (!k || !k.dataset.n || !k.closest(".pk")) return null; const r = k.getBoundingClientRect(); return [+k.dataset.n, Math.round(45 + 82 * Math.min(1, (e.clientY - r.top) / r.height))]; };
@@ -539,17 +539,14 @@ async function leaveRecord() { letGo(); if (inLoop()) loopStop(); if (RC.phase =
 function recordKey(e) {
   if (view !== "record" || !P || /INPUT|TEXTAREA/.test(e.target.tagName) || !$("#help").hidden) return false;
   if (loopKey(e)) return true;
-  const down = e.type === "keydown", n = PIANO[e.code];
-  if (!down && RC.src === "keys" && n !== undefined) { noteOff(lowNote() + n, e.timeStamp); return true; }
+  const down = e.type === "keydown";  // keys let go: kb.js, which knows what each played
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
   if (e.code === "KeyH" && RC.src === "mic" && RC.phase === "idle") { if (down && !e.repeat) humFromRecord(); return true; }
   if (e.code === "Space") { if (down && !e.repeat) { if (RC.phase !== "idle") recStop(); else if (playing || RC.heard) quiet(); else recStart(); } return true; }
   if (e.code === "Escape" && RC.phase !== "idle" && RC.phase !== "landing") { if (down) { RC.phase === "rec" ? (recCancel(), toast("Take thrown away")) : recCancel(); } return true; }
   if (RC.src !== "keys") { if (down && e.code === "KeyR") { if (!e.repeat) RC.phase === "idle" ? recStart() : recStop(); return true; } return false; }
   if (down && (e.code === "ArrowLeft" || e.code === "ArrowRight")) { shiftKeys(e.code === "ArrowLeft" ? -1 : 1); return true; }
-  if (n === undefined || e.shiftKey) return false;
-  if (down && !e.repeat) noteOn(lowNote() + n, 100, e.timeStamp);
-  return true;
+  return down && !e.shiftKey && kbDown(e, KB_CH);  // the layout chosen on the keyboard button
 }
 
 /** A recording drawn as the sound it is, on either playlist. */

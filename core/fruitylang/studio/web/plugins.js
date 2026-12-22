@@ -189,7 +189,7 @@ async function setStage(p, from) {
   const fx = p.kind === "effect", h = el("h2", "", p.name), about = [p.kind ? (fx ? "Effect" : "Instrument") : "Not scanned yet", p.group, p.ours ? "Made for FruityLang" : p.vst ? "VST" : "Comes with FL Studio", p.presets ? `${p.presets} preset${p.presets > 1 ? "s" : ""}` : ""].filter(Boolean), acts = el("div", "stage-acts");
   acts.append(btn(p.kind ? (fx ? "Add to the mixer" : "Add to the rack") : "Scan in FL", "btn hot", (e) => (mine ? usePlugin(p, all[mine.preset], e.currentTarget, { ...mine.knobs }) : p.kind ? usePlugin(p, undefined, e.currentTarget) : scanPlugins())), mine ? (mine.hear = btn("Hear it", "btn", () => lyDemo(!mine.demo), "A few bars that suit it")) : btn(p.art ? "Change picture" : "Add a picture", "btn", () => pickPicture(p), "Or drop a picture here"));
   if (p.mine) acts.append(btn("Use the original", "text", pictureMenu(p)[1][1]));
-  let all = []; const sets = el("div", "stage-presets"); info.replaceChildren(h, el("p", "", about.join(" · ")), acts, sets);
+  let all = []; const sets = el("div", "stage-presets"); info.replaceChildren(h, el("p", "", about.join(" · ")), acts, kbStrip(p), sets); kbShow();
   if (from && start) {
     if ($("#plugins").scrollTop > 120) $("#plugins").scrollTo({ top: 0, behavior: "smooth" });
     const r = pic.getBoundingClientRect(), off = $("#plugins").scrollTop; spring(pic, [{ transform: `translate(${start.left - r.left}px, ${start.top - r.top - off}px) scale(${start.width / r.width}, ${start.height / r.height})`, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], { ms: 620 });
