@@ -103,6 +103,18 @@ vec3 scene(vec2 p) {
   // Timepeel: the bar as a clock, its hand where the song is
   float ph = fract(0.25 - a / 6.2832), at = X(0), st = floor(ph * 32.0), f = fract(ph * 32.0), behind = clamp(X(1) / 16.0, 0.0, 1.0); float ring = smoothstep(0.80, 0.79, r) * smoothstep(0.50, 0.51, r) * smoothstep(0.04, 0.10, min(f, 1.0 - f)); float now = step(abs(st - floor(at * 32.0)), 0.5); o += ring * (mix(C1, C3, hash(vec2(st, 3.0)) * 0.5) * 0.18 + C1 * now * (0.8 + L));
   float hand = abs(fract(ph - at + 0.5) - 0.5) * r; o += C2 * smoothstep(0.006, 0.0, hand) * step(r, 0.80); float gh = abs(fract(ph - at + behind * 0.5 + 0.5) - 0.5) * r; o += C3 * smoothstep(0.010, 0.0, gh) * step(r, 0.46) * step(0.01, behind); o += C1 * line(r - 0.40 - R(fract(a / 6.2832 + 0.5)) * 0.2, 0.004) * 0.5 * X(2);
+#elif SCENE == 22
+  // Beatmaker: a speaker the kick pushes out, twelve pads of light round it, the bass a ribbon under
+  float kk = X(0), sn = X(1), hh = X(2), bs = X(3), pa = X(6), pb = X(7), cone = r * (1.0 - 0.2 * kk);
+  float rings = 0.5 + 0.5 * sin(cone * 48.0 - T * 1.7 - kk * 5.0);
+  o += C1 * smoothstep(0.60, 0.585, r) * (0.05 + 0.11 * rings * smoothstep(0.1, 0.58, r)) * (0.55 + kk * 2.4);
+  o += C1 * line(r - 0.60 - 0.05 * kk, 0.006) * (0.35 + kk * 1.7) + C2 * smoothstep(0.125, 0.115, cone) * (0.16 + 0.7 * kk) + C2 * exp(-r * 8.0) * kk * 0.5;
+  o += C2 * line(r - 0.62 - (1.0 - sn) * 0.95, 0.012) * sn * 0.7;
+  for (int i = 0; i < 12; i++) { float lv; if (i < 6) { lv = mod(pa, 16.0); pa = floor(pa / 16.0); } else { lv = mod(pb, 16.0); pb = floor(pb / 16.0); }
+    float an = 1.5708 - float(i) * 0.5236; vec2 c = vec2(cos(an) * 1.32, sin(an) * 0.80), q = abs(p - c) - vec2(0.085, 0.085); float d = length(max(q, vec2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - 0.035;
+    o += mix(C1, C2, lv / 15.0) * (smoothstep(0.006, 0.0, abs(d)) * (0.06 + lv * 0.07) + smoothstep(0.0, -0.08, d) * lv * 0.045 + exp(-max(d, 0.0) * 18.0) * lv * 0.03); }
+  o += C3 * line(p.y + 0.62 - W(p.x * 0.22 + 0.5) * (0.45 + 0.4 * bs), 0.004) * (0.25 + bs * 1.6) + C3 * smoothstep(0.5, 0.0, abs(p.y + 0.62)) * bs * 0.07;
+  vec2 sp = p * 34.0 + vec2(0.0, T * 2.0); o += C2 * step(0.982, hash(floor(sp) + floor(T * 12.0))) * smoothstep(0.3, 0.0, length(fract(sp) - 0.5)) * hh * 1.4;
 #else
   // Take One: a red light, and the voice around it
   float on = X(0), ring = r - 0.34 - abs(R(fract(a / 6.2832 + 0.5))) * 0.55; o += mix(C2 * 0.35, C1, 0.25 + 0.75 * on) * (line(ring, 0.006) * 0.9 + smoothstep(0.0, -0.3, ring) * (0.10 + 0.35 * on * (0.7 + 0.3 * sin(T * 4.0)))); o += C1 * exp(-r * 3.0) * (0.12 + on * 0.5 + L * 0.5);

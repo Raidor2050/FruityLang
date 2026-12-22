@@ -1,7 +1,9 @@
 // The VST 3 side: one object that is the sound, its knobs and its window, and the factory.
 #include <windows.h>
 #include <immintrin.h>
+#include <mutex>
 #include <string>
+#include <vector>
 #include "engine.h"
 #include "vst3.h"
 #include "window.h"
@@ -42,7 +44,20 @@ enum : uint32_t { BEND = 1000, WHEEL, PEDAL, EXTRAS = 3 };
 struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
     std::atomic<uint32_t> refs{1};
     std::unique_ptr<Engine> engine{Engine::make(me())};
-    const Def& def = engine->def;
+    const Def& def() const { return engine->def; }
+    // The LangLibrary can run any of our instruments in its place. FL keeps one list of knobs per
+    // plugin, so it always has the LangLibrary's: knob N is knob N of whatever plays inside (the
+    // genre synths share the very same list), and the ones past its last are hidden.
+    const int knobs = which() == 0 ? most_knobs() : engine->count;
+    std::mutex swap;                              // held while the sound is swapped, and while it plays
+    std::vector<std::unique_ptr<Engine>> retired;  // swapped out, kept until the window has let go of it
+    const Engine* shown = nullptr;
+    std::atomic<bool> swapped{false};
+    static int most_knobs() {
+        int n = 0;
+        for (const Def& d : plugins()) if (!d.effect()) n = std::max(n, (int)d.params->size());
+        return n;
+    }
     Handler* handler = nullptr;
     double rate = 44100;
     double loose[EXTRAS] = {.5, 0, 0};
@@ -79,8 +94,8 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
     Result __stdcall getControllerClassId(char*) override { return NO; }  // it's this same object
     Result __stdcall setIoMode(int32_t) override { return OK; }
     int32_t __stdcall getBusCount(int32_t media, int32_t dir) override {
-        if (media) return dir == 0 && !def.effect();
-        return dir || def.effect();
+        if (media) return dir == 0 && !def().effect();
+        return dir || def().effect();
     }
     Result __stdcall getBusInfo(int32_t media, int32_t dir, int32_t i, BusInfo& b) override {
         if (i || !getBusCount(media, dir)) return BAD;
@@ -99,15 +114,21 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
         char part[4096];
         int32_t got = 0;
         while (all.size() < (1 << 20) && s && s->read(part, sizeof part, &got) == OK && got > 0) all.append(part, got);
+        if (size_t at = all.find("LANG1 "); which() == 0 && at != std::string::npos) {  // which of ours plays inside
+            size_t end = all.find_first_of("\r\n", at + 6);
+            std::string id = all.substr(at + 6, end == std::string::npos ? std::string::npos : end - at - 6);
+            for (const Def& d : plugins()) if (d.id == id && !d.effect()) host(d.index);
+        }
         return engine->restore(all) ? OK : NO;
     }
     Result __stdcall getState(Stream* s) override {
         std::string all = engine->save();
+        if (which() == 0 && engine->def.index != 0) all += "inside=" + plugins()[0].id + "\n";  // the app reads the sound inside
         int32_t put = 0;
         return s->write(all.data(), (int32_t)all.size(), &put);
     }
     Result __stdcall setBusArrangements(uint64_t* in, int32_t ins, uint64_t* out, int32_t outs) override {
-        return outs == 1 && out[0] == 3 && ins == (def.effect() ? 1 : 0) && (!ins || in[0] == 3) ? OK : NO;
+        return outs == 1 && out[0] == 3 && ins == (def().effect() ? 1 : 0) && (!ins || in[0] == 3) ? OK : NO;
     }
     Result __stdcall getBusArrangement(int32_t, int32_t i, uint64_t& a) override { return i ? BAD : (a = 3, OK); }
     Result __stdcall canProcessSampleSize(int32_t size) override { return size == 0 ? OK : NO; }
@@ -131,6 +152,11 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
         if (id == PEDAL) engine->pedal(v >= .5);
     }
     Result __stdcall process(Data& d) override {
+        std::unique_lock<std::mutex> busy(swap, std::try_to_lock);
+        if (!busy.owns_lock()) {  // the sound is being swapped this very moment: one quiet block
+            if (d.outs && d.out[0].channels >= 2 && d.out[0].f) for (int c = 0; c < 2; c++) memset(d.out[0].f[c], 0, sizeof(float) * d.n);
+            return OK;
+        }
         unsigned was = _mm_getcsr();
         _mm_setcsr(was | 0x8040);  // no crawling through numbers too small to hear
         if (d.changesIn)
@@ -180,43 +206,44 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
 
     // ── the knobs ──
     Result __stdcall setComponentState(Stream* s) override { return setState(s); }
-    int32_t __stdcall getParameterCount() override { return engine->count + EXTRAS; }
+    int32_t __stdcall getParameterCount() override { return knobs + EXTRAS; }
     Result __stdcall getParameterInfo(int32_t i, ParamInfo& o) override {
         memset(&o, 0, sizeof o);
-        if (i < 0 || i >= engine->count + EXTRAS) return BAD;
-        if (i >= engine->count) {
+        if (i < 0 || i >= knobs + EXTRAS) return BAD;
+        if (i >= knobs) {
             static const char* names[] = {"Pitch Bend", "Mod Wheel", "Pedal"};
-            o.id = BEND + i - engine->count, o.flags = CAN_AUTOMATE | HIDDEN, o.value = i == engine->count ? .5 : 0;
-            return wide(o.title, names[i - engine->count], 128), OK;
+            o.id = BEND + i - knobs, o.flags = CAN_AUTOMATE | HIDDEN, o.value = i == knobs ? .5 : 0;
+            return wide(o.title, names[i - knobs], 128), OK;
         }
-        const Param& p = (*def.params)[i];
+        if (i >= engine->count) return o.id = i, o.flags = HIDDEN, wide(o.title, "Unused", 128), OK;  // past the knobs of the sound inside
+        const Param& p = (*def().params)[i];
         o.id = i, o.flags = CAN_AUTOMATE | (p.kind == LIST ? IS_LIST : 0);
         std::string name = p.name;
-        if (!def.effect() && i >= K::m1 && i <= K::m8) {
+        if (def().role == Def::SYNTH && i >= K::m1 && i <= K::m8) {
             size_t m = i - K::m1;
-            if (m < def.macros.size()) name = def.macros[m].name;
+            if (m < def().macros.size()) name = def().macros[m].name;
             else o.flags = HIDDEN;
         }
         wide(o.title, name, 128), wide(o.small, name, 24), wide(o.units, p.unit, 16);
-        o.steps = i == 0 ? (int)def.presets.size() - 1 : p.count ? p.count - 1 : 0;
+        o.steps = i == 0 ? (int)def().presets.size() - 1 : p.count ? p.count - 1 : 0;
         o.value = p.norm(p.def);
         return OK;
     }
     Result __stdcall getParamStringByValue(uint32_t id, double v, char16_t* s) override {
-        std::string t = id == 0 && def.presets.size() ? def.presets[(size_t)(v * (def.presets.size() - 1) + .5)].name
-                        : id < (uint32_t)engine->count ? (*def.params)[id].text(v) : std::to_string((int)(v * 100)) + "%";
+        std::string t = id == 0 && def().presets.size() ? def().presets[(size_t)(v * (def().presets.size() - 1) + .5)].name
+                        : id < (uint32_t)engine->count ? (*def().params)[id].text(v) : std::to_string((int)(v * 100)) + "%";
         return wide(s, t, 128), OK;
     }
     Result __stdcall getParamValueByString(uint32_t id, char16_t* s, double& v) override {
         if (id >= (uint32_t)engine->count || !id) return NO;
         std::string t;
         for (; *s; s++) t += (char)*s;
-        const Param& p = (*def.params)[id];
+        const Param& p = (*def().params)[id];
         v = p.norm(p.parse(t) / (strcmp(p.unit, "%") ? 1 : 100));
         return OK;
     }
-    double __stdcall normalizedParamToPlain(uint32_t id, double v) override { return id && id < (uint32_t)engine->count ? (*def.params)[id].value(v) : v; }
-    double __stdcall plainParamToNormalized(uint32_t id, double v) override { return id && id < (uint32_t)engine->count ? (*def.params)[id].norm((float)v) : v; }
+    double __stdcall normalizedParamToPlain(uint32_t id, double v) override { return id && id < (uint32_t)engine->count ? (*def().params)[id].value(v) : v; }
+    double __stdcall plainParamToNormalized(uint32_t id, double v) override { return id && id < (uint32_t)engine->count ? (*def().params)[id].norm((float)v) : v; }
     double __stdcall getParamNormalized(uint32_t id) override { return id < (uint32_t)engine->count ? engine->knob(id) : id - BEND < (uint32_t)EXTRAS ? loose[id - BEND] : 0; }
     Result __stdcall setParamNormalized(uint32_t id, double v) override { return apply(id, v), OK; }
     Result __stdcall setComponentHandler(Handler* h) override {
@@ -225,7 +252,7 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
         return OK;
     }
     Result __stdcall getMidiControllerAssignment(int32_t bus, int16_t, int16_t cc, uint32_t& id) override {
-        if (bus || def.effect()) return NO;
+        if (bus || def().effect()) return NO;
         id = cc == 129 ? BEND : cc == 1 ? WHEEL : cc == 64 ? PEDAL : 0;
         return id ? OK : NO;
     }
@@ -242,10 +269,29 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
     }
     void play(int key, float vel) override { asked[put % 32] = key << 8 | (int)(vel * 127), put++; }
     void drop(int i) override { if (handler) handler->endEdit(i); }
-    void tick() override {  // a preset moved the other knobs: FL has to look at them again
+    void tick(const Engine* in_window) override {  // a preset moved the other knobs: FL has to look at them again
+        shown = in_window;
         int now = engine->changed;
-        if (now != seen && handler) handler->restartComponent(1 << 2);
+        bool names = swapped.exchange(false);
+        if ((now != seen || names) && handler) handler->restartComponent(1 << 2 | (names ? 1 << 4 : 0));  // values, and titles
         seen = now;
+        if (!retired.empty()) {
+            std::lock_guard<std::mutex> hold(swap);
+            for (size_t i = retired.size(); i--;) if (retired[i].get() != shown) retired.erase(retired.begin() + i);
+        }
+    }
+    void host(int i) override {  // The LangLibrary plays another of our instruments, or itself again
+        auto& all = plugins();
+        if (which() != 0 || i < 0 || i >= (int)all.size() || all[i].effect() || engine->def.index == i) return;
+        std::unique_ptr<Engine> next{Engine::make(all[i])};
+        next->prepare(rate);
+        {
+            std::lock_guard<std::mutex> hold(swap);
+            for (size_t k = retired.size(); k--;) if (retired[k].get() != shown) retired.erase(retired.begin() + k);
+            retired.push_back(std::move(engine));
+            engine = std::move(next);
+        }
+        seen = -1, swapped = true;
     }
 };
 

@@ -103,7 +103,7 @@ function lyKnob(k, value, base, live, done) {
 const LY_PARTS = [["Oscillator A", "a_wave", "a_wide"], ["Oscillator B", "b_wave", "fm"], ["Sub and noise", "sub", "noise_tone"], ["Body", "body", "body_decay"], ["Filter", "f_type", "f_vel"], ["Volume over time", "e_a", "e_r"], ["Filter over time", "g_a", "g_r"], ["Pitch and touch", "p_amt", "vel"], ["LFO", "l_rate", "l_fade"], ["Vibrato", "vib", "vib_rate"], ["Voices", "mode", "chord"], ["Arp and drums", "arp", "kit"], ["Dirt", "drive_type", "dust"], ["Tone", "low", "locut"], ["Chorus and echo", "chorus", "d_tone"], ["Reverb", "rev", "shimmer"], ["Output", "pump", "volume"]];
 /** A plugin's window. `f`: {p, preset, knobs, at, key(note, vel), kept()} — kept() after a change that lasts. */
 function lyFace(f) {
-  const p = f.p, synth = p.kind === "instrument", ink = p.look.split(" "), top = el("header"), name = el("div", "ly-name"), pill = el("div", "ly-pill"), main = el("div", "ly-main"), here = btn("", "ly-now", () => lyBrowse(f), "Presets"); f.el = el("div", "ly"); f.cv = el("canvas", "ly-scene"); f.see = lySee(p, f.preset); f.see.time = performance.now() / 1000; f.see.level = 0; f.live = new Map(); f.octave = f.octave ?? 0;
+  const p = f.p, synth = p.kind === "instrument", ink = p.look.split(" "), top = el("header"), name = el("div", "ly-name"), pill = el("div", "ly-pill"), main = el("div", "ly-main"), here = btn("", "ly-now", () => lyBrowse(f), "Presets"); f.el = el("div", "ly"); f.cv = el("canvas", "ly-scene"); f.see = lySee(p, f.preset); f.see.time = performance.now() / 1000; f.see.level = 0; f.live = new Map(); f.octave = f.octave ?? (p.id === "beatmaker" ? -1 : 0);
   ["--c", "--c2", "--c3"].forEach((v, i) => f.el.style.setProperty(v, "#" + ink[i])); f.el.dataset.plugin = p.id; name.append(el("b", "", p.name), el("small", "", p.line)); top.append(name);
   const hub = p.id === "langlibrary", first = hub ? "home" : "play"; if (synth) { const seg = el("div", "ly-seg"); f.seg = seg; for (const [k, t] of [...(hub ? [["home", "Home"]] : []), ["play", "Play"], ["sound", "Sound"]]) seg.append(btn(t, k === first ? "on" : "", (e) => { if (f.page === k) return; f.page = k; [...seg.children].forEach(x => x.classList.toggle("on", x === e.currentTarget)); lyPage(f); })); top.append(seg); }
   pill.append(btn("‹", "", () => lyPick(f, f.preset - 1), "Previous preset"), here, btn("›", "", () => lyPick(f, f.preset + 1), "Next preset")); top.append(pill); f.now = here; f.main = main; f.page = first; f.el.append(f.cv, top, main); if (synth) f.el.append(lyKeys(f)); lyPage(f, true); lyName(f);
@@ -118,8 +118,9 @@ function lyPage(f, first) {
   const p = f.p, synth = p.kind === "instrument"; f.live.clear(); f.el.dataset.page = f.page; let nodes;
   if (f.page === "home") nodes = lyHome(f);
   else if (f.page === "sound") {
-    const all = el("div", "ly-deep"); for (const [t, a, b] of LY_PARTS) { const box = el("section"), row = el("div"); for (let i = p.at.get(a); i <= p.at.get(b); i++) row.append(lyMade(f, p.params[i].id)); box.append(el("h4", "", t), row); all.append(box); } nodes = [all];
-  } else { const row = el("div", "ly-row"), ids = p.params.slice(1, synth ? p.macros + 1 : 1 + Math.min(14, p.params.length - 1)).map(k => k.id).filter(id => p.id !== "timepeel" || !/^[trv]\d+$/.test(id)); row.style.setProperty("--n", ids.length); row.append(...ids.map(id => lyMade(f, id))); nodes = p.id === "timepeel" ? [lySteps(f), row] : [row]; }
+    const all = el("div", "ly-deep"); for (const [t, a, b] of p.id === "beatmaker" ? BM_PARTS : LY_PARTS) { const box = el("section"), row = el("div"); for (let i = p.at.get(a); i <= p.at.get(b); i++) row.append(lyMade(f, p.params[i].id)); box.append(el("h4", "", t), row); all.append(box); } nodes = [all];
+  } else if (p.id === "beatmaker") nodes = bmPlay(f);
+  else { const row = el("div", "ly-row"), ids = p.params.slice(1, synth ? p.macros + 1 : 1 + Math.min(14, p.params.length - 1)).map(k => k.id).filter(id => p.id !== "timepeel" || !/^[trv]\d+$/.test(id)); row.style.setProperty("--n", ids.length); row.append(...ids.map(id => lyMade(f, id))); nodes = p.id === "timepeel" ? [lySteps(f), row] : [row]; }
   f.main.replaceChildren(...nodes); if (f.page === "home") return lyHomeIn(f); if (first) return; [...f.main.querySelectorAll(f.page === "sound" ? "section" : ".ly-knob")].slice(0, 20).forEach((n, i) => spring(n, [{ opacity: 0, transform: "translateY(18px) scale(.9)" }, { opacity: 1, transform: "none" }], { ms: 480, delay: i * 18 }));
 }
 /** The LangLibrary's first page: every plugin FruityLang makes, each a moving picture. None needs FL. */
@@ -193,6 +194,7 @@ function lyFrame(t) {
     f.p.params.slice(0, 12).forEach((k, i) => { const to = i ? (f.moving || {})[k.id] ?? lyNow(f, k.id) : f.preset / Math.max(1, f.p.presets.length - 1); see.knobs[i] += (to - see.knobs[i]) * .2; }); see.dim = f.page === "sound" ? .5 : .62; lyPaint(f.cv, f.p, see);
     if (f.keys) { const mine = f.at.startsWith("ch:") && +f.at.slice(3) === playNow(); for (const k of f.keys.children) k.classList.toggle("down", f.down.has(+k.dataset.n) || (mine && RC.held.has(+k.dataset.n))); }
     if (f.paintSteps) { const s = Math.floor(see.beat * 4) % 32; if (s !== f.step) { f.step = s; f.paintSteps(); } }
+    if (f.pads && f.pads[0].isConnected) bmLight(f);
   }
 }
 /** The sound itself, for the picture: its wave, how loud it is, and what it is doing. */
@@ -230,3 +232,29 @@ function lyStage(p, pic) {
 }
 async function lyDemo(on) { const f = LY.stage; if (!f) return; f.demo = on; if (f.hear) { f.hear.textContent = on ? "Stop" : "Hear it"; f.hear.classList.toggle("on", on); } if (on && playing) stop(); try { await lyTry(f.p, { demo: on, tempo: +$("#bpm").value || 120 }); } catch (e) { f.demo = false; toast(e.message, true); } }
 function lyLeave() { const f = LY.stage; if (!f) return; LY.stage = null; f.gone = true; f.el.remove(); api("DELETE", "/suite/try", undefined, { quiet: true }).catch(quietly); }
+
+// ── Beatmaker: twelve pads that light with their drums, and the bass as a wave ──
+const BM_PADS = ["Kick", "Rim", "Snare", "Clap", "Snap", "Low Tom", "Hat", "Perc", "Shaker", "Tom", "Open Hat", "Cymbal"], BM_BASS = ["808", "Sub", "Reese", "Acid", "Donk", "Log drum"];
+const BM_PARTS = [["Kit and output", "layout", "volume"], ["Bass", "b_type", "duck"], ["Bass shape", "b_decay", "b_env"], ...["kick", "rim", "snare", "clap", "snap", "lotom", "hat", "perc", "shaker", "tom", "open", "cymbal"].map((id, i) => [BM_PADS[i], id + "_tune", id + "_level"])];
+const bmPick = (f, id) => { const k = f.p.params[f.p.at.get(id)], n = k.list.split(",").length; return Math.round(lyNow(f, id) * (n - 1)); };
+function bmPlay(f) {
+  const pads = el("div", "bm-pads"), strip = el("canvas", "bm-strip"), row = el("div", "ly-row"), ids = f.p.params.slice(1, 9).map(k => k.id);
+  f.pads = BM_PADS.map((t, i) => {
+    const b = btn("", "bm-pad", null, `${t}: ${noteName(36 + i)}. Lower on the pad is louder`); b.append(el("b", "", t), el("small", "", noteName(36 + i))); b.hit = 0;
+    b.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); const r = b.getBoundingClientRect(), v = Math.round(60 + 67 * Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))); f.key(36 + i, v); b.hit = v / 127; const up = () => { f.key(36 + i, 0); b.removeEventListener("pointerup", up); b.removeEventListener("pointerleave", up); }; b.addEventListener("pointerup", up); b.addEventListener("pointerleave", up); };
+    return b;
+  });
+  pads.append(...f.pads); f.strip = strip; strip.title = "The bass: C4 and up plays it two octaves down, or below C3 as it is";
+  row.style.setProperty("--n", ids.length); row.append(...ids.map(id => lyMade(f, id))); return [pads, strip, row];
+}
+/** Each frame: the pads glow with what each drum is doing, and the bass draws its wave. */
+function bmLight(f) {
+  const x = f.see.extra; let lo = x[6], hi = x[7]; const layout = bmPick(f, "layout"); f.el.dataset.layout = layout;
+  f.pads.forEach((b, i) => { let v; if (i < 6) { v = lo % 16; lo = Math.floor(lo / 16); } else { v = hi % 16; hi = Math.floor(hi / 16); } v = Math.max(v / 15, b.hit); b.hit *= .82; b.v = Math.max(v, (b.v || 0) * .84); b.style.setProperty("--v", b.v.toFixed(3)); b.classList.toggle("lit", b.v > .5); });
+  const cv = f.strip, w = cv.clientWidth, h = cv.clientHeight; if (!w) return; const g = sizeCanvas(cv, w, h), ink = "#" + f.p.look.split(" ")[2], bass = Math.min(1, x[3] || 0), wave = f.see.wave;
+  g.font = `600 ${Math.round(h * .3)}px Bahnschrift, sans-serif`; g.fillStyle = ink; g.globalAlpha = layout === 1 ? .35 : .95; g.fillText(layout === 1 ? "No bass" : BM_BASS[bmPick(f, "b_type")] || "", h * .35, h * .45);
+  g.font = `400 ${Math.round(h * .22)}px Bahnschrift, sans-serif`; g.fillStyle = "#fffa"; g.fillText(bass > .02 ? noteName(Math.round(x[4] * 48 + 24)) : layout === 2 ? "every key" : "C4 and up", h * .35, h * .8);
+  let from = 0; for (let i = 1; i < 200; i++) if (wave[i - 1] <= 0 && wave[i] > 0) { from = i; break; }
+  g.beginPath(); for (let i = 0; i < 160; i++) { const v = wave[Math.min(511, from + i * 2)] || 0, px = w * .2 + (w * .78) * i / 159, py = h / 2 - v * h * .42; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+  g.strokeStyle = ink; g.lineJoin = "round"; g.globalAlpha = (.08 + .22 * bass) * (layout === 1 ? .35 : 1); g.lineWidth = 6; g.stroke(); g.globalAlpha = (.45 + .55 * bass) * (layout === 1 ? .35 : 1); g.lineWidth = 2; g.stroke(); g.globalAlpha = 1;
+}

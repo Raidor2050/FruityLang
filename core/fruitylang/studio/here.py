@@ -421,7 +421,9 @@ class Here:
             i, preset = had[0], had[1]
             p = suite.plugins()[i]
             notes = (
-                tune(p["presets"][preset]["group"] if p["kind"] == "instrument" else "Effects")
+                groove(p, preset)
+                if on and p["id"] == "beatmaker"
+                else tune(p["presets"][preset]["group"] if p["kind"] == "instrument" else "Effects")
                 if on
                 else []
             )
@@ -448,6 +450,32 @@ class Here:
             self.play(0.0)
             d.lang_render(left.ctypes.data_as(f), right.ctypes.data_as(f), n)
             return np.stack([left, right], axis=1)
+
+
+def groove(p: dict[str, Any], preset: int) -> list[tuple[float, float, int, float]]:
+    """Four bars for Beatmaker: a beat on its pads and a bassline that slides, as its layout
+    has them."""
+    k = next(k for k in p["params"] if k["id"] == "layout")
+    layout = round(p["presets"][preset]["v"].get("layout", k["def"]) * 2)  # kit and bass, kit, bass
+    out: list[tuple[float, float, int, float]] = []
+    if layout != 2:
+        for bar in range(4):
+            at = bar * 4.0
+            out += [(at + b, 0.2, 36, 0.95) for b in (0, 1.5, 2.75 if bar % 2 else 2.5)]
+            out += [(at + b, 0.2, 39 if bar == 3 and b == 3 else 38, 0.95) for b in (1, 3)]
+            hats = [n for n in range(16) if n != 14]
+            out += [(at + n / 4, 0.1, 42, 0.8 if n % 2 == 0 else 0.55) for n in hats]
+            out += [(at + 3.5, 0.3, 46, 0.7)]
+            if bar == 3:
+                out += [(at + 3.5 + n / 8, 0.05, 42, 0.5 + n / 10) for n in range(4)]
+    if layout != 1:
+        shift = 24 if layout == 0 else 0  # C4 and up sounds two octaves down
+        roots = [33, 29, 36, 31]
+        for bar, root in enumerate(roots):
+            out += [(bar * 4.0, 1.4, root + shift, 0.9), (bar * 4 + 1.5, 0.6, root + shift, 0.8)]
+            out += [(bar * 4 + 2.5, 1.2, root + shift, 0.9)]
+            out += [(bar * 4 + 3.4, 0.5, root + 7 + shift, 0.85)]  # held over: it slides up
+    return out
 
 
 def tune(group: str) -> list[tuple[float, float, int, float]]:

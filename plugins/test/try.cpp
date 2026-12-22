@@ -152,6 +152,16 @@ int main(int argc, char** argv) {
             for (UINT m : {WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP}) SendMessageA(inside, m, 0, MAKELPARAM(x, y));
             wait(600);
         }
+        if (argc > 3) {  // after the clicks: what plays now saves, comes back, and sounds
+            Bytes after, again;
+            check(c->getState(&after) == OK, "it saves after the clicks");
+            std::string head(after.d.begin(), after.d.end());
+            printf("now: %.*s, ", (int)std::min<size_t>(head.find('\n'), 40), head.c_str());
+            after.at = 0;
+            check(c->setState(&after) == OK && c->getState(&again) == OK && again.d == after.d, "and comes back the same");
+            top = 0, blocks(20, 36, false);
+            check(top > .01f && top < 2, "what plays inside makes a sound");
+        }
         FILETIME x0, x1, k0, u0, k1, u1;
         GetProcessTimes(GetCurrentProcess(), &x0, &x1, &k0, &u0);
         QueryPerformanceCounter(&a);

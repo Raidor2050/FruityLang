@@ -12,7 +12,8 @@ struct Panel {
     virtual void turn(int knob, double v) = 0;
     virtual void drop(int knob) = 0;
     virtual void play(int key, float vel) = 0;   // on the keys in the window; 0 lets go
-    virtual void tick() = 0;                     // called with every picture
+    virtual void tick(const Engine* shown) = 0;  // called with every picture, with the sound it shows
+    virtual void host(int plugin) { (void)plugin; }  // The LangLibrary: run another of our instruments inside it
 };
 vst::View* open_window(Panel& panel);
 HMODULE module();

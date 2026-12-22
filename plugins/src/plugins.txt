@@ -673,3 +673,53 @@ Voice | Drenched | deess=.4 level=.55 air=.5 room=.75
 Instrument | Guitar In | level=.35 warm=.35 locut=70
 Instrument | Raw Bass | level=.5 warm=.3 locut=25
 Instrument | Room Mic | gain=6 level=.4 room=.1
+
+@ beatmaker | Beatmaker | beatmaker | | Instrument/Drum | Drums on twelve pads and a bass under them, made from scratch | ff2e63 f9f871 08f7fe
+# Drums on C3 to B3 (kick, rim, snare, clap, snap, low tom, hat, perc, shaker, tom, open hat, cymbal);
+# the bass on C4 and up, two octaves down, or below C3 as it is. "Kit only": every octave is the kit.
+Trap | Night Shift | kit=Trap b_type=808 b_decay=2.2 b_punch=14 drive=.3 tone=.45 glide=.08 volume=-2.5
+Trap | Basement Glide | kit=Trap b_type=808 glide=.15 b_decay=3 drive=.45 tone=.6 body=.6 duck=.4 volume=-4.6
+Trap | Clean Bounce | kit=Trap b_type=808 b_decay=1.1 punch=.65 drive=.1 tone=.3 air=.6 volume=-1.0
+Trap | Red Bottle 808 | layout=Bass_only b_oct=0 b_type=808 drive=.55 b_decay=2.6 tone=.7 glide=.1 volume=-1.5
+Drill | Cold Block | kit=Drill b_type=808 glide=.12 b_decay=1.6 b_sus=.15 drive=.4 snap_amt=.65 volume=-2.2
+Drill | Slide Season | kit=Drill b_type=808 glide=.18 b_punch=10 drive=.55 tone=.55 room=.18 volume=-2.5
+Drill | Gravel Steps | kit=Drill b_type=808 glide=.1 b_decay=1 drive=.65 punch=.7 air=.62 volume=-2.3
+Drill | Short Slide 808 | layout=Bass_only b_oct=0 b_type=808 b_decay=.8 glide=.1 drive=.45 volume=3.6
+Phonk | Cowbell Cruise | kit=Phonk b_type=808 drive=.55 b_decay=1.8 tone=.75 room=.2 volume=-5.9
+Phonk | Drift Smoke | kit=Phonk b_type=808 drive=.75 punch=.7 b_decay=2.4 tone=.9 glide=.1 volume=-4.6
+Phonk | Fuzz 808 | layout=Bass_only b_oct=0 b_type=808 drive=.85 tone=1 b_decay=2 volume=-0.5
+Boom bap | Dusty Crates | kit=Boom_bap b_type=Sub b_sus=.6 b_decay=.6 tone=.35 room=.2 glide=0 volume=0.1
+Boom bap | Knock Theory | kit=Boom_bap b_type=Sub b_sus=.5 b_decay=.5 punch=.75 body=.6 tone=.5 glide=0 volume=0.1
+Boom bap | Basement Upright | layout=Bass_only b_oct=0 b_type=Sub b_decay=.5 b_sus=.3 tone=.55 glide=0 volume=4.3
+Lo-fi | Window Seat | kit=Lo-fi b_type=Sub b_sus=.8 b_decay=.9 tone=.3 air=.35 room=.25 glide=.03 volume=-1.0
+Lo-fi | Tape Nap | kit=Lo-fi b_type=Sub b_sus=.7 punch=.35 body=.65 tone=.2 room=.3 glide=.03 volume=-0.8
+Lo-fi | Rainy Bus | kit=Lo-fi b_type=808 b_decay=1.2 drive=.1 tone=.2 air=.3 room=.35 snap_amt=.35 volume=1.8
+House | Warehouse Jack | kit=House b_type=Sub b_decay=.3 b_sus=.4 punch=.6 tone=.6 glide=0 duck=.5 volume=3.5
+House | Deep Rooms | kit=House b_type=Reese tone=.35 b_sus=.8 b_decay=.6 room=.25 glide=0 duck=.45 volume=-0.9
+House | Organ Donk | kit=House b_type=Donk b_decay=.25 tone=.5 glide=0 duck=.4 volume=3.7
+House | Rubber Line | layout=Bass_only b_oct=0 b_type=Acid tone=.3 b_res=.25 b_env=.5 b_decay=.4 b_sus=.5 glide=.04 volume=4.7
+Techno | Steel Floor | kit=Techno b_type=808 b_decay=.6 b_punch=8 drive=.5 room=.3 glide=0 duck=.6 volume=-4.9
+Techno | Acid Rain | kit=Techno b_type=Acid b_res=.7 b_env=.7 tone=.35 glide=.05 b_decay=.3 b_sus=.4 duck=.5 volume=-2.1
+Techno | Rumble Bunker | kit=Techno b_type=Sub b_decay=.4 b_sus=.2 drive=.6 body=.7 room=.4 glide=0 duck=.7 volume=-4.7
+Techno | Squelch | layout=Bass_only b_oct=0 b_type=Acid b_res=.8 b_env=.8 tone=.25 b_decay=.25 b_sus=.3 glide=.06 volume=7.5
+Afrobeats | Lagos Sunset | kit=Afrobeats b_type=Sub b_sus=.5 b_decay=.7 tone=.5 room=.2 glide=.02 volume=-0.5
+Afrobeats | Talking Groove | kit=Afrobeats b_type=808 b_decay=.9 b_punch=9 tone=.35 air=.6 glide=.05 volume=1.5
+Afrobeats | Highlife Pocket | kit=Afrobeats b_type=Donk b_decay=.35 tone=.25 room=.25 glide=0 volume=1.5
+Amapiano | Log Drum Sunday | kit=Amapiano b_type=Log_drum b_punch=12 tone=.45 b_decay=.7 glide=0 room=.2 volume=1.5
+Amapiano | Private School | kit=Amapiano b_type=Log_drum tone=.7 drive=.25 b_decay=.9 room=.25 glide=0 volume=0.4
+Amapiano | Hollow Log | layout=Bass_only b_oct=0 b_type=Log_drum tone=.55 b_decay=.8 glide=0 volume=3.5
+Drum and bass | Amen Weather | kit=Jungle b_type=Reese tone=.45 b_sus=.9 b_decay=.8 drive=.35 glide=.04 volume=-2.3
+Drum and bass | Rolling Sub | kit=Jungle b_type=Sub b_sus=1 b_decay=.5 tone=.2 glide=.03 snap_amt=.7 volume=-2.2
+Drum and bass | Neuro Reese | layout=Bass_only b_oct=0 b_type=Reese tone=.6 drive=.6 b_res=.4 b_env=.5 b_sus=.9 volume=-3.4
+Garage | Two Step Nights | kit=Garage b_type=Sub b_sus=.5 b_decay=.4 b_punch=9 tone=.55 glide=0 duck=.4 volume=1.0
+Garage | Bubble Bass | kit=Garage b_type=Reese tone=.5 b_sus=.7 b_decay=.5 b_env=.6 drive=.3 glide=.05 volume=-0.6
+Reggaeton | Dembow Heat | kit=Reggaeton b_type=808 b_decay=.7 b_punch=10 drive=.25 glide=.04 volume=-0.6
+Reggaeton | Perreo Night | kit=Reggaeton b_type=Sub b_sus=.6 b_decay=.5 tone=.5 room=.2 glide=0 volume=0.7
+Classic | Analog Machine | kit=Analog b_type=808 b_decay=1.5 b_punch=6 drive=.1 tone=.2 glide=.05 volume=-1.7
+Classic | Club Machine | kit=Club b_type=Acid b_res=.6 b_env=.6 tone=.35 b_decay=.3 b_sus=.4 glide=.05 volume=3.8
+Kits | Analog Pads | layout=Kit_only kit=Analog volume=-2.9
+Kits | Club Pads | layout=Kit_only kit=Club volume=3.6
+Kits | Trap Pads | layout=Kit_only kit=Trap volume=-2.2
+Kits | Drill Pads | layout=Kit_only kit=Drill volume=1.3
+Kits | House Pads | layout=Kit_only kit=House volume=3.4
+Kits | Boom Bap Pads | layout=Kit_only kit=Boom_bap volume=0.4

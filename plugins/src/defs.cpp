@@ -81,6 +81,12 @@ static std::vector<Param>& synth_knobs() {
 #undef X
 
 static std::vector<Param>& effect_knobs(Def::Role role);
+#define X(id, name, unit, kind, lo, hi, def, all) {#id, name, unit, kind, (float)(lo), (float)(hi), (float)(def), all},
+static std::vector<Param>& beat_knobs() {
+    static std::vector<Param> ps{BEAT_KNOBS};
+    return ps;
+}
+#undef X
 
 static void put(const Def& d, Preset& p, const std::string& words) {
     std::istringstream in(words);
@@ -112,7 +118,7 @@ static std::vector<Def> read() {
     std::vector<std::string> lines = cut(std::string(text, size), '\n');
     std::map<std::string, std::string> kits;
     std::string shared;
-    static const char* roles[] = {"synth", "halo", "boomerang", "juicer", "pulp", "breather", "drift", "timepeel", "takeone"};
+    static const char* roles[] = {"synth", "halo", "boomerang", "juicer", "pulp", "breather", "drift", "timepeel", "takeone", "beatmaker"};
     for (const std::string& l : lines) {
         if (l.empty() || l[0] == '#') continue;
         auto w = cut(l.substr(1), '|');
@@ -120,8 +126,8 @@ static std::vector<Def> read() {
             Def d;
             d.index = (int)out.size(), d.id = w[0], d.name = w[1], d.genre = w[3], d.tag = w[4], d.line = w[5], d.look = w[6];
             for (char& c : d.tag) if (c == '/') c = '|';
-            for (int r = 0; r < 9; r++) if (w[2] == roles[r]) d.role = (Def::Role)r;
-            d.params = d.role == Def::SYNTH ? &synth_knobs() : &effect_knobs(d.role);
+            for (int r = 0; r < 10; r++) if (w[2] == roles[r]) d.role = (Def::Role)r;
+            d.params = d.role == Def::SYNTH ? &synth_knobs() : d.role == Def::BEATMAKER ? &beat_knobs() : &effect_knobs(d.role);
             finish(*d.params);
             out.push_back(d), shared.clear();
         } else if (out.empty()) continue;
@@ -235,7 +241,7 @@ std::string describe() {
         for (size_t i = 0; i < d.params->size(); i++) {
             const Param& p = (*d.params)[i];
             std::string name = p.name;
-            if (!d.effect() && (int)i >= K::m1 && (int)i < K::m1 + (int)d.macros.size()) name = d.macros[i - K::m1].name;
+            if (d.role == Def::SYNTH && (int)i >= K::m1 && (int)i < K::m1 + (int)d.macros.size()) name = d.macros[i - K::m1].name;
             o += (i ? "," : "") + std::string("{\"id\":") + quoted(p.id) + ",\"name\":" + quoted(name) + ",\"unit\":" + quoted(p.unit) + ",\"kind\":\"" + kinds[p.kind] +
                  "\",\"lo\":" + num(p.lo) + ",\"hi\":" + num(p.hi) + ",\"def\":" + num(p.norm(p.def)) + (p.kind == LIST && i ? ",\"list\":" + quoted(p.choices) : "") + "}";
         }

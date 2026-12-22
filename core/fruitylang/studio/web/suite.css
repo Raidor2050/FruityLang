@@ -51,3 +51,12 @@
 @keyframes ly-sheen { 0%, 70% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
 @media (prefers-reduced-motion: reduce) { .ly-tile img, .ly-tile::after { animation: none; } }
 
+/* Beatmaker: pads that glow with their drums, a strip for the bass, its eight knobs */
+.ly[data-plugin=beatmaker][data-page=play] .ly-main { top: 10cqw; display: flex; flex-direction: column; gap: .9cqw; } .ly[data-plugin=beatmaker] .ly-row .ly-knob svg { width: 6.2cqw; height: 6.2cqw; }
+.bm-pads { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: .8cqw; }
+.bm-pad { --v: 0; position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; padding: .9cqw 1.1cqw 1.1cqw; overflow: hidden; border-radius: 1.2cqw; text-align: left; color: #fff; cursor: pointer; touch-action: none; background: color-mix(in srgb, var(--c) calc(var(--v) * 88%), #000000b3); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) calc(24% + var(--v) * 76%), transparent), 0 0 calc(var(--v) * 3.2cqw) color-mix(in srgb, var(--c) 70%, transparent); transition: transform .3s var(--spring), opacity .3s; }
+.bm-pad b { font-size: 1.55cqw; font-weight: 600; line-height: 1.1; } .bm-pad small { font-size: 1.05cqw; color: var(--c2); opacity: .8; } .bm-pad.lit b, .bm-pad.lit small { color: #000; }
+.bm-pad::after { content: ""; position: absolute; left: 1.1cqw; bottom: .5cqw; height: .25cqw; width: calc((100% - 2.2cqw) * var(--v)); border-radius: 1cqw; background: var(--c2); } .bm-pad:hover { box-shadow: 0 0 0 1.5px var(--c), 0 0 calc(.6cqw + var(--v) * 3cqw) color-mix(in srgb, var(--c) 70%, transparent); } .bm-pad:active { transform: scale(.95); }
+.bm-strip { flex: none; display: block; width: 100%; height: 5.6cqw; border-radius: 1.2cqw; background: #000a; box-shadow: 0 0 0 1px color-mix(in srgb, var(--c3) 40%, transparent); }
+.ly[data-layout="2"] .bm-pad { opacity: .45; } .ly[data-layout="1"] .bm-strip { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .bm-pad { transition: none; } }
