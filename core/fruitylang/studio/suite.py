@@ -401,6 +401,9 @@ def install(fl_user_dir: Path | None) -> int:
             new += _write(preset_file(p, n), fst(i, n))
         if fl_user_dir is not None:
             db = fl_user_dir / "Presets" / "Plugin database" / "Installed" / _side(p) / "VST3"
+            for old in db.glob(f"{_safe(p['name'])}.*.old"):  # ours, moved aside while FL held it
+                with contextlib.suppress(OSError):
+                    old.unlink()
             new += _write(db / f"{_safe(p['name'])}.fst", fst(i))
             new += _write(db / f"{_safe(p['name'])}.nfo", card(i).encode())
     if fl_user_dir is not None:

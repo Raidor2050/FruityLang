@@ -222,6 +222,33 @@ class Recorder:
         )  # fmt: skip
         return lanes[0] if lanes else lane
 
+    def _voice_in_fl(self, clip: str) -> int | None:
+        """A song whose sounds are all FL's own: the recording goes into FL's channel rack, after
+        FL's channels, so nothing lands on top of one of them. FL's channel number for it."""
+        s = self.studio
+        song = s.project
+        c = next((x for x in song.clips if x.id == clip), None)
+        here = song.pattern(c.pattern) if c else None
+        if song.rack or here is None or not here.hum.get("wav") or here.hum.get("twin"):
+            return None
+        chans = s.channels()
+        if not chans:
+            return None  # FL isn't there: it goes in the song's own rack
+        path = Path(here.hum["wav"])
+        if not path.is_file():
+            return None  # `voice` says so
+        had = next((int(x["index"]) for x in chans if x.get("name") == path.stem), None)
+        if had is not None:
+            return had
+        assets.load_into_fl(path)
+        for _ in range(40):  # FL takes it from the command line in a moment
+            time.sleep(0.25)
+            now = s.channels()
+            if len(now) > len(chans):
+                got = next((int(x["index"]) for x in now if x.get("name") == path.stem), None)
+                return got if got is not None else len(now) - 1
+        raise ValueError("FL didn't take the recording. Try again")
+
     @staticmethod
     def _take(song: model.Project, i: int) -> bool:
         return i < len(song.rack) and is_take(song.rack[i].sound)
@@ -292,6 +319,7 @@ class Recorder:
         """A hummed clip plays its recording instead of its notes, or its notes again. `split`:
         both, with the recording on a track of its own."""
         s = self.studio
+        in_fl = self._voice_in_fl(clip)
         with s.lock:
             song = s.project.model_copy(deep=True)
             c = next((x for x in song.clips if x.id == clip), None)
@@ -306,9 +334,8 @@ class Recorder:
                 if not path.is_file():
                     raise ValueError(f"{path.name} isn't there any more")
                 index = next((i for i, r in enumerate(song.rack) if r.sound == str(path)), None)
+                index = in_fl if index is None and not song.rack else index
                 if index is None:
-                    if not song.rack and s.channels():
-                        raise ValueError("This project's sounds are in FL. Add one here first")
                     index, insert = len(song.rack), free_insert(song, [])
                     color = COLORS[(len(song.patterns) + 2) % len(COLORS)]
                     song.rack.append(
@@ -319,7 +346,7 @@ class Recorder:
                     self._strip(song, insert, path.stem, color)
                 twin = model.Pattern(
                     id=new_id("p"), name=f"{here.name} voice", bars=here.bars,
-                    color=song.rack[index].color or here.color,
+                    color=(index < len(song.rack) and song.rack[index].color) or here.color,
                     rows={str(index): [100] + [0] * (here.bars * model.STEPS_PER_BAR - 1)},
                     hum={"wav": str(path), "twin": here.id, "voice": "1"},
                 )  # fmt: skip

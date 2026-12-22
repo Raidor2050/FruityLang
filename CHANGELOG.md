@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### 0.10.1 · Your hummed recording plays in FL's projects too (22 December 2026)
+
+- **A hum's recording plays in any project.** In a project whose sounds are all in FL, switching a
+  hummed clip to your recording said "This project's sounds are in FL. Add one here first". Now the
+  recording goes into FL's channel rack as a new channel, after FL's own, and plays.
+- The plugin entries FruityLang puts aside when FL holds them open are cleaned up the next time.
+
 ### 0.10.0 · FruityLang's own plugins, genres that add, and a psychedelic mode (22 December 2026)
 
 - **22 plugins of FruityLang's own.** The LangLibrary (117 sounds from heavenly pianos to deep sub

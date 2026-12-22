@@ -116,6 +116,32 @@ def test_a_hum_switches_to_its_recording_and_back_and_splits(studio: Studio) -> 
         studio.recorder.voice(next(c.id for c in song.clips if c.id not in (a.id, b.id)))
 
 
+def test_a_song_of_fls_own_sounds_plays_the_recording_on_a_new_fl_channel(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fruitylang.studio import assets
+
+    out = studio.recorder.hum(sing(TUNE, 124), 7, 0, 124, 0.5)
+    song = studio.project.model_copy(deep=True)
+    song.rack = []  # its sounds are FL's: the patterns name FL's channels
+    studio.put(song.model_dump())
+    fl = [{"index": i, "name": f"FL {i}"} for i in range(9)]
+    loaded: list[Path] = []
+
+    def load(path: Path) -> None:
+        loaded.append(path)
+        fl.append({"index": len(fl), "name": path.stem})
+
+    monkeypatch.setattr(studio, "channels", lambda: list(fl))
+    monkeypatch.setattr(assets, "load_into_fl", load)
+    on = studio.recorder.voice(out["clip"])
+    voice = studio.project.pattern(on["pattern"])
+    assert on["voice"] and voice is not None and list(voice.rows) == ["9"]
+    assert [p.name for p in loaded] == ["Hum voice 1.wav"] and not studio.project.rack
+    studio.recorder.voice(out["clip"])  # and back to its notes, with nothing loaded again
+    assert len(loaded) == 1
+
+
 def test_the_recording_lines_up_with_the_notes() -> None:
     import io
 
