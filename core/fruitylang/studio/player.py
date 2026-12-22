@@ -24,6 +24,9 @@ STUCK = 1.5  # s our own player may stand still before the speakers count as tak
 POLL = 0.04  # s between position reads. The page moves its playhead by itself in between
 
 
+EMPTY = "The playlist is empty. Drag a pattern onto it, or switch to PAT to hear one"
+
+
 class Player:
     def __init__(
         self,
@@ -46,6 +49,8 @@ class Player:
         self.here_now: Callable[[], bool] = lambda: False
         self.alone = False
         self.hush: Callable[[], None] = lambda: None  # FL is quiet when it returns
+        self.why: Callable[[], str] = lambda: ""  # why FL plays it, not us
+        self.without: Callable[[], list[str]] = list  # effects only FL can make
         self.no_sound: Callable[[], bool] = lambda: False  # speakers taken: can FL play it?
         self.taking = False  # a recording or loop session: FL is the clock when it can be
         self.guest = False  # play was pressed in FL: it starts, stops and loops by itself
@@ -152,10 +157,16 @@ class Player:
         False: a stop or another play came while this one was getting ready."""
         turn = self.stop()
         self.guest, self.taking = False, once or hold
+        if mode != "pattern" and not (in_fl or hold or once or loop) and self._empty():
+            self.hush()  # nothing here means nothing in FL either, whatever is on its playlist
+            self.emit({"event": "yield", "text": EMPTY})
+            return False
         if not in_fl and self.here is not None and self.here_now():
             self.hush()
             return self._alone(mode, start, pattern, once, hold, loop, into, turn)
         self.alone = False
+        if self.here is not None:
+            self.here.cut()  # FL plays now: no echo of ours under it
         # can take seconds: FL may open the song first
         copy = None
         if mode != "pattern":
@@ -197,6 +208,10 @@ class Player:
             self._find_inserts()
             self.raw("transport.set_position", {"ticks": 0, "mode": "pattern"})
             return self._begin(self._run, hold, turn)
+
+    def _empty(self) -> bool:
+        p = self.project()
+        return not p.clips and not p.outside
 
     def _begin(
         self, follow: Callable[[threading.Event], None], hold: bool, turn: int, *,
@@ -270,6 +285,7 @@ class Player:
         p = self.project()
         first, end = self._looped() if self._spans() else (0, self._length())
         round_ = self.mode == "pattern" or self._spans() or p.loop
+        self.here.curved = self.mode == "song"
         self.here.load(p)
         self.here.song(
             p, self.pattern_id if self.mode == "pattern" else None, (first * 4.0, end * 4.0),
@@ -517,6 +533,8 @@ class Player:
             {
                 **({} if rest is None else {"rest": rest}),
                 "by": "here" if self.alone else "fl",
+                "why": "" if self.alone or self.guest or not self.playing else self.why(),
+                **({"without": self.without()} if self.alone and self.playing else {}),
                 "event": "player",
                 "playing": self.playing,
                 "mode": self.mode,

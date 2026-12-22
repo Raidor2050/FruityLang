@@ -187,6 +187,7 @@ class System:
             "song_keys": {
                 k: bool(locate.load_config().get(k)) for k in ("getsongbpm_key", "youtube_key")
             },
+            "sound": "fl" if locate.load_config().get("sound") == "fl" else "here",
             "update": self.engine.studio.updates.state(),
             "checks": self.status()["checks"],
         }
@@ -202,6 +203,9 @@ class System:
         for k in ("getsongbpm_key", "youtube_key"):  # the user's own keys for song lookups
             if k in want:
                 locate.save_config(**{k: str(want[k] or "").strip()[:120]})
+        if want.get("sound") in ("here", "fl"):  # who plays a song that both have
+            locate.save_config(sound=want["sound"])
+            self.engine.studio.player.stop()
         if want.get("fl_exe"):
             locate.choose_fl(str(want["fl_exe"]))
         return self.settings()

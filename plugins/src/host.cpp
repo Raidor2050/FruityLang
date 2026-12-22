@@ -47,7 +47,15 @@ struct Bus {
     std::vector<float> l, r;
 };
 struct Event { double beat, len; int track, key; float vel; };
+struct Curve {  // automation: one thing that moves with the song, straight from point to point
+    int kind = 0, index = 0, slot = 0;  // 0 channel volume, 1 its pan, 2 mixer volume, 3 pan, 4 an effect's mix, 5 a knob of `what`
+    Engine* what = nullptr;
+    float rest = 0, now = 0;  // how it stands outside the song
+    std::vector<std::pair<double, float>> points;
+};
 struct Rack {
+    std::vector<Curve> curves;
+    bool moved = false;
     std::vector<Track> tracks;
     std::vector<Bus> buses{1};
     std::vector<Event> notes;  // by when they start
@@ -56,6 +64,7 @@ struct Rack {
     size_t at = 0;
     bool on = false, loop = true, over = false;
     float rest = 0;  // how long nothing has been heard
+    float cut = 0;  // FL takes over: from 1 to 0 in a moment, then nothing rings on
 };
 struct Live {
     Rack rack;
@@ -65,10 +74,12 @@ struct Live {
     std::vector<std::pair<double, int>> ends;
     double beats = 0, beat = 0, tempo = 120, rate = 48000;
     bool once = false;
-    std::atomic<bool> go{false}, works{false};
+    std::atomic<bool> go{false}, works{false}, aside{false};  // aside: a file is being made, not sound
     std::atomic<float> gain{.9f};
     std::thread th;
 } live;
+
+const float kLevel = .776f;  // a channel at rest is as loud as in FL, so nothing jumps when it takes over
 
 void strike(Track& t, int key, float vel) {
     if (t.play) return t.play->note(key, vel);
@@ -80,7 +91,7 @@ void strike(Track& t, int key, float vel) {
     }
     if (t.cut) for (Hit& h : t.hits) if (h.on) h.down = quick;
     Hit& h = t.hits[t.next++ % 24];
-    h = {0, t.wave->rate / live.rate * std::pow(2., (key - 60) / 12.), vel * vel, 1, 0, key, true};
+    h = {0, t.wave->rate / live.rate * std::pow(2., (key - 60) / 12.), (std::exp(3 * vel) - 1) / 19.0855f, 1, 0, key, true};  // FL's own curve
 }
 void ring(Track& t, float* l, float* r, int n) {  // a sample channel's own sound, added to l and r
     const Wave& w = *t.wave;
@@ -100,13 +111,42 @@ void let_go(Rack& k) {
     for (auto& [_, t, key] : k.ends) if (t < (int)k.tracks.size()) strike(k.tracks[t], key, 0);
     k.ends.clear();
 }
+void clear(Rack& k) {  // no note, no echo, no reverb left
+    k.ends.clear(), k.cut = 0;
+    for (Track& x : k.tracks) { for (Hit& h : x.hits) h.on = false; if (x.play) x.play->reset(); }
+    for (Bus& u : k.buses) for (Engine* e : u.fx) e->reset();
+}
 void find(Rack& k, double beat) {
     k.beat = beat, k.at = 0;
     while (k.at < k.notes.size() && k.notes[k.at].beat < beat - 1e-9) k.at++;
 }
+void put(Rack& k, Curve& c, float v) {
+    if (v == c.now && k.moved) return;
+    c.now = v;
+    if (c.kind < 2) {
+        if (c.index < (int)k.tracks.size()) (c.kind ? k.tracks[c.index].pan : k.tracks[c.index].vol) = v;
+    } else if (c.kind < 5) {
+        if (c.index >= (int)k.buses.size()) return;
+        Bus& u = k.buses[c.index];
+        if (c.kind == 2) u.vol = v;
+        else if (c.kind == 3) u.pan = v;
+        else if (c.slot < (int)u.mix.size()) u.mix[c.slot] = v;
+    } else if (c.what) c.what->turn(c.slot, v);
+}
+void move(Rack& k) {  // where the automation has everything at this beat
+    if (!k.on && !k.moved) return;
+    for (Curve& c : k.curves) {
+        if (!k.on || c.points.empty() || k.beat < c.points[0].first) { put(k, c, c.rest); continue; }
+        auto b = std::upper_bound(c.points.begin(), c.points.end(), k.beat, [](double x, auto& p) { return x < p.first; });
+        auto a = b - 1;
+        put(k, c, b == c.points.end() || b->first <= a->first ? a->second : a->second + (b->second - a->second) * (float)((k.beat - a->first) / (b->first - a->first)));
+    }
+    k.moved = k.on;
+}
 void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64 at a time so notes are on time
     const float* none[2] = {nullptr, nullptr};
     static thread_local float a[64], b[64], c[64], d[64];
+    move(k);
     if (k.on) {
         double to = k.beat + n / live.rate * k.tempo / 60;
         for (size_t i = 0; i < k.ends.size(); i++) {
@@ -131,7 +171,9 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
         else ring(x, a, b, n);
         if (x.mute) continue;
         Bus& u = k.buses[(size_t)x.bus < k.buses.size() ? x.bus : 0];
-        float g = x.vol / .78f, gl = g * std::fmin(1.f, 1 - x.pan), gr = g * std::fmin(1.f, 1 + x.pan);
+        // FL's own volume knob and pan, measured: as loud in the middle as at the sides
+        float g = (std::exp(2.4f * x.vol) - 1) / 5.501f * kLevel, way = (1 + x.pan) * .785398f;
+        float gl = g * 1.41421f * std::cos(way), gr = g * 1.41421f * std::sin(way);
         for (int i = 0; i < n; i++) {
             float p = a[i] * gl, q = b[i] * gr;
             u.l[i] += p, u.r[i] += q;
@@ -147,7 +189,12 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
             float m = u.mix[j];
             for (int s = 0; s < n; s++) u.l[s] += (c[s] - u.l[s]) * m, u.r[s] += (d[s] - u.r[s]) * m;
         }
-        float gl = u.mute ? 0 : u.vol * std::fmin(1.f, 1 - u.pan), gr = u.mute ? 0 : u.vol * std::fmin(1.f, 1 + u.pan);
+        float gl = u.vol, gr = u.vol, off = std::fabs(u.pan);
+        if (off > 0) {  // the far side goes, the near one hardly changes
+            float away = 1.41421f * std::cos((1 + off) * .785398f), close = 1 + .25f * off * (1 - off);
+            gl *= u.pan > 0 ? away : close, gr *= u.pan > 0 ? close : away;
+        }
+        if (u.mute) gl = gr = 0;
         float *ol = i ? k.buses[0].l.data() : l, *or_ = i ? k.buses[0].r.data() : r;
         for (int s = 0; s < n; s++) {
             float p = u.l[s] * gl, q = u.r[s] * gr;
@@ -174,6 +221,11 @@ void block(float* l, float* r, int n) {
     std::lock_guard hold(live.lock);
     if (!live.rack.tracks.empty()) for (int i = 0; i < n; i += 64) song(live.rack, l + i, r + i, std::min(64, n - i));
     if (!live.rack.tracks.empty()) for (int i = 0; i < n; i++) l[i] = soft(l[i]), r[i] = soft(r[i]);
+    if (live.rack.cut > 0) {
+        float step = 1.f / (float)(live.rate * .012), g = live.rack.cut;
+        for (int i = 0; i < n; i++) l[i] *= g, r[i] *= g, g = std::max(0.f, g - step);
+        if ((live.rack.cut = g) <= 0) clear(live.rack);
+    }
     Timing t{live.tempo, live.beat, !live.phrase.empty()};
     double span = n / live.rate * live.tempo / 60;
     if (live.play) {
@@ -188,19 +240,18 @@ void block(float* l, float* r, int n) {
         }
         float* o[2] = {l, r};
         const float* none[2] = {nullptr, nullptr};
-        if (live.rack.tracks.empty()) live.play->run(none, o, n, t);
+        if (live.rack.tracks.empty()) {
+            live.play->run(none, o, n, t);
+            if (live.through) live.through->run((const float* const*)o, o, n, t);
+        }
         else {
             static thread_local std::vector<float> a, b;
             a.assign(n, 0), b.assign(n, 0);
             float* q[2] = {a.data(), b.data()};
             live.play->run(none, q, n, t);
+            if (live.through) live.through->run((const float* const*)q, q, n, t);  // what is tried, not the song
             for (int i = 0; i < n; i++) l[i] += a[i], r[i] += b[i];
         }
-    }
-    if (live.through) {
-        const float* in[2] = {l, r};
-        float* o[2] = {l, r};
-        live.through->run(in, o, n, t);
     }
     live.beat += span;
 }
@@ -271,6 +322,7 @@ void speak() {  // the speaker's own thread
 static void speaker(bool on) {
     static std::mutex one;
     std::lock_guard hold(one);
+    if (live.aside) on = false;
     if (on && !live.go) live.go = true, live.th = std::thread(speak);
     if (!on && live.go) live.go = false, live.th.join();
 }
@@ -303,10 +355,22 @@ API Unit* lang_new(int plugin, double rate) {
     u->e.reset(Engine::make(all[plugin])), u->rate = rate, u->e->prepare(rate);
     return u;
 }
+Engine* make_stand();  // stand.cpp
+std::string about_stand();
+API const char* lang_stands() {
+    static std::string all = about_stand();
+    return all.c_str();
+}
+API Unit* lang_stand(double rate) {
+    Unit* u = new Unit;
+    u->e.reset(make_stand()), u->rate = rate, u->e->prepare(rate);
+    return u;
+}
 API void lang_free(Unit* u) {
     std::lock_guard hold(live.lock);
     if (live.play == u->e.get()) live.play = nullptr, live.phrase.clear(), live.ends.clear();
     if (live.through == u->e.get()) live.through = nullptr;
+    for (Curve& c : live.rack.curves) if (c.what == u->e.get()) c.what = nullptr;
     for (Track& x : live.rack.tracks) if (x.play == u->e.get()) x.play = nullptr;
     for (Bus& b : live.rack.buses)
         for (size_t i = b.fx.size(); i--;) if (b.fx[i] == u->e.get()) b.fx.erase(b.fx.begin() + i), b.mix.erase(b.mix.begin() + i);
@@ -416,6 +480,7 @@ API void lang_rack(const TrackIn* t, int tracks, const BusIn* b, int buses) {
             for (int j = 0; j < b[i].many; j++) fresh(b[i].fx[j]->e.get()), u.fx.push_back(b[i].fx[j]->e.get());
         }
         for (Bus& u : k.buses) u.l.resize(64), u.r.resize(64);
+        k.moved = false;  // the levels are as given: the automation sets its own again
     }
     speaker(tracks || live.play || live.through);
 }
@@ -427,9 +492,29 @@ API void lang_song(const double* e, int many, double from, double to, double tem
     for (int i = 0; i < many; i++, e += 5) k.notes.push_back({e[0], e[1], (int)e[2], (int)e[3], (float)e[4]});
     find(k, k.beat);
 }
+struct CurveIn { int kind, index, slot; Unit* what; float rest; int many; const double* points; };  // (beat, value) each
+API void lang_curves(const CurveIn* c, int many) {
+    std::lock_guard hold(live.lock);
+    Rack& k = live.rack;
+    if (k.moved) for (Curve& x : k.curves) put(k, x, x.rest);
+    k.curves.clear(), k.moved = false;
+    for (int i = 0; i < many; i++) {
+        Curve x{c[i].kind, c[i].index, c[i].slot, c[i].what ? c[i].what->e.get() : nullptr, c[i].rest, c[i].rest, {}};
+        for (int j = 0; j < c[i].many; j++) x.points.push_back({c[i].points[j * 2], (float)c[i].points[j * 2 + 1]});
+        k.curves.push_back(std::move(x));
+    }
+}
+// FL Studio has the music now: everything here is gone in a hundredth of a second, tails too
+API void lang_cut() {
+    std::lock_guard hold(live.lock);
+    let_go(live.rack), live.rack.on = false;
+    if (live.go && live.works) live.rack.cut = 1;
+    else clear(live.rack);
+}
 API void lang_play(double beat, int on) {
     std::lock_guard hold(live.lock);
     Rack& k = live.rack;
+    if (on && k.cut > 0) clear(k);
     let_go(k), k.over = false;
     if (on) find(k, beat);
     else for (Track& x : k.tracks) for (Hit& h : x.hits) h.down = 1.f / (float)(live.rate * .03);
@@ -454,7 +539,11 @@ API void lang_render(float* l, float* r, int n) {
     for (int at = 0; at < n; at += 512) block(l + at, r + at, std::min(512, n - at));
     _mm_setcsr(was);
 }
+// from now on `lang_render` alone pulls the music, at this rate. 0: the speakers have it again
 API void lang_rate(double rate) {
+    live.aside = rate > 0;
+    if (rate <= 0) return;
+    speaker(false);
     std::lock_guard hold(live.lock);
     live.rate = rate;
     for (Track& x : live.rack.tracks) if (x.play) x.play->prepare(rate);

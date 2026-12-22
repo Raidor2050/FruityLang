@@ -1,5 +1,6 @@
-// The box: a channel's VST, an effect or an audio clip, opened inside the Studio. A plugin shows
-// FL's own window, live, and takes the mouse; a sound shows its wave. It slides in from the left.
+// The box: a channel's VST, an effect or an audio clip, opened inside the Studio. Every plugin is
+// drawn here, by FruityLang; FL's own window for it, live, is a tab further ("In FL"). A sound shows
+// its wave. It slides in from the left.
 // It can be put away as a tab in the side panel, or down into the row of open sounds, where a
 // click picks what the computer's keys play.
 "use strict";
@@ -53,7 +54,7 @@ function openBox(what) {
   if (old) { old.docked ? restore(old) : front(old); return old; }
   const b = { ...what, key, id: 0, mark: "", docked: "", page: "", pic: el("canvas", "face"), el: el("section", "box"), hot: 0, tries: 0 }, a = about(b); if (!a) return null;
   BOXES.set(key, b); build(b, a); $("#boxes").append(b.el); place(b); front(b);
-  slideIn(b); if (b.page !== "suite" && b.page !== "hosted") connectBox(b); renderDocks(); return b;
+  slideIn(b); renderDocks(); return b;
 }
 function slideIn(b) {
   const far = b.el.getBoundingClientRect().right + 40;
@@ -85,23 +86,25 @@ function build(b, a) {
     const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); b.el.classList.remove("held"); }; addEventListener("pointermove", mv); addEventListener("pointerup", up);
   };
   head.ondblclick = (e) => { if (!e.target.closest("button")) dock(b, "bottom"); };
-  wireFace(b); show(b, a.sample ? "wave" : lyBox(b) ? "suite" : hzBox(b) ? "hosted" : "window");
+  wireFace(b); show(b, a.sample ? "wave" : lyBox(b) ? "suite" : hzBox(b) ? "hosted" : "knobs");
 }
+/** The plugin in it, to notice when another one comes in its place. */
+const holds = (b) => { const it = P && lyItem(b.key); return it ? String(it.sound || it.preset || "") : String((about(b) || {}).plugin || ""); };
 /** Which side of it is showing: FL's window, the wave, or our own sliders. */
 function show(b, page) {
-  const a = about(b); if (!a) return closeBox(b); b.page = page; b.el.dataset.page = page;
+  const a = about(b); if (!a) return closeBox(b); b.page = page; b.el.dataset.page = page; b.holds = holds(b);
   if (b.face) { b.face.gone = true; b.face = null; }
-  const pages = a.sample ? [["wave", "Wave"], ["window", "In FL"]] : lyBox(b) ? [["suite", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : hzBox(b) ? [["hosted", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : [["window", "Window"], ["knobs", "Knobs"]];
+  const pages = a.sample ? [["wave", "Wave"], ["window", "In FL"]] : lyBox(b) ? [["suite", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : hzBox(b) ? [["hosted", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : [["knobs", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])];
   b.tabs.replaceChildren(...pages.map(([p, t]) => btn(t, p === page ? "on" : "", () => { if (b.page !== p) { show(b, p); spring(b.body, [{ opacity: 0, transform: "translateX(26px)" }, { opacity: 1, transform: "none" }], { ms: 420 }); } })));
-  b.steps.hidden = page !== "window" || !b.id || a.sample;
+  b.steps.hidden = a.sample || (page === "window" ? !b.id : page !== "knobs" || (a.away && !hzNative(b.key)));
   if (page === "suite") { b.face = lyOpen(b.key); if (!b.face) return show(b, "window"); b.body.replaceChildren(b.face.el); fitBox(b); return; }
   if (page === "hosted") { b.face = hzOpen(b.key); if (!b.face) return show(b, "window"); b.body.replaceChildren(b.face.el); fitBox(b); return; }
-  if (page === "wave") b.body.replaceChildren(...wavePage(b, a)); else if (page === "knobs") b.body.replaceChildren(hzFL(b, a)); else { b.body.replaceChildren(b.id ? b.pic : ghostFace(b, a) || waiting(b, a)); if (b.id) b.hot = performance.now() + 500; else if (b.tried || lyBox(b) || hzBox(b)) connectBox(b); }
+  if (page === "wave") b.body.replaceChildren(...wavePage(b, a)); else if (page === "knobs") b.body.replaceChildren(hzFL(b, a)); else { b.body.replaceChildren(b.id ? b.pic : ghostFace(b, a) || waiting(b, a)); if (b.id) b.hot = performance.now() + 500; else connectBox(b); }
   fitBox(b);
 }
 function waiting(b, a, text) {
   const w = el("div", "bx-wait"), art = el("img"); art.alt = ""; if (a.plugin) allPlugins().then(x => x.list.find(p => p.name.toLowerCase() === a.plugin.toLowerCase()) || { name: a.plugin }).then(artURL).then(u => (art.src = u)).catch(quietly); else art.hidden = true;
-  w.append(art, el("p", "", text || "Opening its window")); if (text) w.append(btn(PROJ.open ? "Update FL" : "Open in FL", "btn hot", () => openInFL().then(() => connectBox(b)))); return w;
+  w.append(art, el("p", "", text || "Opening its window")); if (text) w.append(btn(PROJ.open ? "Sync to FL" : "Open in FL", "btn hot", () => openInFL().then(() => connectBox(b)))); return w;
 }
 
 /** Does it hold one of our own plugins? Their window is ours to draw. */
@@ -155,7 +158,7 @@ function wireFace(b) {
 }
 function preset(b, by) {
   const at = b.kind === "ch" ? { index: b.index, slot: -1 } : { index: b.insert, slot: b.slot }; b.hot = performance.now() + 2500;
-  api("POST", "/plugins/preset", { ...at, by }).then(() => { if (b.kind === "ch" && !playing) setTimeout(() => audition(chOf(b)), 250); }).catch(quietly);
+  api("POST", "/plugins/preset", { ...at, by }).then((r) => { if (r && r.name && b.face) toast(r.name.split("/").pop()); if (b.kind === "ch" && !playing) setTimeout(() => audition(chOf(b)), 250); }).catch(quietly);
 }
 
 // ── our own sides of it ──────────────────────────────────────────────────
@@ -180,10 +183,10 @@ function wavePage(b, a) {
 
 // ── putting it away ──────────────────────────────────────────────────────
 function thumb(b) {
-  const t = b.tab && $("canvas", b.tab); if (!t || !b.pic.width) return; const w = t.clientWidth, h = t.clientHeight; if (!w) return; const g = sizeCanvas(t, w, h), s = Math.max(w / b.pic.width, h / b.pic.height); g.imageSmoothingQuality = "high"; g.drawImage(b.pic, 0, 0, w / s, h / s, 0, 0, w, h);
+  const t = b.tab && $("canvas", b.tab), pic = b.face && b.page !== "window" ? b.face.cv : b.pic; if (!t || !pic.width) return; const w = t.clientWidth, h = t.clientHeight; if (!w) return; const g = sizeCanvas(t, w, h), s = Math.max(w / pic.width, h / pic.height); g.imageSmoothingQuality = "high"; g.drawImage(pic, 0, 0, w / s, h / s, 0, 0, w, h);
 }
 async function dock(b, where) {
-  if (b.docked) return; if (b.face) b.pic = b.face.cv; const from = b.el.getBoundingClientRect(); b.docked = where;
+  if (b.docked) return; const from = b.el.getBoundingClientRect(); b.docked = where;
   if (where === "side" && !document.body.classList.contains("browse")) showBrowser(null, true);
   if (where === "bottom") { if (b.kind === "ch") { playWith(b.index); setTyping(true, true); } else DECK.at = b.insert; setDeck(true); renderDeck(); }
   renderDocks(); b.hot = 0; await new Promise(requestAnimationFrame); const to = b.tab && b.tab.getBoundingClientRect();
@@ -218,12 +221,15 @@ function renderDocks() {
 function drawDockWave(cv, a) {
   readWave(a.plays || a.path).then(s => { const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; const g = sizeCanvas(cv, w, h); g.fillStyle = a.color; for (let x = 0; x < w; x += 2) { const y = Math.max(1, Math.sqrt(s.out[Math.floor(x / w * s.out.length)] / s.top) * (h - 6)); g.fillRect(x, (h - y) / 2, 1.3, y); } }).catch(quietly);
 }
+/** Another preset of the same plugin: the panel stays, its knobs move. */
+const sameMaker = (b, a) => { const now = hzMaker(holds(b)) || a.plugin; return !!now && now === (hzMaker(b.holds) || (b.face && b.face.name)); };
 /** The song or FL changed: names, colours, and windows that belong to the project open before. */
 function refreshBoxes() {
   for (const b of [...BOXES.values()]) {
     const a = about(b); if (!a) { if (b.kind === "ch" ? P.rack.length || CH.length : MX.length) closeBox(b); continue; }
     b.el.style.setProperty("--c", a.color); const n = $(".bx-name b", b.el); if (n.textContent !== a.name) n.textContent = a.name;
-    if (!b.id && !a.away && !b.joining && b.tried && (b.page === "window" || b.docked)) connectBox(b);
+    if (b.holds !== holds(b) && !a.sample && !$(".held", b.el)) { const first = lyBox(b) ? "suite" : hzBox(b) ? "hosted" : "knobs"; if (b.docked) b.holds = holds(b); else if (b.page === "knobs" && first === "knobs" && b.face && sameMaker(b, a)) { b.holds = holds(b); hzLoad(b.face); } else show(b, first); $(".bx-name small", b.el).textContent = b.kind === "fx" ? a.on : a.plugin === a.name ? "" : a.plugin; }
+    if (!b.id && !a.away && !b.joining && b.tried && b.page === "window" && !b.docked) connectBox(b);
   }
   renderDocks();
 }

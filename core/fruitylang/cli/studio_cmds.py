@@ -80,6 +80,23 @@ def open_(
     _out(ctx, f"{r['text']}: {r['path']}")
 
 
+def sync(
+    ctx: typer.Context,
+    check: Annotated[bool, typer.Option("--check", help="Only say if they are in step.")] = False,
+) -> None:
+    """Bring FL Studio in step with FruityLang: `fruity sync`, or just ask with --check."""
+    now = _run(ctx, "project.state", {})["sync"]
+    if not check and now["is"] != "synced":
+        r = _run(ctx, "project.open", {}, wait=90)
+        if not r["opened"]:
+            fast.Out().result("warn", str(r["text"]))
+            raise typer.Exit(1)
+        now = _run(ctx, "project.state", {})["sync"]
+    fast.Out().result("ok" if now["is"] == "synced" else "warn", str(now["text"]))
+    if now["is"] != "synced":
+        raise typer.Exit(1)
+
+
 def export(
     ctx: typer.Context,
     formats: Annotated[list[str] | None, typer.Argument(help="mp3, wav, ogg, flac")] = None,
@@ -206,6 +223,6 @@ def load(
 
 def register(app: typer.Typer) -> None:
     for fn in (ask, new, genres, export, songs, key, pitch, find, notes, plugins, params, edit,
-               sounds, load):  # fmt: skip
+               sounds, load, sync):  # fmt: skip
         app.command()(fn)
     app.command("open")(open_)

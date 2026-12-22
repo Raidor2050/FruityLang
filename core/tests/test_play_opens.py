@@ -64,7 +64,8 @@ class FL:
         monkeypatch.setattr(F, "SYNC_AFTER", 0.3)
         for name, how in (("ours", lambda: True), ("build", build), ("_wait_loaded", loaded)):
             monkeypatch.setattr(studio.files, name, how)
-        monkeypatch.setattr(studio, "_tell_lanes", lambda p: None)
+        monkeypatch.setattr(studio, "tell_lanes", lambda p: None)
+        studio.player.here_now = lambda: False  # a song FL plays (turns.who)
         engine.fake = False
 
 

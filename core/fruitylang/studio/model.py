@@ -132,6 +132,7 @@ class Instrument(BaseModel):
         default_factory=dict
     )  # one of our plugins: moved from its preset; another maker's VST3: by param id
     state: str = ""  # another maker's VST3: its whole state (base64), the knobs move from it
+    late: dict[str, float] = Field(default_factory=dict)  # knobs FL's copy doesn't have yet
     fresh: bool = True  # changed since FL last opened the project
 
 
@@ -142,6 +143,7 @@ class Effect(BaseModel):
     on: bool = True
     knobs: dict[str, float] = Field(default_factory=dict)
     state: str = ""  # another maker's VST3, as on Instrument
+    late: dict[str, float] = Field(default_factory=dict)
     fresh: bool = True
 
 
@@ -338,13 +340,35 @@ def _sounding(pat: Pattern, clip: Clip, bar: int) -> dict[int, list[Cell]]:
     return out
 
 
+def _mark(was: Instrument | Effect | None, now: Instrument | Effect) -> None:
+    """Fresh: FL has to load it again. One of FL's own that only had knobs turned hasn't changed
+    in the file we write; those are turned in FL by hand, so to say (`late`, natives.py)."""
+    from fruitylang.studio import stock
+
+    skip = {"fresh", "late"}
+    if was is None or was.model_dump(exclude={*skip, "knobs"}) != now.model_dump(
+        exclude={*skip, "knobs"}
+    ):
+        now.fresh, now.late = True, {}
+        return
+    now.fresh, now.late = was.fresh, dict(was.late)
+    if was.knobs == now.knobs:
+        return
+    sound = now.sound if isinstance(now, Instrument) else now.preset
+    w = stock.what(sound, now.name)
+    gone = was.knobs.keys() - now.knobs.keys()
+    first = stock.values(*w, {}) if w and (not gone or stock.known(*w)) else None
+    if first is None:
+        now.fresh, now.late = True, {}
+        return
+    now.late |= {k: v for k, v in now.knobs.items() if was.knobs.get(k) != v}
+    now.late |= {k: first[k] for k in gone if k in first}
+
+
 def mark_changes(old: Project, new: Project) -> None:
     """Note what FL's copy of the project lacks (`fresh`), so the next build writes only that."""
-    skip = {"fresh"}
     for i, ins in enumerate(new.rack):
-        was = old.rack[i] if i < len(old.rack) else None
-        same = was is not None and was.model_dump(exclude=skip) == ins.model_dump(exclude=skip)
-        ins.fresh = was.fresh if same and was is not None else True
+        _mark(old.rack[i] if i < len(old.rack) else None, ins)
     for key in {*old.mixer, *new.mixer}:
         a, b = old.mixer.get(key, Strip(fresh=False)), new.mixer.setdefault(key, Strip(fresh=False))
         levels = {"fresh", "effects"}
@@ -354,8 +378,7 @@ def mark_changes(old: Project, new: Project) -> None:
             if y is None:
                 b.effects[slot] = None  # gone here: take it out of FL too
             else:
-                alike = x is not None and x.model_dump(exclude=skip) == y.model_dump(exclude=skip)
-                y.fresh = x.fresh if alike and x is not None else True
+                _mark(x, y)
 
 
 def starter() -> Project:

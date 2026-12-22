@@ -2,7 +2,13 @@
 // held a drag picks the bars that loop. Also the stop button, pause, and FL's metronome.
 "use strict";
 
-let STOPPING = null, BY = null;  // a stop on its way; who makes the sound, "here" or "fl"
+/** Effects only FL can make, left out while the song plays here: said once for each. */
+const LEFT_OUT = new Set();
+function leftOut(names) {
+  const some = (names || []).filter(n => !LEFT_OUT.has(n)); if (!some.length) return; some.forEach(n => LEFT_OUT.add(n));
+  toast(`${some.join(", ")}: only FL makes ${some.length > 1 ? "these" : "this"}, so you hear the song without. FL and exports have ${some.length > 1 ? "them" : "it"}`);
+}
+let STOPPING = null, BY = null, WHY = "";  // a stop on its way; who makes the sound, "here" or "fl"
 const CUE = { told: undefined, t: 0 };  // where FL was told its playhead goes
 let METRO = false, paused = null;  // paused: { bar, frac } where the song was left
 const rulerBar = (x, how = Math.floor) => Math.max(0, Math.min(511, how((x - $("#ruler").getBoundingClientRect().left) / barPx)));

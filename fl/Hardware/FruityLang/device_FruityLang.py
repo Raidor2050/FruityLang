@@ -35,7 +35,7 @@ try:
 except ImportError:
     wire = None
 
-SCRIPT_VERSION = "0.10.0"
+SCRIPT_VERSION = "0.13.0"
 PUSH_INTERVAL = 0.05  # state events at most 20 Hz
 CONNECTED_HINT = "FruityLang connected"
 MAX_PLAN_STEPS = 128
@@ -661,6 +661,11 @@ def _plugin_at(args):
     return i, slot
 
 
+def _plain(text):
+    """Text that can be sent: a plugin may hand out bytes that are no text at all."""
+    return text.encode("utf-8", "ignore").decode("utf-8").replace("\0", "")
+
+
 @op("plugin.params")
 def _plugin_params(args):
     """Named controls of a plugin, `limit` from `start`, filtered by `find`."""
@@ -669,17 +674,23 @@ def _plugin_params(args):
     start = _int(args, "start", 0, 1 << 20, 0)
     limit = _int(args, "limit", 1, 64, 32)
     count = plugins.getParamCount(i, slot)
+    # What a knob of FL's own plugins says is never asked: some of Sytrus's have no text, and
+    # asking for one ends this script for good. FruityLang knows those. Every VST has 4240.
+    texts = count >= 4000
     out, n = [], start
     stop = min(count, start + 600)  # a VST reports 4240 slots: look through a few at a time
     while n < stop and len(out) < limit:
         name = plugins.getParamName(n, i, slot)
         if name and find in name.lower() and not name.startswith("MIDI CC"):
-            value = round(plugins.getParamValue(n, i, slot), 4)
-            try:
-                shown = plugins.getParamValueString(n, i, slot)
-            except Exception:
-                shown = ""
-            out.append({"param": n, "name": name, "value": value, "text": str(shown)})
+            value = plugins.getParamValue(n, i, slot)
+            value = round(value, 4) if 0.0 <= value <= 1.0 else 0.0  # Sytrus has some that aren't
+            shown = ""
+            if texts:
+                try:
+                    shown = str(plugins.getParamValueString(n, i, slot))
+                except Exception:
+                    pass
+            out.append({"param": n, "name": _plain(name), "value": value, "text": _plain(shown)})
         n += 1
     more = n if n < count else None
     return {"plugin": plugins.getPluginName(i, slot), "count": count, "params": out, "more": more}
@@ -695,6 +706,23 @@ def _plugin_set(args):
     if not _same(before, value):
         plugins.setParamValue(value, param, i, slot)
     return {"before": {"value": before}, "value": plugins.getParamValue(param, i, slot)}
+
+
+@op("mixer.slot")
+def _mixer_slot(args):
+    """How much of an effect is mixed in, and whether it's on."""
+    i, slot = _plugin_at(args)
+    at = mixer.getTrackPluginId(i, slot)
+    how = midi.REC_UpdateValue | midi.REC_UpdateControl | midi.REC_SetChanged
+    if args.get("mix") is not None:
+        mix = max(0.0, min(1.0, float(args["mix"])))
+        general.processRECEvent(at + midi.REC_Plug_MixLevel, int(round(mix * 12800)), how)
+    if args.get("on") is not None:
+        general.processRECEvent(at + midi.REC_Plug_Mute, 1 if args["on"] else 0, how)
+    return {
+        "mix": general.processRECEvent(at + midi.REC_Plug_MixLevel, 0, midi.REC_GetValue),
+        "on": general.processRECEvent(at + midi.REC_Plug_Mute, 0, midi.REC_GetValue),
+    }
 
 
 @op("mixer.show_editor")
@@ -772,6 +800,32 @@ def _project_save(args):
 # ── patterns ──────────────────────────────────────────────────────────────
 
 
+@op("patterns.write")
+def _patterns_write(args):
+    """The steps of the pattern FL is on, which has to be `index`, as they should be. `rows`:
+    [{index, vel, pitch}], a velocity (0: no step) and a note for every step."""
+    n = _pattern_index(args)
+    rows = args.get("rows")
+    if not isinstance(rows, list):
+        raise OpError("bad_args", "'rows' must be a list")
+    if patterns.patternNumber() != n:  # never into another pattern
+        raise OpError("refused", "FL is on another pattern than %d" % n)
+    for row in rows:
+        i = _channel_index(row)
+        vel, pitch = (row.get("vel") or [])[:512], row.get("pitch") or []
+        for step, v in enumerate(vel):
+            if bool(channels.getGridBit(i, step)) != (v > 0):
+                channels.setGridBit(i, step, v > 0)
+            if v > 0:
+                note = int(pitch[step]) if step < len(pitch) else 60
+                for what, value in ((1, int(v)), (0, note)):
+                    if channels.getCurrentStepParam(i, step, what) != value:
+                        channels.setStepParameterByIndex(i, n, step, what, value)
+        if any(bool(channels.getGridBit(i, k)) != (v > 0) for k, v in enumerate(vel)):
+            raise OpError("refused", "FL didn't take the steps of channel %d" % (i + 1))
+    return None
+
+
 @op("patterns.list")
 def _patterns_list(args):
     return [
@@ -787,7 +841,8 @@ def _patterns_list(args):
 
 @op("patterns.select")
 def _pattern_select(args):
-    n = _pattern_index(args)  # jumping past the end would create patterns
+    # jumping past the end creates patterns; `back`: it's where FL was, an empty one maybe
+    n = _int(args, "index", 1, 999) if args.get("back") else _pattern_index(args)
     before = patterns.patternNumber()
     if before != n:
         patterns.jumpToPattern(n)
@@ -1167,7 +1222,12 @@ def OnMidiIn(event):
         return  # withdrawn: the app stopped waiting while FL was busy
     _, req_id, payload = message
     kind, answer = _run(payload)
-    if _box.put(wire.TO_APP, slot, kind, req_id, answer):
+    try:
+        fits = _box.put(wire.TO_APP, slot, kind, req_id, answer)
+    except Exception as e:  # an answer that can't be written down is still an answer
+        kind, answer = wire.T_ERROR, {"code": "fl_error", "message": type(e).__name__}
+        fits = _box.put(wire.TO_APP, slot, kind, req_id, answer)
+    if fits:
         _signal(slot, low)
     else:
         _send(kind, req_id, answer)

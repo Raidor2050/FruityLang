@@ -624,7 +624,7 @@ LIVE_OPS = frozenset(
     {
         "live.prepare", "steps.write", "channels.show_editor", "mixer.peaks", "mixer.strips",
         "plugin.params", "plugin.set", "project.info", "project.look", "project.save",
-        "mixer.show_editor",
+        "mixer.show_editor", "patterns.write", "mixer.slot",
         "plugin.preset", "arrangement.loop", "channels.play_notes", "transport.metronome",
     }
 )  # fmt: skip
@@ -634,7 +634,7 @@ LIVE_CALLS = frozenset(  # FL calls only those ops make
         "plugins.getParamValueString", "general.getChangedFlag", "transport.globalTransport",
         "arrangement.liveSelection", "arrangement.liveSelectionStart", "arrangement.selectionEnd",
         "arrangement.selectionStart", "mixer.focusEditor", "mixer.setTrackNumber",
-        "plugins.nextPreset", "plugins.prevPreset",
+        "plugins.nextPreset", "plugins.prevPreset", "mixer.getTrackPluginId",
     }
 )  # fmt: skip
 

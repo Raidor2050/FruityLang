@@ -20,7 +20,7 @@ class Here:
     """Our own player, without a speaker: it remembers whether FL was quiet when it began."""
 
     def __init__(self) -> None:
-        self.on, self.beat, self.clash = False, 0.0, False
+        self.on, self.beat, self.clash, self.rings = False, 0.0, False, False
         self.runs = True  # the speakers are free
         self.fl: Callable[[], bool] = lambda: False
         self.able = True
@@ -32,9 +32,13 @@ class Here:
 
     def play(self, beat: float) -> None:
         self.on, self.beat, self.clash = True, beat, self.clash or self.fl()
+        self.rings = True
 
     def stop(self) -> None:
         self.on = False
+
+    def cut(self) -> None:
+        self.on = self.rings = False
 
     def now(self) -> tuple[float, list[float], list[float]]:
         self.beat += 0.001 if self.runs else 0
@@ -123,7 +127,8 @@ def test_play_in_fl_stops_us_and_we_follow_it(two: Two) -> None:
     two.press()
     assert until(lambda: not two.here.on and p.playing and not p.alone)
     assert p.bar == 2 and two.fl.playing
-    assert two.events("yield") and two.events("player")[-1]["by"] == "fl"
+    assert not two.here.rings  # no echo of ours under FL's music
+    assert two.events("yield") and until(lambda: two.events("player")[-1]["by"] == "fl")
     p.stop()  # our stop button stops FL
     assert not two.fl.playing
 
@@ -205,23 +210,27 @@ def test_fl_plays_it_when_it_keeps_the_speakers(two: Two) -> None:
     assert until(lambda: not p.playing) and "Close it" in two.events("yield")[-1]["text"]
 
 
-def test_a_take_and_borrowed_sounds_are_for_fl(two: Two, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_what_is_for_fl_and_what_is_not(two: Two, monkeypatch: pytest.MonkeyPatch) -> None:
     from fruitylang.studio.here import Here as Real
 
     s, real = two.studio, Real.__new__(Real)
     monkeypatch.setattr(s.engine, "fake", False)
     monkeypatch.setattr(s.engine, "link", lambda: "x")
-    monkeypatch.setattr(s.here, "whole", lambda p: real.whole(p), raising=False)
-    monkeypatch.setattr(s.here, "plays", lambda r: real.plays(r), raising=False)
+    monkeypatch.setattr(s.here, "sounds", real.sounds, raising=False)
+    monkeypatch.setattr("fruitylang.setup.locate.load_config", dict)
     assert s.plays_here()  # samples only: all ours
     s.player.taking = True
     assert not s.plays_here()
     s.player.taking = False
+    s.project.rack[0].sound = ""  # a channel made in FL: we don't know what it sounds like
+    assert not s.plays_here() and "only FL has" in s.turns.who()[1]
     s.project.rack[0].sound = "Sytrus.fst"
-    assert not s.plays_here()
+    assert s.plays_here()  # with a sound that is like it
     s.project.rack[0].sound = "k.wav"
     s.project.mixer["1"] = model.Strip(
         effects={"0": model.Effect(name="Fruity Reeverb 2", preset="r.fst")}
     )
-    assert not s.plays_here()  # FL has the real reverb
+    assert s.plays_here()  # our reverb, set the way FL's is
+    monkeypatch.setattr("fruitylang.setup.locate.load_config", lambda: {"sound": "fl"})
+    assert not s.plays_here() and "Settings" in s.turns.who()[1]
     monkeypatch.setattr(s.engine, "fake", True)

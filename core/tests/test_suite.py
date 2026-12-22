@@ -188,7 +188,8 @@ def test_one_of_fls_synths_gets_a_stand_in() -> None:
     h = here.Here()
     lib = suite.plugins()[0]
     for name, group in (("Sub bass", "808"), ("Choir pad", "Pads"), ("Grand", "Pianos")):
-        assert lib["presets"][h.like(name, "x.fst")[1]]["group"] == group
+        near = h.like(name, "x.fst")
+        assert near and lib["presets"][near[1]]["group"] == group
     assert not h.plays(model.Instrument(name="Lead", sound="C:/FL/Sytrus.fst"))
     assert h.plays(model.Instrument(name="Kick", sound="C:/kick.wav"))
 

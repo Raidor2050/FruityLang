@@ -2,6 +2,31 @@
 
 ## [Unreleased]
 
+### 0.13.0 · FruityLang first, FL in step (22 December 2026)
+
+- **Make beats at full speed and FL follows live.** Steps, levels, mutes, names, colours, tempo, knobs, and
+  an effect's mix and on/off now go straight into the open FL project, usually within a few hundredths of a
+  second, with no file and no reload. FruityLang never waits for FL. Only new sounds and effects, clips,
+  piano roll notes and automation still need FL to open a file, and that waits until you go to FL.
+- **New sync button, top right.** Green: FL has everything. Orange: FL is behind, and hovering says what it
+  lacks. Press it to bring FL up to date. If FL already has everything it opens nothing and just shows FL.
+  From a terminal: `fruity sync`, or `fruity sync --check`.
+- **An empty playlist plays nothing.** Play in FruityLang no longer starts whatever is on FL's playlist, and
+  FL never plays an older version of your playlist than the one you see.
+- **FL's own plugins are drawn in FruityLang.** Sytrus, the Fruity effects and the rest open with all their
+  knobs, their values in words, and an equaliser curve you can drag, also when FL is closed. Turn a knob and
+  you hear it here first; FL gets it at once, or when it opens the song. Knobs you turn in FL come back.
+  FL's own window is still there, under the last tab.
+- **Songs with FL's plugins play in FruityLang too.** FL's effects are played by FruityLang's own, measured
+  against FL. FL's synths play as the nearest LangLibrary sound, so they won't sound identical: FL has the
+  real one. Effects with no counterpart (Gross Beat and a few others) are left out here, and you're told which.
+  Settings has a switch to play songs in FL instead.
+- **Same loudness in both.** Faders, pans and velocities follow FL's own curves, so nothing jumps when the
+  music moves from one to the other. Echoes and reverbs are cut cleanly at every handover.
+- **Fixed: FL could freeze** when FruityLang read some Sytrus sounds. FL's script stopped, nothing synced, and
+  FL wouldn't close.
+- **Fixed: levels set in FruityLang could be lost** when FL was closed without saving.
+
 ### 0.12.1 · One plays, never both (22 December 2026)
 
 - **FruityLang and FL Studio never play at the same time.** Whoever you told to play last has the music.

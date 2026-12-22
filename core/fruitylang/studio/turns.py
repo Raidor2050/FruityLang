@@ -1,10 +1,14 @@
 """One of the two plays, never both: who has the music, FruityLang or FL Studio.
 
-There are two things that can make sound: our own player (studio/here.py) and FL. Whoever was told
-to play last has the turn, and the other one is quiet:
+There are two things that can make sound: our own player (studio/here.py) and FL. `who` says which
+of them plays when play is pressed in FruityLang. That's FruityLang, and FL is the copy that keeps
+up, but for the few things only FL can do. Keys sound where the music is.
 
-* Play here while FL plays: FL is stopped first, then we start.
-* Play in FL while we play: we stop. When FL has this song, we follow FL from there.
+Whoever was told to play last has the turn, and the other one is quiet:
+
+* Play here while FL plays: FL is stopped first, and what still rings there gets a moment to end.
+* Play in FL while we play: we stop, echoes and reverbs too. When FL has this song, we follow FL
+  from there.
 * Play in FL while nothing plays here: when FL has this song, the app shows it playing, and the
   app's own stop, pause and seek work on it. Changes FL hasn't got yet are brought there first.
 
@@ -17,10 +21,13 @@ FL. FL is asked once more, and that answer counts.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+from fruitylang.setup import locate
 
 if TYPE_CHECKING:
     from fruitylang.studio.service import Studio
@@ -29,7 +36,9 @@ log = logging.getLogger("fruitylang.turns")
 
 FRESH = 1.2  # s that "FL isn't playing" is believed without asking
 AFTER = 0.25  # s after a start or stop of ours before what FL says is about something new
-GIVES_UP = 0.4  # s FL gets to fall silent
+HERE_TOO = "FRUITY_SOUND"  # set: the simulator plays too ("silent": all but the speakers)
+GIVES_UP = 0.4  # s FL gets to stop, and then again for what still rings there
+SILENT = 0.004  # a level nobody hears under music that starts
 
 
 class Turns:
@@ -43,6 +52,34 @@ class Turns:
         self.deaf = False  # the speakers are FL's alone: it plays what it has
         self._cued = 0.0  # when we last moved FL's playhead ourselves
         self._busy = threading.Lock()
+
+    # ── who plays ─────────────────────────────────────────────────────────
+
+    def who(self) -> tuple[str, str]:
+        """("here" or "fl", why FL): who plays the open song when play is pressed here."""
+        s = self.studio
+        p, fake = s.project, s.engine.fake
+        if not p.rack or not s.here.able:
+            return "fl", ""
+        if fake:
+            return ("here" if os.environ.get(HERE_TOO) else "fl"), ""
+        if not s.engine.link():
+            return "here", ""
+        if s.tryouts.showing():
+            return "fl", "it has the sounds you're trying"
+        if p.base:
+            return "fl", "this song began as an FL project"
+        if p.outside:
+            return "fl", "the playlist has clips only FL can play"
+        if not s.here.sounds(p):
+            return "fl", "a channel only FL has plays in it"
+        if locate.load_config().get("sound") == "fl":
+            return "fl", "that's what you chose in Settings"
+        if s.files.ours() and s.player.taking:
+            return "fl", "it keeps time for the recording"
+        if s.files.ours() and self.deaf:
+            return "fl", "it keeps the speakers to itself"
+        return "here", ""
 
     # ── what FL says ──────────────────────────────────────────────────────
 
@@ -98,9 +135,12 @@ class Turns:
                     self.hush()
                     return
                 p.stop()  # play was pressed in FL: FL has it now
+                s.here.cut()
                 s.emit({"event": "yield", "text": "Playing in FL Studio"})
-            if not p.playing and self.has_song():
-                self._take_up(state)
+            if not p.playing:
+                s.here.cut()  # what still rang from before
+                if self.has_song():
+                    self._take_up(state)
         except Exception as e:  # FL is busy, or just closing. The next look tries again
             log.info("turns: %s", e)
         finally:
@@ -158,8 +198,22 @@ class Turns:
                 if playing:
                     time.sleep(0.02)
             self.fl, self.at, self.quiet = playing, time.monotonic(), not playing
+            if (was.get("before") or {}).get("playing"):
+                self._ring_out()
         except Exception as e:
             log.info("FL can't be stopped now: %s", e)
+
+    def _ring_out(self) -> None:
+        """FL's effects go on for a moment after it stops: an echo of its music under ours. A second
+        stop ends most of them; the rest gets until GIVES_UP."""
+        raw = self.studio.engine.raw
+        raw("transport.stop", {})
+        end = time.monotonic() + GIVES_UP
+        while time.monotonic() < end:
+            state = raw("transport.get_state", {"tracks": [0]}) or {}
+            if max(state.get("peaks") or [0]) < SILENT:  # an older script doesn't say
+                return
+            time.sleep(0.02)
 
     def no_sound(self) -> bool:
         """Our own player can't get at the speakers. True when FL can play the song instead, which

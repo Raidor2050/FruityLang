@@ -363,9 +363,8 @@ def build(
     def plugin_preset(body: JsonBody) -> Any:
         """{"index", "slot": -1 for a channel, "by": 1 | -1}: the next or previous preset."""
         return wrap(
-            lambda: (
-                engine.raw("plugin.preset", {k: int(body[k]) for k in ("index", "slot", "by")})
-                or {}
+            lambda: engine.studio.natives.preset(
+                int(body["index"]), int(body.get("slot", -1)), 1 if int(body["by"]) > 0 else -1
             )
         )
 
@@ -762,7 +761,8 @@ def build(
 
     @api.patch("/settings")
     def set_settings(body: JsonBody) -> Any:
-        """{"autostart": bool} or {"fl_exe": "path to FL64.exe or its folder"}."""
+        """{"autostart": bool}, {"sound": "here" | "fl"} (who plays a song both have) or
+        {"fl_exe": "path to FL64.exe or its folder"}."""
         return wrap(lambda: engine.studio.system.change(body))
 
     @api.post("/system/start")
@@ -862,8 +862,9 @@ def build(
 
     @api.post("/project/open")
     def project_open() -> Any:
-        """Write the song as an FL project (a new file) and open it in FL Studio."""
-        return wrap(engine.studio.files.open)
+        """Have the song in FL Studio, in front. What FL lacks is written as a project (a new
+        file) and opened; when it has everything, nothing is opened again."""
+        return wrap(engine.studio.files.bring)
 
     @api.post("/project/export")
     def project_export(body: JsonBody) -> Any:
@@ -963,15 +964,21 @@ def build(
 
     @api.get("/plugins/params")
     def plugin_params(index: int, slot: int = -1, find: str = "", start: int = 0) -> Any:
-        """A plugin's controls: an effect (insert, slot) or, with slot -1, a channel's synth."""
-        args = {"index": index, "slot": slot, "find": find, "start": start}
-        return wrap(lambda: engine.raw("plugin.params", args))
+        """A plugin's controls: an effect (insert, slot) or, with slot -1, a channel's synth. For
+        FL's own plugins in the song also without FL; `fl`: FL has it, `here`: what plays in its
+        place in FruityLang."""
+        return wrap(lambda: engine.studio.natives.params(index, slot, start, find))
 
     @api.post("/plugins/param")
     def plugin_set(body: JsonBody) -> Any:
-        """{"index", "slot"?, "param", "value": 0..1}"""
-        args = {k: body[k] for k in ("index", "slot", "param", "value") if k in body}
-        return wrap(lambda: engine.raw("plugin.set", args))
+        """{"index", "slot"?, "param", "value": 0..1}: heard here, kept in the song, and turned in
+        FL, at once or as soon as it has the song."""
+        return wrap(
+            lambda: engine.studio.natives.set(
+                int(body["index"]), int(body.get("slot", -1)), int(body["param"]),
+                float(body["value"]),
+            )
+        )  # fmt: skip
 
     # ── other makers' VST3s, played here (studio/foreign.py) ──────────────
 

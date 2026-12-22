@@ -33,6 +33,14 @@ textarea:focus-visible, #bpm:focus-visible, #piano:focus-visible { outline: none
 .btn.hot:hover { background: #ff9b58; box-shadow: inset 0 1px 0 #ffe6cf, inset 0 -5px 9px #e0600f55, 0 5px 0 #8f3f0c, 0 10px 26px #ff8a3d4d; }
 .btn.hot:active { box-shadow: inset 0 1px 0 #ffd9b8, 0 1px 0 #8f3f0c; }
 .btn.done { background: none; box-shadow: inset 0 0 0 1px #3f5a22; color: var(--ok); }
+#open-fl { display: inline-flex; align-items: center; gap: 8px; min-width: 104px; justify-content: center; }
+#open-fl i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--faint); transition: background .25s, box-shadow .25s; }
+#open-fl[data-sync=synced] { background: none; box-shadow: inset 0 0 0 1px #3f5a22; color: var(--ok); } #open-fl[data-sync=synced] i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+#open-fl[data-sync=behind] i { background: var(--peel); box-shadow: 0 0 8px var(--peel); }
+#open-fl[data-sync=working] i { background: none; box-shadow: inset 0 0 0 2px var(--peel); border-right-color: #0000; animation: syncing .7s ease-in-out infinite alternate; }
+@media (max-width: 1240px) { #open-fl { min-width: 0; padding: 0 11px; } #open-fl span { display: none; } }
+@keyframes syncing { from { transform: scale(.55); opacity: .5; } to { transform: scale(1.25); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #open-fl[data-sync=working] i { animation: none; } }
 .btn.big { width: 100%; padding: 12px; font-size: 16px; border-radius: 22px; }
 .text { padding: 5px 9px; color: var(--dim); border-radius: 8px; transition: color .15s, background .15s; white-space: nowrap; }
 .text:hover { color: var(--ink); background: #1c1915; } .text.on { color: var(--peel); }

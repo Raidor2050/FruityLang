@@ -466,12 +466,18 @@ function renderKey() {
 let PROJ = {};
 async function loadProject() {
   try { PROJ = await api("GET", "/project", undefined, { quiet: true }); } catch { PROJ = {}; }
-  const b = $("#open-fl"); b.textContent = PROJ.current ? "In FL" : PROJ.open ? "Update FL" : "Open in FL"; b.classList.toggle("done", !!PROJ.current); b.disabled = !!PROJ.busy;
+  showSync(PROJ.sync || { is: "closed", text: "" });
+}
+// The sync button: in step, being told, behind, or FL has something else. The server says when it changes
+const SYNC = { synced: "In sync", working: "Syncing", behind: "Sync to FL", other: "Open in FL", closed: "Open in FL" };
+function showSync(s) {
+  const b = $("#open-fl"), was = b.dataset.sync; PROJ.sync = s; PROJ.current = s.is === "synced"; PROJ.open = PROJ.current || s.is === "behind" || (s.is === "working" && PROJ.open);
+  b.dataset.sync = s.is; $("span", b).textContent = SYNC[s.is] || SYNC.closed; b.title = b.ariaLabel = s.text; b.disabled = s.is === "working" && !!PROJ.busy;
+  if (was !== s.is && s.is === "synced") spring(b, [{ transform: "scale(.93)" }, { transform: "none" }], { ms: 420 });
 }
 async function openInFL() {
-  if (PROJ.current) return toast("FL has this song, up to date");
-  await save(); job("working", "Opening in FL Studio");
-  try { const r = await api("POST", "/project/open", undefined, { quiet: true }); job(r.opened ? "done" : "error", r.text); } catch (e) { job("error", e.message); }
+  await save(); if (!PROJ.current) job("working", "Opening in FL Studio");
+  try { const r = await api("POST", "/project/open", undefined, { quiet: true }); if (r.same) toast(r.text); else job(r.opened ? "done" : "error", r.text); } catch (e) { job("error", e.message); }
   await pullSong().catch(quietly); loadChannels();
 }
 let jobT;

@@ -50,6 +50,11 @@ MIDI_CONSTANTS: dict[str, int] = {
     "SONGLENGTH_BARS": 3,
     "REC_Tempo": 1073741829,
     "REC_UpdateControl": 16,
+    "REC_UpdateValue": 1,
+    "REC_GetValue": 2,
+    "REC_SetChanged": 128,
+    "REC_Plug_Mute": 0x20001F00,
+    "REC_Plug_MixLevel": 0x20001F01,
     "REC_Control": 973,
     "HW_Dirty_Mixer_Controls": 4,
     "HW_Dirty_LEDs": 256,
@@ -233,6 +238,7 @@ class FakeFL:
         self.title = title
         self.sent: list[bytes] = []  # every frame the script sent, for assertions
         self.rec_events: list[tuple[int, int, int]] = []
+        self.rec_values: dict[int, int] = {}
         self._on_output: Callable[[bytes], None] | None = None
         self._inbox: queue.Queue[bytes | None] = queue.Queue()
         self._thread: threading.Thread | None = None
@@ -469,7 +475,9 @@ class FakeFL:
                     p.tempo = value / 1000.0
                     changed()
                 return int(p.tempo * 1000)
-            return 0
+            if flags & MIDI_CONSTANTS["REC_UpdateValue"]:
+                self.rec_values[eventId] = value
+            return self.rec_values.get(eventId, 0)
 
         def saveUndo(undoName: str, flags: int, update: bool = True) -> None:
             self.undo_points.append(undoName)
@@ -558,6 +566,7 @@ class FakeFL:
             setRouteTo=setRouteTo,
             afterRoutingChanged=changed,
             setTrackNumber=lambda index, flags=0: t(index),
+            getTrackPluginId=lambda index, plugIndex=0: (index << 6 | plugIndex) << 16,
             focusEditor=focusEditor,
         )
 

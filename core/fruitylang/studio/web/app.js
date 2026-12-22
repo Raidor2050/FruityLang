@@ -385,7 +385,7 @@ async function addSound(what, replace, from) {
   if (own) {
     try { if (file) await api("POST", "/library/load", { path: what, replace }); else await api("POST", "/studio/edit", { edits: [{ do: "instrument", sound: what, ...(replace === undefined ? {} : { index: replace }) }] }); } catch { return null; }
     await pullSong(); await loadChannels(); const i = replace ?? P.rack.length - 1, ch = CH.find(c => c.index === i) || { index: i, name: P.rack[i].name, away: true };
-    toast(PROJ.open && !lyOf((P.rack[i] || {}).sound) ? `${ch.name} is ready. Update FL to hear it there` : `${ch.name} is in the rack`); if (from) { if (!shows("rack")) goView("rack"); await nap(30); await flyInto(from, () => $(`.row[data-ch="${i}"]`)); } else spring($(`.row[data-ch="${i}"]`), [{ transform: "translateX(-40px)", opacity: 0 }, { transform: "none", opacity: 1 }]); return ch;
+    toast(PROJ.open && !lyOf((P.rack[i] || {}).sound) ? `${ch.name} is ready. Press Sync to FL to hear it there` : `${ch.name} is in the rack`); if (from) { if (!shows("rack")) goView("rack"); await nap(30); await flyInto(from, () => $(`.row[data-ch="${i}"]`)); } else spring($(`.row[data-ch="${i}"]`), [{ transform: "translateX(-40px)", opacity: 0 }, { transform: "none", opacity: 1 }]); return ch;
   }
   try { let path = what; if (!file) { const hit = (await api("GET", `/plugins?kind=instrument&limit=1&query=${encodeURIComponent(what)}`))[0]; path = hit.path; } await api("POST", "/library/load", { path, replace }); } catch { return null; }
   for (let t = 0; t < 40 && CH.length <= before; t++) { await new Promise(r => setTimeout(r, 250)); await loadChannels(); }
@@ -477,12 +477,13 @@ function connect() {
     else if (e.event === "meter") { LY.levels = e.levels; meters(e.levels); crMeter(e); }
     else if (e.event === "speech") crHeard(e);
     else if (e.event === "tryout" || (e.event === "player" && e.mode === "tryout")) tryEvent(e);
-    else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; BY = playing ? e.by : null; if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } else if (e.rest !== undefined && e.mode === "song") restAt(e.rest); setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
+    else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; BY = playing ? e.by : null; WHY = playing && e.why || ""; leftOut(e.without); if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } else if (e.rest !== undefined && e.mode === "song") restAt(e.rest); setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
     else if (e.event === "system") { showSystem(e); if (e.ready && !CH.length) loadChannels(); }
     else if (e.event === "assistant") onAssistant(e);
     else if (e.event === "update") takeUpdate(e);
     else if (e.event === "art") onArt();
     else if (e.event === "fl") { fromFL(e); }
+    else if (e.event === "sync") showSync(e);
     else if (e.event === "mode") { if (!playing) hearMode(e.mode, true); }
     else if (e.event === "fl_project") offerProject(e);
     else if (e.event === "head") { if (!playing && mode === "song") { restAt(e.at); movePlayhead(); } }
@@ -620,7 +621,7 @@ function stop() { if (LS.on) return loopStop(); STOPPING = api("POST", "/transpo
 function setPlaying() {
   renderSpace();
   if (playing && DR.on) drumHush();
-  const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); $("#play").title = !on ? "Play or pause (Space)" : BY === "fl" ? "Playing in FL Studio. Click to pause (Space)" : BY === "here" ? "Playing in FruityLang, FL Studio is quiet. Click to pause (Space)" : "Pause (Space)"; document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
+  const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); $("#play").title = !on ? "Play or pause (Space)" : BY === "fl" ? `Playing in FL Studio${WHY ? `: ${WHY}` : ""}. Click to pause (Space)` : BY === "here" ? "Playing in FruityLang, FL Studio is quiet. Click to pause (Space)" : "Pause (Space)"; document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
   if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); meters({}); analyzeSoon(0); }
 }
 

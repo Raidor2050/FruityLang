@@ -154,6 +154,8 @@ def main() -> int:
         f"{CORE / 'fruitylang' / 'studio' / 'pools.json'}{SEP}fruitylang/studio",
         "--add-data",
         f"{CORE / 'fruitylang' / 'studio' / 'art.json'}{SEP}fruitylang/studio",
+        "--add-data",
+        f"{CORE / 'fruitylang' / 'studio' / 'stock.json'}{SEP}fruitylang/studio",
         # FruityLang's own plugins, played in the app (tools/build_plugins.py makes it)
         "--add-binary",
         f"{sound}{SEP}fruitylang/studio/sound",

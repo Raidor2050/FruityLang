@@ -28,7 +28,7 @@ from fruitylang.flp import build as B
 from fruitylang.flp import events as E
 from fruitylang.flp import facts as F
 from fruitylang.paths import fruity_home
-from fruitylang.studio import assets, foreign, model
+from fruitylang.studio import assets, foreign, model, natives, stock
 from fruitylang.studio.edits import COLORS
 
 if TYPE_CHECKING:
@@ -68,7 +68,11 @@ def fingerprint(p: model.Project) -> str:
     for item in [*doc["rack"], *doc["mixer"].values()]:
         item.pop("fresh", None)
     for item in [*doc["rack"], *(x for s in doc["mixer"].values() for x in s["effects"].values())]:
-        if item and not item["knobs"]:  # newer than 0.9.8
+        if not item:
+            continue
+        item.pop("late", None)
+        # newer than 0.9.8; and those of FL's own plugins are turned in FL, not written
+        if not item["knobs"] or stock.what(item.get("sound", item.get("preset", "")), ""):
             item.pop("knobs")
     for pat in doc["patterns"]:
         pat.pop("source", None)  # FL's file has no use for these
@@ -92,10 +96,24 @@ def fingerprint(p: model.Project) -> str:
 # ── song -> FL ─────────────────────────────────────────────────────────────
 
 
+def _lacking(out: Any, ours: Any, theirs: dict[str, Any], what: tuple[str, ...]) -> None:
+    for k in what:
+        v = getattr(ours, k)
+        if v is None or v == "" or v == theirs.get(k):
+            continue
+        if not isinstance(v, float) or abs(v - (theirs.get(k) or 0.0)) > 0.002:
+            setattr(out, k, v)
+
+
 def to_song(
-    p: model.Project, base: B.Base, tempo: float, known: dict[str, int] | None = None
+    p: model.Project,
+    base: B.Base,
+    tempo: float,
+    known: dict[str, int] | None = None,
+    there: F.Facts | None = None,
 ) -> B.Song:
-    """`known`: FL's ids of the arrangements it has. Without it, they're matched in order."""
+    """`known`: FL's ids of the arrangements it has. Without it, they're matched in order.
+    `there`: what the base has. Levels FL was only told live are written when it lacks them."""
     ppq = base.file.ppq
     sixteenth = ppq / 4
 
@@ -115,6 +133,8 @@ def to_song(
                 raise FileNotFoundError(f"the sound for {ins.name} is gone: {c.sound}")
             c.color, c.insert, c.volume, c.pan = ins.color, ins.insert, ins.volume, ins.pan
             c.cut_self = ins.cut
+        elif there is not None and i < len(there["channels"]):
+            _lacking(c, ins, there["channels"][i], ("name", "color", "insert", "volume", "pan"))
         song.channels.append(c)
 
     index: dict[str, int] = {}
@@ -139,6 +159,9 @@ def to_song(
         ins = B.Insert()
         if s.fresh:
             ins = B.Insert(name=s.name, color=s.color, volume=s.volume, pan=s.pan)
+        had: dict[str, Any] = there["inserts"].get(key, {}) if there is not None else {}
+        if had and not s.fresh:
+            _lacking(ins, s, had, ("name", "color", "volume", "pan"))
         for slot, fx in s.effects.items():
             if fx is None:
                 ins.effects[int(slot)] = None
@@ -146,6 +169,8 @@ def to_song(
                 ins.effects[int(slot)] = B.Fx(
                     foreign.file_for(fx.preset, fx.knobs, fx.state), "", fx.mix, fx.on
                 )
+            elif had.get("mix", {}).get(slot, [fx.mix, fx.on]) != [fx.mix, fx.on]:
+                ins.effects[int(slot)] = B.Fx(None, "", fx.mix, fx.on)
         ins.muted = p.silent(key)
         song.inserts[int(key)] = ins
     if known is None:
@@ -350,6 +375,7 @@ class Files:
         self.studio = studio
         self._sync = threading.Lock()
         self._syncing, self._due = False, 0.0
+        self._seen: tuple[Any, float, bool] = (None, 0.0, True)  # was it behind when last looked at
         self._spot: tuple[str, int, str | None, int] | None = None  # what played before a sync
         self._lock = threading.RLock()
         self.busy = ""
@@ -411,9 +437,13 @@ class Files:
         user.GetWindowThreadProcessId(user.GetForegroundWindow(), ctypes.byref(pid))
         return any(p.pid == pid.value for p in engine.detect_fl())
 
-    def stale(self) -> bool:
-        p = self.studio.project
-        return p.built != fingerprint(p)
+    def stale(self, p: model.Project | None = None) -> bool:
+        """Is the song more than FL has? FL may have been told what its file doesn't say yet."""
+        p = p or self.studio.project
+        mark = fingerprint(p)
+        if p.built == mark:
+            return False
+        return not (self.studio.hand.has(mark) and self.ours())  # what it was told goes with it
 
     def state(self) -> dict[str, Any]:
         p = self.studio.project
@@ -421,12 +451,63 @@ class Files:
         return {
             "open": ours,
             "current": ours and not self.stale(),
+            "sync": self.sync_state(),
             "linked": p.linked,
             "name": p.name,
             "busy": self.busy,
             "last": self.last,
             "folder": str(fruity_home() / "Projects"),
         }
+
+    def sync_state(self) -> dict[str, str]:
+        """Are FruityLang and FL in step? For the button: what it is, and why, in a few words.
+        "synced", "working", "behind" (FL lacks something), "other" (it has another project),
+        "closed"."""
+        s = self.studio
+        if self.busy or self._syncing or not s.hand.settle(0):
+            return {"is": "working", "text": self.busy or "Telling FL"}
+        if s.engine.fake or not s.engine.detect_fl():
+            return {"is": "closed", "text": "FL Studio is closed. Press to open this song in it"}
+        if not self.ours():
+            return {
+                "is": "other",
+                "text": "FL Studio doesn't have this song open. Press to open it",
+            }
+        # asked every second: only worked out again when the song is another, or after a while
+        key, now = (id(s.project), s.rev, s.hand.at, s.project.built), time.monotonic()
+        if self._seen[0] != key or now - self._seen[1] > 3:
+            self._seen = (key, now, self.stale())
+        if not self._seen[2]:
+            return {"is": "synced", "text": "FL Studio has everything that's here"}
+        what = s.hand.lacks()
+        return {"is": "behind", "text": f"FL Studio gets {what} when you press this, or go to FL"}
+
+    def bring(self) -> dict[str, Any]:
+        """The user wants this song in FL, in front of them. When FL has all of it there's nothing
+        to open: that would only cost seconds."""
+        s = self.studio
+        if not s.engine.fake and not s.tryouts.showing():
+            self.settle()
+            if self.ours() and not self.stale() and s.natives.pay():
+                self._to_front()
+                text = "FL Studio has everything that's here"
+                return {"path": s.project.linked, "opened": True, "text": text, "same": True}
+        return self.open()
+
+    def _to_front(self) -> None:
+        if sys.platform != "win32":
+            return
+        import ctypes
+
+        user = ctypes.WinDLL("user32")
+        for p in self.studio.engine.detect_fl():
+            for hwnd, title in _windows(p.pid):
+                if "FL Studio" in title:
+                    h = ctypes.c_void_p(hwnd)
+                    if user.IsIconic(h):
+                        user.ShowWindowAsync(h, 9)
+                    user.SetForegroundWindow(h)
+                    return
 
     def current_file(self) -> Path | None:
         """The saved file of the project open in FL, when it isn't one of ours."""
@@ -527,7 +608,10 @@ class Files:
             if self.ours():
                 with contextlib.suppress(Exception):
                     tempo = float(studio.engine.raw("transport.get_state", {})["tempo"])
-            song = to_song(p, base, tempo, studio.mirror.arrangements(p) if real else None)
+            song = to_song(
+                p, base, tempo, studio.mirror.arrangements(p) if real else None,
+                F.facts(base) if real else None,
+            )  # fmt: skip
             song.dropped = studio.mirror.dropped(p)
             data = B.build(song, base, blank())
             folder = fruity_home() / "Projects" / safe_name(p.name)
@@ -537,6 +621,9 @@ class Files:
                 n += 1
             out.write_bytes(data)
             p.tempo, p.linked = tempo, str(out)
+            for _, item, _ in natives.every(p):
+                if item.fresh:  # the file has its preset: all of its knobs are still to be turned
+                    item.late = dict(item.knobs)
             for item in (*p.rack, *p.mixer.values()):
                 item.fresh = False
             for strip in p.mixer.values():
@@ -574,6 +661,10 @@ class Files:
                 ok = self._wait_loaded(before if running else -1, 25 if running else 60)
             finally:
                 self.busy = ""
+        if ok:
+            studio.hand.forget()
+            # knobs FL's own plugins have here but not in the file
+            studio.natives.pay()
         text = "Open in FL Studio" if ok else self._why_not()
         self._say("done", text=text, ok=ok)
         return {"path": str(path), "opened": ok, "text": text}
@@ -585,6 +676,7 @@ class Files:
             self.skip_boxes()
             got = self.info()
             if got and int(got.get("loads", -1)) != before and int(got.get("loads", 0)) > 0:
+                self.studio.mirror.loads = int(got["loads"])
                 return True
             if self._asking() and self.last.get("text") != ASKING:
                 self._say("working", text=ASKING)
@@ -643,6 +735,7 @@ class Files:
             time.sleep(0.03)
         with self._lock:  # opened by hand
             pass
+        self.studio.hand.settle()
 
     # ── importing ─────────────────────────────────────────────────────────
 
@@ -686,7 +779,14 @@ class Files:
                 path = self.build()
             else:
                 path = Path(linked)
-            if running:
+            opened = self.studio.natives.owed()
+            if opened:  # the file hasn't got those knobs until FL has turned them
+                self._say("working", text="Setting the knobs in FL")
+                if not self.open(path)["opened"] or self.studio.natives.owed():
+                    raise ValueError("FL has to open the song once before it can be exported")
+                self.save_in_fl(path)
+                path = Path(self.studio.project.linked or path)
+            if running or opened:
                 self._say("working", text="Closing FL for the render")
                 self._close_fl()
             self._say("working", text="Rendering")

@@ -675,7 +675,7 @@ class Engine:
             case "project.load":
                 return self.studio.open_song(str(p.get("path", "")))
             case "project.open":
-                return self.studio.files.open()
+                return self.studio.files.bring()
             case "project.export":
                 fmts = [str(f) for f in p.get("formats") or ["mp3"]]
                 return self.studio.files.export(fmts, close=bool(p.get("close")))

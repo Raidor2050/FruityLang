@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import struct
+import zlib
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -83,6 +84,8 @@ def _channel(events: list[E.Event]) -> dict[str, Any]:
     }
     if state := _state(events):
         out["state"] = state
+    elif kind == B.NATIVE:
+        out["mark"] = next((zlib.crc32(e.data) for e in events if e.id == B.STATE), 0)
     if kind == B.AUTOMATION:
         points = next((e.data for e in events if e.id == B.POINTS), b"")
         out["points"] = _points(points)
@@ -108,6 +111,18 @@ def _effects(events: list[E.Event]) -> dict[str, str]:
     return out
 
 
+def _marks(events: list[E.Event]) -> dict[str, int]:
+    """Per slot a number that changes when a knob of its plugin does."""
+    out: dict[str, int] = {}
+    slot = 0
+    for e in events:
+        if e.id == B.STATE:
+            out[str(slot)] = zlib.crc32(e.data)
+        elif e.id == B.SLOT:
+            slot += 1
+    return out
+
+
 def _levels(data: bytes) -> dict[int, dict[str, float]]:
     out: dict[int, dict[str, float]] = {}
     for at in range(0, len(data) // 12 * 12, 12):
@@ -118,6 +133,18 @@ def _levels(data: bytes) -> dict[int, dict[str, float]]:
                 row["volume"] = round(value / 16000, 4)
             else:
                 row["pan"] = round(value / 6400, 3)
+    return out
+
+
+def _mixes(data: bytes) -> dict[int, dict[str, list[Any]]]:
+    """Per insert and slot: how much of the effect is mixed in, and whether it's on."""
+    out: dict[int, dict[str, list[Any]]] = {}
+    for at in range(0, len(data) // 12 * 12, 12):
+        _, what, group, dest, value = struct.unpack_from("<IBBHi", data, at)
+        if group == 0x1F and dest & 0x2000 and dest & 0x3F < 10 and what in (0, 1):
+            slots = out.setdefault((dest & 0x1FFF) >> 6, {})
+            row = slots.setdefault(str(dest & 0x3F), [1.0, True])
+            row[1 - what] = bool(value) if what == 0 else round(value / 12800, 4)
     return out
 
 
@@ -200,18 +227,21 @@ def facts(base: B.Base) -> Facts:
     now = next(a for a in arrs if a["id"] == base.now)
 
     params = next((e.data for e in base.end if e.id == B.MIX_PARAMS), b"")
-    levels = _levels(params)
+    levels, mixes = _levels(params), _mixes(params)
     inserts: dict[str, Any] = {}
     for i, events in enumerate(base.inserts):
         color = next((e.int for e in events if e.id == B.MIX_COLOR), None)
+        effects = _effects(events)
         inserts[str(i)] = {
             "name": _text(events, B.MIX_NAME),
             "color": B._rgb(color) if color is not None else "",  # pyright: ignore[reportPrivateUsage]
             "volume": levels.get(i, {}).get("volume", 0.8),
             "pan": levels.get(i, {}).get("pan", 0.0),
             "muted": _muted(events),
-            "effects": _effects(events),
+            "effects": effects,
+            "mix": {n: v for n, v in mixes.get(i, {}).items() if n in effects},
             **({"states": s} if (s := _states(events)) else {}),
+            "marks": _marks(events),
         }
     return {
         "tempo": next((e.int / 1000 for e in base.head if e.id == B.TEMPO), 130.0),

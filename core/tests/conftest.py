@@ -34,6 +34,15 @@ def client(fake: FakeFL) -> Iterator[BridgeClient]:
     c.close()
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _silent() -> None:
+    """Whatever a test plays, nobody hears it."""
+    from fruitylang.studio import suite
+
+    if suite.dll_path() is not None:
+        suite.dll().lang_loud(0.0)
+
+
 @pytest.fixture(autouse=True)
 def _unicode_glyphs() -> None:
     choose_glyphs("utf-8")

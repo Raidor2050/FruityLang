@@ -37,7 +37,7 @@ from typing import Any
 
 from fruitylang.flp import events as E
 from fruitylang.paths import fruity_home
-from fruitylang.studio import suite
+from fruitylang.studio import stock, suite
 
 log = logging.getLogger("fruitylang.foreign")
 
@@ -476,6 +476,8 @@ def moves(index: int, slot: int, was: Sound, now: Sound) -> list[Call] | None:
     to load it again."""
     a, b = what(was[0]), what(now[0])
     if a is None and b is None:
+        if was[0] != now[0] and stock.what(was[0]) and stock.what(now[0]):
+            return stock.moves(index, slot, (was[0], was[1]), (now[0], now[1]))
         return suite.moves(index, slot, (was[0], was[1]), (now[0], now[1]))
     if was == now:
         return []

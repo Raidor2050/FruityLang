@@ -91,7 +91,7 @@ async function fillKnobs(d, again) {
   const key = d.key + d.name, mix = d.kind === "fx" ? [rotary("Mix", d.mix, null, (v) => mixEdit([{ do: "effect", insert: d.index, slot: d.slot, mix: v }]))] : [], room = 8 - mix.length, away = () => (PROJ.open ? "Its knobs are in its window" : "Open the song in FL to reach its knobs"); if (mix[0]) mix[0].classList.add("mix");
   const put = (ps) => {
     if (d.rots && d.rots.length && d.rots.length === Math.min(room, ps.length)) return ps.slice(0, room).forEach((q, i) => d.rots[i].set(q.value, q.text));
-    d.rots = ps.slice(0, room).map(q => { const say_ = (v) => api("POST", "/plugins/param", { index: d.index, slot: d.slot, param: q.param, value: v }, { quiet: true }); return rotary(q.name.replace(/^.* - (?=\S)/, ""), q.value, (v) => say_(v).catch(quietly), (v) => say_(v).then(() => refreshDev(d)).catch(quietly), q.text); });
+    d.rots = ps.slice(0, room).map(q => { const say_ = (v, last) => hzSend(d.key, d.index, d.slot, q.param, v, last); return rotary(q.name.replace(/^.* - (?=\S)/, ""), q.value, (v) => say_(v).catch(quietly), (v) => say_(v, true).then(() => refreshDev(d)).catch(quietly), q.text, q.words && ((v) => hzWords(q.words, v))); });
     d.knobs.replaceChildren(...mix, ...(d.rots.length ? d.rots : [el("p", "", away())]));
   };
   const own = lyDeck(d.kind === "ch" ? `ch:${d.index}` : `fx:${d.index}:${d.slot}`, room); if (own) { d.rots = null; d.knobs.replaceChildren(...mix, ...own); return; }
@@ -100,7 +100,7 @@ async function fillKnobs(d, again) {
 }
 async function refreshDev(d) { if (!d.rots || !d.rots.length || !d.knobs.isConnected) return; try { const ps = await readParams(d); d.rots.forEach((r, i) => ps[i] && r.set(ps[i].value, ps[i].text)); } catch { /* FL is away */ } }
 // knobs FL moves by itself (automation, its own window) move here too, one device at a time
-setInterval(() => { if (!DECK.on || document.hidden || !PROJ.open || !P) return; const some = DECK.devs.filter(d => d.rots && d.rots.length && !DECK.fold.has(d.key)); if (some.length) refreshDev(some[DECK.turn++ % some.length]); }, 900);
+setInterval(() => { if (!DECK.on || document.hidden || !P) return; const some = DECK.devs.filter(d => d.rots && d.rots.length && !DECK.fold.has(d.key)); if (some.length) refreshDev(some[DECK.turn++ % some.length]); }, 900);
 
 function clipBody(d, body) {
   const cv = el("canvas", "dev-wave"), knobs = el("div", "knobs short"), ins = P.rack[d.index], ch = CH.find(c => c.index === d.index), path = d.a.plays || d.a.path; cv.title = "Click to hear it"; cv.onclick = () => { audition(ch); spring(cv, [{ transform: "scaleY(1.3)" }, { transform: "none" }]); };

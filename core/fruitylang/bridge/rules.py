@@ -41,6 +41,7 @@ AT_ONCE = frozenset(
 )
 HANDS = frozenset(
     {
+        "patterns.write", "mixer.slot",
         "plugin.set", "plugin.preset", "mixer.set_volume", "mixer.set_pan", "mixer.mute",
         "mixer.solo", "mixer.set_name", "mixer.set_color", "mixer.route", "mixer.arm",
         "mixer.set_stereo_sep", "mixer.plugin_param", "channels.set_name", "channels.set_color",

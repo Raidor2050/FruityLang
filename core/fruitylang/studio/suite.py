@@ -56,6 +56,16 @@ class BusIn(ctypes.Structure):
     ]  # fmt: skip
 
 
+class CurveIn(ctypes.Structure):
+    """Automation: what moves (host.cpp `Curve`), where it rests, and (beat, value) pairs."""
+
+    _fields_ = [
+        ("kind", ctypes.c_int), ("index", ctypes.c_int), ("slot", ctypes.c_int),
+        ("what", ctypes.c_void_p), ("rest", ctypes.c_float), ("many", ctypes.c_int),
+        ("points", ctypes.POINTER(ctypes.c_double)),
+    ]  # fmt: skip
+
+
 @cache
 def dll() -> Any:
     """The DLL, or None where there isn't one (not Windows, or it hasn't been built)."""
@@ -81,6 +91,9 @@ def dll() -> Any:
         "now": (dbl, [floats, i, floats, i]), "hit": (None, [i, i, f]),
         "render": (None, [floats, floats, i]), "rate": (None, [dbl]),
         "scene": (ctypes.c_void_p, [ctypes.POINTER(ctypes.c_size_t)]),
+        "curves": (None, [ctypes.POINTER(CurveIn), i]),
+        "cut": (None, []),
+        "stands": (ctypes.c_char_p, []), "stand": (ptr, [dbl]),
     }  # fmt: skip
     for name, (result, args) in shapes.items():
         fn = getattr(d, f"lang_{name}")
@@ -103,6 +116,13 @@ def scenes() -> str:
     size = ctypes.c_size_t()
     at = d.lang_scene(ctypes.byref(size))
     return ctypes.string_at(at, size.value).decode("utf-8")
+
+
+@cache
+def stands() -> list[list[Any]]:
+    """The knobs of the effect that stands in for FL's own: [id, kind, lo, hi, at first]."""
+    d = dll()
+    return json.loads(d.lang_stands().decode("utf-8")) if d else []
 
 
 def by_name(name: str) -> dict[str, Any] | None:

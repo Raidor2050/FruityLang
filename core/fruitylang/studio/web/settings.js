@@ -46,6 +46,7 @@ async function openSettings() {
   openPop($("#settings-btn"), [el("h3", "", "Settings"), updateCard(), links, el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
     toggle("Start with Windows", s.autostart, (v, box) => api("PATCH", "/settings", { autostart: v }).catch(() => (box.checked = !v))),
     toggle("Side panel", document.body.classList.contains("browse"), (v) => showBrowser(null, v)),
+    toggle("Play songs in FL, with its own sound", s.sound === "fl", (v, box) => api("PATCH", "/settings", { sound: v ? "fl" : "here" }).then(() => toast(v ? "FL plays the songs it has open" : "FruityLang plays, and FL follows")).catch(() => (box.checked = !v))),
     toggle("Dial clicks", localStorage.clicks !== "0", (v) => { localStorage.clicks = v ? "1" : "0"; detent(120); }),
     layoutPick(),
     lookPick()], "settings-pop");

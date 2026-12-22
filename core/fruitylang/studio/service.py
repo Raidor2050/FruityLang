@@ -23,8 +23,10 @@ from fruitylang.studio import (
     edits,
     foreign,
     genres,
+    hand,
     midi,
     model,
+    natives,
     pools,
     suite,
 )
@@ -34,18 +36,18 @@ from fruitylang.studio.faces import Faces
 from fruitylang.studio.files import Files
 from fruitylang.studio.here import Here
 from fruitylang.studio.mirror import Mirror
+from fruitylang.studio.natives import Natives
 from fruitylang.studio.player import Player
 from fruitylang.studio.record import Recorder
 from fruitylang.studio.system import System
 from fruitylang.studio.tryouts import Tryouts
-from fruitylang.studio.turns import Turns
+from fruitylang.studio.turns import HERE_TOO, Turns
 from fruitylang.update import Updater
 
 if TYPE_CHECKING:
     from fruitylang.daemon.engine import Engine
 
 log = logging.getLogger("fruitylang.studio")
-HERE_TOO = "FRUITY_SOUND"  # set: the simulator plays too ("silent": all but the speakers)
 
 
 def _channel_op(index: int, field: str, value: Any) -> tuple[str, dict[str, Any]]:
@@ -97,6 +99,7 @@ class Studio:
         self.here = Here()
         self.player.here, self.player.here_now = self.here, self.plays_here
         self.turns = Turns(self)
+        self.player.why = lambda: self.turns.who()[1]
         self.player.hush, self.player.no_sound = self.turns.hush, self.turns.no_sound
         self._here_at: tuple[float, bool] = (0.0, False)
         if os.environ.get(HERE_TOO) == "silent" and self.here.able:
@@ -105,7 +108,9 @@ class Studio:
         self._strips: tuple[str, list[dict[str, Any]]] = ("", [])  # the mixer when last seen
         self._hosted_now: dict[str, dict[int, float]] = {}  # VST3 knobs as last seen
         self.recorder = Recorder(self)
-        self.mirror = Mirror(self)
+        self.mirror, self.hand = Mirror(self), hand.Hand(self)
+        self.natives = Natives(self)
+        self.player.without = self.natives.without
         self.assistant = Assistant(self)
         self.system = System(engine)
         self.updates = Updater(engine.emit)
@@ -114,6 +119,7 @@ class Studio:
     def close(self) -> None:
         self.ears.stop()
         self.mirror.close()
+        self.hand.close()
         self.system.close()
         self.assistant.cancel()
         self.player.stop()
@@ -149,8 +155,10 @@ class Studio:
         self.emit({"event": "project", "rev": rev})
         out = {"saved": True, "length": project.length(), "rev": rev}
         if follow and project.linked and project.linked == old.linked and not self.engine.fake:
-            out["sync"] = self._follow(old, project)
-            self._hush(old, project)
+            calls = self._follow(old, project)
+            out["sync"] = calls is None
+            if calls is not None:
+                self.hand.follow(old, project, calls)
         return out
 
     def adopt(self, project: model.Project) -> None:
@@ -171,33 +179,30 @@ class Studio:
                 return False  # plain beats: the live player follows edits while they play
             self.files.open()
         if self.files.stale():
+            if self._needs_fl(self.project):  # never another version of the playlist than this
+                raise ValueError(
+                    "FL Studio didn't get the song, so it isn't played there. Try again"
+                )
             return False
-        self._tell_lanes(self.project)  # a file from before a solo doesn't know of it
+        self.natives.pay()
+        self.tell_lanes(self.project)  # a file from before a solo doesn't know of it
         return True
 
     def plays_here(self) -> bool:
-        """Does FruityLang play this song by itself? Yes while FL is closed, and otherwise when
-        every sound of the song is one we can make. FL is quiet then (studio/turns.py). When FL has
-        this song, its effects have to be ours too: FL would do them better than a stand-in."""
-        p = self.project
-        if not p.rack or not self.here.able or (self.engine.fake and not os.environ.get(HERE_TOO)):
-            return False
-        if self.engine.fake or not self.engine.link():
-            return True
-        if self.tryouts.showing() or p.outside or p.automation:
-            return False
-        if self.files.ours():  # a take needs FL's clock; what began as FL's own project is FL's
-            free = not p.base and not self.player.taking and not self.turns.deaf
-            return free and self.here.whole(p)
-        return all(self.here.plays(r) for r in p.rack if r.sound)
+        """Does FruityLang play this song by itself? (studio/turns.py decides)"""
+        return self.turns.who()[0] == "here"
 
     def _here(self, sure: bool = False) -> bool:
-        """The same, asked with every key played. `sure`: the page knows FL hasn't got it."""
+        """Where a key that's played sounds: where the music is, so never in both. `sure`: the page
+        knows FL hasn't got the sound."""
+        p = self.player
+        if p.playing and not self.engine.fake:
+            return p.alone
         at, yes = self._here_at
         if time.monotonic() - at > 1.5 or (sure and not yes):
-            yes = self.player.alone if self.player.playing else self.plays_here()
+            yes = p.alone if p.playing else self.plays_here()
             yes = yes or (sure and self.here.able and not self.engine.fake)
-            if yes and not self.player.playing:
+            if yes and not p.playing:
                 self.here.load(self.project)
             self._here_at = (time.monotonic(), yes)
         return yes
@@ -230,9 +235,13 @@ class Studio:
             fx = p.mixer[where[0]].effects.get(where[1])
             sound = fx.preset if fx else ""
         ours = suite.what(sound)
-        if ours is None and foreign.what(sound) is None:
+        if natives.what(natives.item(p, at)) is not None:
+            self.natives.turning(at)
+            n = int(knob)
+        elif ours is None and foreign.what(sound) is None:
             return
-        n = self.here.ids(ours[0]).get(knob) if ours else foreign.fl_param(sound, knob)
+        else:
+            n = self.here.ids(ours[0]).get(knob) if ours else foreign.fl_param(sound, knob)
         args = {"index": int(where[0]), "slot": int(where[1]) if kind == "fx" else -1}
         if n is not None:
             now = {**args, "param": n, "value": value}
@@ -294,30 +303,7 @@ class Studio:
         bars = -(-int(there["length"]) // 16)
         return (n, bars) if 0 < bars <= pat.bars else None
 
-    def _hush(self, old: model.Project, new: model.Project) -> None:
-        """Mute and solo of the playlist's tracks go to FL at once, so the project doesn't have to
-        be opened again for them."""
-        if model.silent_lanes(old.lanes) == model.silent_lanes(new.lanes):
-            return
-        in_step = not self.engine.fake and self.files.ours() and self._only_lanes(old, new)
-        if (in_step or (self.player.playing and self.player.in_fl)) and self._tell_lanes(new):
-            with self.lock:
-                if in_step and self.project is new:
-                    new.built = self.files.fingerprint(new)
-                    model.save(new, self.path)
-
-    def _only_lanes(self, old: model.Project, new: model.Project) -> bool:
-        """True when FL had the song as it was, and only mutes and solos changed since."""
-        if len(old.lanes) != len(new.lanes):
-            return False
-        same = new.model_copy()
-        same.lanes = [
-            n.model_copy(update={"mute": o.mute, "solo": o.solo})
-            for o, n in zip(old.lanes, new.lanes, strict=True)
-        ]
-        return self.files.fingerprint(same) == old.built
-
-    def _tell_lanes(self, song: model.Project) -> bool:
+    def tell_lanes(self, song: model.Project) -> bool:
         """FL's tracks on and off as the song has them. FL counts them from 1."""
         now = model.silent_lanes(song.lanes)
         try:
@@ -332,14 +318,21 @@ class Studio:
         self._quieted = now
         return True
 
-    def _follow(self, old: model.Project, new: model.Project) -> bool:
-        """Mirror a mixer or rack change in FL. Levels and names go live; a new sound or effect
-        needs the project reopened (about 2 s). True when that was started. Automation is drawn
-        in many small steps and only matters when FL plays, so FL gets it then."""
+    def _follow(self, old: model.Project, new: model.Project) -> list[hand.Call] | None:
+        """What a mixer or rack change takes in FL. Levels, names and knobs go live (hand.py); a
+        new sound or effect needs the project reopened (about 2 s): None when that was started.
+        Clips, held notes and automation only matter when FL plays or is looked at, so FL gets
+        them then."""
         if old.rack == new.rack and old.mixer == new.mixer:
-            return False
+            return []
         if not self.files.ours():
-            return False
+            return []
+        if self.files.busy:  # FL is opening it: what changed now goes there right after
+            only = all(not x.fresh for x in (*new.rack, *new.mixer.values()))
+            if only and not any(
+                fx and fx.fresh for s in new.mixer.values() for fx in s.effects.values()
+            ):
+                return []
         reopen = len(old.rack) != len(new.rack)
         calls: list[tuple[str, dict[str, Any]]] = []
         for i, ins in enumerate(new.rack[: len(old.rack)]):
@@ -370,7 +363,7 @@ class Studio:
                     (had.preset, had.knobs, had.state),
                     (fx.preset, fx.knobs, fx.state),
                 )
-                if same is None or (fx.mix, fx.on) != (had.mix, had.on):
+                if same is None:
                     reopen = True
                 else:
                     calls += same
@@ -387,15 +380,12 @@ class Studio:
                 calls.append(("mixer.mute", {"index": int(key), "on": off}))
         if reopen:
             self.files.sync()
-            return True
-        with contextlib.suppress(Exception):  # one message, however much changed
-            self.engine.newest.flush()
-            self.engine.many(calls)
+            return None
         for item in (*new.rack, *new.mixer.values()):
             item.fresh = False
         for fx in (x for s in new.mixer.values() for x in s.effects.values() if x):
             fx.fresh = False
-        return False
+        return calls
 
     # ── starting points ───────────────────────────────────────────────────
 
@@ -641,7 +631,10 @@ class Studio:
         ):
             out = self.engine.op("transport.set_tempo", {"bpm": bpm})
         with self.lock:
+            told = "result" in out and not self.files.stale()
             self.project = self.project.model_copy(update={"tempo": bpm})
+            if told:
+                self.hand.agreed(self.project)
             model.save(self.project, self.path)
         if self.player.alone:
             self.player.refresh()

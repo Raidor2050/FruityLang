@@ -139,7 +139,7 @@ function renderPlugins() {
     if (!some.length) return; const h = el("h3", "maker", name); h.append(el("small", "", about)); out.push(h);
     for (const kind of ["instrument", "effect"]) { const of = some.filter(p => p.kind === kind); if (of.length) { const s = el("h4", "", kind === "effect" ? "Effects" : "Instruments"); s.append(el("small", "", String(of.length))); out.push(s, wall(of)); } }
   };
-  maker("FL Studio", ready.filter(p => !p.vst), "Its own plugins. They play in FL; their knobs open here too");
+  maker("FL Studio", ready.filter(p => !p.vst), "They open, turn and play here. FL Studio's own copy keeps up");
   if (waiting.length || (plugFrom === "vst" && !ready.length)) {
     const note = el("div", "scan"), say = el("p"); say.append(el("b", "", waiting.length ? "Waiting for FL" : "No VSTs yet"), el("span", "", waiting.length ? "Installed here. A VST3 plays in FruityLang already; FL loads them once it has scanned them." : "Add one above, or let FL look for them."));
     note.append(say, btn("Scan in FL", "btn", scanPlugins)); out.push(note); if (waiting.length) out.push(wall(waiting));

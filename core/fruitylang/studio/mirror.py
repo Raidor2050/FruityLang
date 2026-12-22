@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any
 from fruitylang.bridge import rules
 from fruitylang.flp import build as B
 from fruitylang.flp import facts as F
-from fruitylang.studio import model, suite
+from fruitylang.studio import model, natives, suite
 from fruitylang.studio.edits import COLORS, new_id
 
 if TYPE_CHECKING:
@@ -394,8 +394,8 @@ def _soloed(song: model.Project) -> bool:
 def _mixer(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> None:
     for i, b in new["inserts"].items():
         a = old["inserts"].get(i)
-        if a is None or a == {k: v for k, v in b.items() if k in a}:
-            continue
+        if a is None or all(a[k] == b[k] for k in b if k in a and k != "marks"):
+            continue  # `marks`: a knob, see `turned`
         s = song.mixer.setdefault(i, model.Strip(fresh=False))
         if a.get("muted", b["muted"]) != b["muted"] and not _soloed(song):
             s.mute = b["muted"]
@@ -405,6 +405,12 @@ def _mixer(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> 
         for slot in {*a["effects"], *b["effects"]}:
             if a["effects"].get(slot) != b["effects"].get(slot):
                 s.effects.pop(slot, None)  # FL's own now: its name comes from FL
+                if made := natives.made_in_fl(str(b["effects"].get(slot) or "")):
+                    s.effects[slot] = made  # one we know: its knobs come next, see `turned`
+        for slot, (mix, on) in b.get("mix", {}).items():
+            fx = s.effects.get(slot)
+            if fx and [mix, on] != a.get("mix", {}).get(slot, [mix, on]):
+                fx.mix, fx.on = mix, on
         for slot, state in b.get("states", {}).items():
             if state != a.get("states", {}).get(slot):
                 was = s.effects.get(slot)
@@ -414,6 +420,20 @@ def _mixer(song: model.Project, old: F.Facts, new: F.Facts, what: list[str]) -> 
                     fresh=False,
                 )  # fmt: skip
         what.append(b["name"] or ("Master" if i == "0" else f"Insert {i}"))
+
+
+def turned(old: F.Facts, new: F.Facts) -> list[str]:
+    """Where a plugin's settings aren't what they were: "fx:3:0", "ch:2"."""
+    out: list[str] = []
+    for i, b in new["inserts"].items():
+        a = old["inserts"].get(i, {}).get("marks")
+        if a is not None:
+            out += [f"fx:{i}:{n}" for n, v in b.get("marks", {}).items() if a.get(n) != v]
+    was = {c["id"]: c.get("mark") for c in old["channels"]}
+    for i, c in enumerate(new["channels"]):
+        if was.get(c["id"]) is not None and c.get("mark") != was[c["id"]]:
+            out.append(f"ch:{i}")
+    return out
 
 
 def _arrangements(
@@ -542,6 +562,8 @@ class Mirror:
         self._changed: int | None = None  # FL has unsaved changes. None: ask
         self._short = True  # FL's script can answer in a few words
         self._news: list[Any] = []
+        self._synced: dict[str, str] = {}  # what the window's button was last told
+        self.loads = 0  # how many projects FL has opened, as last seen
         self._front = True  # FL's window was in front at the last look
         self._wake = threading.Event()
         self._ended = 0.0  # when the last look was done
@@ -549,6 +571,7 @@ class Mirror:
         self._next = 0.0
         self._told = ""
         self._mtime = 0
+        self._knobs: list[str] = []  # where FL's file says knobs were turned
         self._unsure = False  # found out of step at the start: take FL's changes, delete nothing
 
     # ── the last state both agreed on ─────────────────────────────────────
@@ -686,17 +709,26 @@ class Mirror:
                 self._mtime = mtime
                 return []
             was_current = not studio.files.stale()
-            song, ids, what = merge(studio.project, last["facts"], new, last["ids"])
+            done = studio.hand.saved(mtime / 1e9)
+            seen = studio.hand.without_ours(last["facts"], new, last["ids"])
+            song, ids, what = merge(studio.project, last["facts"], seen, last["ids"])
             if self._unsure:
                 self._unsure = False
                 if put_back(studio.project, song):
                     was_current = False  # FL lacks those: it gets them with the next build
             self._keep(path, new, ids)
             self._mtime = mtime
-            if not what:
-                return []
+            self._knobs += turned(last["facts"], new)
             if was_current and song.linked:
-                song.built = studio.files.fingerprint(song)
+                if done:  # the file has all of it
+                    song.built = studio.files.fingerprint(song)
+                else:
+                    studio.hand.agreed(song)
+            if not what:
+                if song.built != studio.project.built:
+                    studio.project.built = song.built
+                    model.save(studio.project, studio.path)
+                return []
             studio.adopt(song)
         studio.player.refresh()
         self._say(what)
@@ -714,6 +746,9 @@ class Mirror:
             path = self.path() or path
         if path.stat().st_mtime_ns != self._mtime:
             self.take()
+        if self._knobs and files.ours():  # a plugin that is written again keeps them
+            some, self._knobs = self._knobs, []
+            self.studio.natives.listen(some, busy=True)
 
     def _say(self, what: list[str]) -> None:
         names = what[:3]
@@ -738,6 +773,10 @@ class Mirror:
                     raise
                 self._short = False  # FL still runs a script from before 0.10.0
                 return self._look(full)
+            loads = int(seen.get("loads") or 0)
+            if loads != self.loads:  # opened again: FL has what the file has
+                self.loads = loads
+                self.studio.hand.forget()
             self._changed = int(seen.get("changed") or 0)
             self._rev = int(seen.get("rev") or 0)
             if "channels" not in seen:
@@ -793,8 +832,8 @@ class Mirror:
                 song = self.studio.project.model_copy(deep=True)
                 self._apply(song, before, now, what)
                 if song != self.studio.project:
-                    if current and song.linked:
-                        song.built = self.studio.files.fingerprint(song)
+                    if current and song.linked:  # in FL's memory; its file says so once saved
+                        self.studio.hand.agreed(song)
                     self.studio.adopt(song)
         self._say(what)
         return what
@@ -895,6 +934,7 @@ class Mirror:
                 log.debug("mirror: %s", e)
                 self._stop.wait(1.0)
             self._ended = time.monotonic()
+            self.tell_sync()
 
     def step(self, *, full: bool = True) -> None:
         """One look at FL."""
@@ -903,6 +943,8 @@ class Mirror:
         files.skip_boxes()
         if files.busy or studio.engine.link() is None:
             self._live = None
+            if not files.busy and not studio.engine.detect_fl():
+                studio.hand.forget()
             return
         song = studio.project
         title = files.title()
@@ -915,6 +957,7 @@ class Mirror:
         if studio.engine.fake:
             return
         if not ours and not theirs:
+            studio.hand.forget()
             self._other(title)
             return
         self._told = title
@@ -926,8 +969,24 @@ class Mirror:
             time.sleep(0.15)
             self.take()
         if ours:
+            studio.natives.pay()
             self._ask(path)
             self._catch_up()
+        if self._knobs and (player.alone or not player.playing):
+            some, self._knobs = self._knobs, []
+            studio.natives.listen(some)
+
+    def tell_sync(self) -> None:
+        """The window's sync button: said again whenever it's something else."""
+        s = self.studio
+        try:
+            now = s.files.sync_state()
+        except Exception as e:  # FL is closing
+            log.debug("sync: %s", e)
+            return
+        if now != self._synced:
+            self._synced = now
+            s.emit({"event": "sync", **now})
 
     def _ask(self, path: Path) -> None:
         """Have FL save our file once it has changes and a quiet moment."""
@@ -960,9 +1019,13 @@ class Mirror:
         """The user went over to FL, and the song here is newer: FL gets it now, not once play is
         pressed there."""
         front, self._front = self._front, self.studio.files.in_front()
-        if not self._front or front or not self.studio.files.stale():
+        if not self._front or front:
             return
-        if self.studio.player.playing or time.monotonic() - self.touched < 0.3:
+        self.studio.hand.settle()
+        if not self.studio.files.stale():
+            return
+        p = self.studio.player  # FL opening a file doesn't disturb what plays here
+        if (p.playing and not p.alone) or time.monotonic() - self.touched < 0.3:
             self._front = False  # look again
             return
         self.studio.files.sync()

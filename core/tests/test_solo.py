@@ -102,6 +102,8 @@ def sent(studio: Studio, monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, boo
     out: list[tuple[int, bool]] = []
 
     def raw(op: str, args: dict[str, Any]) -> None:
+        if op == "transport.set_tempo":
+            return
         assert op == "playlist.mute"
         out.append((args["index"], args["on"]))
 
@@ -122,8 +124,8 @@ def _solo(studio: Studio, on: bool = True, **more: Any) -> model.Project:
     new = old.model_copy(deep=True, update=more)
     new.lanes[1].solo = on
     studio.project = new
-    hush: Any = studio._hush  # pyright: ignore[reportPrivateUsage]
-    hush(old, new)
+    studio.hand.follow(old, new, [])
+    assert studio.hand.settle()
     return new
 
 
@@ -142,8 +144,8 @@ def test_fl_hears_of_a_solo_without_opening_the_song_again(
 def test_a_solo_next_to_other_changes_still_needs_the_song_written(
     studio: Studio, sent: list[tuple[int, bool]]
 ) -> None:
-    _solo(studio, tempo=99.0)
-    assert sent == [] and studio.files.stale()  # not playing: it goes with the song
+    _solo(studio, name="Another")
+    assert studio.files.stale()
     studio.player.playing, studio.player.in_fl = True, True
     _solo(studio, on=False)
     _solo(studio)

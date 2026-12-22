@@ -90,7 +90,7 @@ class Channel:
 
 @dataclass
 class Fx:
-    preset: Path
+    preset: Path | None  # None: the plugin that's there, only its levels
     name: str = ""
     mix: float = 1.0
     on: bool = True
@@ -428,6 +428,8 @@ def _insert(events: list[Event], want: Insert, number: int) -> list[Event]:
     for i, fx in want.effects.items():
         if fx is None:
             slots[i] = []
+            continue
+        if fx.preset is None:
             continue
         events = _preset(fx.preset)
         plugin = _plugin(events, number, i)

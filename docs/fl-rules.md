@@ -13,6 +13,8 @@ Everything below follows from these. Measured on the dev machine (Windows 10, FL
 | One question to FL and its answer, through the app's own web address | 6 ms, 19 ms at worst |
 | Going through every program on the computer to see if FL runs | 12 ms |
 | Reading the title of FL's window | 2 ms |
+| Writing a pattern's steps into FL, whichever pattern it shows | about 20 ms |
+| All 597 knobs of a Sytrus | 0.14 s |
 | FL opening a project file | about 2 s, and FL stands still |
 | FL saving a project | 0.1 s and up, more with heavy plugins |
 
@@ -23,7 +25,7 @@ many messages cost a lot, and a file costs most.
 
 | What | Decided by | The other one |
 |---|---|---|
-| Notes, patterns, clips, arrangement, sounds, effects | FruityLang's song | FL gets it in a project file; what's changed by hand in FL is read back from the file FL saves |
+| Notes, patterns, clips, arrangement, sounds, effects | FruityLang's song | FL is told live what it can be, and gets the rest in a project file; what's changed by hand in FL is read back from the file FL saves |
 | Levels, pan, mute, names, colours, tempo, plugin knobs | Whoever touched it last | Follows at once |
 | Where the music is, while FL plays | FL | FruityLang shows FL's place |
 | Where the music is, while FruityLang plays | FruityLang | FL is stopped, and stays quiet |
@@ -57,15 +59,33 @@ doesn't announce every kind of change, so the app also looks once a second when 
 no separate ping. FL's process is found once and then only checked. Its project's name is read from
 its window, without asking FL.
 
-**7. A file is the last resort.** Opening a project stops the music for about 2 s. It's only for what FL's
-scripts can't do: another sound, an effect added or removed, notes and clips for FL's own playlist. Notes
-and clips wait until FL needs them: play is pressed there, or the user goes over to FL's window.
-Changes in quick succession are one file. If music played, it carries on from the same bar.
+**7. Told live first, a file last.** ([`hand.py`](../core/fruitylang/studio/hand.py)) What FL's scripts
+can set goes to FL at once, on a thread of its own, so the page never waits: steps, levels, mutes, names,
+colours, tempo, knobs, how much of an effect is mixed in and whether it's on. Steps take about 20 ms, a file
+2 s. Each write is read back. When everything that changed was told, the two are in step and no file is made.
+A file is for what FL's scripts can't do: another sound or effect, notes in the piano roll, clips,
+automation. Those wait until FL needs them: play is pressed there, the user goes over to FL's window, or
+presses the sync button. Several changes in quick succession are one file. What FL only has in memory
+counts for as long as it has the project open; the next file always holds all of it.
 
-**8. Play here first.** FruityLang's own plugins sound in the app without waiting for FL. FL gets the same
-knob a moment later. A song made only of sounds and effects the app can make plays here, also when FL has
-it open. FL plays what only FL can (its own plugins, automation, a song that began as FL's project) and
-recordings, and FruityLang makes no sound then.
+**7a. Ours coming back isn't theirs.** What was sent is remembered, so FL saving it isn't mistaken for
+something the user did in FL, even when the song has moved on since.
+
+**7b. FL's script must live.** It never asks one of FL's own plugins what a knob says: for some knobs of
+Sytrus that ends the script, and FL can't even be closed then. FruityLang knows those texts itself.
+
+**8. Everything happens here first.** Every plugin is drawn here, FL's own too; a knob is heard here first
+and turned in FL a moment later, or once FL opens the song (`natives.py`). FL plays only what it alone can:
+songs that began as an FL project, clips only FL has, a channel only FL has, sounds being tried in FL, and
+recordings (it keeps time), or everything when that's chosen in Settings. FL's synths play here as the
+nearest sound of The LangLibrary. An FL effect without a counterpart is left out here, and the app says so.
+
+**8b. Nothing here, nothing there.** Play with an empty playlist starts nothing, and stops FL if it plays.
+FL never plays a version of the playlist other than the one here: it gets the song first, or it isn't
+played there.
+
+**8c. No tails.** Our echoes and reverbs are cut in 12 ms when FL takes over. When we take over, FL is
+stopped twice and gets up to 0.4 s to fall silent before our first note.
 
 **8a. One of the two plays, never both** ([`turns.py`](../core/fruitylang/studio/turns.py)). Whoever was
 told to play last has the turn. Play here stops FL before the first note. Play in FL stops FruityLang,
