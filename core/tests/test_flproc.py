@@ -77,6 +77,7 @@ def test_status_when_fl_isnt_running(real: Any) -> None:
         "fl_running": False,
         "fake": False,
         "process": {"running": False, "pids": [], "path": ""},
+        "apart": False,
     }
 
 

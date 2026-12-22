@@ -19,19 +19,17 @@ from fruitylang import __version__
 
 PROTOCOL = "2025-06-18"
 INSTRUCTIONS = """\
-FruityLang controls the FL Studio 21 project that is open right now, live.
-Start with fl_status, then fl_snapshot (FL's channels, mixer, patterns) and studio_get
-(FruityLang's arrangement: patterns as 16-step grids per FL channel, clips on lanes in bars).
-Beats, melodies and arrangements: studio_edit changes just the patterns, clips and tracks you
-name. studio_analyze gives the key, energy per bar, peaks and gaps. studio_play plays it in FL.
-Project layout (tempo, names, colours, mixer routing, levels, markers): fl_run_script with
-FruityLang DSL, or fl_op for one op (fl_ops lists them). Both are undoable with fl_undo.
-New sounds: sounds_search, then sound_load adds the sound to FL's channel rack as a new channel.
-The Studio's song is written to FL as a real project (project_open): instruments, effects,
-playlist clips and automation included. song_new starts one from a genre;
-song_genre adds a genre to the open one; song_arrange changes its
-arrangement; project_export renders it to mp3 or wav.
+FruityLang makes music by itself: its own sound engine, plugins and playlist. Start with
+studio_get (the song: patterns as 16-step grids per channel, clips on lanes in bars).
+Beats, melodies, arrangements, instruments, levels and effects: studio_edit changes just what you
+name. studio_analyze gives the key, energy per bar, peaks and gaps. studio_play plays it.
+New sounds: sounds_search, then sound_load adds one to the channel rack.
+song_new starts a song from a genre; song_genre adds a genre to the open one; song_arrange changes
+its arrangement; project_export makes mp3, wav, flac, ogg, mid or flp files of it.
 plugins_search, plugin_params and plugin_set reach every effect and synth.
+FL Studio isn't needed. project_open hands the song over to it as an FL project. The fl_ tools
+control an open FL Studio 21, and only work while the user has the live link switched on in
+FruityLang's settings (fl_status says "apart": true when it's off).
 Say what you changed in plain words."""
 
 Handler = Callable[[dict[str, Any]], Any]
@@ -68,7 +66,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
     ),
     (
         "fl_channels",
-        "FL's channel rack: index, name, colour, mixer insert, muted, volume.",
+        "The channel rack: index, name, colour, mixer insert, muted, volume.",
         _schema({}),
         lambda a: _rpc("fl.channels"),
     ),
@@ -117,9 +115,9 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
         "{do:'delete_pattern', id}, {do:'lane', index, name, mute}, {do:'loop', on, start, bars} "
         "(on:false turns the loop off; start is the bar, bars how long), "
         "{do:'song', name, tempo, key}\n"
-        "{do:'instrument', index?, sound, name, color, insert, volume:0-1, pan:-1..1, cut} adds a "
-        "channel (or changes channel `index`); sound is a plugin ('Sytrus: Sub bass', 'FL Keys') "
-        "or a sample path\n"
+        "{do:'instrument', index?, sound, name, color, insert, volume:0-1, pan:-1..1, cut, "
+        "mute} adds a channel (or changes channel `index`); sound is a plugin "
+        "('Sytrus: Sub bass', 'FL Keys') or a sample path\n"
         "{do:'strip', insert, name, color, volume:0-1 (0.8 = 0 dB), pan:-1..1, mute, solo}\n"
         "{do:'effect', insert, slot?:0-9, effect:'Fruity Reeverb 2: Large Hall' or 'reverb', "
         "mix:0-1, on}, {do:'remove_effect', insert, slot}\n"
@@ -219,9 +217,13 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
     ),
     (
         "project_export",
-        "Render the song to audio: formats from mp3, wav, ogg, flac. FL closes while it renders "
-        "and reopens, so set close=true only when the user asked to export.",
-        _schema({"formats": {"type": "array", "items": STR}, "close": BOOL}, ["formats"]),
+        "Make files of the song: formats from mp3, wav, ogg, flac, mid, flp (FL Studio's). "
+        "stems=true adds an audio file for every channel. by='fl' has FL Studio render the audio: "
+        "it closes for that, so set close=true only when the user asked for it.",
+        _schema(
+            {"formats": {"type": "array", "items": STR}, "stems": BOOL, "by": STR, "close": BOOL},
+            ["formats"],
+        ),
         lambda a: _rpc("project.export", a),
     ),
     (
@@ -261,28 +263,28 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
     (
         "studio_set",
         "Replace the studio arrangement (send the whole project from studio_get, edited). "
-        "Pattern rows: {'<FL channel index>': [velocity per step]}; clips: {id, pattern, lane, "
+        "Pattern rows: {'<channel index>': [velocity per step]}; clips: {id, pattern, lane, "
         "start (bar, 0-based), bars}. Prefer studio_edit. "
-        "The open Studio window and FL (if playing) update live.",
+        "The open Studio window updates live.",
         _schema({"project": OBJ}, ["project"]),
         lambda a: _rpc("studio.put", {"project": a["project"]}),
     ),
     (
         "studio_play",
-        "Play in FL: mode 'song' (the arrangement) or 'pattern' (one pattern id).",
+        "Play the song: mode 'song' (the arrangement) or 'pattern' (one pattern id).",
         _schema({"mode": STR, "start": INT, "pattern": STR}),
         lambda a: _rpc("studio.play", a),
     ),
     ("studio_stop", "Stop playback.", _schema({}), lambda a: _rpc("studio.stop")),
     (
         "sounds_search",
-        "Search FL's sounds: kind 'instrument' (synths), 'preset' (channel presets), 'sample'.",
+        "Search the sounds: kind 'instrument' (synths), 'preset' (channel presets), 'sample'.",
         _schema({"query": STR, "kind": STR, "limit": INT}),
         lambda a: _rpc("library.search", a),
     ),
     (
         "sound_load",
-        "Add a sound (path from sounds_search) to FL's channel rack as a new channel.",
+        "Add a sound (path from sounds_search) to the channel rack as a new channel.",
         _schema({"path": STR}, ["path"]),
         lambda a: _rpc("library.load", {"path": a["path"]}),
     ),

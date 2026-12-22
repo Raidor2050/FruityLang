@@ -16,6 +16,7 @@ import logging
 import math
 import re
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -98,7 +99,7 @@ def events(p: model.Project, pattern: str | None = None) -> tuple[list[Event], f
                     room = (skip + n) * 4 - b
                     out.append((at * 4 + b - skip * 4, min(length, room), ch, key, vel))
             at, skip = at + n, 0.0
-    return sorted(out), p.length() * 4.0
+    return sorted(out + _audio_events(p, off)), p.length() * 4.0
 
 
 def bend(tension: float, x: float) -> float:
@@ -147,6 +148,20 @@ def curve(some: list[model.Automation]) -> list[float]:
         if len(dots) == 1:
             out.append(dots[0][:2])
     return [x for d in out for x in d]
+
+
+def audio_clips(p: model.Project) -> list[model.Outside]:
+    """Audio that lies on the playlist itself, as FL's projects have it."""
+    return [o for o in p.outside if o.sound and not o.automation]
+
+
+def _audio_events(p: model.Project, off: set[int]) -> list[Event]:
+    """Each is one note as long as its clip."""
+    return [
+        (o.start * 4, o.bars * 4, len(p.rack) + i, model.ROOT, 1.0)
+        for i, o in enumerate(audio_clips(p))
+        if not o.mute and o.lane not in off
+    ]
 
 
 class Here:
@@ -265,9 +280,11 @@ class Here:
             return {k[0]: n for n, k in enumerate(suite.stands())}
         return {k["id"]: n for n, k in enumerate(suite.plugins()[i]["params"])}
 
-    def _wave(self, sound: str) -> Any:
-        if sound in self._waves:
-            return self._waves[sound]
+    def _wave(self, sound: str, skip: float = 0.0) -> Any:
+        """A sound file, ready to play; without its first `skip` seconds."""
+        spot = f"{sound}|{skip:.4f}" if skip > 0 else sound
+        if spot in self._waves:
+            return self._waves[spot]
         import numpy as np
         import soundfile  # pyright: ignore[reportMissingTypeStubs]
 
@@ -276,6 +293,7 @@ class Here:
             path = assets.real_path(sound)
             data = assets.audio(path) if path.suffix.lower() == ".wav" else path.read_bytes()
             raw, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=True)  # pyright: ignore
+            raw = raw[min(len(raw) - 2, round(skip * rate)) :] if skip > 0 else raw
             left = np.ascontiguousarray(raw[:, 0], np.float32)
             right = np.ascontiguousarray(raw[:, min(1, raw.shape[1] - 1)], np.float32)
             f = ctypes.POINTER(ctypes.c_float)
@@ -284,7 +302,7 @@ class Here:
             )
         except Exception as e:
             log.info("%s can't be played here: %s", sound, e)
-        self._waves[sound] = got
+        self._waves[spot] = got
         return got
 
     @staticmethod
@@ -333,8 +351,15 @@ class Here:
             moving: dict[tuple[int, int], Any] = {}  # (mixer track, slot) -> its unit, its place
             likes: dict[str, tuple[str, str, suite.Knobs, suite.Knobs]] = {}
             drums: dict[int, int] = {}  # channel -> the one key it plays
-            rows = (suite.TrackIn * max(1, len(p.rack)))()
-            top = max([0, *(int(r.insert or 0) for r in p.rack), *(int(k) for k in p.mixer)])
+            clips = audio_clips(p)  # the playlist's own audio, each on a channel past the rack
+            many = len(p.rack) + len(clips)
+            rows = (suite.TrackIn * max(1, many))()
+            top = max([0, *(int(r.insert or 0) for r in p.rack), *(int(k) for k in p.mixer),
+                       *(c.insert for c in clips)])  # fmt: skip
+            for r, c in zip(rows[len(p.rack) :], clips, strict=False):
+                skip = c.offset * 240 / (p.tempo or 130)
+                r.wave, r.holds, r.vol = self._wave(c.sound, skip), 1, c.volume
+                r.pan, r.bus = c.pan, c.insert
             for i, ins in enumerate(p.rack):
                 r, at = rows[i], f"ch:{i}"
                 if ins.sound.lower().endswith(SAMPLES):
@@ -357,6 +382,7 @@ class Here:
                     if n >= 0 and suite.plugins()[n]["kind"] == "instrument":
                         r.play = self._unit(at, n, preset, turned)
                         keep.add(at)
+                r.mute = int(ins.mute)
                 r.vol = 0.78 if ins.volume is None else ins.volume
                 r.pan, r.bus, r.cut = ins.pan or 0.0, int(ins.insert or 0), int(ins.cut)
             buses = (suite.BusIn * (top + 1))()
@@ -400,7 +426,7 @@ class Here:
                 buses[b].vol = gain(s.volume if s else None)
                 buses[b].pan = (s.pan if s else None) or 0.0
                 buses[b].mute = int(bool(p.silent(str(b))))
-            d.lang_rack(rows, len(p.rack), buses, top + 1)
+            d.lang_rack(rows, many, buses, top + 1)
             self._native, self._likes, self._drums = natives, likes, drums
             self._tracks, self._buses = len(p.rack), top + 1
             self._curves(p, moving)
@@ -478,8 +504,15 @@ class Here:
             start = {**{k["id"]: k["def"] for k in knobs},
                      **suite.plugins()[ours[0]]["presets"][ours[1]]["v"], **fx.knobs}  # fmt: skip
             return [(5, 0, n, unit, float(start[knobs[n]["id"]]), dots)]
-        if foreign.what(fx.preset) is not None:
-            return []  # its own window has them; the host has no way to move them in time yet
+        ref = foreign.what(fx.preset)
+        if ref is not None:  # knobs by their own numbers; the song knows their place in its list
+            knobs = (foreign.info(ref) or {}).get("params", [])
+            k = next((k for k in knobs if str(k["index"]) == param), None)
+            if k is None:
+                return []
+            rest = fx.knobs.get(str(k["id"]), foreign.value(unit, int(k["id"])))
+            number = ctypes.c_int(int(k["id"])).value  # some have the top bit set
+            return [(6, 0, number, unit, float(rest), dots)]
         now = stock.stand(fx.preset, fx.name, fx.knobs)
         if now is None:
             return []
@@ -529,6 +562,49 @@ class Here:
     def cut(self) -> None:
         """FL has the music now: stop, and nothing rings on, no echo and no reverb."""
         suite.dll().lang_cut()
+
+    # ── the sound card, the metronome, keyboards ──────────────────────────
+
+    def metro(self, on: bool) -> None:
+        suite.dll().lang_metro(int(on))
+
+    @staticmethod
+    def speakers() -> list[dict[str, str]]:
+        buf = ctypes.create_string_buffer(16384)
+        suite.dll().lang_speakers(buf, len(buf))
+        rows = [x.split("\t", 1) for x in buf.value.decode("utf-8", "replace").splitlines()]
+        return [{"id": r[0], "name": r[1]} for r in rows if len(r) == 2]
+
+    @staticmethod
+    def speaker(which: str) -> None:
+        """Play on these speakers; "" is whatever Windows has chosen, also when that changes."""
+        suite.dll().lang_speaker(which)
+
+    @staticmethod
+    def health() -> tuple[float, float]:
+        """How much of its time the sound takes (1: all of it), and ms to the speakers."""
+        two = (ctypes.c_float * 2)()
+        suite.dll().lang_health(two)
+        return float(two[0]), float(two[1])
+
+    @staticmethod
+    def keyboards(on: bool = True) -> list[str]:
+        """Open every MIDI keyboard there is now. Asking again costs nothing."""
+        buf = ctypes.create_string_buffer(4096)
+        suite.dll().lang_midi(int(on), buf, len(buf))
+        return [x for x in buf.value.decode("utf-8", "replace").split("\n") if x]
+
+    def keyboard_to(self, track: int) -> None:
+        """The channel a keyboard plays, sounding before anyone else hears of it. -1: none."""
+        suite.dll().lang_midi_to(track, self._drums.get(track, -1))
+
+    @staticmethod
+    def played() -> list[tuple[float, int, int, int]]:
+        """What came from the keyboards since the last look: (ms ago, status, number, value)."""
+        buf = (ctypes.c_double * 1024)()
+        n = suite.dll().lang_midi_take(buf, 256)
+        return [(buf[i], int(buf[i + 1]), int(buf[i + 2]), int(buf[i + 3]))
+                for i in range(0, n * 4, 4)]  # fmt: skip
 
     def rest(self) -> None:
         """Nothing here to play any more: the speakers are free."""
@@ -651,7 +727,10 @@ class Here:
                 (ctypes.c_float * max(1, len(flat)))(*flat), len(notes), 16.0, tempo, 0
             )
 
-    def render(self, p: model.Project, tempo: float, rate: int = 44100) -> Any:
+    def render(
+        self, p: model.Project, tempo: float, rate: int = 44100,
+        tell: Callable[[float], None] = lambda _: None,
+    ) -> Any:  # fmt: skip
         """The whole song as audio, without FL: (frames, 2)."""
         import numpy as np
 
@@ -661,20 +740,25 @@ class Here:
             self.rest()
             d.lang_rate(float(rate))  # the speakers let go, or both would pull at it
             _, end = events(p)
-            n = math.ceil((end * 60 / tempo + 3) * rate)
-            left, right = np.zeros(n, np.float32), np.zeros(n, np.float32)
+            n, lag = math.ceil((end * 60 / tempo + 3) * rate), 0
+            left = right = np.zeros(0, np.float32)
             f = ctypes.POINTER(ctypes.c_float)
             try:
                 self.curved = True
                 self.load(p)
                 self.song(p, None, None, False, tempo)
+                lag = int(d.lang_lag())  # plugins that look ahead hand it back late
+                left, right = np.zeros(n + lag, np.float32), np.zeros(n + lag, np.float32)
                 self.play(0.0)
-                d.lang_render(left.ctypes.data_as(f), right.ctypes.data_as(f), n)
+                for at in range(0, n + lag, rate * 5):
+                    some = min(rate * 5, n + lag - at)
+                    d.lang_render(left[at:].ctypes.data_as(f), right[at:].ctypes.data_as(f), some)
+                    tell((at + some) / (n + lag))
             finally:
                 self.stop()
                 self.rest()
                 d.lang_rate(0.0)
-            return np.stack([left, right], axis=1)
+            return np.stack([left[lag:], right[lag:]], axis=1)
 
 
 def groove(p: dict[str, Any], preset: int) -> list[tuple[float, float, int, float]]:

@@ -55,6 +55,14 @@ function filesPick(f) {
   row.append(btn(f.home.length > 24 ? f.home.slice(0, 3) + "…" + f.home.slice(-18) : f.home, "btn", (e) => openMenu(e, all.length ? all.map(d => [`Move to ${d.path} and open again (${gb(d.free)} free)`, () => go(d.path)]) : [["There's no other drive to move them to", () => {}]]), `${f.home}. Songs, recordings, learned faces and temporary files. Click to keep them on another drive`));
   return row;
 }
+/** Where the sound goes, and how the engine that makes it is doing. */
+function speakerPick(s) {
+  if (!s.speakers.length) return []; const pick = el("select", "rename"); pick.setAttribute("aria-label", "Sound comes out of"); pick.append(new Option("Windows' own choice of speakers", ""), ...s.speakers.map(x => new Option(x.name, x.id))); pick.value = s.speaker || ""; pick.onkeydown = (e) => e.stopPropagation();
+  pick.onchange = () => api("PATCH", "/settings", { speaker: pick.value }).then(() => toast("The sound comes from there now")).catch(quietly);
+  const e = s.engine, keys = e.keyboards.length ? `Keyboard: ${e.keyboards.join(", ")}` : "Plug in a MIDI keyboard and it plays";
+  return [pick, el("small", "", `${e.ms ? `${Math.round(e.ms)} ms to the speakers, ${Math.round(e.load * 100)}% busy. ` : ""}${keys}`)];
+}
+
 async function openSettings() {
   const s = await api("GET", "/settings"); UPD = s.update;
   const fl = s.checks.map(c => { const r = el("div", "check" + (c.ok ? " ok" : "")); r.append(el("i"), el("span", "", c.text)); return r; });
@@ -62,10 +70,11 @@ async function openSettings() {
   const keep = async () => { if (path.value.trim() && path.value.trim() !== s.fl_exe) try { const r = await api("PATCH", "/settings", { fl_exe: path.value.trim().replace(/^"|"$/g, "") }); path.value = s.fl_exe = r.fl_exe; toast("FL Studio found"); } catch { path.value = s.fl_exe || ""; } };
   path.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") path.blur(); }; path.onblur = keep;
   const links = el("div", "checks"); links.append(...fl);
-  openPop($("#settings-btn"), [el("h3", "", "Settings"), updateCard(), voiceCard(), links, el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
+  openPop($("#settings-btn"), [el("h3", "", "Settings"), updateCard(), voiceCard(), links, ...speakerPick(s), el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
     toggle("Start with Windows", s.autostart, (v, box) => api("PATCH", "/settings", { autostart: v }).catch(() => (box.checked = !v))),
     toggle("Side panel", document.body.classList.contains("browse"), (v) => showBrowser(null, v)),
-    toggle("Play songs in FL, with its own sound", s.sound === "fl", (v, box) => api("PATCH", "/settings", { sound: v ? "fl" : "here" }).then(() => toast(v ? "FL plays the songs it has open" : "FruityLang plays, and FL follows")).catch(() => (box.checked = !v))),
+    toggle("Live link with FL Studio", s.live, (v, box) => api("PATCH", "/settings", { live: v }).then(() => { toast(v ? "FL Studio follows what you do here" : "FruityLang works by itself"); loadProject(); loadChannels(); openSettings().catch(quietly); }).catch(() => (box.checked = !v))),
+    ...(!s.live ? [] : [toggle("Play songs in FL, with its own sound", s.sound === "fl", (v, box) => api("PATCH", "/settings", { sound: v ? "fl" : "here" }).then(() => toast(v ? "FL plays the songs it has open" : "FruityLang plays, and FL follows")).catch(() => (box.checked = !v)))]),
     toggle("Dial clicks", localStorage.clicks !== "0", (v) => { localStorage.clicks = v ? "1" : "0"; detent(120); }),
     filesPick(s.files), layoutPick(),
     lookPick()], "settings-pop");

@@ -99,7 +99,7 @@ function audition(ch, note = ROOT) {
   if (!ch) return; const ins = P.rack[ch.index];
   if (!ch.away || LY.list.length) return api("POST", `/channels/${ch.index}/preview`, { note, here: !!ch.away }, { quiet: true }).catch(quietly);
   if (ins && isSample(ins.sound)) return hear(ins.sound, note - ROOT);
-  toast("Open in FL to hear synths");
+  toast(APART ? "FruityLang's sound engine is missing. Install FruityLang again" : "Open in FL to hear synths");
 }
 
 // ── piano roll ───────────────────────────────────────────────────────────
@@ -329,7 +329,7 @@ async function addEffect(insert, effect, fly, knobs) {
   const m = MX.find(x => x.index === insert); let slot = 0; while (m && (m.effects || {})[slot]) slot++;
   if (slot > 9) return toast("All ten slots are full", true);
   if (!await mixEdit([{ do: "effect", insert, slot, effect, ...(knobs ? { knobs } : {}) }])) return; const own = lyOf(((P.mixer[insert] || { effects: {} }).effects[slot] || {}).preset); effect = effect.split(/[\\/]/).pop().replace(/\.fst$/i, "");
-  if (fly) await flyInto(fly, () => $$(`.strip[data-insert="${insert}"] .fx`).at(-1)); else popIn($$(`.strip[data-insert="${insert}"] .fx`).at(-1)); toast(own ? `${effect} is on` : PROJ.open ? `${effect} added. Update FL to hear it` : `${effect} added. Open in FL to hear it`);
+  if (fly) await flyInto(fly, () => $$(`.strip[data-insert="${insert}"] .fx`).at(-1)); else popIn($$(`.strip[data-insert="${insert}"] .fx`).at(-1)); toast(own ? `${effect} is on` : APART ? `${effect} is on` : PROJ.open ? `${effect} added. Update FL to hear it` : `${effect} added. Open in FL to hear it`);
   fxAt = [String(insert), slot]; renderMixer(); if (!DECK.on || !deckNow() || deckNow().insert !== insert) openEffect(insert, slot);
 }
 /** What a mix reaches for first, so it doesn't start at "Edison". */
@@ -464,19 +464,21 @@ function renderKey() {
 
 // ── songs, FL, export ────────────────────────────────────────────────────
 let PROJ = {};
+let APART = false;  // FruityLang by itself: FL Studio is only somewhere a song can be exported to
 async function loadProject() {
   try { PROJ = await api("GET", "/project", undefined, { quiet: true }); } catch { PROJ = {}; }
+  if (PROJ.clicks !== undefined && !playing) showMetro(PROJ.clicks);
   showSync(PROJ.sync || { is: "closed", text: "" });
 }
 // The sync button: in step, being told, behind, or FL has something else. The server says when it changes
 const SYNC = { synced: "In sync", working: "Syncing", behind: "Sync to FL", other: "Open in FL", closed: "Open in FL" };
 function showSync(s) {
-  const b = $("#open-fl"), was = b.dataset.sync; PROJ.sync = s; PROJ.current = s.is === "synced"; PROJ.open = PROJ.current || s.is === "behind" || (s.is === "working" && PROJ.open);
+  const b = $("#open-fl"), was = b.dataset.sync; APART = s.is === "apart"; document.body.classList.toggle("apart", APART); b.hidden = APART; PROJ.sync = s; PROJ.current = s.is === "synced"; PROJ.open = PROJ.current || s.is === "behind" || (s.is === "working" && PROJ.open);
   b.dataset.sync = s.is; $("span", b).textContent = SYNC[s.is] || SYNC.closed; b.title = b.ariaLabel = s.text; b.disabled = s.is === "working" && !!PROJ.busy;
   if (was !== s.is && s.is === "synced") spring(b, [{ transform: "scale(.93)" }, { transform: "none" }], { ms: 420 });
 }
 async function openInFL() {
-  await save(); if (!PROJ.current) job("working", "Opening in FL Studio");
+  if (playing && APART) stop(); await save(); if (!PROJ.current) job("working", "Opening in FL Studio");
   try { const r = await api("POST", "/project/open", undefined, { quiet: true }); if (r.same) toast(r.text); else job(r.opened ? "done" : "error", r.text); } catch (e) { job("error", e.message); }
   await pullSong().catch(quietly); loadChannels();
 }
@@ -486,15 +488,21 @@ function job(phase, text, files = []) {
   if (files.length) { b.textContent = "Show file"; b.onclick = () => api("POST", "/project/show", { path: files[0] }).catch(quietly); }
   if (phase !== "working") { squash($("span", j)); jobT = setTimeout(() => (j.className = ""), files.length ? 15000 : phase === "error" ? 8000 : 3600); loadProject(); }
 }
+const KINDS = [["mp3", "MP3", "320 kbit/s, to share"], ["wav", "WAV", "24-bit, for a studio"], ["flac", "FLAC", "Full quality, half the size"], ["ogg", "OGG", "For games and the web"], ["mid", "MIDI", "The notes, a track for each channel"], ["flp", "FL Studio", "A project of its own to go on with in FL Studio"]];
 function openExport() {
-  const picks = new Set(["mp3", "wav"]), row = el("div", "formats"), act = btn("Export", "btn hot big"), note = el("p", "", "FL Studio renders it in full quality.");
-  for (const f of ["mp3", "wav", "flac", "ogg"]) { const b = btn(f.toUpperCase(), "fmt" + (picks.has(f) ? " on" : ""), () => { picks.has(f) ? picks.delete(f) : picks.add(f); b.classList.toggle("on", picks.has(f)); }); row.append(b); }
+  const picks = new Set((localStorage.exports || "mp3,wav").split(",")), row = el("div", "formats"), act = btn("Export", "btn hot big"), note = el("p", "", ""), audio = () => ["mp3", "wav", "flac", "ogg"].some(f => picks.has(f)); let parts = false, by = "here";
+  if (!PROJ.fl) picks.delete("flp");
+  for (const [f, name, why] of KINDS) { if (f === "flp" && !PROJ.fl) continue; const b = btn(name, "fmt" + (picks.has(f) ? " on" : ""), () => { picks.has(f) ? picks.delete(f) : picks.add(f); b.ariaPressed = picks.has(f); b.classList.toggle("on", picks.has(f)); squash(b); says(); }, why); b.ariaPressed = picks.has(f); row.append(b); }
+  const stems = toggle("Each channel as a file too", false, (v) => { parts = v; }), own = toggle("Sound made by FL Studio", false, (v) => { by = v ? "fl" : "here"; act.textContent = "Export"; act.onclick = () => run(false); says(); });
+  const says = () => { stems.hidden = !audio() || by === "fl"; own.hidden = !audio() || !PROJ.fl; note.textContent = by === "fl" ? "FL Studio renders the audio, with its own plugins. It closes for that." : "FruityLang makes it. Go on working meanwhile."; };
   const run = async (close) => {
-    if (!picks.size) return toast("Pick a format first", true);
-    await save(); let r; try { r = await api("POST", "/project/export", { formats: [...picks], close }); } catch { return; }
+    if (!picks.size) return toast("Pick a format first", true); localStorage.exports = [...picks].join();
+    await save(); let r; try { r = await api("POST", "/project/export", { formats: [...picks].filter(f => by !== "fl" || !["mid", "flp"].includes(f)), close, by, stems: parts && !stems.hidden }); } catch { return; }
     if (r.confirm) { note.textContent = r.text; act.textContent = "Close FL and export"; act.onclick = () => run(true); squash(act); } else { closePop(); job("working", "Getting ready"); }
   };
-  act.onclick = () => run(false); openPop($("#export"), [el("h3", "", "Export the song"), row, note, act], "export-pop");
+  act.onclick = () => run(false); says();
+  const fl = btn("Open it in FL Studio", "btn big", () => { closePop(); openInFL(); }, "Writes the song as a new FL Studio project and opens it. The song here stays as it is"); fl.hidden = !APART || !PROJ.fl;
+  openPop($("#export"), [el("h3", "", "Export the song"), row, stems, own, note, act, fl], "export-pop");
 }
 async function openSongs() {
   const name = el("input", "rename"); name.value = P.name; name.spellcheck = false; name.ariaLabel = "Song name";
@@ -503,7 +511,7 @@ async function openSongs() {
   openPop($("#song"), [name, row, list], "songs-pop"); let r; try { r = await api("GET", "/project/list"); } catch { return; }
   const load = async (s) => { closePop(); await save(); try { await api("POST", "/project/load", { path: s.path }); } catch { return; } arrive(); };
   const add = (t, xs) => { if (xs.length) list.append(el("p", "", t), ...xs.map(s => btn(s.name, "", () => load(s), s.path))); };
-  add("Your songs", r.songs); add("FL projects, opened as a copy", r.projects);
+  add("Your songs", r.songs); add("FL Studio projects, brought in as a copy", r.projects);
 }
 async function startSong(body) {
   closePop(); await save(); job("working", body.genre ? "Cooking it up" : "New song");
@@ -568,7 +576,7 @@ const TIP = {
   genres: "Each brings sounds, beats, chords, bass, a lead, a mix and a full arrangement.",
   free: "Free to use in anything (CC0, from Sonic Pi and VCSL). Click to hear, drag to use.",
   sample: "Click to hear. Drag onto a track, or onto a channel to swap its sound.",
-  instrument: "Drag into the rack, or onto a channel to swap its sound. VSTs show up once FL has scanned them.",
+  instrument: "Drag into the rack, or onto a channel to swap its sound. A VST3 on this PC plays right here.",
   effect: "Drag onto a mixer strip.",
 };
 async function renderLibrary() {

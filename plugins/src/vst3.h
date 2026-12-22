@@ -220,7 +220,7 @@ struct HostApp : Unknown {
     static constexpr Iid iid{0x58E595CC, 0xDB2D4969, 0x8B6AAF8C, 0x36A664E5};
 };
 enum : uint32_t { CTX_PLAYING = 1 << 1, CTX_MUSIC = 1 << 9, CTX_TEMPO = 1 << 10, CTX_BAR = 1 << 11, CTX_SIG = 1 << 13, CTX_CONT = 1 << 17 };
-enum : int32_t { RESTART_VALUES = 1 << 2, RESTART_TITLES = 1 << 4 };
+enum : int32_t { RESTART_VALUES = 1 << 2, RESTART_LATENCY = 1 << 3, RESTART_TITLES = 1 << 4 };
 enum : uint64_t { STEREO = 3, MONO = 1 << 19 };
 
 }  // namespace vst

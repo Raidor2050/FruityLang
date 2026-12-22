@@ -449,6 +449,12 @@ class Player:
         """While FL plays its playlist: loop other bars, from `bar`, at once."""
         with self._lock:
             project = self.project()
+            if self.alone:
+                project.span, self.bar = span, bar
+                self._load()
+                self.here.play(bar * 4.0)
+                self._announce()
+                return
             ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
             project.span = span
             self._range(ppq)

@@ -376,13 +376,16 @@ def outside(song: model.Project, facts: F.Facts, ids: Row) -> list[model.Outside
     ours = {cid for cid, aid in ids["autos"].items() if aid in here}
     chans = {c["id"]: c for c in facts["channels"]}
     out: list[model.Outside] = []
-    for kind, number, lane, start, bars, _offset, mute in facts["clips"]:
+    for kind, number, lane, start, bars, offset, mute in facts["clips"]:
         c = chans.get(number)
         if kind != "c" or c is None or str(number) in ours or bars <= 0:
             continue
         out.append(
             model.Outside(name=c["name"], color=c["color"], lane=lane, start=start, bars=bars,
-                          mute=mute, automation=c["kind"] == B.AUTOMATION)
+                          mute=mute, automation=c["kind"] == B.AUTOMATION,
+                          sound="" if c["kind"] == B.AUTOMATION else c["sample"],
+                          offset=max(0.0, offset), volume=max(0.0, min(1.0, c["volume"])),
+                          pan=max(-1.0, min(1.0, c["pan"])), insert=c["insert"])
         )  # fmt: skip
     return out[:400]
 
@@ -712,7 +715,10 @@ class Mirror:
             done = studio.hand.saved(mtime / 1e9)
             seen = studio.hand.without_ours(last["facts"], new, last["ids"])
             song, ids, what = merge(studio.project, last["facts"], seen, last["ids"])
-            if self._unsure:
+            # nobody clears a whole playlist in FL while they work here: that's an FL that opened
+            # something else, or saved before it had the song. The clips stay
+            wiped = bool(studio.project.clips) and not song.clips
+            if self._unsure or wiped:
                 self._unsure = False
                 if put_back(studio.project, song):
                     was_current = False  # FL lacks those: it gets them with the next build
@@ -736,9 +742,9 @@ class Mirror:
 
     def pull(self) -> None:
         """Before the project is written again: nothing made in FL may be lost."""
-        files = self.studio.files
+        files, engine = self.studio.files, self.studio.engine
         path = self.path()
-        if path is None or self.studio.engine.fake:
+        if path is None or engine.fake or not engine.live:
             return
         if self.studio.project.linked and files.ours():
             path = files.newest(path)
@@ -915,6 +921,9 @@ class Mirror:
     def _rest(self) -> None:
         """Until it's worth looking again. FL says when something changes; it doesn't say
         everything, so it's also looked at now and then."""
+        if not self.studio.engine.live:
+            self._stop.wait(1.0)
+            return
         calm = self._changed == 0 and time.monotonic() - self.touched > 5
         if self._wake.wait(rules.CALM if calm else rules.BUSY):
             self._stop.wait(max(rules.GATHER, self._ended + rules.APART - time.monotonic()))
@@ -939,6 +948,9 @@ class Mirror:
     def step(self, *, full: bool = True) -> None:
         """One look at FL."""
         studio = self.studio
+        if not studio.engine.live:  # FruityLang by itself: a song that is handed over isn't watched
+            self._live = None
+            return
         files = studio.files
         files.skip_boxes()
         if files.busy or studio.engine.link() is None:

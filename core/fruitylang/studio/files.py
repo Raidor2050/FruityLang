@@ -28,7 +28,7 @@ from fruitylang.flp import build as B
 from fruitylang.flp import events as E
 from fruitylang.flp import facts as F
 from fruitylang.paths import fruity_home
-from fruitylang.studio import assets, foreign, model, natives, stock
+from fruitylang.studio import assets, catalog, foreign, model, natives, stock, suite
 from fruitylang.studio.edits import COLORS
 
 if TYPE_CHECKING:
@@ -52,7 +52,8 @@ def blank() -> B.Base:
     path = fl.joinpath(*BLANK) if fl else None
     if path is None or not path.is_file():
         raise FileNotFoundError(
-            "FL Studio's empty template is missing, so a project can't be built"
+            "An FL Studio project is made from FL's own empty one, so FL has to be on this PC. "
+            "MIDI and audio exports work without it"
         )
     return B.take_apart(E.load(path))
 
@@ -67,6 +68,12 @@ def fingerprint(p: model.Project) -> str:
     doc = p.model_dump(exclude={**dict.fromkeys(ours, True), "arrangements": {"__all__": {"take"}}})
     for item in [*doc["rack"], *doc["mixer"].values()]:
         item.pop("fresh", None)
+        if item.get("mute") is False:  # newer than 0.14
+            item.pop("mute")
+    for a in doc["arrangements"]:
+        for o in a["outside"]:
+            for k in ("sound", "offset", "volume", "pan", "insert"):  # newer than 0.14
+                o.pop(k)
     for item in [*doc["rack"], *(x for s in doc["mixer"].values() for x in s["effects"].values())]:
         if not item:
             continue
@@ -286,6 +293,89 @@ def from_song(song: B.Song, ppq: int, path: Path) -> model.Project:
     return model.Project.model_validate(p.model_dump())
 
 
+def with_sounds(p: model.Project, base: B.Base) -> None:
+    """What an FL project's channels and mixer are made of, so the song plays here: its samples,
+    its VST3s with their own settings, and for FL's own plugins the ones that stand in for them.
+    Nothing of it counts as changed, so FL's own copy stays as it was."""
+    there = F.facts(base)
+    for ins, c, events in zip(p.rack, there["channels"], base.channels, strict=False):
+        if c["kind"] == B.AUTOMATION:
+            continue
+        ins.volume, ins.pan = max(0.0, min(1.0, c["volume"])), max(-1.0, min(1.0, c["pan"]))
+        ins.sound, ins.knobs, ins.state = _held(c.get("state"), events, c["plugin"], "Generators")
+        ins.sound = ins.sound or c["sample"]
+    for (key, i), events in zip(there["inserts"].items(), base.inserts, strict=False):
+        used = i["effects"] or i["name"] or i["muted"] or i["pan"] or abs(i["volume"] - 0.8) > 0.001
+        if not used or int(key) > 126:
+            continue
+        s = p.mixer.setdefault(key, model.Strip(fresh=False))
+        s.fresh, s.name, s.color = False, i["name"], i["color"]
+        s.volume, s.pan = max(0.0, min(1.0, i["volume"])), max(-1.0, min(1.0, i["pan"]))
+        s.mute = True if i["muted"] else None
+        slots: list[list[E.Event]] = [[]]
+        for e in events:
+            slots[-1].append(e)
+            if e.id == B.SLOT:
+                slots.append([])
+        for slot, name in i["effects"].items():
+            state = i.get("states", {}).get(slot)
+            sound, knobs, blob = _held(state, slots[int(slot)], name, "Effects")
+            mix, on = i["mix"].get(slot, [1.0, True])
+            s.effects[slot] = model.Effect(
+                name=name, preset=sound, knobs=knobs, state=blob, on=on, fresh=False,
+                mix=max(0.0, min(1.0, mix)),
+            )  # fmt: skip
+
+
+def fill(p: model.Project) -> bool:
+    """A song from before FruityLang played by itself: some of its channels only have a sound in
+    the FL project it came from. They get it from there. True when there was something to do."""
+    lacks = [r for r in p.rack if not r.sound]
+    clips = [o for a in p.arrangements for o in a.outside if not o.sound and not o.automation]
+    path = next((Path(x) for x in (p.linked, p.base) if x and Path(x).is_file()), None)
+    if path is None or not (lacks or clips):
+        return False
+    there = p.model_copy(deep=True)
+    base = B.take_apart(E.load(path))
+    with_sounds(there, base)
+    facts = F.facts(base)["channels"]
+    names = [c["name"] for c in facts]
+    done = False
+    for i, (r, full) in enumerate(zip(p.rack, there.rack, strict=True)):
+        if not r.sound and full.sound and i < len(names) and names[i] == r.name:
+            r.sound, r.knobs, r.state = full.sound, full.knobs, full.state
+            r.volume = full.volume if r.volume is None else r.volume
+            r.pan = full.pan if r.pan is None else r.pan
+            done = True
+    for key, s in there.mixer.items():
+        if key not in p.mixer:
+            p.mixer[key] = s
+            done = True
+    samples = {c["name"]: c for c in facts if c["sample"]}
+    for o in clips:
+        if c := samples.get(o.name):
+            o.sound, o.insert = c["sample"], c["insert"]
+            o.volume, o.pan = max(0.0, min(1.0, c["volume"])), max(-1.0, min(1.0, c["pan"]))
+            done = True
+    return done
+
+
+def _held(
+    ours: list[Any] | None, events: list[E.Event], plugin: str, folder: str
+) -> tuple[str, dict[str, float], str]:
+    """(sound, knobs, state) of the plugin in a channel or a mixer slot."""
+    if ours:
+        return suite.sound_of(ours), dict(ours[2]), ""
+    data = next((e.data for e in events if e.id == B.STATE), b"")
+    if (vst := foreign.saved(data)) is not None:
+        return vst[0], {}, vst[1]
+    own = next((i for i in catalog.items() if i.plugin == plugin and not i.preset), None)
+    if own is not None:
+        return own.path, {}, ""
+    # not on this PC: said by where its presets would be, which is how it is known everywhere
+    return (f"Plugin presets/{folder}/{plugin}/Default.fst" if plugin else ""), {}, ""
+
+
 # ── windows ────────────────────────────────────────────────────────────────
 
 
@@ -488,6 +578,8 @@ class Files:
             "open": ours,
             "current": ours and not self.stale(),
             "sync": self.sync_state(),
+            "fl": assets.fl_exe() is not None,
+            "clicks": self.studio.clicks,
             "linked": p.linked,
             "name": p.name,
             "busy": self.busy,
@@ -500,6 +592,8 @@ class Files:
         "synced", "working", "behind" (FL lacks something), "other" (it has another project),
         "closed"."""
         s = self.studio
+        if s.engine.apart:
+            return {"is": "apart", "text": "FruityLang plays by itself"}
         if self.busy or self._syncing or not s.hand.settle(0):
             return {"is": "working", "text": self.busy or "Telling FL"}
         if s.engine.fake or not s.engine.detect_fl():
@@ -522,6 +616,8 @@ class Files:
         """The user wants this song in FL, in front of them. When FL has all of it there's nothing
         to open: that would only cost seconds."""
         s = self.studio
+        if s.engine.apart:
+            return self.hand_over()
         if not s.engine.fake and not s.tryouts.showing():
             self.settle()
             if self.ours() and not self.stale() and s.natives.pay():
@@ -671,11 +767,116 @@ class Files:
             studio.adopt(p)
         return out
 
+    # ── a song handed over to FL (FruityLang works by itself, FL is only a place it can go) ──
+
+    def write(self, song: model.Project, out: Path) -> tuple[Path, dict[str, dict[str, float]]]:
+        """The song as an FL Studio project of its own, and the knobs of FL's own plugins that
+        such a file can't hold. The song itself, and any project made before, stay as they are."""
+        p = song.model_copy(deep=True)
+        first = next((Path(x) for x in (p.linked, p.base) if x and Path(x).is_file()), None)
+        # what only the project it was read from has (its synths, its settings) is taken from there
+        real = bool(p.base) or any(not r.sound for r in p.rack)
+        if real and first is None:
+            raise ValueError("The FL project this song came from is gone, and it has the sounds")
+        base = B.take_apart(E.load(first)) if real and first else blank()
+        if not p.rack:
+            raise ValueError("There's nothing to export yet. Make a beat or pick a genre")
+        if not real:
+            for item in (*p.rack, *p.mixer.values()):
+                item.fresh = True
+            for fx in (x for s in p.mixer.values() for x in s.effects.values() if x):
+                fx.fresh = True
+        made = to_song(
+            p, base, p.tempo or 130.0, self.studio.mirror.arrangements(p) if real else None,
+            F.facts(base) if real else None,
+        )  # fmt: skip
+        for c, r in zip(made.channels, p.rack, strict=False):
+            c.off = r.mute
+        made.dropped = self.studio.mirror.dropped(p) if real else set()
+        data = B.build(made, base, blank())
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(data)
+        return out, {
+            at: knobs for at, it, _ in natives.every(p)
+            if (knobs := dict(it.knobs) if it.fresh else dict(it.late))
+        }  # fmt: skip
+
+    def hand_over(self) -> dict[str, Any]:
+        """Open the song in FL Studio, as a project of its own. FruityLang doesn't follow it."""
+        studio, exe = self.studio, assets.fl_exe()
+        if studio.engine.fake:
+            raise ValueError("The simulator can't open projects: use the real FL Studio")
+        if exe is None:
+            raise FileNotFoundError("FL Studio isn't on this PC. Export the song as audio instead")
+        if self.busy:
+            raise ValueError("still busy with the last job")
+        with self._lock:
+            self.busy = "Opening in FL"
+            try:
+                self._say("working", text="Opening in FL Studio")
+                p = studio.project.model_copy(deep=True)
+                name = safe_name(p.name)
+                folder, n = fruity_home() / "Projects" / name, 1
+                while (path := folder / f"{name} {n}.flp").exists():
+                    n += 1
+                path, owed = self.write(p, path)
+                suite.install_quietly()  # FL finds our plugins, which the song may be made of
+                with studio.engine.visit():
+                    ok, turned = self._give(exe, path, p.name, owed)
+            finally:
+                self.busy = ""
+        text = "Open in FL Studio" if ok else "FL is still opening it, or is asking you something"
+        if ok and owed and not turned:
+            some = sorted({natives.item_name(p, at) for at in owed})
+            more = f" and {len(some) - 3} more" if len(some) > 3 else ""
+            names = ", ".join(some[:3])
+            text += f". {names}{more} opened with the preset, not the knobs you turned"
+        self._say("done", text=text, ok=ok)
+        return {"path": str(path), "opened": ok, "text": text}
+
+    def _give(
+        self, exe: Path, path: Path, name: str, owed: dict[str, dict[str, float]]
+    ) -> tuple[bool, bool]:
+        """FL opens it, and turns the knobs of its own plugins when its script answers."""
+        engine = self.studio.engine
+        was = bool(engine.look_for_fl())
+        subprocess.Popen([str(exe), str(path)], close_fds=True, cwd=str(exe.parent))
+        end, ok = time.monotonic() + (30 if was else 75), False
+        while time.monotonic() < end and not ok:
+            time.sleep(0.3)
+            self.skip_boxes()
+            ok = open_title(engine) in (name, path.stem, path.name)
+            if not ok and self._asking() and self.last.get("text") != ASKING:
+                self._say("working", text=ASKING)
+                end += 60
+        if not ok or not owed:
+            return ok, True
+        end = time.monotonic() + 10
+        while time.monotonic() < end and not engine.link():
+            engine.watch_once()
+            time.sleep(0.4)
+        try:
+            calls = [
+                ("plugin.set", {"index": i, "slot": slot, "param": int(k), "value": v})
+                for at, knobs in owed.items()
+                for i, slot in (natives.place(at),)
+                for k, v in knobs.items()
+            ]
+            engine.many(calls)
+            engine.raw("project.save", {})
+            time.sleep(1.0)  # it saves after it answers
+        except Exception as e:  # no script in this FL: the presets are right, the knobs aren't
+            log.info("FL didn't take the knobs: %s", e)
+            return ok, False
+        return ok, True
+
     def open(self, path: Path | None = None) -> dict[str, Any]:
         """Build if needed and open it in FL. Waits until FL has it."""
         studio = self.studio
         if studio.engine.fake:
             raise ValueError("The simulator can't open projects: use the real FL Studio")
+        if studio.engine.apart:
+            return self.hand_over()
         exe = assets.fl_exe()
         if exe is None:
             raise FileNotFoundError("Can't find FL Studio's program. Open it yourself once")
@@ -799,6 +1000,8 @@ class Files:
             raise ValueError("that isn't an FL Studio project")
         base = B.take_apart(E.load(path))
         song = from_song(B.read(base), base.file.ppq, path)
+        if self.studio.engine.apart:
+            with_sounds(song, base)
         return self.studio.mirror.brought(song, path, F.facts(base))
 
     # ── audio ─────────────────────────────────────────────────────────────
@@ -812,7 +1015,7 @@ class Files:
         studio = self.studio
         if studio.engine.fake:
             raise ValueError("The simulator can't render audio: use the real FL Studio")
-        running = bool(studio.engine.detect_fl())
+        running = bool(studio.engine.look_for_fl())
         if running and not close:
             return {
                 "confirm": True,
@@ -827,6 +1030,38 @@ class Files:
         return {"started": True}
 
     def _export(self, formats: list[str], running: bool) -> None:
+        with self.studio.engine.visit():
+            (self._export_linked if self.studio.engine.live else self._export_once)(
+                formats, running
+            )
+
+    def _export_once(self, formats: list[str], running: bool) -> None:
+        """FL renders a project written for this alone."""
+        try:
+            p, work = self.studio.project.model_copy(deep=True), fruity_home() / "cache" / "render"
+            suite.install_quietly()
+            path, owed = self.write(p, work / "song" / f"{safe_name(p.name)}.flp")
+            exe = assets.fl_exe()
+            if exe is None:
+                raise FileNotFoundError("FL Studio isn't on this PC")
+            if owed:
+                self._say("working", text="Setting the knobs in FL")
+                self._give(exe, path, p.name, owed)
+            if running or owed:
+                self._say("working", text="Closing FL for the render")
+                self._close_fl()
+            self._say("working", text="Rendering")
+            out = self._render(path, formats)
+            self.busy = ""
+            self._say("done", text=f"Exported {len(out)} file{'s'[: len(out) > 1]}", files=out)
+        except Exception as e:
+            log.exception("export")
+            self.busy = ""
+            self._say("error", text=str(e)[:300])
+        finally:
+            self.busy = ""
+
+    def _export_linked(self, formats: list[str], running: bool) -> None:
         try:
             self.studio.player.stop()
             linked = self.studio.project.linked
@@ -873,7 +1108,7 @@ class Files:
             raise FileNotFoundError("Can't find FL Studio's program")
         work = fruity_home() / "cache" / "render"
         work.mkdir(parents=True, exist_ok=True)
-        for old in work.iterdir():
+        for old in (f for f in work.iterdir() if f.is_file()):
             with contextlib.suppress(OSError):
                 old.unlink()
         src = work / path.name

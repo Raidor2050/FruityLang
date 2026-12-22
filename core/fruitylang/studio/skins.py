@@ -585,6 +585,8 @@ class Learner:
         studio = self.studio
         if studio.engine.fake:
             raise ValueError("The faces come from the real FL Studio")
+        if studio.engine.apart:
+            raise ValueError("FL's plugins show their faces over the live link: Settings has it")
         if self.state["running"]:
             return self.state
         todo = self.todo([k.lower() for k in keys] if keys else None)

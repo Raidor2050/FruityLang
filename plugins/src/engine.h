@@ -23,6 +23,10 @@ struct Engine {
     virtual void pedal(bool down) { (void)down; }
     virtual void run(const float* const* in, float** out, int n, const Timing& t) = 0;
     virtual double tail() const { return 4; }  // seconds that go on ringing
+    virtual int latency() const { return 0; }  // samples it hands its sound back late
+    virtual bool rests() const { return true; }  // silent till it is played: then nobody has to ask it
+    int64_t still = 0;                           // samples nothing came in or out (host.cpp)
+    virtual void glide(uint32_t id, double v) { (void)id, (void)v; }  // automation, a knob by its own number
 
     float knob(int i) const { return p[i].load(std::memory_order_relaxed); }
     void turn(int i, float norm);  // knob 0 is the preset: turning it moves all the others

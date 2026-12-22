@@ -71,7 +71,7 @@ function kbStageTarget() {
   const p = typeof staged === "undefined" ? null : staged; if (!KB.stage || !p || p.kind !== "instrument") return null; const f = LY.stage;
   if (f && !f.gone && f.p.kind === "instrument") return { id: "try", name: f.p.name, color: "#" + f.p.look.split(" ")[0], on: (n, v) => { f.key(n, v); f.down?.add(n); f.flash = Math.max(f.flash || 0, v / 127); }, off: (n) => { f.key(n, 0); f.down?.delete(n); } };
   const ch = kbChannelOf(p); if (ch) return { id: "ch:" + ch.index, name: ch.name, color: hexOf(ch, null), on: (n, v) => sendNote(ch, n, v), off: (n) => sendNote(ch, n, 0) };
-  return { id: "none", name: p.name, none: true, on: () => { if (KB.told !== p.name) { KB.told = p.name; toast(`${p.name} sounds in FL. Add it to the rack and your keys play it`); } }, off: () => {} };
+  return { id: "none", name: p.name, none: true, on: () => { if (KB.told !== p.name) { KB.told = p.name; toast(`${p.name} isn't in the song yet. Add it to the rack and your keys play it`); } }, off: () => {} };
 }
 const kbStage = () => (view === "plugins" ? kbStageTarget() : null);
 const kbTarget = () => kbStage() || (typing && P && view !== "record" ? KB_CH : null);

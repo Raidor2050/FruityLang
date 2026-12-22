@@ -46,7 +46,8 @@ class Try:
         return {
             "id": self.arr.id, "name": self.arr.name, "new": self.new, "bars": self.bars,
             "sections": [s.model_dump() for s in self.sections or []],
-            "missing": any(not o.automation for o in self.arr.outside),  # audio only FL has
+            # audio only FL has
+            "missing": any(not o.automation and not o.sound for o in self.arr.outside),
         }  # fmt: skip
 
 
@@ -64,6 +65,8 @@ class Tryouts:
         self.player = Player(
             studio.engine.raw, lambda: self.tape, self._emit, lambda: True
         )  # fmt: skip
+        # by itself, FruityLang needs nothing opened: going to another one is only a jump
+        self.player.here, self.player.here_now = studio.here, lambda: studio.engine.apart
 
     def state(self) -> dict[str, Any]:
         return {
@@ -97,7 +100,9 @@ class Tryouts:
                 song = s.project.model_copy(deep=True)
             self.make(song, s.names(), random.Random(seed), form, length)
             self.opened = False
-            if not s.engine.fake:
+            if s.engine.apart:
+                self.opened = s.here.able
+            elif not s.engine.fake:
                 self.opened = bool(s.files.open(self._build(song))["opened"])
         return self.state()
 
@@ -198,6 +203,8 @@ class Tryouts:
         """Does FL have the tryouts open?"""
         if not self.tries or not self.opened:
             return False
+        if self.studio.engine.apart:
+            return self.studio.project.name == self.song
         return self.studio.files.title() == self.tape.name
 
     def play(self, i: int, bar: int | None = None) -> dict[str, Any]:
@@ -261,7 +268,7 @@ class Tryouts:
     def back(self) -> None:
         """Give FL the song itself again, when it still has the tryouts open."""
         self.stop()
-        if self.studio.engine.fake or not self.showing():
+        if self.studio.engine.fake or self.studio.engine.apart or not self.showing():
             return
         threading.Thread(target=self._reopen, name="fruity-back", daemon=True).start()
 

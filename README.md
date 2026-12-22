@@ -2,21 +2,20 @@
 
 **[See it move and download it](https://raidor2050.github.io/FruityLang/)** · the page's source is in `site/`.
 
-*Say what you want your track to be, and FruityLang sets up FL Studio for you, then gets out of the way.*
+*Make music by saying it, playing it or drawing it.*
 
-FruityLang is a companion app for **FL Studio 21** (Windows first, macOS second). It runs next to FL
-and lets you control, lay out and arrange your project with natural language, a tiny DSL, a CLI and a
-library of MIDI templates.
+FruityLang is a music studio for Windows: a playlist, channel rack, piano roll, mixer, recording, its own
+plugins and a VST3 host, on its own sound engine, with natural language on top. FL Studio isn't needed. A song can
+be exported as audio, stems, MIDI or an FL Studio 21 project, and FL can be linked live if you want both.
 
-> **Status: 0.9.8.** FruityLang Studio: say what you want, see it land on the playlist, hear it in
-> FL Studio 21, export it. See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
+> **Status: 0.15.0.** See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
 ## Install
 
 Run **Install FruityLang.exe** (in the [latest release](https://github.com/Raidor2050/FruityLang/releases/latest)).
-It finds FL Studio 21 and Claude Code, installs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html)
-from its maker if it's missing (Windows asks first), and connects FL. No admin rights otherwise.
+It finds Claude Code, or installs it for the prompt. Tick "Link FL Studio live" only if you want FL to follow
+along: that adds [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) from its maker. No admin rights otherwise.
 The app isn't code-signed: if Windows warns, choose **More info**, then **Run anyway**.
 
 Updates come from this repo's releases, under **Settings** in the Studio. To publish one, write its
@@ -25,10 +24,8 @@ section in CHANGELOG.md and run `uv run python ../tools/release.py 0.9.8` in `co
 
 ## FruityLang Studio
 
-Double-click `FruityLang.exe`. That's all: it starts its own server, loopMIDI and the link to FL,
-installs its FL script, and says in one line if it needs you (with an **Open FL Studio** button).
-It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
-[Claude Code](https://claude.com/claude-code) signed in for natural language.
+Double-click `FruityLang.exe`. That's all. [Claude Code](https://claude.com/claude-code), signed in, is only
+needed for natural language.
 
 - **Prompt** (open by default, Ctrl+K hides it): "trap beat at 140 with a dark bassline", "make
   bars 5 to 8 a breakdown", "remix ... as trance in the same key". The playlist's prompt works on
@@ -36,8 +33,7 @@ It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
   the whole request. "tempo 128" or "change the key to F minor" run at once, without Claude.
 - **Views** (Ctrl+Tab, or 1 to 6): Playlist, Channel rack, Piano roll (chords, long notes,
   velocity, stays in key), Mixer (effects, every plugin control, automation), Plugins/VSTs and Record.
-- **PAT / SONG** (left of Play, or L): the playlist, or round and round the pattern you picked, like
-  FL's own switch, which moves with it. FL Studio plays both.
+- **PAT / SONG** (left of Play, or L): the playlist, or round and round the pattern you picked.
 - **Record**: your microphone, or an instrument played with your keys or a MIDI keyboard. Pick a
   track at the bottom, press the button (Space), and it lands there with its own mixer track.
 - **Hum a tune** (H on a playlist track): it becomes notes in the song's key, on the beat, played by
@@ -48,8 +44,8 @@ It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
 - **Arrange** (side panel): every click on a genre makes a different arrangement. Shuffle (any,
   short, medium or long), pick a form to copy, and edit the sections: drag, repeat, double, halve,
   shuffle, rename, remove or loop them. A song can hold several arrangements like FL's own (open,
-  copy, new, rename, delete). **Hear five new ones** loads five into FL together so you can jump
-  between them, then **Use** keeps one.
+  copy, new, rename, delete). **Hear five new ones** makes five so you can jump
+  between them while they play, then **Use** keeps one.
 - **Drums** (top of Arrange): 78 patterns in 13 genres. Hear one, click it, and each drum lands on a
   new track with its own mixer track, from the start arrow on.
 - **Windows and devices**: VST windows, effects and audio clips open inside FruityLang, live, and
@@ -69,25 +65,25 @@ It needs [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), and
 - **Snap** (G): the magnet above the tracks, from 32 bars down to 1/64. Shift drags freely.
 - **Swap sounds**: in the rack, the arrows try similar sounds and the swap button lists them.
 - **Key** (Y): move the whole song to another key or its relative. The original key is ringed.
-- **Change it in FL, see it here**: notes, steps, clips, levels, names, automation and channels
-  follow FL by themselves, usually within three seconds. Your own projects follow when you save them.
-- **Open in FL** writes an FL project and loads it. **Export** gives MP3 and WAV.
+- **Export**: MP3, WAV, FLAC, OGG, a file for each channel, MIDI, or an FL Studio project. FruityLang makes them
+  itself while you go on working. **Open it in FL Studio** writes a new project and opens it there.
+- **Live link with FL Studio** (Settings, off by default): FL has your song too, follows what you do, and what you
+  change in FL shows up here.
 
 Good to know:
 
-- Changes to notes and sounds reach FL when you press **Open in FL** or play; FL's API can't edit
-  its playlist live, so FruityLang writes a new numbered project file and never touches yours.
-- FL can only render when it isn't already open, so exporting closes and reopens it.
+- FL Studio's own plugins only exist in FL. FruityLang plays the nearest sound of its own for them; the exported FL
+  project has the real ones.
 - FruityLang doesn't download songs. It works from a MIDI file or recording you have. Listening to
   a recording gets the tempo right and the notes roughly right: treat them as a draft.
 - Plugin pictures belong to their makers, so none are in this repo: the Studio saves them once from
   image-line.com and cymatics.fm's shop to `~/FruityLang/Plugin images`. A new VST file goes into
   your own VST folder, and nothing there is ever replaced or removed.
 - Only the prompt uses Claude Code. The rest of the Studio, the CLI and the API run without it.
-- VSTs load once FL has scanned and starred them (Options ▸ Manage plugins).
+- VST3 plugins on this PC play in FruityLang. In FL they load once FL has scanned them.
 
 **Claude Code:** `claude mcp add fruitylang -- "<path>\FruityLang.exe" mcp` gives any Claude
-session tools to read and change the open FL project (this repo's `.mcp.json` already does).
+session tools to read and change the open song (this repo's `.mcp.json` already does).
 
 ## Try it
 
@@ -102,10 +98,10 @@ uv run fruity --fake undo
 uv run fruity --fake mixer 3 vol -6db
 ```
 
-The first command starts `fruityd`, the background process that owns the FL link, in about 2 s.
+The first command starts `fruityd`, the background process that plays the song, in about 2 s.
 After that, commands answer in a few hundred ms. `fruity daemon stop` stops it.
 
-With FL Studio 21 on Windows:
+For the live link with FL Studio 21 on Windows (switch it on in Settings first):
 
 1. Install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) (no setup needed in it).
 2. **Close FL Studio**, then double-click `FruityLang.exe` (or run `fruity setup`). On first run it:

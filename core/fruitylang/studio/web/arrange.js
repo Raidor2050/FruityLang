@@ -42,8 +42,8 @@ function drawArrange() {
   names.append(btn("Copy", "plus", (e) => arr({ how: "copy" }, e.currentTarget), "A copy of this one to change freely"), btn("New", "plus", (e) => arr({ how: "new" }, e.currentTarget), "An empty playlist"));
   const len = el("div", "seg"); for (const [t, v] of [["Any length", ""], ["Short", "short"], ["Medium", "medium"], ["Long", "long"]]) len.append(btn(t, (localStorage.arrLength || "") === v ? "on" : "", () => { localStorage.arrLength = v; drawArrange(); }));
   const row = el("div", "side-row"); row.append(btn("Shuffle", "btn hot", (e) => shuffleArr(e.currentTarget), "A new arrangement from this song's own parts"), ...(FORMS.shuffled ? [btn("Keep it", "btn", (e) => { arr({ how: "keep" }, e.currentTarget); toast("Kept. The next shuffle makes another one"); }, "The next shuffle won't replace this one")] : []));
-  out.push(head("Arrangements"), names, row, len); const tries = btn(TRY.busy ? "Loading them into FL" : TRY.list.length ? "Five more" : "Hear five new ones", "btn big", startTries, "Loads them into FL together, so you can jump from one to the next while it plays"); tries.disabled = TRY.busy;
-  out.push(head("Try them out", TRY.list.length ? btn("Done", "text", endTries, "Back to your song in FL") : null), tries); TRY.list.forEach((t, i) => out.push(tryCard(t, i)));
+  out.push(head("Arrangements"), names, row, len); const tries = btn(TRY.busy ? "Making them" : TRY.list.length ? "Five more" : "Hear five new ones", "btn big", startTries, "Makes them together, so you can jump from one to the next while it plays"); tries.disabled = TRY.busy;
+  out.push(head("Try them out", TRY.list.length ? btn("Done", "text", endTries, "Back to your song") : null), tries); TRY.list.forEach((t, i) => out.push(tryCard(t, i)));
   if (FORMS.sections.length) { const parts = el("div", "parts"); FORMS.sections.forEach((s, i) => parts.append(partRow(s, i))); out.push(head(`Sections of ${FORMS.name}`), parts); }
   out.push(head("How released tracks are arranged"), ...realForms());
   const own = el("div", "formlist"); for (const f of FORMS.forms) { const b = btn(f.name, "", () => shuffleArr(b, f.name), "Arrange the song like this"); b.append(shape(f.parts)); own.append(b); } out.push(head("Our own ideas"), own);
@@ -88,8 +88,8 @@ function renderMarks() {
 
 // ── trying arrangements out, one straight after another ──────────────────
 async function startTries() {
-  if (TRY.busy) return; TRY.busy = true; drawArrange(); if (playing) stop(); await save(); job("working", "Loading five arrangements into FL");
-  try { const r = await api("POST", "/studio/tryouts", { length: lengthNow() }, { quiet: true }); takeTries(r); job(r.open ? "done" : "error", r.open ? "Click one to hear it" : "FL didn't open them. Is it asking you something?"); if (r.open) playTry(Math.max(0, r.tries.findIndex(t => t.new))); } catch (e) { job("error", e.message); }
+  if (TRY.busy) return; TRY.busy = true; drawArrange(); if (playing) stop(); await save(); job("working", "Making five arrangements");
+  try { const r = await api("POST", "/studio/tryouts", { length: lengthNow() }, { quiet: true }); takeTries(r); job(r.open ? "done" : "error", r.open ? "Click one to hear it" : (APART ? "The sound engine is missing" : "FL didn't open them. Is it asking you something?")); if (r.open) playTry(Math.max(0, r.tries.findIndex(t => t.new))); } catch (e) { job("error", e.message); }
   TRY.busy = false; drawArrange(); $$(".try").forEach((t, i) => popIn(t, i * 55));
 }
 function takeTries(r) { Object.assign(TRY, { list: r.tries, at: r.at, open: r.open, playing: r.playing, song: r.song }); if (TRY.song !== P.name) TRY.list = []; }

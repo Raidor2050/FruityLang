@@ -101,8 +101,11 @@ def main(argv: list[str] | None = None) -> None:
     engine.start_watcher()
     engine.studio.mirror.start()
     if not args.fake:
-        threading.Thread(target=suite.install_quietly, name="fruity-plugins", daemon=True).start()
-        threading.Thread(target=refresh_quietly, name="fruity-script", daemon=True).start()
+        threading.Thread(
+            target=suite.install_quietly, args=(engine.live,), name="fruity-plugins", daemon=True
+        ).start()
+        if engine.live:  # FL's side of the link is only looked after when it's used
+            threading.Thread(target=refresh_quietly, name="fruity-script", daemon=True).start()
     card = run_file(fake=args.fake)
 
     config = uvicorn.Config(

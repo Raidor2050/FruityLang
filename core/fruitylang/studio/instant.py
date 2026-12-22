@@ -86,7 +86,7 @@ def run(studio: Studio, text: str) -> str | None:
     if m:
         bpm = float(m[1] or m[2])
         if not 10 <= bpm <= 522:
-            return "FL's tempo goes from 10 to 522 BPM"
+            return "The tempo goes from 10 to 522 BPM"
         studio.tempo(bpm)
         return f"Tempo {bpm:g}"
     names = _genre_names()
@@ -130,11 +130,16 @@ def run(studio: Studio, text: str) -> str | None:
         if ch is None:
             return None  # "mute the drums in the intro" is a job for Claude
         verb, index = m[1], int(ch["index"])
+        done = {"mute": "Muted", "unmute": "Unmuted", "solo": "Soloed", "unsolo": "Unsoloed"}
+        want = {"mute" if "mute" in verb else "solo": not verb.startswith("un")}
+        if verb != "open" and studio.channel(index, want):
+            return f"{done[verb]} {ch['name']}"
+        if verb == "open" and studio.engine.apart:
+            return None
         if verb == "open":
             studio.engine.raw("channels.show_editor", {"index": index})
             return f"Opened {ch['name']} in FL"
         op = "channels.mute" if "mute" in verb else "channels.solo"
         studio.engine.op(op, {"index": index, "on": not verb.startswith("un")})
-        done = {"mute": "Muted", "unmute": "Unmuted", "solo": "Soloed", "unsolo": "Unsoloed"}
         return f"{done[verb]} {ch['name']}"
     return None

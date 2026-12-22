@@ -51,7 +51,7 @@ async function ownInsert(ch) {
 
 function device(d) {
   const box = el("section", `dev ${d.kind}` + (d.on ? "" : " off") + (DECK.fold.has(d.key) ? " folded" : "")), head = el("header"), body = el("div", "dev-body"); box.dataset.key = d.key;
-  const power = btn("", "power", () => flip(d), d.kind === "fx" ? "Bypass it, or turn it back on" : "Mute it in FL"); power.ariaLabel = `${d.name}: on or off`; power.ariaPressed = d.on; power.disabled = d.kind === "ch" && d.a.away;
+  const power = btn("", "power", () => flip(d), d.kind === "fx" ? "Bypass it, or turn it back on" : "Mute it"); power.ariaLabel = `${d.name}: on or off`; power.ariaPressed = d.on; power.disabled = d.kind === "ch" && d.a.away && !APART;
   const open = () => (d.kind === "ch" ? openChannel(d.index) : openEffect(d.index, d.slot)), b = { kind: d.kind, index: d.index, insert: d.index, slot: d.slot };
   head.append(power, btn(d.name, "dev-name", open, "Open its window. Double-click the bar to fold it"));
   if (!d.sample) head.append(icon("prev", "Previous preset", () => stepPreset(d, b, -1)), icon("next", "Next preset", () => stepPreset(d, b, 1)));
@@ -88,7 +88,7 @@ function rotary(label, value, live, done, text, tell) {
 }
 async function readParams(d) { const r = await api("GET", `/plugins/params?index=${d.index}&slot=${d.slot}`, undefined, { quiet: true }); DECK.params.set(d.key + d.name, r.params); return r.params; }
 async function fillKnobs(d, again) {
-  const key = d.key + d.name, mix = d.kind === "fx" ? [rotary("Mix", d.mix, null, (v) => mixEdit([{ do: "effect", insert: d.index, slot: d.slot, mix: v }]))] : [], room = 8 - mix.length, away = () => (PROJ.open ? "Its knobs are in its window" : "Open the song in FL to reach its knobs"); if (mix[0]) mix[0].classList.add("mix");
+  const key = d.key + d.name, mix = d.kind === "fx" ? [rotary("Mix", d.mix, null, (v) => mixEdit([{ do: "effect", insert: d.index, slot: d.slot, mix: v }]))] : [], room = 8 - mix.length, away = () => (APART ? "This one only has knobs in FL Studio" : PROJ.open ? "Its knobs are in its window" : "Open the song in FL to reach its knobs"); if (mix[0]) mix[0].classList.add("mix");
   const put = (ps) => {
     if (d.rots && d.rots.length && d.rots.length === Math.min(room, ps.length)) return ps.slice(0, room).forEach((q, i) => d.rots[i].set(q.value, q.text));
     d.rots = ps.slice(0, room).map(q => { const say_ = (v, last) => hzSend(d.key, d.index, d.slot, q.param, v, last); return rotary(q.name.replace(/^.* - (?=\S)/, ""), q.value, (v) => say_(v).catch(quietly), (v) => say_(v, true).then(() => refreshDev(d)).catch(quietly), q.text, q.words && ((v) => hzWords(q.words, v))); });

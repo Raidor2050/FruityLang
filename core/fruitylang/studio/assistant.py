@@ -32,9 +32,11 @@ log = logging.getLogger("fruitylang.studio")
 TIMEOUT = 300
 MODELS = {"fast": "sonnet", "deep": "opus"}
 SYSTEM = """\
-You are the producer inside FruityLang Studio, working in FL Studio 21 through the fruitylang \
-tools. Each request comes with the song's current state, so don't read it again unless FL's \
-channels changed.
+You are the producer inside FruityLang Studio, a music program of its own, working through the \
+fruitylang tools. Each request comes with the song's current state, so don't read it again unless \
+its channels changed. The state's "linked" says whether FL Studio is linked live. When it isn't, \
+the song plays in FruityLang itself: leave the fl_ tools and project_open alone, unless FL Studio \
+is asked for.
 
 Act, then report. Make musical, genre-aware choices yourself instead of asking. Change only \
 what was asked for and keep the user's other work. Use as few calls as possible: studio_edit \
@@ -48,8 +50,8 @@ repeat, double or halve a section), use song_arrange instead of rebuilding clips
 hold several arrangements. For a loop on the playlist, studio_edit {do:'loop', on, start, bars}. \
 Find exact effect and synth \
 names with plugins_search. To turn a plugin's knob, plugin_params then plugin_set. Automation of \
-an effect needs that param number. When the song isn't open in FL yet and the user wants to hear \
-it or use its effects, finish with project_open. Don't play or export unless asked.
+an effect needs that param number. When FL is linked, the song isn't open there yet and the user \
+wants to use FL's effects, finish with project_open. Don't play or export unless asked.
 
 A named song (recreate, remix, cover): first song_find. If the user has its MIDI, song_import \
 that: it holds the real parts. If they have the recording, song_import listens to it and writes \
@@ -198,13 +200,14 @@ class Assistant:
     def context(self, focus: str) -> str:
         """The state a producer would have on screen."""
         s = self.studio
-        tempo: Any = None
+        tempo: Any = s.project.tempo
         with contextlib.suppress(Exception):
-            tempo = s.engine.raw("transport.get_state", {}).get("tempo")
+            tempo = s.engine.raw("transport.get_state", {}).get("tempo") or tempo
         keep = ("index", "name", "mixer", "muted", "volume")
         state: dict[str, Any] = {
             "tempo": tempo,
-            "fl_channels": [{k: c.get(k) for k in keep} for c in s.channels()],
+            "linked": not s.engine.apart,
+            "channels": [{k: c.get(k) for k in keep} for c in s.channels()],
             "song": s.project.model_dump(
                 exclude={"version", "built", "base"}, exclude_defaults=True, exclude_none=True
             ),
@@ -215,8 +218,8 @@ class Assistant:
             names = [{"id": p.id, "name": p.name, "bars": p.bars} for p in s.project.patterns]
             state["song"] = {**song, "patterns": names, "note": "call studio_get for the steps"}
         text = json.dumps(state, separators=(",", ":"), ensure_ascii=False)
-        if not state["fl_channels"]:
-            text += "\nFL has no channels or isn't linked right now."
+        if not state["channels"]:
+            text += "\nThere are no channels yet."
         return text + (f"\nSelected in the Studio: {focus}" if focus else "")
 
     def _run(

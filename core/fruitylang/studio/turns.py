@@ -59,6 +59,8 @@ class Turns:
         """("here" or "fl", why FL): who plays the open song when play is pressed here."""
         s = self.studio
         p, fake = s.project, s.engine.fake
+        if s.engine.apart:
+            return "here", ""
         if not p.rack or not s.here.able:
             return "fl", ""
         if fake:

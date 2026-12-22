@@ -144,29 +144,42 @@ function sendNote(ch, note, velocity) {
   const ins = P.rack[ch.index];
   if (!ch.away || LY.list.length) { if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "note", index: ch.index, note, velocity, here: !!ch.away })); }
   else if (velocity && ins && isSample(ins.sound)) loadBuf(ins.sound).then(b => b && sound(b, 0, { semis: note - ROOT, vel: velocity, gain: ins.volume ?? .78, cut: ins.cut ? "k" + ch.index : null }));
-  else if (velocity) view === "record" && RC.phase === "idle" && !loopMode() ? silent(ch) : toast(`${ch.name} is a synth, so it sounds in FL Studio. Press Open in FL`);
+  else if (velocity) view === "record" && RC.phase === "idle" && !loopMode() ? silent(ch) : toast(APART ? "FruityLang's sound engine is missing. Install FruityLang again" : `${ch.name} is a synth, so it sounds in FL Studio. Press Open in FL`);
 }
-const silent = (ch) => recNote(`${ch.name} is a synth, so it sounds in FL Studio`, [["Open in FL", () => openInFL().then(() => { recNote(null); renderRecord(); })]]);
+const silent = (ch) => recNote(APART ? "FruityLang's sound engine is missing. Install FruityLang again" : `${ch.name} is a synth, so it sounds in FL Studio`, APART ? [] : [["Open in FL", () => openInFL().then(() => { recNote(null); renderRecord(); })]]);
 const addOne = () => { RC.adding = CH.length; openPicker($("#rec-in")); };
-function noteOn(note, velocity = 100, ms = performance.now()) {
+function noteOn(note, velocity = 100, ms = performance.now(), heard = false) {  // heard: the engine played it already
   const ch = chan(); if (note < 0 || note > 127 || RC.held.has(note) || RC.phase === "landing") return;
   if (!ch && view !== "record") return toast("Add a sound to play");
   if (!ch) return recNote("Add an instrument to play", [["Add one", addOne]]);
   ctx(); clearTimeout(RC.lastT);
   const e = { note, vel: velocity, on: ctxNow(ms), off: null, ch: ch.index }; RC.held.set(note, e); RC.log.push(e); if (RC.log.length > 8000) RC.log.shift();
-  sendNote(ch, note, velocity);
+  if (heard) e.native = true; else sendNote(ch, note, velocity);
   const at = (note * 7) % 120; for (let d = -6; d <= 6; d++) { const i = (at + d + 120) % 120; RC.ring[i] = Math.max(RC.ring[i], velocity / 127 * Math.exp(-d * d / 9)); }
   RC.level = velocity / 127; $(`#rec-piano [data-n="${note}"]`)?.classList.add("down");
 }
 function noteOff(note, ms = performance.now()) {
   const e = RC.held.get(note); if (!e) return; RC.held.delete(note); e.off = Math.max(e.on + .01, ctxNow(ms));
-  const ch = CH.find(c => c.index === e.ch); if (ch && (!ch.away || LY.list.length)) sendNote(ch, note, 0); loopNote(e);
+  const ch = CH.find(c => c.index === e.ch); if (ch && !e.native && (!ch.away || LY.list.length)) sendNote(ch, note, 0); loopNote(e);
   $(`#rec-piano [data-n="${note}"]`)?.classList.remove("down");
   if (RC.phase === "idle" && RC.log.length > 2) { clearTimeout(RC.lastT); RC.lastT = setTimeout(() => { if (RC.phase === "idle" && !RC.note) { RC.take = null; renderSay(); } }, 900); }
 }
 const letGo = () => [...RC.held.keys()].forEach(n => noteOff(n));
+// Keyboards are heard by FruityLang's own engine: a key sounds before the page knows of it. The page
+// says which channel they play, and hears after what was played, for its picture and the take
+const KEYS_TO = { native: false, told: null };
+const keysOn = () => (view === "record" ? RC.src === "keys" : typing);
+function heardKeys(e) {
+  const now = performance.now(), want = keysOn();
+  for (const [ago, s, n, v] of e.rows) { const kind = s & 240; if (kind === 144 && v) { if (want) noteOn(n, v, now - ago, e.to >= 0); } else if (kind === 128 || kind === 144) noteOff(n, now - ago); }
+}
+function keyboardsAre(e) { KEYS_TO.native = e.native; if (!e.native) return; RC.keysName = e.names.join(", "); if (view === "record") renderPiano(); }
+setInterval(() => {
+  if (!KEYS_TO.native || !P || !LIVE || LIVE.readyState !== 1) return; const ch = keysOn() && !loopMode() ? chan() : null, to = ch ? ch.index : -1, away = !document.hasFocus(), told = `${to} ${away}`;
+  if (KEYS_TO.told !== told) { KEYS_TO.told = told; LIVE.send(JSON.stringify({ do: "midi", to, away })); }
+}, 200);
 async function findKeyboards() {
-  if (RC.midi || !navigator.requestMIDIAccess) return;
+  if (KEYS_TO.native || RC.midi || !navigator.requestMIDIAccess) return;
   try { RC.midi = await navigator.requestMIDIAccess(); } catch { return; }
   const hook = () => {
     RC.keysName = "";
@@ -198,7 +211,7 @@ async function recStart() {
     const ch = chan(); if (RC.src === "keys" && !ch) { recNote("Add an instrument to record", [["Add one", addOne]]); throw 0; }
     await save(); if (gone()) return;
     r = await api("POST", "/record/ready", { start: RC.start }); if (gone()) return;
-    if (RC.src === "keys" && !r.fl && !isSample(soundOf(ch))) { silent(ch); throw 0; }
+    if (RC.src === "keys" && !r.fl && !LY.list.length && !isSample(soundOf(ch))) { silent(ch); throw 0; }
     if (r.backing === "studio") play = await playSamples(RC.start);
     if (r.backing === "fl") { mode = "song"; await api("POST", "/transport/play", { mode, start: RC.start, once: true, hold: true }); }
     if (gone()) { if (r.backing === "fl") stop(); return; }

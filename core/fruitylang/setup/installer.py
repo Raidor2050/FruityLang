@@ -1,8 +1,8 @@
 """Install FruityLang on a PC, and remove it again. Per user, so it needs no admin rights.
 
 ``Install FruityLang.exe`` is FruityLang.exe under another name: the program installs itself. It
-finds FL Studio and Claude Code, adds what is missing (loopMIDI, WebView2, Claude Code) from the
-makers' own installers, wires FL up, and leaves shortcuts, the `fruity` command and an entry in
+finds what is missing (WebView2 and Claude Code; for a live link with FL Studio also loopMIDI), adds
+it from the makers' own installers, and leaves shortcuts, the `fruity` command and an entry in
 Windows' app list.
 """
 
@@ -54,8 +54,8 @@ class Found:
 class Plan:
     folder: Path
     claude: bool = True
-    loopmidi: bool = True
-    login: bool = True
+    fl: bool = False  # the live link with FL Studio. Settings adds it later as well
+    login: bool = False
     shortcuts: bool = True
     source: Path | None = None  # the exe to copy; this one by default
 
@@ -387,7 +387,7 @@ def run(plan: Plan) -> Iterator[Step]:
         asks = "Installing loopMIDI. Say yes when Windows asks"
         parts: list[tuple[str, bool, str, Callable[[], Step]]] = [
             ("webview", found.webview, "Getting WebView2", lambda: add_webview(work)),
-            ("loopmidi", found.loopmidi or not plan.loopmidi, asks, lambda: add_loopmidi(work)),
+            ("loopmidi", found.loopmidi or not plan.fl, asks, lambda: add_loopmidi(work)),
             ("claude", bool(found.claude) or not plan.claude, "Installing Claude Code", add_claude),
         ]
         for pid, have, doing, add in parts:
@@ -400,6 +400,9 @@ def run(plan: Plan) -> Iterator[Step]:
                 yield Step(pid, "fail", f"Couldn't install it now ({type(e).__name__}): skipped")
     if plan.claude:
         connect_claude(exe)
+    if not plan.fl:
+        return
+    locate.save_config(fl="live")
     yield Step("fl", "doing", "Connecting FL Studio")
     try:
         yield connect_fl(look())
@@ -461,8 +464,8 @@ def _delete_after_exit(folder: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
-    """``--install`` or ``--uninstall``, with --quiet, --dir D, --no-claude, --no-loopmidi,
-    --no-login, --no-shortcuts."""
+    """``--install`` or ``--uninstall``, with --quiet, --dir D, --no-claude, --fl (the live link
+    with FL Studio, through loopMIDI), --login (start with Windows), --no-shortcuts."""
     if sys.platform != "win32":
         print("The installer is for Windows")
         return 1
@@ -488,8 +491,8 @@ def main(argv: list[str]) -> int:
     plan = Plan(
         folder,
         claude="--no-claude" not in argv,
-        loopmidi="--no-loopmidi" not in argv,
-        login="--no-login" not in argv,
+        fl="--fl" in argv,
+        login="--login" in argv,
         shortcuts="--no-shortcuts" not in argv,
     )
     if quiet:

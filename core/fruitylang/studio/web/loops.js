@@ -19,8 +19,8 @@ async function loopStart() {
   if (LS.on || RC.phase !== "idle") return; ctx(); RC.phase = "ready"; RC.note = null; renderRecord(); const run = (RC.run = {}), gone = () => run !== RC.run || !loopMode(); let r, samples = null;
   try {
     if (playing || TRY.playing) stop(); hush(); if (RC.src === "mic" && !(await openMic())) throw new Error(RC.note ? RC.note.text : "The microphone didn't start");
-    await save(); r = await api("POST", "/record/ready", { start: RC.start }, { quiet: true }); const ch = chan(); if (RC.src === "keys" && !ch) throw new Error("Add a sound to play first"); if (RC.src === "keys" && !r.fl && !isSample(soundOf(ch))) throw new Error(`${ch.name} is a synth, so it sounds in FL Studio. Press Open in FL`);
-    LS.live = r.fl; if (r.tempo) setTempo(r.tempo); LS.len = LS.bars * barLen();
+    await save(); r = await api("POST", "/record/ready", { start: RC.start }, { quiet: true }); const ch = chan(); if (RC.src === "keys" && !ch) throw new Error("Add a sound to play first"); if (RC.src === "keys" && !r.fl && !APART && !isSample(soundOf(ch))) throw new Error(`${ch.name} is a synth, so it sounds in FL Studio. Press Open in FL`);
+    LS.live = r.fl || (APART && LY.list.length > 0); if (r.tempo) setTempo(r.tempo); LS.len = LS.bars * barLen();
     if (LS.song && r.backing === "fl") await api("POST", "/transport/play", { mode: "song", start: RC.start, loop: LS.bars, hold: true }); if (LS.song && r.backing === "studio") samples = await playSamples(RC.start, LS.bars);
     if (gone()) { RC.phase = "idle"; return; }
   } catch (e) { RC.phase = "idle"; toast(e.message, true); renderRecord(); return; }

@@ -61,6 +61,11 @@ def every(p: model.Project) -> list[tuple[str, Item, tuple[str, str]]]:
     return [(at, it, w) for at, it in rows if (w := what(it)) is not None]
 
 
+def item_name(p: model.Project, at: str) -> str:
+    it = item(p, at)
+    return it.name if it is not None else at
+
+
 class Natives:
     def __init__(self, studio: Studio) -> None:
         self.studio = studio

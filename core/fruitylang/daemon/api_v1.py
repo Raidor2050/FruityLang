@@ -89,6 +89,11 @@ async def _play_notes(socket: WebSocket, engine: Engine) -> None:
                 with contextlib.suppress(Exception):
                     engine.studio.ears.sound(str(m["pcm"]))
                 continue
+            if m.get("do") == "midi":  # which channel a keyboard plays, and is the window in front
+                with contextlib.suppress(Exception):
+                    engine.studio.keyboard.away = bool(m.get("away"))
+                    await asyncio.to_thread(engine.studio.keyboard.play, int(m["to"]))
+                continue
             if m.get("do") == "dock":
                 with contextlib.suppress(Exception):
                     await asyncio.to_thread(engine.studio.dock.move, str(m["at"]), m["box"])
@@ -268,21 +273,29 @@ def build(
         def flip() -> Any:
             if body.get("mode") not in ("song", "pattern"):
                 raise ValueError('mode is "song" or "pattern"')
+            if engine.apart:
+                return {"mode": body["mode"]}
             return engine.raw("transport.set_loop_mode", {"mode": body["mode"]})
 
         return wrap(flip)
 
     @api.post("/transport/metronome")
     def metronome(body: JsonBody) -> Any:
-        """{"on": true|false}: FL's own metronome."""
+        """{"on": true|false}: a click on every beat."""
 
         def click() -> Any:
             try:
-                return engine.raw("transport.metronome", {"on": bool(body["on"])})
+                return engine.studio.metronome(bool(body["on"]))
             except Unsupported:
                 raise ValueError("Restart FL Studio once, then the metronome works") from None
 
         return wrap(click)
+
+    @api.get("/keyboards")
+    def keyboards() -> Any:
+        """{"native", "names"}: the MIDI keyboards FruityLang listens to by itself. When it
+        doesn't, the page may."""
+        return wrap(engine.studio.keyboard.state)
 
     @api.post("/transport/stop")
     def stop() -> Any:
@@ -303,13 +316,16 @@ def build(
 
     @api.patch("/channels/{index}")
     def channel(index: int, body: JsonBody) -> Any:
-        """Change name/color/volume/pan/mute/solo/insert of an FL channel (undoable)."""
+        """Change name/color/volume/pan/mute/solo/insert of a channel (undoable)."""
 
         def apply() -> list[Any]:
             out: list[Any] = []
-            for key, value in body.items():
+            for key in body:
                 if key not in CHANNEL_FIELDS:
                     raise ValueError(f"unknown channel field '{key}'")
+            if engine.studio.channel(index, body):
+                return out
+            for key, value in body.items():
                 op_name, arg = CHANNEL_FIELDS[key]
                 out.append(engine.op(op_name, {"index": index, arg: value}))
             return out
@@ -940,9 +956,14 @@ def build(
 
     @api.post("/project/export")
     def project_export(body: JsonBody) -> Any:
-        """{"formats": ["mp3", "wav"], "close": true}. Progress comes as ``job`` events."""
+        """{"formats": ["mp3", "wav", "flac", "ogg", "mid", "flp"], "stems"?: true}: made by
+        FruityLang, in ~/FruityLang/Exports. {"by": "fl", "close": true} has FL Studio render the
+        sound instead, which has to be closed for it. Progress comes as ``job`` events."""
         fmts = [str(f) for f in body.get("formats") or ["mp3"]]
-        return wrap(lambda: engine.studio.files.export(fmts, close=bool(body.get("close"))))
+        s = engine.studio
+        if str(body.get("by") or "here") != "fl" and s.here.able:
+            return wrap(lambda: s.exporter.start(fmts, parts=bool(body.get("stems"))))
+        return wrap(lambda: s.files.export(fmts, close=bool(body.get("close"))))
 
     @api.post("/project/show")
     def project_show(body: JsonBody) -> Any:

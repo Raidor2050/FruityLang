@@ -128,6 +128,7 @@ class Instrument(BaseModel):
     source: str = ""  # the recording as it was, when `sound` is a re-pitched copy
     pitch: int = Field(default=0, ge=-24, le=24)
     cut: bool = False  # a new note stops the last one (808s, hats)
+    mute: bool = False
     knobs: dict[str, float] = Field(
         default_factory=dict
     )  # one of our plugins: moved from its preset; another maker's VST3: by param id
@@ -190,6 +191,12 @@ class Outside(BaseModel):
     bars: float = Field(gt=0)
     mute: bool = False
     automation: bool = False
+    # an audio clip plays here too: its file, from where in it (bars), and how its channel stands
+    sound: str = ""
+    offset: float = 0.0
+    volume: float = 0.78
+    pan: float = 0.0
+    insert: int = 0
 
 
 def _lanes(n: int) -> list[Lane]:
@@ -301,7 +308,10 @@ class Project(BaseModel):
 
     def length(self) -> int:
         """Song length in bars (at least 1)."""
-        return math.ceil(max([x.start + x.bars for x in (*self.clips, *self.automation)] or [1]))
+        return math.ceil(max([x.start + x.bars for x in self._lying()] or [1]))
+
+    def _lying(self) -> list[Clip | Automation | Outside]:
+        return [*self.clips, *self.automation, *(o for o in self.outside if o.sound)]
 
     def channels(self) -> set[int]:
         return {c for p in self.patterns for c in p.channels()}
@@ -391,10 +401,12 @@ def mark_changes(old: Project, new: Project) -> None:
                 _mark(x, y)
 
 
-def starter() -> Project:
-    """A first project: one 4-on-the-floor pattern placed on the first track."""
+def starter(kit: str = "") -> Project:
+    """A first project: one 4-on-the-floor pattern placed on the first track. `kit`: what plays
+    it, or the sounds of the project FL has open."""
     kick = [100 if i % 4 == 0 else 0 for i in range(STEPS_PER_BAR)]
     return Project(
+        rack=[Instrument(name="Drums", sound=kit, insert=1)] if kit else [],
         patterns=[Pattern(id="p1", name="Beat", bars=1, rows={"0": kick})],
         clips=[Clip(id="c1", pattern="p1", lane=0, start=0, bars=4)],
     )

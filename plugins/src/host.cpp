@@ -4,14 +4,17 @@
 #include <audioclient.h>
 #include <avrt.h>
 #include <mmdeviceapi.h>
+#include <propsys.h>
 #include <immintrin.h>
 #include <algorithm>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <tuple>
 #include <utility>
 #include <vector>
+#include "crew.h"
 #include "engine.h"
 
 namespace {
@@ -31,6 +34,18 @@ struct Hit {  // one note of a sample channel
     int key = -1;
     bool on = false;
 };
+struct Late {  // holds sound back a while, so what comes the slow way isn't behind the rest
+    std::vector<float> l, r;
+    int at = 0, n = 0;
+    void run(float* a, float* b, int m, int want) {
+        if (want != n) n = want, at = 0, l.assign(n, 0), r.assign(n, 0);
+        if (!n) return;
+        for (int i = 0; i < m; i++) {
+            std::swap(l[at], a[i]), std::swap(r[at], b[i]);
+            if (++at == n) at = 0;
+        }
+    }
+};
 struct Track {
     Engine* play = nullptr;
     std::shared_ptr<Wave> wave;
@@ -38,6 +53,8 @@ struct Track {
     int bus = 0, next = 0;
     bool cut = false, mute = false, holds = false;  // holds: the sample stops when its note does
     Hit hits[24];
+    Late late;
+    float a[64], b[64];  // what it made just now
 };
 struct Bus {
     std::vector<Engine*> fx;
@@ -45,10 +62,13 @@ struct Bus {
     float vol = 1, pan = 0, peak = 0;
     bool mute = false;
     std::vector<float> l, r;
+    std::vector<Late> dry;  // beside each effect: what isn't mixed in
+    Late late;
+    int own = 0, in = 0;    // samples its effects take, and the slowest channel into it
 };
 struct Event { double beat, len; int track, key; float vel; };
 struct Curve {  // automation: one thing that moves with the song, straight from point to point
-    int kind = 0, index = 0, slot = 0;  // 0 channel volume, 1 its pan, 2 mixer volume, 3 pan, 4 an effect's mix, 5 a knob of `what`
+    int kind = 0, index = 0, slot = 0;  // 0 channel volume, 1 its pan, 2 mixer volume, 3 pan, 4 an effect's mix, 5 a knob of `what`, 6 one by its own number
     Engine* what = nullptr;
     float rest = 0, now = 0;  // how it stands outside the song
     std::vector<std::pair<double, float>> points;
@@ -64,6 +84,8 @@ struct Rack {
     size_t at = 0;
     bool on = false, loop = true, over = false;
     float rest = 0;  // how long nothing has been heard
+    int lag = 0;    // samples everything is late by, all the same
+    struct { double ph = 0, step = 0; float amp = 0, fall = 1; } tick;  // the metronome's click
     float cut = 0;  // FL takes over: from 1 to 0 in a moment, then nothing rings on
 };
 struct Live {
@@ -75,14 +97,18 @@ struct Live {
     double beats = 0, beat = 0, tempo = 120, rate = 48000;
     bool once = false;
     std::atomic<bool> go{false}, works{false}, aside{false};  // aside: a file is being made, not sound
-    std::atomic<float> gain{.9f};
+    std::atomic<float> gain{.9f}, load{0}, wait{0};  // how much of the time it takes, and ms to the speakers
+    std::atomic<bool> metro{false}, again{false};     // again: other speakers were chosen
+    std::mutex which;
+    std::wstring want;  // the speakers that were picked, or none: Windows' own choice
     std::thread th;
 } live;
+Crew crew;
 
 const float kLevel = .776f;  // a channel at rest is as loud as in FL, so nothing jumps when it takes over
 
 void strike(Track& t, int key, float vel) {
-    if (t.play) return t.play->note(key, vel);
+    if (t.play) return t.play->still = 0, t.play->note(key, vel);
     if (!t.wave) return;
     float quick = 1.f / (float)(live.rate * .006);
     if (vel <= 0) {
@@ -93,17 +119,54 @@ void strike(Track& t, int key, float vel) {
     Hit& h = t.hits[t.next++ % 24];
     h = {0, t.wave->rate / live.rate * std::pow(2., (key - 60) / 12.), (std::exp(3 * vel) - 1) / 19.0855f, 1, 0, key, true};  // FL's own curve
 }
+// A sample at another pitch: sixteen points through a sinc, so it stays as clean as it was. Played
+// faster than it was made, what would fold back as noise is taken off first: a set for each speed.
+struct Sinc {
+    static constexpr int TAPS = 16, STEPS = 1024, SETS = 6;
+    alignas(64) float k[SETS][STEPS + 1][TAPS];
+    Sinc() {
+        for (int s = 0; s < SETS; s++) {
+            double cut = std::pow(2., -s / 2.) * .96;
+            for (int i = 0; i <= STEPS; i++) {
+                double sum = 0, v[TAPS];
+                for (int t = 0; t < TAPS; t++) {
+                    double x = t - (TAPS / 2 - 1) - (double)i / STEPS, u = x / (TAPS / 2), y = 3.14159265358979 * x * cut;
+                    double w = std::fabs(u) >= 1 ? 0 : .35875 + .48829 * std::cos(3.14159265358979 * u) + .14128 * std::cos(6.28318530717959 * u) + .01168 * std::cos(9.42477796076938 * u);
+                    sum += v[t] = (std::fabs(y) < 1e-9 ? 1 : std::sin(y) / y) * w;
+                }
+                for (int t = 0; t < TAPS; t++) k[s][i][t] = (float)(v[t] / sum);
+            }
+        }
+    }
+    static int set(double step) { return step <= 1.03 ? 0 : std::min(SETS - 1, (int)std::ceil(2 * std::log2(step) - .1)); }
+};
+const Sinc& sinc() {
+    static const Sinc* one = new Sinc;
+    return *one;
+}
+inline float between(const float* w, int a, int size, const float* k) {
+    float s = 0;
+    a -= Sinc::TAPS / 2 - 1;
+    if (a >= 0 && a + Sinc::TAPS <= size) for (int t = 0; t < Sinc::TAPS; t++) s += w[a + t] * k[t];
+    else for (int t = 0; t < Sinc::TAPS; t++) if (a + t >= 0 && a + t < size) s += w[a + t] * k[t];
+    return s;
+}
 void ring(Track& t, float* l, float* r, int n) {  // a sample channel's own sound, added to l and r
     const Wave& w = *t.wave;
     int size = (int)w.l.size();
     for (Hit& h : t.hits) {
         if (!h.on) continue;
+        bool plain = h.step == 1 && h.at == std::floor(h.at);
+        const auto& k = sinc().k[Sinc::set(h.step)];
         for (int i = 0; i < n; i++) {
             int a = (int)h.at;
             if (a + 1 >= size || h.fade <= 0) { h.on = false; break; }
-            float f = (float)(h.at - a), g = h.gain * h.fade;
-            l[i] += (w.l[a] + (w.l[a + 1] - w.l[a]) * f) * g, r[i] += (w.r[a] + (w.r[a + 1] - w.r[a]) * f) * g;
+            float g = h.gain * h.fade;
+            const float* q = k[(int)((h.at - a) * Sinc::STEPS + .5)];
+            if (plain) l[i] += w.l[a] * g, r[i] += w.r[a] * g;
+            else l[i] += between(w.l.data(), a, size, q) * g, r[i] += between(w.r.data(), a, size, q) * g;
             h.at += h.step, h.fade -= h.down;
+            if (h.fade > 1) h.fade = 1, h.down = 0;  // it came in softly
         }
     }
 }
@@ -120,6 +183,30 @@ void find(Rack& k, double beat) {
     k.beat = beat, k.at = 0;
     while (k.at < k.notes.size() && k.notes[k.at].beat < beat - 1e-9) k.at++;
 }
+// The song starts in the middle: what began before and still sounds is taken up there. A recording
+// of the whole verse is heard from bar 5 on, and a chord that is held is there.
+void chase(Rack& k) {
+    static thread_local std::vector<int> last;
+    last.assign(k.tracks.size(), -1);
+    for (size_t i = 0; i < k.at; i++) if (k.notes[i].track < (int)last.size()) last[k.notes[i].track] = (int)i;
+    for (size_t i = 0; i < last.size(); i++) if (last[i] >= 0) for (Hit& h : k.tracks[i].hits) if (h.on) h.down = 1.f / (float)(live.rate * .006);
+    for (size_t i = 0; i < k.at; i++) {
+        const Event& e = k.notes[i];
+        if (e.track >= (int)k.tracks.size()) continue;
+        Track& t = k.tracks[e.track];
+        bool held = e.beat + e.len > k.beat + 1e-3;
+        if (t.mute || (t.play && !held)) continue;
+        if (!t.play) {
+            if (!t.wave || (t.cut && last[e.track] != (int)i) || (t.holds && !held)) continue;
+            double at = (k.beat - e.beat) * 60 / k.tempo * t.wave->rate * std::pow(2., (e.key - 60) / 12.);
+            if (at + 1 >= (double)t.wave->l.size()) continue;
+            strike(t, e.key, e.vel);
+            Hit& h = t.hits[(t.next + 23) % 24];
+            h.at = h.step == 1 ? std::floor(at) : at, h.fade = .001f, h.down = -1.f / (float)(live.rate * .004);
+        } else strike(t, e.key, e.vel);
+        if (held) k.ends.push_back({e.beat + e.len, e.track, e.key});
+    }
+}
 void put(Rack& k, Curve& c, float v) {
     if (v == c.now && k.moved) return;
     c.now = v;
@@ -131,7 +218,8 @@ void put(Rack& k, Curve& c, float v) {
         if (c.kind == 2) u.vol = v;
         else if (c.kind == 3) u.pan = v;
         else if (c.slot < (int)u.mix.size()) u.mix[c.slot] = v;
-    } else if (c.what) c.what->turn(c.slot, v);
+    } else if (c.what && c.kind == 6) c.what->glide((uint32_t)c.slot, v);
+    else if (c.what) c.what->turn(c.slot, v);
 }
 void move(Rack& k) {  // where the automation has everything at this beat
     if (!k.on && !k.moved) return;
@@ -143,10 +231,78 @@ void move(Rack& k) {  // where the automation has everything at this beat
     }
     k.moved = k.on;
 }
-void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64 at a time so notes are on time
+float top(const float* l, const float* r, int n) {
+    float m = 0;
+    for (int i = 0; i < n; i++) m = std::max(m, std::max(std::fabs(l[i]), std::fabs(r[i])));
+    return m;
+}
+// One plugin for a moment. One of ours that has rung out, with nothing coming in, isn't worked out
+void work(Engine* e, const float* const* in, float** out, int n, const Timing& t) {
+    bool rests = e->rests(), fed = in[0] && rests && top(in[0], in[1], n) > 1e-6f;
+    if (rests && !fed && e->still > (int64_t)((e->tail() + 1) * live.rate)) return std::memset(out[0], 0, n * 4), (void)std::memset(out[1], 0, n * 4);
+    e->run(in, out, n, t);
+    if (!rests) return;
+    e->still = fed || top(out[0], out[1], n) > 1e-5f ? 0 : e->still + n;
+}
+// how far to go in one step: a note and the loop's end fall on their own sample
+int stride(const Rack& k, int n) {
+    if (!k.on) return n;
+    double spb = live.rate * 60 / k.tempo;
+    auto at = [&](double beat) {
+        double s = (beat - k.beat) * spb;
+        if (s >= 8 && s < n) n = (int)s;
+    };
+    at(k.to);
+    for (auto& e : k.ends) at(std::get<0>(e));
+    for (size_t i = k.at; i < k.notes.size() && (k.notes[i].beat - k.beat) * spb < n; i++) at(k.notes[i].beat);
+    return n;
+}
+void line_up(Rack& k) {  // plugins that look ahead are late: everything else waits for the slowest
+    for (Bus& u : k.buses) {
+        u.own = u.in = 0;
+        for (Engine* e : u.fx) u.own += e->latency();
+    }
+    for (Track& x : k.tracks) if (x.play) {
+        Bus& u = k.buses[(size_t)x.bus < k.buses.size() ? x.bus : 0];
+        u.in = std::max(u.in, x.play->latency());
+    }
+    int most = k.buses[0].in;
+    for (size_t i = 1; i < k.buses.size(); i++) most = std::max(most, k.buses[i].in + k.buses[i].own);
+    k.buses[0].in = most, k.lag = most + k.buses[0].own;
+}
+struct Moment {  // what the crew works on: every channel first, then every mixer track but the master
+    Rack& k;
+    int n;
+    Timing t;
+    int busy[1024];
+};
+void sound(Track& x, int n, const Timing& t) {
     const float* none[2] = {nullptr, nullptr};
-    static thread_local float a[64], b[64], c[64], d[64];
-    move(k);
+    float* o[2] = {x.a, x.b};
+    std::memset(x.a, 0, n * 4), std::memset(x.b, 0, n * 4);
+    if (x.play) work(x.play, none, o, n, t);
+    else ring(x, x.a, x.b, n);
+}
+void effects(Bus& u, int n, const Timing& t) {
+    float c[64], d[64];
+    for (size_t j = 0; j < u.fx.size(); j++) {
+        float* o[2] = {c, d};
+        const float* in[2] = {u.l.data(), u.r.data()};
+        work(u.fx[j], in, o, n, t);
+        if (j < u.dry.size()) u.dry[j].run(u.l.data(), u.r.data(), n, u.fx[j]->latency());
+        float m = u.mix[j];
+        for (int s = 0; s < n; s++) u.l[s] += (c[s] - u.l[s]) * m, u.r[s] += (d[s] - u.r[s]) * m;
+    }
+}
+bool heavy(const Track& x) {
+    if (x.play) return !x.play->rests() || x.play->still <= (int64_t)((x.play->tail() + 1) * live.rate);
+    for (const Hit& h : x.hits) if (h.on) return true;
+    return false;
+}
+void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64 at a time so notes are on time
+    double was = k.beat;
+    bool on = k.on;
+    move(k), line_up(k);
     if (k.on) {
         double to = k.beat + n / live.rate * k.tempo / 60;
         for (size_t i = 0; i < k.ends.size(); i++) {
@@ -163,14 +319,22 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
     }
     Timing t{k.tempo, k.beat, k.on};
     for (Bus& u : k.buses) std::memset(u.l.data(), 0, n * 4), std::memset(u.r.data(), 0, n * 4);
+    // other makers' plugins stay on one thread, whatever they expect. Ours go wherever there's room
+    Moment now{k, n, t};
+    int many = 0;
+    for (int i = 0; i < (int)k.tracks.size(); i++) {
+        Track& x = k.tracks[i];
+        if (!x.play && !x.wave) continue;
+        if (many < 1024 && heavy(x) && !(x.play && !x.play->rests())) now.busy[many++] = i;
+        else sound(x, n, t);
+    }
+    crew.run(many, [](void* w, int i) { Moment& m = *(Moment*)w; sound(m.k.tracks[m.busy[i]], m.n, m.t); }, &now, !live.aside);
     for (Track& x : k.tracks) {
         if (!x.play && !x.wave) continue;
-        float* o[2] = {a, b};
-        std::memset(a, 0, n * 4), std::memset(b, 0, n * 4);
-        if (x.play) x.play->run(none, o, n, t);
-        else ring(x, a, b, n);
-        if (x.mute) continue;
+        float *a = x.a, *b = x.b;
         Bus& u = k.buses[(size_t)x.bus < k.buses.size() ? x.bus : 0];
+        x.late.run(a, b, n, u.in - (x.play ? x.play->latency() : 0));
+        if (x.mute) continue;
         // FL's own volume knob and pan, measured: as loud in the middle as at the sides
         float g = (std::exp(2.4f * x.vol) - 1) / 5.501f * kLevel, way = (1 + x.pan) * .785398f;
         float gl = g * 1.41421f * std::cos(way), gr = g * 1.41421f * std::sin(way);
@@ -180,15 +344,19 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
             x.peak = std::fmax(x.peak, std::fmax(std::fabs(p), std::fabs(q)));
         }
     }
+    many = 0;
+    for (int i = 1; i < (int)k.buses.size(); i++) {
+        Bus& u = k.buses[i];
+        if (u.fx.empty()) continue;
+        bool ours = std::all_of(u.fx.begin(), u.fx.end(), [](Engine* e) { return e->rests(); });
+        if (many < 1024 && ours) now.busy[many++] = i;
+        else effects(u, n, t);
+    }
+    crew.run(many, [](void* w, int i) { Moment& m = *(Moment*)w; effects(m.k.buses[m.busy[i]], m.n, m.t); }, &now, !live.aside);
     for (size_t i = k.buses.size(); i--;) {  // the master, 0, comes last
         Bus& u = k.buses[i];
-        for (size_t j = 0; j < u.fx.size(); j++) {
-            float* o[2] = {c, d};
-            const float* in[2] = {u.l.data(), u.r.data()};
-            u.fx[j]->run(in, o, n, t);
-            float m = u.mix[j];
-            for (int s = 0; s < n; s++) u.l[s] += (c[s] - u.l[s]) * m, u.r[s] += (d[s] - u.r[s]) * m;
-        }
+        if (!i) effects(u, n, t);
+        if (i) u.late.run(u.l.data(), u.r.data(), n, k.buses[0].in - u.in - u.own);
         float gl = u.vol, gr = u.vol, off = std::fabs(u.pan);
         if (off > 0) {  // the far side goes, the near one hardly changes
             float away = 1.41421f * std::cos((1 + off) * .785398f), close = 1 + .25f * off * (1 - off);
@@ -202,12 +370,24 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
             ol[s] += p, or_[s] += q;
         }
     }
+    if (on && live.metro && !live.aside) {
+        double beat = std::ceil(was - 1e-6), spb = live.rate * 60 / k.tempo;
+        int from = (int)((beat - was) * spb);
+        if (from < n) {
+            bool one = std::fmod(beat, 4.) == 0;
+            k.tick.ph = 0, k.tick.step = 6.283185307 * (one ? 1760 : 1175) / live.rate, k.tick.amp = one ? .5f : .3f, k.tick.fall = (float)std::exp(-1 / (live.rate * .011));
+        } else from = 0;
+        for (int i = std::max(0, from); i < n && k.tick.amp > .0005f; i++) {
+            float v = k.tick.amp * (float)std::sin(k.tick.ph);
+            l[i] += v, r[i] += v, k.tick.ph += k.tick.step, k.tick.amp *= k.tick.fall;
+        }
+    }
     if (!k.on) return;
     k.beat += n / live.rate * k.tempo / 60;
     if (k.beat >= k.to) {
         if (k.loop && k.to > k.from) {
             double past = k.beat - k.to;
-            let_go(k), find(k, k.from), k.beat = k.from + past;
+            let_go(k), find(k, k.from), chase(k), k.beat = k.from + past;
         } else let_go(k), k.on = false, k.over = true;
     }
 }
@@ -219,7 +399,10 @@ float soft(float x) {  // nothing louder than full, and no hard edge on the way 
 void block(float* l, float* r, int n) {
     std::memset(l, 0, n * sizeof(float)), std::memset(r, 0, n * sizeof(float));
     std::lock_guard hold(live.lock);
-    if (!live.rack.tracks.empty()) for (int i = 0; i < n; i += 64) song(live.rack, l + i, r + i, std::min(64, n - i));
+    if (!live.rack.tracks.empty()) for (int i = 0, m; i < n; i += m) {
+        m = stride(live.rack, std::min(64, n - i));
+        song(live.rack, l + i, r + i, m);
+    }
     if (!live.rack.tracks.empty()) for (int i = 0; i < n; i++) l[i] = soft(l[i]), r[i] = soft(r[i]);
     if (live.rack.cut > 0) {
         float step = 1.f / (float)(live.rate * .012), g = live.rack.cut;
@@ -256,22 +439,60 @@ void block(float* l, float* r, int n) {
     live.beat += span;
 }
 
+struct Changed final : IMMNotificationClient {  // headphones were plugged in, or other speakers chosen
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** o) override {
+        if (id == __uuidof(IUnknown) || id == __uuidof(IMMNotificationClient)) return *o = this, S_OK;
+        return *o = nullptr, E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow flow, ERole role, LPCWSTR) override {
+        std::lock_guard hold(live.which);
+        if (flow == eRender && role == eConsole && live.want.empty()) live.again = true;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR id, DWORD) override {
+        std::lock_guard hold(live.which);
+        if (id && live.want == id) live.again = true;  // the ones that were picked came back, or went
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override { return S_OK; }
+} changed;
+bool pick(IMMDeviceEnumerator* all, IMMDevice** dev) {
+    std::wstring want;
+    {
+        std::lock_guard hold(live.which);
+        want = live.want;
+    }
+    DWORD state = 0;
+    if (!want.empty() && SUCCEEDED(all->GetDevice(want.c_str(), dev))) {
+        if (SUCCEEDED((*dev)->GetState(&state)) && state == DEVICE_STATE_ACTIVE) return true;
+        (*dev)->Release(), *dev = nullptr;
+    }
+    return SUCCEEDED(all->GetDefaultAudioEndpoint(eRender, eConsole, dev));
+}
 void speak() {  // the speaker's own thread
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return;
     IMMDeviceEnumerator* all = nullptr;
     CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&all);
+    if (all) all->RegisterEndpointNotificationCallback(&changed);
     DWORD task = 0;
     HANDLE fast = AvSetMmThreadCharacteristicsA("Pro Audio", &task);
     _mm_setcsr(_mm_getcsr() | 0x8040);
     std::vector<float> l, r;
+    LARGE_INTEGER hz, t0, t1;
+    QueryPerformanceFrequency(&hz);
     while (all && live.go) {  // again from the start when the speakers change
+        live.again = false;
         IMMDevice* dev = nullptr;
         IAudioClient* ac = nullptr;
         IAudioRenderClient* out = nullptr;
         WAVEFORMATEX* f = nullptr;
         HANDLE ready = CreateEventA(nullptr, FALSE, FALSE, nullptr);
         UINT32 size = 0;
-        bool ok = SUCCEEDED(all->GetDefaultAudioEndpoint(eRender, eConsole, &dev)) && SUCCEEDED(dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void**)&ac)) && SUCCEEDED(ac->GetMixFormat(&f)) && f->wBitsPerSample == 32 && f->nChannels >= 1;
+        bool ok = pick(all, &dev) && SUCCEEDED(dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void**)&ac)) && SUCCEEDED(ac->GetMixFormat(&f)) && f->wBitsPerSample == 32 && f->nChannels >= 1;
         if (ok) {
             IAudioClient3* lean = nullptr;
             UINT32 usual, step, least, most;
@@ -290,8 +511,8 @@ void speak() {  // the speaker's own thread
                 for (Track& x : live.rack.tracks) if (x.play) x.play->prepare(live.rate);
                 for (Bus& u : live.rack.buses) for (Engine* e : u.fx) e->prepare(live.rate);
             }
-            l.resize(size), r.resize(size), ac->Start(), live.works = true;
-            while (live.go) {
+            l.resize(size), r.resize(size), ac->Start(), live.works = true, live.wait = size * 1000.f / f->nSamplesPerSec;
+            while (live.go && !live.again) {
                 if (WaitForSingleObject(ready, 500) != WAIT_OBJECT_0) break;
                 UINT32 full = 0;
                 BYTE* to = nullptr;
@@ -299,7 +520,11 @@ void speak() {  // the speaker's own thread
                 UINT32 n = size - full;
                 if (!n) continue;
                 if (FAILED(out->GetBuffer(n, &to))) break;
+                QueryPerformanceCounter(&t0);
                 block(l.data(), r.data(), (int)n);
+                QueryPerformanceCounter(&t1);
+                float used = (float)((t1.QuadPart - t0.QuadPart) * (double)f->nSamplesPerSec / hz.QuadPart / n), old = live.load;
+                live.load = old + (used - old) * (used > old ? .2f : .02f);
                 float *o = (float*)to, g = live.gain;
                 for (UINT32 i = 0; i < n; i++)
                     for (int c = 0; c < f->nChannels; c++) *o++ = c == 0 ? l[i] * g : c == 1 ? r[i] * g : 0;
@@ -313,7 +538,7 @@ void speak() {  // the speaker's own thread
         if (f) CoTaskMemFree(f);
         CloseHandle(ready);
     }
-    if (all) all->Release();
+    if (all) all->UnregisterEndpointNotificationCallback(&changed), all->Release();
     if (fast) AvRevertMmThreadCharacteristics(fast);
     CoUninitialize();
 }
@@ -434,6 +659,61 @@ API void lang_live(Unit* play, Unit* through) {
     }
     speaker(play || through || !live.rack.tracks.empty());
 }
+// The speakers there are, a line each: its id, a tab, its name
+API int lang_speakers(char* to, int room) {
+    bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    std::string s;
+    auto say = [&](const wchar_t* w) {
+        char n[512] = "";
+        WideCharToMultiByte(CP_UTF8, 0, w, -1, n, sizeof n, nullptr, nullptr);
+        for (char* c = n; *c; c++) if (*c == '\t' || *c == '\n') *c = ' ';
+        s += n;
+    };
+    IMMDeviceEnumerator* all = nullptr;
+    IMMDeviceCollection* some = nullptr;
+    UINT many = 0;
+    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&all)) && SUCCEEDED(all->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &some))) some->GetCount(&many);
+    for (UINT i = 0; i < many; i++) {
+        IMMDevice* d = nullptr;
+        IPropertyStore* p = nullptr;
+        LPWSTR id = nullptr;
+        PROPVARIANT v;
+        PropVariantInit(&v);
+        const PROPERTYKEY name{{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 14};
+        if (SUCCEEDED(some->Item(i, &d)) && SUCCEEDED(d->GetId(&id)) && SUCCEEDED(d->OpenPropertyStore(STGM_READ, &p)) && SUCCEEDED(p->GetValue(name, &v)) && v.vt == VT_LPWSTR) s += s.empty() ? "" : "\n", say(id), s += "\t", say(v.pwszVal);
+        PropVariantClear(&v);
+        if (p) p->Release();
+        if (id) CoTaskMemFree(id);
+        if (d) d->Release();
+    }
+    if (some) some->Release();
+    if (all) all->Release();
+    if (com) CoUninitialize();
+    if (to && room > 0) strncpy_s(to, room, s.c_str(), _TRUNCATE);
+    return (int)s.size();
+}
+API void lang_speaker(const wchar_t* id) {  // play on these, or (none) on what Windows has chosen
+    std::lock_guard hold(live.which);
+    std::wstring want = id ? id : L"";
+    if (want != live.want) live.want = want, live.again = true;
+}
+API void lang_health(float* to) { to[0] = live.works ? live.load.load() : 0, to[1] = live.works ? live.wait.load() : 0; }
+API void lang_crew(int hands) { crew.size = hands; }  // before the first sound: how many cores beside this one
+API void lang_metro(int on) { live.metro = on != 0; }
+API int lang_lag() {  // samples the song comes late, because of plugins that look ahead
+    std::lock_guard hold(live.lock);
+    line_up(live.rack);
+    return live.rack.lag;
+}
+void host_key(int track, int key, float vel) {  // midi.cpp
+    std::lock_guard hold(live.lock);
+    if (track < (int)live.rack.tracks.size()) strike(live.rack.tracks[track], key, vel);
+}
+void host_move(int track, int what, float v) {
+    std::lock_guard hold(live.lock);
+    Engine* e = track < (int)live.rack.tracks.size() ? live.rack.tracks[track].play : nullptr;
+    if (e) what == 0 ? e->bend(v) : what == 1 ? e->wheel(v) : e->pedal(v >= .5f);
+}
 API int lang_works() { return live.works; }
 API void lang_loud(float gain) { live.gain = gain; }
 // notes: (beat, length, key, velocity) each; none stops it
@@ -448,6 +728,7 @@ API void lang_phrase(const float* notes, int many, double beats, double tempo, i
 // ── the whole song ──
 API std::shared_ptr<Wave>* lang_wave(const float* l, const float* r, int n, double rate) {
     auto w = std::make_shared<Wave>();
+    sinc();  // worked out here, not while music plays
     w->l.assign(l, l + n), w->r.assign(r, r + n), w->rate = rate;
     return new std::shared_ptr<Wave>(w);
 }
@@ -462,12 +743,12 @@ API void lang_rack(const TrackIn* t, int tracks, const BusIn* b, int buses) {
         std::vector<Engine*> had;
         for (Track& x : k.tracks) had.push_back(x.play);
         for (Bus& u : k.buses) had.insert(had.end(), u.fx.begin(), u.fx.end());
-        auto fresh = [&](Engine* e) { if (std::find(had.begin(), had.end(), e) == had.end()) e->prepare(live.rate); };
+        auto fresh = [&](Engine* e) { if (std::find(had.begin(), had.end(), e) == had.end()) e->prepare(live.rate), e->still = 0; };
         k.tracks.resize(tracks);
         for (int i = 0; i < tracks; i++) {
             Track& x = k.tracks[i];
             Engine* e = t[i].play ? t[i].play->e.get() : nullptr;
-            if (e) fresh(e);
+            if (e && std::find(had.begin(), had.end(), e) == had.end()) fresh(e), e->still = 1ll << 60;  // never played: asleep
             std::shared_ptr<Wave> w = t[i].wave ? *t[i].wave : nullptr;
             if (x.wave != w) for (Hit& h : x.hits) h.on = false;
             if (t[i].mute && !x.mute && e) e->reset();
@@ -479,7 +760,7 @@ API void lang_rack(const TrackIn* t, int tracks, const BusIn* b, int buses) {
             u.fx.clear(), u.mix.assign(b[i].mix, b[i].mix + b[i].many), u.vol = b[i].vol, u.pan = b[i].pan, u.mute = b[i].mute;
             for (int j = 0; j < b[i].many; j++) fresh(b[i].fx[j]->e.get()), u.fx.push_back(b[i].fx[j]->e.get());
         }
-        for (Bus& u : k.buses) u.l.resize(64), u.r.resize(64);
+        for (Bus& u : k.buses) u.l.resize(64), u.r.resize(64), u.dry.resize(u.fx.size());
         k.moved = false;  // the levels are as given: the automation sets its own again
     }
     speaker(tracks || live.play || live.through);
@@ -516,7 +797,7 @@ API void lang_play(double beat, int on) {
     Rack& k = live.rack;
     if (on && k.cut > 0) clear(k);
     let_go(k), k.over = false;
-    if (on) find(k, beat);
+    if (on) find(k, beat), chase(k);
     else for (Track& x : k.tracks) for (Hit& h : x.hits) h.down = 1.f / (float)(live.rate * .03);
     k.on = on != 0;
 }

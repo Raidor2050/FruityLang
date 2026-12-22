@@ -41,6 +41,7 @@ from fruitylang.studio import stock, suite
 
 log = logging.getLogger("fruitylang.foreign")
 
+HEAD = 80  # bytes before the parts of a VST3's state (suite.vst3_state)
 WRAPPER = 213  # FL's plugin state event: the wrapper's parts
 TRIES = 60.0  # seconds a plugin gets to load and play in its trial
 Call = tuple[str, dict[str, Any]]
@@ -89,6 +90,22 @@ def _fst(path: str, stamp: int) -> tuple[Ref, str, bool] | None:
     kind = struct.unpack_from("<I", got[50])[0] if len(got.get(50, b"")) >= 4 else 0
     name = got.get(54, b"").decode("utf-8", "replace").rstrip("\0") or Path(file).stem
     return Ref(file, cid), name, kind == suite.EFFECT
+
+
+def saved(data: bytes) -> tuple[str, str] | None:
+    """(sound, state) of the VST3 in FL's wrapper as a project holds it, None for anything else."""
+    try:
+        got = dict(parts(data))
+        file, cid = got.get(55, b"").decode("utf-8", "replace").rstrip("\0"), got.get(52, b"")
+        if not file.lower().endswith(".vst3") or len(cid) != 16:
+            return None
+        chunk = got.get(53, b"")
+        inner = dict(parts(chunk[HEAD - 4 :])) if len(chunk) > HEAD else {}
+    except (struct.error, ValueError):
+        return None
+    a, b = inner.get(3, b""), inner.get(2, b"")
+    state = struct.pack("<I", len(a)) + a + struct.pack("<I", len(b)) + b if a else b""
+    return f"{file}|{cid.hex()}", base64.b64encode(state).decode()
 
 
 def what(sound: str | Path) -> Ref | None:
@@ -333,6 +350,10 @@ def params(unit: Any) -> list[dict[str, Any]]:
 
 def turn(unit: Any, param: int, value: float) -> None:
     _dll().lang_fset(unit, param, max(0.0, min(1.0, value)))
+
+
+def value(unit: Any, param: int) -> float:
+    return max(0.0, float(_dll().lang_fget(unit, param)))
 
 
 def text(unit: Any, param: int, value: float) -> str:

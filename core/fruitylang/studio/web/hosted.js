@@ -48,8 +48,8 @@ function hzFace(f) {
   const top = el("header"), name = el("div", "ly-name"), tools = el("div", "hz-tools"), find = el("input", "find"), main = el("div", "ly-main hz-main"), grid = el("div", "hz-grid"), foot = el("div", "hz-foot");
   f.el = el("div", "ly hz"); f.cv = el("canvas", "hz-scope"); f.wave = new Float32Array(512); f.level = 0; f.rev = -1; f.knobs = new Map(); f.draws = [];
   f.el.dataset.plays = f.fl ? "fl" : "here"; f.el.style.setProperty("--c", f.color || "#a6f04f"); f.el.style.setProperty("--c2", "#fff");
-  f.title = el("b", "", f.name || "Plugin"); f.small = el("small", "", f.fl ? "Drawn and turned here, FL follows" : "Plays here in FruityLang"); name.append(f.title, f.small);
-  f.badge = el("span", "hz-badge", "Here"); f.badge.title = "FruityLang plays it itself, FL or not. FL gets it with the song"; f.badge.hidden = !!f.fl;
+  f.title = el("b", "", f.name || "Plugin"); f.small = el("small", "", f.fl ? APART ? "Plays here in FruityLang" : "Drawn and turned here, FL follows" : "Plays here in FruityLang"); name.append(f.title, f.small);
+  f.badge = el("span", "hz-badge", "Here"); f.badge.title = "FruityLang plays it itself"; f.badge.hidden = !!f.fl;
   find.placeholder = "Find a knob"; find.spellcheck = false; find.ariaLabel = "Find a knob"; find.oninput = () => { clearTimeout(f.findT); f.findT = setTimeout(() => hzFill(f), 150); }; find.onkeydown = (e) => e.stopPropagation(); f.find = find;
   tools.append(find); if (!f.fl) { f.open = btn("Its window", "hz-open", async () => { if (f.dockEl) return dkShut(f); if (!await dkOpen(f)) hzWindow(f, !f.window); }, "The plugin's own window, or a panel with all of its knobs"); tools.append(f.open); }
   top.append(name, f.badge, tools); main.append(grid); f.grid = grid; f.foot = foot; f.el.append(f.cv, top, main, foot);
@@ -67,9 +67,9 @@ async function hzLoad(f) {
 function hzSays(f, r) {
   f.said = r;
   const ours = r.here !== undefined, what_ = !ours ? "FL's" : r.same ? "Here" : r.here ? "Stand-in" : "Only in FL"; f.badge.hidden = false; f.badge.textContent = what_; f.el.dataset.plays = r.here ? "here" : "fl";
-  f.small.textContent = !ours ? "FL has this one, it isn't in the song here" : r.same ? "Plays here, FL follows" : r.here ? `${r.here} plays in its place here, FL plays its own` : "Only FL can make its sound. Left out when FruityLang plays";
+  f.small.textContent = !ours ? "FL has this one, it isn't in the song here" : r.same ? (APART ? "Plays here" : "Plays here, FL follows") : r.here ? `${r.here} plays in its place here, FL Studio plays its own` : "Only FL Studio can make its sound. Left out when FruityLang plays";
   f.badge.title = !ours ? "Its knobs are turned in FL as you move them" : r.same ? "FruityLang does what this plugin does by itself. FL plays its own" : r.here ? "The nearest sound FruityLang has. The finished song, played or exported by FL, has the plugin's own" : "Its knobs are kept in the song and turned in FL";
-  f.foot.textContent = `${hzPlural(f.params.length, "knob")}${f.more ? " so far" : ""}${r.fl || !ours ? " · in step with FL" : " · FL gets it when it opens the song"}`;
+  f.foot.textContent = `${hzPlural(f.params.length, "knob")}${f.more ? " so far" : ""}${APART ? "" : r.fl || !ours ? " · in step with FL" : " · FL gets it when it opens the song"}`;
 }
 /** Turned in FL, undone, moved by another page: the knobs here go along. */
 async function hzKeep(f) {

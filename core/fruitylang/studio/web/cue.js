@@ -6,7 +6,7 @@
 const LEFT_OUT = new Set();
 function leftOut(names) {
   const some = (names || []).filter(n => !LEFT_OUT.has(n)); if (!some.length) return; some.forEach(n => LEFT_OUT.add(n));
-  toast(`${some.join(", ")}: only FL makes ${some.length > 1 ? "these" : "this"}, so you hear the song without. FL and exports have ${some.length > 1 ? "them" : "it"}`);
+  toast(APART ? `${some.join(", ")}: only FL Studio makes ${some.length > 1 ? "these" : "this"}, so the song plays without. An FL Studio export has ${some.length > 1 ? "them" : "it"}` : `${some.join(", ")}: only FL makes ${some.length > 1 ? "these" : "this"}, so you hear the song without. FL and exports have ${some.length > 1 ? "them" : "it"}`);
 }
 let STOPPING = null, BY = null, WHY = "";  // a stop on its way; who makes the sound, "here" or "fl"
 const CUE = { told: undefined, t: 0 };  // where FL was told its playhead goes

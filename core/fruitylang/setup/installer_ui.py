@@ -43,7 +43,7 @@ class Window:
         box = tk.Frame(self.root, bg=BLACK)
         box.pack(fill="both", expand=True, padx=self.px(38), pady=self.px(28))
         self.label(box, "FruityLang", 30, INK).pack(anchor="w")
-        tagline = "Say what your track should be. FL Studio does the rest."
+        tagline = "Make music by saying it, playing it or drawing it."
         self.label(box, tagline, 12, DIM).pack(anchor="w", pady=(0, self.px(20)))
 
         self.rows: dict[str, tuple[tk.Label, tk.Label]] = {}
@@ -51,7 +51,6 @@ class Window:
             "program": "FruityLang",
             "fl": "FL Studio",
             "claude": "Claude Code",
-            "loopmidi": "MIDI link",
             "webview": "App window",
         }
         for rid, name in names.items():
@@ -64,8 +63,10 @@ class Window:
         self.claude = tk.BooleanVar(value=plan.claude)
         self.login = tk.BooleanVar(value=plan.login)
         self.links = tk.BooleanVar(value=plan.shortcuts)
+        self.live = tk.BooleanVar(value=plan.fl)
         self.tick("Set up Claude Code, for the prompt", self.claude)
-        self.tick("Start with Windows, so FL links by itself", self.login)
+        self.tick("Link FL Studio live as well (adds loopMIDI, Windows asks first)", self.live)
+        self.tick("Start with Windows, so it opens at once", self.login)
         self.tick("Add Start menu and desktop shortcuts", self.links)
 
         foot = tk.Frame(box, bg=BLACK)
@@ -153,7 +154,7 @@ class Window:
             ctypes.WinDLL("dwmapi").DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(on), 4)
 
     def set(self, rid: str, kind: str, text: str) -> None:
-        dot, label = self.rows[rid]
+        dot, label = self.rows["fl" if rid == "loopmidi" else rid]
         dot.configure(fg={"ok": OK, "fail": BAD, "note": PEEL}.get(kind, DIM))
         label.configure(text=text)
 
@@ -170,15 +171,13 @@ class Window:
     def show_found(self, f: installer.Found) -> None:
         self.set("program", "ok", f"Version {__version__}, ready to install")
         if f.fl is None:
-            self.set("fl", "note", "Not found. Install FL Studio 21, or point to it")
+            self.set("fl", "note", "Not found, and not needed. Only for exports to it")
         elif f.fl_version not in (None, locate.SUPPORTED):
-            self.set("fl", "note", f"Version {f.fl_version} at {f.fl}. FruityLang needs 21")
+            self.set("fl", "note", f"Version {f.fl_version} at {f.fl}. Exports are made for 21")
         else:
             self.set("fl", "ok", str(f.fl))
         self.change.configure(text="Find it" if f.fl is None else "Change")
         self.set("claude", "ok" if f.claude else "note", "Found" if f.claude else "To be installed")
-        midi = "loopMIDI found" if f.loopmidi else "loopMIDI, to be installed. Windows asks first"
-        self.set("loopmidi", "ok" if f.loopmidi else "note", midi)
         web = "WebView2 found" if f.webview else "WebView2, to be installed"
         self.set("webview", "ok" if f.webview else "note", web)
 
@@ -201,6 +200,7 @@ class Window:
 
     def start(self) -> None:
         self.plan.claude = self.claude.get()
+        self.plan.fl = self.live.get()
         self.plan.login = self.login.get()
         self.plan.shortcuts = self.links.get()
         self.busy = True

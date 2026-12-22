@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 
 from fruitylang import keeping
 from fruitylang.setup import locate
-from fruitylang.studio import assets, assistant
+from fruitylang.studio import assets, assistant, suite
 
 if TYPE_CHECKING:
     from fruitylang.daemon.engine import Engine
@@ -56,9 +56,17 @@ class System:
 
     def status(self) -> dict[str, Any]:
         checks = self._fake() if self.engine.fake else self._real()
+        if self.engine.apart:
+            checks = [self._sound(), self._claude()]
         # only the prompt needs Claude, so its absence never counts as something left to set up
         todo = next((c for c in checks if not c["ok"] and c["id"] != "claude"), None)
         return {"ready": todo is None, "checks": checks, "next": todo}
+
+    def _sound(self) -> Any:
+        """Everything FruityLang needs to make music is in FruityLang."""
+        ok = self.engine.studio.here.able
+        text = "Ready" if ok else "FruityLang's sound engine is missing. Install FruityLang again"
+        return _check("sound", ok, text)
 
     def _fake(self) -> list[Any]:
         return [_check("fl", True, "Simulated FL (no FL Studio needed)"), self._claude()]
@@ -138,6 +146,7 @@ class System:
         if self._thread is None and not self.engine.fake:
             self._thread = threading.Thread(target=self._run, name="fruity-system", daemon=True)
             self._thread.start()
+        self.engine.studio.keyboard.start()
         return self.status()
 
     def close(self) -> None:
@@ -149,6 +158,8 @@ class System:
             try:
                 status = self.status()
                 bad = {c["id"] for c in status["checks"] if not c["ok"]}
+                if self.engine.apart:
+                    bad.clear()
                 if "ports" in bad and not self._dead[1] and time.monotonic() - ports_tried > 30:
                     ports_tried = time.monotonic()
                     self._fix({"ports"})
@@ -190,6 +201,10 @@ class System:
                 k: bool(locate.load_config().get(k)) for k in ("getsongbpm_key", "youtube_key")
             },
             "sound": "fl" if locate.load_config().get("sound") == "fl" else "here",
+            "live": self.engine.live,
+            "speaker": str(locate.load_config().get("speaker") or ""),
+            "speakers": self.engine.studio.here.speakers() if self.engine.studio.here.able else [],
+            "engine": self.engine.studio.sound_state(),
             "files": keeping.places(),
             "update": self.engine.studio.updates.state(),
             "checks": self.status()["checks"],
@@ -209,6 +224,15 @@ class System:
         if want.get("sound") in ("here", "fl"):  # who plays a song that both have
             locate.save_config(sound=want["sound"])
             self.engine.studio.player.stop()
+        if "live" in want and not self.engine.fake:  # FL kept in step while you work
+            self.engine.studio.player.stop()
+            self.engine.set_live(bool(want["live"]))
+            if want["live"]:
+                threading.Thread(target=suite.install_quietly, daemon=True).start()
+            self._last = None  # said again
+        if "speaker" in want:
+            locate.save_config(speaker=str(want["speaker"] or "")[:200])
+            self.engine.studio.use_speaker()
         if want.get("fl_exe"):
             locate.choose_fl(str(want["fl_exe"]))
         return self.settings()
@@ -236,7 +260,7 @@ class System:
             exe = assets.fl_exe()
             if exe is None:
                 raise FileNotFoundError("Can't find FL Studio's program. Open it yourself once")
-            if not self.engine.fake and not self.engine.detect_fl():
+            if not self.engine.fake and not self.engine.look_for_fl():
                 subprocess.Popen([str(exe)], close_fds=True, cwd=str(exe.parent))
         elif action == "scan_plugins":
             folder = assets.fl_install_dir()

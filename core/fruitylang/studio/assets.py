@@ -111,6 +111,7 @@ def roots(fl_user_dir: Path | None) -> dict[str, Path]:
         found["vst"] = Path(vst)
     common = Path(os.environ.get("COMMONPROGRAMFILES", r"C:\Program Files\Common Files"))
     found["vst3"] = common / "VST3"
+    found["kits"] = fruity_home() / "Kits"  # FruityLang's own drums (studio/kits.py)
     found["user_samples"] = fruity_home() / "Samples"
     return {k: v for k, v in found.items() if v.is_dir()}
 
@@ -135,7 +136,7 @@ def library(fl_user_dir: Path | None) -> list[Sound]:
         base = r["presets"]
         for f in sorted(base.rglob("*.fst")):
             items.append(Sound("preset", f.stem, f.parent.name, str(f)))
-    for key in ("packs", "user_samples"):
+    for key in ("kits", "packs", "user_samples"):
         if key in r:
             base = r[key]
             for f in sorted(base.rglob("*")):

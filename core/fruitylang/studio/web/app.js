@@ -217,7 +217,7 @@ function clipEl(c) {
 /** A clip that only FL has: audio, or FL's own automation. */
 function outsideEl(o) {
   const b = el("div", "clip outside" + (o.mute ? " mute" : "") + (together() && MIXSEL !== null ? " unlinked" : "")); b.style.setProperty("--c", o.color || "#b0a899"); b.style.left = o.start * barPx + 1 + "px"; b.style.width = Math.max(4, o.bars * barPx - 2) + "px";
-  b.append(el("span", "", o.name)); b.title = (o.automation ? "Automation" : "An audio clip") + " in FL Studio. Change it there"; return b;
+  b.append(el("span", "", o.name)); b.title = (o.automation ? "Automation" : "An audio clip") + (o.sound ? ", played as it lies in the FL Studio project it came with" : " from an FL Studio project. Change it there"); return b;
 }
 function duplicate(c) { const id = uid("c"); selClip = id; edit(() => P.clips.push({ ...c, id, start: c.start + c.bars })); }
 function removeClip(id) { selClip = null; edit(() => (P.clips = P.clips.filter(x => x.id !== id))); }
@@ -317,7 +317,7 @@ function rowEl(ch, p, n, size) {
   const head = el("div", "row-head");
   const led = btn("", "led", () => audition(ch), "Hear it"); led.dataset.insert = ch.mixer; led.ariaLabel = "Hear " + ch.name;
   const name = btn(ch.name, "name", () => openChannel(ch.index), "Open it here. Drop a sound here to swap it. Right-click for more");
-  const mute = btn("M", "m" + (ch.muted ? " on" : ""), () => api("PATCH", `/channels/${k}`, { mute: !ch.muted }).then(loadChannels).catch(quietly), "Mute in FL"); mute.hidden = !!ch.away;
+  const mute = btn("M", "m" + (ch.muted ? " on" : ""), () => api("PATCH", `/channels/${k}`, { mute: !ch.muted }).then(loadChannels).catch(quietly), "Mute"); mute.hidden = !!ch.away && !APART;
   const vol = el("input"); vol.type = "range"; vol.min = 0; vol.max = 1; vol.step = .01; vol.value = ch.volume ?? .78; vol.title = "Volume"; vol.ariaLabel = ch.name + " volume"; vol.style.setProperty("--p", vol.value);
   vol.oninput = () => vol.style.setProperty("--p", vol.value);
   vol.onchange = () => { ch.volume = +vol.value; if (ins) edit(() => (P.rack[ch.index].volume = ch.volume)); else api("PATCH", `/channels/${k}`, { volume: ch.volume }).catch(quietly); };
@@ -447,7 +447,7 @@ const sendTempo = (v) => { const t = parseFloat(String(v).replace(",", ".")), bp
 let AI = true;  // is Claude Code there? Only the prompt asks
 function showSystem(s) {
   AI = s.checks.find(c => c.id === "claude")?.ok ?? AI;
-  const box = $("#sys"), todo = s.next, b = $("button", box), fl = s.checks.find(c => c.id === "fl");
+  const box = $("#sys"), todo = s.next, b = $("button", box), fl = s.checks.find(c => c.id === "fl" || c.id === "sound");
   box.className = todo ? "todo" : "ok"; $("span", box).textContent = todo ? todo.text : fl.text;
   box.title = s.checks.map(c => `${c.ok ? "Ready" : "Waiting"}: ${c.text}`).join("\n");
   b.hidden = !(todo && todo.action);
@@ -470,7 +470,7 @@ async function pullSong(litClips = [], litPatterns = []) {
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/api/v1/live?token=${encodeURIComponent(TOKEN)}`);
   LIVE = ws;
-  ws.onopen = () => { api("POST", "/system/start", undefined, { quiet: true }).then(showSystem).catch(quietly); loadChannels(); };
+  ws.onopen = () => { api("POST", "/system/start", undefined, { quiet: true }).then(showSystem).catch(quietly); loadChannels(); KEYS_TO.told = null; api("GET", "/keyboards", undefined, { quiet: true }).then(keyboardsAre).catch(quietly); };
   ws.onmessage = (m) => {
     const e = JSON.parse(m.data);
     if (e.event === "tick") { tock(e); movePlayhead(); onStep(); recTick(e); humTick(e); loopTick(e); nowPart(); crTick(e); }
@@ -490,6 +490,8 @@ function connect() {
     else if (e.event === "head") { if (!playing && mode === "song") { restAt(e.at); movePlayhead(); } }
     else if (e.event === "yield") { drumHush(); toast(e.text); }
     else if (e.event === "faces") skNews(e);
+    else if (e.event === "midi") heardKeys(e);
+    else if (e.event === "keyboards") keyboardsAre(e);
     else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); showMetro(e.data.metronome); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
     else if (e.event === "project") setTimeout(() => { if (!myRevs.has(e.rev)) followSong(); }, 80);  // let our own save's answer land first
@@ -517,14 +519,14 @@ const COMMANDS = () => [
   [playing ? "Stop" : "Play", "Space", () => (playing ? stop() : play())],
   ["New pattern", "N", () => newPattern()],
   ...VIEWS.map((v, i) => [VIEW_NAME[v], String(i + 1), () => goView(v)]),
-  ["Open in FL", "", openInFL], ["Export MP3 or WAV", "", openExport], ["Change key", "Y", openKeys], ["Change tempo", "T", openTempo], ["Songs", "", openSongs], ["Genres", "", () => showBrowser("genres")],
+  ...(!APART || PROJ.fl ? [["Open in FL Studio", "", openInFL]] : []), ["Export", "", openExport], ["Change key", "Y", openKeys], ["Change tempo", "T", openTempo], ["Songs", "", openSongs], ["Genres", "", () => showBrowser("genres")],
   ["Import MIDI or sound", "", () => $("#file").click()],
   [P.loop ? "Loop off" : "Loop on", "", () => $("#loop").click()],
   ["Undo", "Ctrl Z", () => timeTravel(undo, redo)],
   ["Start a new conversation with Claude", "", () => api("POST", "/assistant/forget").then(() => toast("Claude starts fresh")).catch(quietly)],
   ["Keyboard shortcuts", "?", () => help(true)],
   ...CH.flatMap(c => [[`${c.muted ? "Unmute" : "Mute"} ${c.name}`, "", () => api("PATCH", `/channels/${c.index}`, { mute: !c.muted }).then(loadChannels).catch(quietly)],
-    [`Open ${c.name} in FL`, "", () => api("POST", `/channels/${c.index}/editor`).catch(quietly)]]),
+    ...(APART ? [] : [[`Open ${c.name} in FL`, "", () => api("POST", `/channels/${c.index}/editor`).catch(quietly)]])]),
 ];
 let items = [], at = 0;
 function renderList() {
@@ -623,7 +625,7 @@ function stop() { if (LS.on) return loopStop(); STOPPING = api("POST", "/transpo
 function setPlaying() {
   renderSpace();
   if (playing && DR.on) drumHush();
-  const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); $("#play").title = !on ? "Play or pause (Space)" : BY === "fl" ? `Playing in FL Studio${WHY ? `: ${WHY}` : ""}. Click to pause (Space)` : BY === "here" ? "Playing in FruityLang, FL Studio is quiet. Click to pause (Space)" : "Pause (Space)"; document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
+  const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); $("#play").title = !on ? "Play or pause (Space)" : BY === "fl" ? `Playing in FL Studio${WHY ? `: ${WHY}` : ""}. Click to pause (Space)` : BY === "here" && !APART ? "Playing in FruityLang, FL Studio is quiet. Click to pause (Space)" : "Pause (Space)"; document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
   if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); meters({}); analyzeSoon(0); }
 }
 

@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### 0.15.0 · Its own studio (23 December 2026)
+
+- **FruityLang no longer needs FL Studio.** Playlist, channel rack, piano roll, mixer, plugins, recording and export
+  all run in FruityLang itself. FL can be open next to it, closed, or not on the PC at all: it can't interrupt,
+  overwrite or empty your song any more.
+- **Fixed: the playlist that vanished** when the window was minimised or another one came to the front. FL's copy
+  of the song was being taken over yours. With the live link on, a copy with an empty playlist is now never taken.
+- **Export makes the files itself**, while you go on working: MP3 (320 kbit/s), 24-bit WAV and FLAC, OGG, MIDI, and a
+  file for every channel if you want. To go on in FL Studio, export an FL project or press "Open it in FL Studio".
+- **A stronger sound engine.** It works on several processor cores at once. Samples stay clean at any pitch, notes
+  land on the exact sample, playing from the middle picks up notes and recordings already sounding, and plugins
+  that look ahead stay in time with the rest. It follows you to other speakers or headphones, or stays on the ones
+  you pick in Settings.
+- **MIDI keyboards go straight into the sound engine**, with pitch bend, mod wheel and pedal for VST3s. Just plug one
+  in.
+- **FL projects you bring in play here**: samples, VST3s with their settings, audio clips on the playlist, mixer
+  levels and effects. For FL's own plugins FruityLang plays its nearest sound.
+- **Its own drums and genre sounds.** Every kit is now a folder of samples in the sound browser (156 of them), and a
+  song from a genre is played by that genre's own FruityLang plugin instead of FL's.
+- **Mute any channel** in the rack, and the metronome clicks in FruityLang.
+- Miss FL following along? Switch on "Live link with FL Studio" in Settings. New installs no longer add loopMIDI.
+
 ### 0.14.0 · Say it, hear it (22 December 2026)
 
 - **Create listens while you talk.** Say "four on the floor drums and then a lead that goes..." and the drums are

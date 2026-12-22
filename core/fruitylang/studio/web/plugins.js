@@ -43,7 +43,8 @@ function openPicker(from, ch) {
       const name = btn(s.name, "", () => (synth ? pick(s) : hear(s.path)), synth ? (ch ? "Use this" : "Add this") : "Click to hear, double-click to use"); if (!synth) name.ondblclick = () => pick(s);
       name.append(el("small", "", s.kind === "free" ? "Free" : s.group || "")); row.append(name, use); return row;
     }));
-    if (waiting.length) { const scan = el("div", "scan"); scan.append(el("p", "", "Installed, but FL has to scan these first"), btn("Scan in FL", "btn", scanPlugins)); list.append(scan, fronted(waiting, (s) => s, scanPlugins, "Scan")); }
+    if (waiting.length && APART) list.append(el("h4", "", "Installed on this PC"), fronted(waiting, (s) => s, (s, b) => (s.plays === "fl" ? toast(`${s.name} isn't a VST3, so only FL Studio can play it`, true) : (closePop(), hzUse(s, b))), "Add"));
+    else if (waiting.length) { const scan = el("div", "scan"); scan.append(el("p", "", "Installed, but FL has to scan these first"), btn("Scan in FL", "btn", scanPlugins)); list.append(scan, fronted(waiting, (s) => s, scanPlugins, "Scan")); }
     if (total > r.length) list.append(el("p", "", `${total - r.length} more. Search to narrow it down`));
     if (!r.length && !waiting.length) list.append(...(kind === "vst" ? noVsts() : [el("p", "", kind === "like" && !q ? "Nothing similar found. Try the other tabs" : "Nothing matches")]));
   };
@@ -72,6 +73,7 @@ const arriveRow = (i) => { const r = $(`.row[data-ch="${i}"]`); r?.scrollIntoVie
 const openSwap = (ch, from) => openPicker(from, ch);
 
 function noVsts() {
+  if (APART) return [el("p", "", "No VST3 plugins on this PC yet. Install one, or drop its file here.")];
   const un = ALL_PLUGINS.unscanned, out = [el("p", "", un.length ? `${un.length} installed here, but FL hasn't scanned them: ${un.slice(0, 6).map(x => x.name).join(", ")}${un.length > 6 ? " and more" : ""}.` : "FL hasn't found any VSTs on this PC yet.")];
   out.push(btn("Scan in FL's Plugin Manager", "btn", scanPlugins)); return out;
 }
@@ -139,19 +141,19 @@ function renderPlugins() {
     if (!some.length) return; const h = el("h3", "maker", name); h.append(el("small", "", about)); out.push(h);
     for (const kind of ["instrument", "effect"]) { const of = some.filter(p => p.kind === kind); if (of.length) { const s = el("h4", "", kind === "effect" ? "Effects" : "Instruments"); s.append(el("small", "", String(of.length))); out.push(s, wall(of)); } }
   };
-  maker("FL Studio", ready.filter(p => !p.vst), "They open, turn and play here. FL Studio's own copy keeps up");
+  maker("FL Studio", ready.filter(p => !p.vst), "They open, turn and play here");
   if (waiting.length || (plugFrom === "vst" && !ready.length)) {
-    const note = el("div", "scan"), say = el("p"); say.append(el("b", "", waiting.length ? "Waiting for FL" : "No VSTs yet"), el("span", "", waiting.length ? "Installed here. A VST3 plays in FruityLang already; FL loads them once it has scanned them." : "Add one above, or let FL look for them."));
+    const note = el("div", "scan"), say = el("p"); say.append(el("b", "", waiting.length ? (APART ? "Installed on this PC" : "Waiting for FL") : "No VSTs yet"), el("span", "", waiting.length ? (APART ? "Click one to play it here. FL Studio needs its own scan before an exported project can use it." : "Installed here. A VST3 plays in FruityLang already; FL loads them once it has scanned them.") : APART ? "Add one above. A VST3 plays right here." : "Add one above, or let FL look for them."));
     note.append(say, btn("Scan in FL", "btn", scanPlugins)); out.push(note); if (waiting.length) out.push(wall(waiting));
   }
-  maker("Other VSTs", ready.filter(p => p.vst), "Installed on this PC. A VST3 plays right here as well, and goes to FL with the song");
+  maker("Other VSTs", ready.filter(p => p.vst), "Installed on this PC. A VST3 plays right here, and goes along when you export to FL Studio");
   if (!list.length && plugFrom !== "vst") out.push(el("div", "empty", "Nothing matches"));
   box.replaceChildren(...out); markStaged();
 }
 /** FruityLang's own, on a lit shelf above everything else. */
 function oursOn(mine) {
   const box = el("section", "ours-shelf"), head = el("header"), say = el("div"), kinds = [["instrument", "instrument"], ["effect", "effect"]].map(([k, t]) => { const n = mine.filter(p => p.kind === k).length; return n ? `${n} ${t}${n > 1 ? "s" : ""}` : ""; }).filter(Boolean).join(" and ");
-  say.append(el("h3", "", "FruityLang"), el("p", "", `${kinds}. They open and play right here, and go into FL with the song.`)); head.append(say); box.append(head); wallW -= 44; box.append(wall(mine)); wallW += 44;
+  say.append(el("h3", "", "FruityLang"), el("p", "", `${kinds}. They open and play right here, and go along when you export to FL Studio.`)); head.append(say); box.append(head); wallW -= 44; box.append(wall(mine)); wallW += 44;
   box.onpointermove = (e) => { const r = box.getBoundingClientRect(); box.style.setProperty("--mx", e.clientX - r.left + "px"); box.style.setProperty("--my", e.clientY - r.top + "px"); }; return box;
 }
 /** Rows of true-shaped panels that fill the width exactly, like a wall of hardware. */
@@ -187,7 +189,7 @@ async function setStage(p, from) {
   const url = await artURL(p); if (me !== stageRun) return; const pic = $("#stage-pic"), info = $("#stage-info"), start = from && from.getBoundingClientRect();
   $("#stage-glow").style.backgroundImage = `url("${url}")`; pic.style.setProperty("--w", p.art ? p.art[0] : 640); pic.style.setProperty("--h", p.art ? p.art[1] : 360); $("img", pic).src = url;
   lyLeave(); const own = LY.list.find(x => x.id === p.ours), mine = own && lyStage(own, pic); $("#plug-stage").classList.toggle("ours", !!own);
-  const fx = p.kind === "effect", h = el("h2", "", p.name), about = [p.kind ? (fx ? "Effect" : "Instrument") : "Not scanned by FL yet", p.group, p.ours ? "Made for FruityLang" : p.vst ? "VST" : "Comes with FL Studio", p.ours || p.plays === "here" ? "Plays here in FruityLang" : p.plays === "trying" ? "FruityLang is trying it" : "Plays in FL Studio", p.presets ? `${p.presets} preset${p.presets > 1 ? "s" : ""}` : ""].filter(Boolean), acts = el("div", "stage-acts"), tryIt = !p.kind && p.path && p.plays !== "fl";
+  const fx = p.kind === "effect", h = el("h2", "", p.name), about = [p.kind ? (fx ? "Effect" : "Instrument") : APART ? "VST3" : "Not scanned by FL yet", p.group, p.ours ? "Made for FruityLang" : p.vst ? "VST" : "Comes with FL Studio", p.ours || p.plays === "here" ? "Plays here in FruityLang" : p.plays === "trying" ? "FruityLang is trying it" : "Plays in FL Studio", p.presets ? `${p.presets} preset${p.presets > 1 ? "s" : ""}` : ""].filter(Boolean), acts = el("div", "stage-acts"), tryIt = !p.kind && p.path && p.plays !== "fl";
   acts.append(btn(p.kind ? (fx ? "Add to the mixer" : "Add to the rack") : tryIt ? "Play it here" : "Scan in FL", "btn hot", (e) => (mine ? usePlugin(p, all[mine.preset], e.currentTarget, { ...mine.knobs }) : p.kind ? usePlugin(p, undefined, e.currentTarget) : tryIt ? hzUse(p, e.currentTarget) : scanPlugins())), mine ? (mine.hear = btn("Hear it", "btn", () => lyDemo(!mine.demo), "A few bars that suit it")) : btn(p.art ? "Change picture" : "Add a picture", "btn", () => pickPicture(p), "Or drop a picture here"));
   if (p.mine) acts.append(btn("Use the original", "text", pictureMenu(p)[1][1]));
   let all = []; const sets = el("div", "stage-presets"); info.replaceChildren(h, el("p", "", about.join(" · ")), acts, kbStrip(p), sets); kbShow();

@@ -8,9 +8,11 @@ each plugin as a .vst3 (see studio/suite.py). Nothing but the compiler is needed
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -29,6 +31,7 @@ LIBS = [
     "dwrite",
     "d3dcompiler",
     "avrt",
+    "winmm",
     "uuid",
     "advapi32",
 ]
@@ -73,6 +76,11 @@ def build(sources: list[Path] | None = None, dll: Path = DLL) -> Path:
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda f: run(cl, *CL.split(), f"/Fo{out / f.stem}.obj", f), files))
     run(rc, "/nologo", f"/fo{out / 'files.res'}", SRC / "files.rc")
+    if dll.exists():  # a running FruityLang may hold it: moved aside it can stay loaded
+        for old in out.glob(f"{dll.stem}.old*.dll"):
+            with contextlib.suppress(OSError):
+                old.unlink()
+        dll.replace(out / f"{dll.stem}.old{time.time_ns()}.dll")
     run(
         link,
         "/nologo",

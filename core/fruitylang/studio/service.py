@@ -34,9 +34,11 @@ from fruitylang.studio import (
 from fruitylang.studio.assistant import Assistant
 from fruitylang.studio.dock import Dock
 from fruitylang.studio.ears import Ears
+from fruitylang.studio.export import Exporter
 from fruitylang.studio.faces import Faces
-from fruitylang.studio.files import Files
+from fruitylang.studio.files import Files, fill
 from fruitylang.studio.here import Here
+from fruitylang.studio.keyboard import Keyboard
 from fruitylang.studio.mirror import Mirror
 from fruitylang.studio.natives import Natives
 from fruitylang.studio.player import Player
@@ -82,11 +84,23 @@ def is_sound(data: bytes) -> bool:
     return len(data) > 64 and data.startswith(SOUND_STARTS)
 
 
+def first_kit() -> str:
+    """The first drum kit of The LangLibrary."""
+    for p in suite.plugins()[:1]:
+        for n, s in enumerate(p["presets"]):
+            if s["group"] == "Drums":
+                return str(suite.preset_file(p, n))
+    return ""
+
+
 class Studio:
+    clicks = False  # the metronome
+
     def __init__(self, engine: Engine, path: Path | None = None) -> None:
         self.engine = engine
         self.path = path or fruity_home() / "studio" / "current.json"
-        self.project = model.load(self.path) if self.path.is_file() else model.starter()
+        kit = "" if engine.fake else first_kit()  # so a first song sounds, with nothing else here
+        self.project = model.load(self.path) if self.path.is_file() else model.starter(kit)
         self._library: list[assets.Sound] | None = None
         self.lock = threading.RLock()
         self.rev = 0
@@ -108,6 +122,10 @@ class Studio:
         self._here_at: tuple[float, bool] = (0.0, False)
         if os.environ.get(HERE_TOO) == "silent" and self.here.able:
             suite.dll().lang_loud(0.0)
+        self._fill()
+        self.keyboard = Keyboard(self)
+        self.exporter = Exporter(self)
+        self.use_speaker()
         self.tryouts = Tryouts(self)
         self._strips: tuple[str, list[dict[str, Any]]] = ("", [])  # the mixer when last seen
         self._hosted_now: dict[str, dict[int, float]] = {}  # VST3 knobs as last seen
@@ -122,6 +140,8 @@ class Studio:
 
     def close(self) -> None:
         self.ears.stop()
+        self.exporter.close()
+        self.keyboard.close()
         self.mirror.close()
         self.hand.close()
         self.system.close()
@@ -156,9 +176,11 @@ class Studio:
             rev = self.rev
         self._here_at = (0.0, False)
         self.player.refresh()
+        self.keyboard.refresh()
         self.emit({"event": "project", "rev": rev})
         out = {"saved": True, "length": project.length(), "rev": rev}
-        if follow and project.linked and project.linked == old.linked and not self.engine.fake:
+        linked = project.linked and project.linked == old.linked
+        if follow and linked and not self.engine.fake and not self.engine.apart:
             calls = self._follow(old, project)
             out["sync"] = calls is None
             if calls is not None:
@@ -211,6 +233,12 @@ class Studio:
             self._here_at = (time.monotonic(), yes)
         return yes
 
+    def ready_here(self) -> None:
+        """The song's sounds stand ready, so the first key is as quick as the next."""
+        if self.here.able and not self.player.playing:
+            self.here.load(self.project)
+            self._here_at = (time.monotonic(), True)
+
     def key_on(self, index: int, note: int, velocity: int, here: bool = False) -> None:
         """A key played on a channel: here, or on FL's channel."""
         if self._here(here):
@@ -230,7 +258,8 @@ class Studio:
         """A knob of one of our plugins, in the song: heard at once, here and in FL."""
         value = max(0.0, min(1.0, value))
         self.here.turn(at, knob, value)
-        if self.engine.fake or at == "try" or not self.engine.link() or not self._ours_now():
+        engine = self.engine
+        if engine.fake or at == "try" or engine.apart or not engine.link() or not self._ours_now():
             return
         kind, *where = at.split(":")
         p = self.project
@@ -444,6 +473,8 @@ class Studio:
             if (fruity_home() / "studio" / "songs").resolve() not in p.resolve().parents:
                 raise ValueError("that isn't a kept song")
             song = model.load(p)
+            if self.engine.apart:
+                fill(song)
         else:
             song = self.files.read(p)
         self.player.stop()
@@ -646,7 +677,9 @@ class Studio:
         return out
 
     def channels(self) -> list[dict[str, Any]]:
-        """FL's channel rack, or nothing while FL is away."""
+        """FL's channel rack, or nothing while FL is away. The song's when it does without FL."""
+        if self.engine.apart:
+            return self.rack() if self.project.rack else []
         with contextlib.suppress(Exception):
             return list(self.engine.raw("channels.list", {}) or [])
         return []
@@ -813,10 +846,54 @@ class Studio:
             if live:
                 return live
         return [
-            {"index": i, "name": r.name, "hex": r.color, "mixer": r.insert or 0, "muted": False,
+            {"index": i, "name": r.name, "hex": r.color, "mixer": r.insert or 0, "muted": r.mute,
              "volume": 0.78 if r.volume is None else r.volume, "away": True}
             for i, r in enumerate(p.rack)
         ]  # fmt: skip
+
+    def channel(self, index: int, want: dict[str, Any]) -> bool:
+        """Change a channel in the song itself. False when it's one only FL has."""
+        p = self.project
+        if not 0 <= index < len(p.rack) or (not self.engine.apart and self.files.ours()):
+            return False
+        song = p.model_copy(deep=True)
+        if "solo" in want:  # on: only this one is heard. Off: all of them are
+            for i, r in enumerate(song.rack):
+                r.mute = bool(want["solo"]) and i != index
+        for k, v in want.items():
+            if k != "solo":
+                setattr(song.rack[index], k, v)
+        self.put(song.model_dump())
+        return True
+
+    def _fill(self) -> None:
+        """A song whose sounds were only in FL gets them, so it plays here as well."""
+        if self.engine.apart:
+            try:
+                if fill(self.project):
+                    model.save(self.project, self.path)
+            except Exception as e:  # its FL project can't be read: it stays as it is
+                log.warning("sounds from the FL project: %s", e)
+
+    def use_speaker(self) -> None:
+        from fruitylang.setup import locate
+
+        if self.here.able and not self.engine.fake:
+            self.here.speaker(str(locate.load_config().get("speaker") or ""))
+
+    def sound_state(self) -> dict[str, Any]:
+        """How the sound engine is doing: "load" 0 to 1, "ms" to the speakers, the keyboards."""
+        load, ms = self.here.health() if self.here.able else (0.0, 0.0)
+        return {"load": round(load, 3), "ms": round(ms, 1), "keyboards": self.keyboard.names}
+
+    def metronome(self, on: bool) -> dict[str, Any]:
+        """A click on every beat, from FruityLang's own player and from FL's when that's linked."""
+        if self.here.able:
+            self.here.metro(on)
+        self.clicks = on
+        if self.engine.apart or not (self.engine.fake or self.engine.link()):
+            return {"on": on}
+        return self.engine.raw("transport.metronome", {"on": on})
 
     def sound_file(self, path: str) -> Path:
         """A library sound as an audio file, to listen to before using it."""
@@ -847,7 +924,7 @@ class Studio:
             rack: list[Any] = self.project.rack
             return {**out, "index": index, "name": rack[index].name}
         if replace is not None:
-            raise ValueError("Press Open in FL first, then sounds can be swapped")
+            raise ValueError("This project's sounds are only in FL. Press Open in FL first")
         if pools.is_free(path):
             before = len(self.channels())
             assets.load_into_fl(p)

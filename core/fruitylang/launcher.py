@@ -204,6 +204,10 @@ def main(argv: list[str] | None = None) -> None:
         except remote.RpcError:
             sys.exit(1)
         sys.exit(0)
+    if args[:1] == ["--render"]:  # a song becoming files, beside the one that plays
+        from fruitylang.studio.export import work
+
+        raise SystemExit(work(Path(args[1])))
     if args[:1] == ["--daemon"]:
         from fruitylang.daemon.__main__ import main as daemon_main
 

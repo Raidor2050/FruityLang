@@ -421,6 +421,9 @@ struct Foreign final : Engine {
     Context ctx{};
     std::atomic<int> rev{0};
     std::atomic<int> edits{0};  // knobs moved in its own window, not yet seen
+    std::atomic<int> late{0};   // samples it looks ahead
+    uint32_t wheels[3]{};       // its knobs for a keyboard's bend, modulation wheel and pedal
+    bool wheeled[3]{};
     HWND win = nullptr;
     View* view = nullptr;
     bool sizing = false;
@@ -470,6 +473,11 @@ struct Foreign final : Engine {
         else instrument = audio_in == 0;
         buses();
         if (events > 0) comp->activateBus(1, 0, 0, 1);
+        if (ctrl && ctrl->queryInterface((const char*)&MidiMap::iid, &o) == OK && o) {
+            const int16_t cc[3] = {129, 1, 64};
+            for (int i = 0; i < 3; i++) wheeled[i] = ((MidiMap*)o)->getMidiControllerAssignment(0, 0, cc[i], wheels[i]) == OK;
+            ((MidiMap*)o)->release();
+        }
         if (proc->canProcessSampleSize(0) != OK) return why = "it only takes 64-bit sound", false;
         return configure(r, why);
     }
@@ -508,8 +516,17 @@ struct Foreign final : Engine {
         if (proc->setupProcessing(s) != OK) return why = "it won't play at " + std::to_string((int)r) + " Hz", false;
         if (comp->setActive(1) != OK) return why = "it won't switch on", false;
         rate = r, active = true, start = true;
+        measure();
         return true;
     }
+    void measure() { late = proc ? (int)std::min(proc->getLatencySamples(), 192000u) : 0; }
+    bool rests() const override { return false; }  // some play along by themselves
+    int latency() const override { return dead ? 0 : late.load(); }
+    void glide(uint32_t id, double v) override { turn_now(id, std::min(1., std::max(0., v))); }
+    void wheel_to(int i, double v) { if (wheeled[i]) glide(wheels[i], v); }
+    void bend(float st) override { wheel_to(0, .5 + st / 4); }
+    void wheel(float v) override { wheel_to(1, v); }
+    void pedal(bool down) override { wheel_to(2, down); }
     void close() {  // on the plugins' thread
         shut();
         if (dead) return;  // what crashed is left alone
@@ -708,6 +725,7 @@ Result Handle::performEdit(uint32_t id, double v) {
 Result Handle::endEdit(uint32_t) { return f->edits++, OK; }
 Result Handle::restartComponent(int32_t flags) {
     if (flags & (RESTART_VALUES | RESTART_TITLES)) f->rev++, f->edits++;
+    if (flags & RESTART_LATENCY) f->measure();
     return OK;
 }
 Result Edge::resizeView(View* v, Rect* r) { return v == f->view ? f->fit(r) : BAD; }

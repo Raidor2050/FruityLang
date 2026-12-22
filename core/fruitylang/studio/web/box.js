@@ -98,7 +98,7 @@ const holds = (b) => { const it = P && lyItem(b.key); return it ? String(it.soun
 function show(b, page) {
   const a = about(b); if (!a) return closeBox(b); b.page = page; b.el.dataset.page = page; b.holds = holds(b);
   if (b.face) { if (b.face.dockEl) dkShut(b.face, true); b.face.gone = true; b.face = null; }
-  const pages = a.sample ? [["wave", "Wave"], ["window", "In FL"]] : lyBox(b) ? [["suite", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : hzBox(b) ? [["hosted", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : [["knobs", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])];
+  const pages = a.sample ? [["wave", "Wave"], ...(APART ? [] : [["window", "In FL"]])] : lyBox(b) ? [["suite", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : hzBox(b) ? [["hosted", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : [["knobs", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])];
   b.tabs.replaceChildren(...pages.map(([p, t]) => btn(t, p === page ? "on" : "", () => { if (b.page !== p) { show(b, p); spring(b.body, [{ opacity: 0, transform: "translateX(26px)" }, { opacity: 1, transform: "none" }], { ms: 420 }); } })));
   b.steps.hidden = a.sample || (page === "window" ? !b.id : page !== "knobs" || (a.away && !hzNative(b.key)));
   if (page === "suite") { b.face = lyOpen(b.key); if (!b.face) return show(b, "window"); b.body.replaceChildren(b.face.el); fitBox(b); return; }

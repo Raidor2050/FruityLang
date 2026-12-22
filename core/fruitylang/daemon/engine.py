@@ -14,7 +14,7 @@ import contextlib
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +31,7 @@ from fruitylang.ops.executor import PlanFailed, changed, execute, inverses, run_
 from fruitylang.ops.plan import Plan, single
 from fruitylang.ops.registry import REGISTRY, Step, UnknownOp, spec
 from fruitylang.paths import journal_file
+from fruitylang.setup import locate
 
 NOT_ANSWERING = "FL isn't answering. Is FruityLang enabled in Options > MIDI Settings?"
 
@@ -94,7 +95,12 @@ class Engine:
         self.make_client = make_client
         self.fake = fake
         # FakeFL is always "running"; real mode looks for FL's process.
-        self.detect_fl = detect_fl or ((lambda: [FlProcess(0, "FakeFL")]) if fake else Finder())
+        # FruityLang is a program of its own: unless the live link was switched on in Settings, it
+        # doesn't look for FL, listen to it or tell it anything. `visit` is the one exception.
+        self.live = fake or detect_fl is not None or locate.load_config().get("fl") == "live"
+        self._visits = 0
+        self.look_for_fl = detect_fl or ((lambda: [FlProcess(0, "FakeFL")]) if fake else Finder())
+        self.detect_fl = lambda: [] if self._shut else self.look_for_fl()
         self.fl_procs: list[FlProcess] = []
         self._watch_stop = threading.Event()
         self._watch_thread: threading.Thread | None = None
@@ -116,8 +122,47 @@ class Engine:
         for listener in list(self._listeners):
             listener(name, event)
 
+    @property
+    def apart(self) -> bool:
+        """FruityLang works by itself: FL isn't followed, asked or told anything."""
+        return not self.live
+
+    @property
+    def _shut(self) -> bool:
+        """FL can't be reached at all: it is only while a song is handed over to it."""
+        return not self.live and not self._visits
+
+    def set_live(self, on: bool) -> None:
+        """The live link with FL, on or off, from now on."""
+        locate.save_config(fl="live" if on else "")
+        self.live = on
+        if self.apart:
+            self._let_go()
+
+    def _let_go(self) -> None:
+        with self._lock:
+            self._drop_client()
+        self.fl_procs = []
+
+    @contextlib.contextmanager
+    def visit(self) -> Generator[None]:
+        """FL can be reached while this lasts: a song is being handed over to it."""
+        self._visits += 1
+        try:
+            yield
+        finally:
+            self._visits -= 1
+            if self._shut:
+                self._let_go()
+
     def client(self) -> BridgeClient:
         """A linked bridge, (re)opened on demand. Ports may appear after start-up."""
+        if self._shut:
+            raise EngineError(
+                "fl_apart",
+                "FruityLang works by itself, so FL Studio isn't linked.",
+                "Export the song to FL, or switch on the live link in Settings.",
+            )
         if self._client is None:
             client = self.make_client()
             client.on_event(self._emit)
@@ -272,7 +317,7 @@ class Engine:
 
     def link(self) -> str | None:
         """The FL script's version while linked, else None. Never waits for FL."""
-        client = self._client
+        client = None if self._shut else self._client
         link = client.link if client is not None else None
         return link.script_version if link is not None else None
 
@@ -313,7 +358,8 @@ class Engine:
         with self._lock:
             fl = self.fl_info()
             if not fl["running"]:
-                return {"link": "down", "fl_running": False, "fake": self.fake, "process": fl}
+                down = {"link": "down", "fl_running": False, "fake": self.fake, "process": fl}
+                return {**down, "apart": self.apart}
             state = self._call("transport.get_state")
             client = self.client()
             link = client.link
@@ -612,7 +658,7 @@ class Engine:
             case "ops":
                 return {"ops": _ops_table()}
             case "fl.channels":
-                return {"channels": self.raw("channels.list", {})}
+                return {"channels": self.studio.channels()}
             case "studio.get":
                 return self.studio.get()
             case "studio.put":
@@ -645,8 +691,15 @@ class Engine:
                 kind, limit = p.get("kind"), int(p.get("limit", 25))
                 return {"plugins": self.studio.plugins(str(p.get("query", "")), kind, limit)}
             case "plugins.params":
+                if self.apart:
+                    at, slot = int(p.get("index", 0)), int(p.get("slot", -1))
+                    find, n = str(p.get("find") or ""), int(p.get("start", 0))
+                    return self.studio.natives.params(at, slot, n, find)
                 return self.raw("plugin.params", p)
             case "plugins.set":
+                if self.apart:
+                    at, slot = int(p.get("index", 0)), int(p.get("slot", -1))
+                    return self.studio.natives.set(at, slot, int(p["param"]), float(p["value"]))
                 return self.raw("plugin.set", p)
             case "studio.mixer":
                 return {"strips": self.studio.strips()}
@@ -678,6 +731,8 @@ class Engine:
                 return self.studio.files.bring()
             case "project.export":
                 fmts = [str(f) for f in p.get("formats") or ["mp3"]]
+                if self.studio.here.able and not self.fake and p.get("by") != "fl":
+                    return self.studio.exporter.start(fmts, parts=bool(p.get("stems")))
                 return self.studio.files.export(fmts, close=bool(p.get("close")))
             case "assistant.ask":
                 how = {"model": str(p.get("model", "fast"))}

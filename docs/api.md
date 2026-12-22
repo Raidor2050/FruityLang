@@ -1,6 +1,6 @@
 # FruityLang API v1
 
-`fruityd` (the daemon) owns the link to FL Studio and serves this API on `127.0.0.1` only.
+`fruityd` (the daemon) plays the song, keeps FL Studio linked when that is switched on, and serves this API on `127.0.0.1` only.
 Every route needs the daemon token from `~/FruityLang/run/daemon.json` (`port`, `token`):
 
 - HTTP: header `X-Fruity-Token: <token>`
@@ -47,10 +47,10 @@ GET   /studio                        the Studio UI (static; token goes in the UR
 }
 ```
 
-`rows` keys are FL channel indexes (0-based, as text); values are velocities per step
+`rows` keys are channel indexes (0-based, as text); values are velocities per step
 (0 = off, 1-127 = on), 16 steps per bar. `start` and `bars` count bars from 0.
 
-**How FL plays it.** FL 21's scripting API can't place playlist clips, so FL plays one 2-bar
+**How FL plays it**, with the live link on and FL set to play. FL 21's scripting API can't place playlist clips, so FL plays one 2-bar
 pattern named "FruityLang Live" on loop (pattern mode), and the daemon rewrites the half that
 isn't sounding with the next song bar. Each rewrite has a whole bar to land, so timing holds
 at any tempo.
@@ -117,7 +117,9 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 | `GET /project`, `/project/list` | Is this song open and current in FL; songs you can open. |
 | `POST /project/load` | `{"path"}`: a kept song or an `.flp`, which is read and never changed. |
 | `POST /project/open` | Writes a new `.flp` and opens it in FL. |
-| `POST /project/export` | `{"formats": ["mp3", "wav", "ogg", "flac"], "close": true}`. FL closes to render, then reopens. Without `close` it refuses while FL is open. |
+| `POST /project/export` | `{"formats": ["mp3", "wav", "ogg", "flac", "mid", "flp"], "stems": false}`: files in `~/FruityLang/Exports`, made by FruityLang. `"by": "fl"` has FL render the audio instead: it closes for that, and without `"close": true` it refuses while FL is open. |
+| `GET /keyboards` | `{"native", "names"}`: MIDI keyboards the sound engine listens to. Over the live socket, `{"do": "midi", "to": <channel>, "away": false}` says what they play, and `{"event": "midi", "to", "rows": [[ms ago, status, note, velocity]]}` tells what was played. |
+| `PATCH /settings` | Also takes `"live"` (the live link with FL Studio, off by default) and `"speaker"` (an `id` from `speakers`, or `""` for Windows' choice). |
 | `GET /rack`, `GET /mixer` | Instruments; inserts with levels and effects. |
 | `GET /plugins?query=&kind=` | Every effect and instrument FL can load. |
 | `GET /plugins/all?refresh=` | Each plugin once, with its preset count and whether it is a VST, and the VSTs FL has not scanned. |
@@ -211,7 +213,7 @@ what was done to FL (tempo, levels, scripts). Edits to the song are undone in th
 | `POST /transport/play` | Also takes `"loop"`: how many bars to repeat from the start bar. |
 | `POST /transport/play` | Also takes `"into"`: how far into the first bar to start, 0 to 1, when FL plays its own playlist. |
 | `POST /transport/seek` | `{"bar"}`: carry on from there while it plays. `"moved": false` means play from there instead. |
-| `POST /transport/metronome` | `{"on": true}` or `false`: FL's own metronome. |
+| `POST /transport/metronome` | `{"on": true}` or `false`: a click on every beat. |
 | `GET /faces/{window}` | Also takes `band=1`: a third number, the first row, then only the rows that changed since `seen`. |
 | `POST /faces` | Also takes `"name"`: the channel's or insert's name, so FL needn't be asked for it. |
 | `POST /studio/edit` | `{"do": "loop", "on", "start", "bars"}` sets the playlist loop (4, 8, 16, 32 or 64 bars). |

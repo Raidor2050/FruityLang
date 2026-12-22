@@ -82,6 +82,7 @@ def dll() -> Any:
     shapes: dict[str, tuple[Any, list[Any]]] = {
         "describe": (ctypes.c_char_p, []), "new": (ptr, [i, dbl]), "free": (None, [ptr]),
         "turn": (None, [ptr, i, f]), "knob": (f, [ptr, i]), "preset": (None, [ptr, i]),
+        "run": (None, [ptr, floats, floats, i, dbl, dbl, i]),
         "note": (None, [ptr, i, f]), "hush": (None, [ptr]),
         "scope": (i, [ptr, floats, i, floats]), "live": (None, [ptr, ptr]),
         "works": (i, []), "loud": (None, [f]), "phrase": (None, [floats, i, dbl, dbl, i]),
@@ -94,6 +95,10 @@ def dll() -> Any:
         "curves": (None, [ctypes.POINTER(CurveIn), i]),
         "cut": (None, []),
         "stands": (ctypes.c_char_p, []), "stand": (ptr, [dbl]),
+        "speakers": (i, [ctypes.c_char_p, i]), "speaker": (None, [ctypes.c_wchar_p]),
+        "health": (None, [floats]), "metro": (None, [i]), "crew": (None, [i]), "lag": (i, []),
+        "midi": (i, [i, ctypes.c_char_p, i]), "midi_to": (None, [i, i]),
+        "midi_take": (i, [ctypes.POINTER(dbl), i]),
     }  # fmt: skip
     for name, (result, args) in shapes.items():
         fn = getattr(d, f"lang_{name}")
@@ -446,13 +451,17 @@ def install(fl_user_dir: Path | None) -> int:
 _installed = threading.Lock()
 
 
-def install_quietly() -> None:
+def install_quietly(into_fl: bool = True) -> None:
+    """Our plugins' files in FruityLang's folder, and where FL finds them when it's linked."""
     from fruitylang.setup.install import find_fl_user_dir
 
     with _installed:
         try:
-            new = install(find_fl_user_dir(None))
+            new = install(find_fl_user_dir(None) if into_fl else None)
             if new:
                 log.info("%d plugin files written", new)
+            from fruitylang.studio import kits
+
+            kits.make()
         except Exception:
             log.exception("the plugins couldn't be put in place")

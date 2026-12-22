@@ -65,6 +65,7 @@ class InstrumentEdit(BaseModel):
     volume: float | None = Field(default=None, ge=0, le=1)
     pan: float | None = Field(default=None, ge=-1, le=1)
     cut: bool | None = None
+    mute: bool | None = None
     knobs: dict[str, float] | None = None  # one of FruityLang's own plugins: 0 to 1 each
 
 
@@ -242,7 +243,7 @@ def _instrument(proj: Project, e: InstrumentEdit) -> None:
         ins.source, ins.pitch = "", 0  # any re-pitching belonged to the old sound
         ins.knobs = {}
         ins.name = e.name or (sound.stem if index < n else ins.name)
-    for key in ("name", "color", "insert", "volume", "pan", "cut"):
+    for key in ("name", "color", "insert", "volume", "pan", "cut", "mute"):
         v = getattr(e, key)
         if v is not None:
             setattr(ins, key, v)

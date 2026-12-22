@@ -510,25 +510,30 @@ def _sweep(parts: list[Part]) -> list[tuple[float, float, float]]:
     return pts
 
 
+FILTERS = {"Fruity Filter": 0, "Pulp": 7}  # and which of its knobs is the cut-off
+
+
 def _filter(song: model.Project) -> model.Target | None:
     """A Fruity Filter that already moves in this song, or a genre's own."""
 
     def is_filter(strip: model.Strip | None, slot: str) -> bool:
         fx = strip.effects.get(slot) if strip else None
-        return fx is not None and fx.name.startswith("Fruity Filter")
+        return fx is not None and fx.name.startswith(tuple(FILTERS))
 
     for a in song.all_automation():
         t = a.target
         if (
             t.on == "effect"
-            and t.param == 0
+            and t.param in FILTERS.values()
             and is_filter(song.mixer.get(str(t.index)), str(t.slot))
         ):
             return t
     if song.genre:
         for key, strip in song.mixer.items():
             if strip.name == "Chords" and is_filter(strip, "0"):
-                return model.Target(on="effect", index=int(key), slot=0, param=0)
+                fx = strip.effects["0"]
+                param = next(v for k, v in FILTERS.items() if fx and fx.name.startswith(k))
+                return model.Target(on="effect", index=int(key), slot=0, param=param)
     return None
 
 

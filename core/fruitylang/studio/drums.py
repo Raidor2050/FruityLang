@@ -13,7 +13,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from fruitylang.studio import genres, model
+from fruitylang.studio import genres, kits, model
 from fruitylang.studio.edits import new_id
 from fruitylang.studio.record import free_insert
 from fruitylang.studio.roles import role
@@ -329,15 +329,13 @@ def _samples() -> dict[str, Path]:
 
 
 def sound(part: str, genre: str) -> Path:
-    """The sample FL has for this drum of a genre."""
+    """The sample for this drum of a genre."""
     if part in MORE:
         name, folder = MORE[part][1], MORE[part][5]
         found = _samples().get(name.lower())
         found = found or next((p for p in _samples().values() if p.parent.name == folder), None)
-        if found is None:
-            raise FileNotFoundError("FL's drum samples aren't installed")
-        return found
-    return genres.drum(part, genres.BY_ID[genre].kit[part], _samples())
+        return found or kits.piece(genre, part)
+    return genres.drum(part, genre, _samples())
 
 
 def label(part: str, genre: str) -> str:

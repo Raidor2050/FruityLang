@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from fruitylang.studio import assets, catalog
+from fruitylang.studio import assets, catalog, kits, suite
 
 SCALES = {
     "minor": [0, 2, 3, 5, 7, 8, 10], "major": [0, 2, 4, 5, 7, 9, 11],
@@ -240,9 +240,10 @@ def listing() -> list[dict[str, Any]]:
 
 
 def samples() -> dict[str, Path]:
+    """FL's drum samples by name, or none when FL isn't on this PC."""
     fl = assets.fl_install_dir()
     if fl is None:
-        raise FileNotFoundError("FL Studio isn't installed here, so its sounds can't be used")
+        return {}
     packs = fl / "Data" / "Patches" / "Packs"
     out: dict[str, Path] = {}
     for root in (packs / "Drums", packs / "Legacy" / "Drums"):
@@ -251,15 +252,55 @@ def samples() -> dict[str, Path]:
     return out
 
 
-def drum(part: str, name: str, samples: dict[str, Path]) -> Path:
+def drum(part: str, genre: str, samples: dict[str, Path]) -> Path:
+    if not samples:
+        return kits.piece(genre, part)
+    name = BY_ID[genre].kit[part]
     folder, spare = DRUMS[part]
     for want in (name.lower(), spare.lower()):
         if want in samples:
             return samples[want]
     hit = next((p for p in samples.values() if p.parent.name == folder), None)
     if hit is None:
-        raise FileNotFoundError("FL's drum samples aren't installed")
+        return kits.piece(genre, part)
     return hit
+
+
+def tune(genre: str, part: str) -> str:
+    """What plays a genre's bass, chords or lead: FruityLang's own plugin for that genre. FL's own
+    synths only play in FL, so they are for songs that FL follows live."""
+    from fruitylang.setup import locate
+
+    g = BY_ID[genre]
+    if suite.plugins() and (locate.load_config().get("fl") != "live" or not has_fl()):
+        return kits.tune(genre, part)
+    return {"bass": g.bass_sound, "chords": g.chord_sound, "lead": g.lead_sound}[part]
+
+
+def has_fl() -> bool:
+    """FL's own effects are known here. FruityLang does the same as those by itself."""
+    return any(i.plugin == "Fruity Filter" for i in catalog.items())
+
+
+# the same with FruityLang's own effects, where FL never was
+INSTEAD: dict[str, dict[str, Any]] = {
+    "Fruity Filter": {"effect": "Pulp", "knobs": {"drive": 0.0, "bias": 0.5, "mix": 1.0}},
+    "Fruity Filter: Retro sound": {"effect": "Pulp", "knobs": {"drive": 0.0, "hicut": 0.62}},
+    "filter": {"effect": "Pulp", "knobs": {"drive": 0.0, "hicut": 0.75}},
+    "Fruity Reeverb 2: Drum Room": {"effect": "Halo: Drum Room", "knobs": {"mix": 1.0}},
+    "reverb": {"effect": "Halo: Vocal Hall", "knobs": {"mix": 1.0}},
+    "Fruity Delay 3: Ping pong": {"effect": "Boomerang: Quarter Ping", "knobs": {"mix": 1.0}},
+    "chorus": {"effect": "Drift: Wide Chorus"},
+    "Fruity Soft Clipper": {"effect": "Juicer: Glue"},
+    "limiter": {"effect": "Juicer: Sweet Master"},
+}
+
+
+def effects(edits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """These edits with effects this PC has."""
+    if has_fl():
+        return edits
+    return [{**e, **INSTEAD.get(e["effect"], {})} if e.get("do") == "effect" else e for e in edits]
 
 
 # ── harmony ────────────────────────────────────────────────────────────────
@@ -483,16 +524,17 @@ def compose(
     # rack: five drums, then bass, chords, lead. Each gets its own insert.
     room, echo, hall, loud = MIX[genre]
     levels = {**LEVELS, **loud}
+    if tune(genre, "lead") != g.lead_sound:  # our plugins' leads are softer than FL's
+        levels["lead"] = min(1.0, levels["lead"] * 1.4)
     parts = list(DRUMS)
     for i, part in enumerate(parts):
         edits.append(
             {"do": "instrument", "index": i, "name": part.title() if part != "open" else "Open hat",
-             "sound": str(drum(part, g.kit[part], found)), "color": COLOR[part],
+             "sound": str(drum(part, genre, found)), "color": COLOR[part],
              "insert": i + 1, "volume": levels[part], "pan": PANS.get(part, 0.0),
              "cut": part in ("open",)}
         )  # fmt: skip
-    tonal = [("bass", "Bass", g.bass_sound), ("chords", "Chords", g.chord_sound),
-             ("lead", "Lead", g.lead_sound)]  # fmt: skip
+    tonal = [(x, x.title(), tune(genre, x)) for x in ("bass", "chords", "lead")]
     for part, label, sound in tonal:
         i = len(parts)
         parts.append(part)
@@ -555,4 +597,4 @@ def compose(
 
     e: dict[str, Any] = {"do": "arrange", "seed": rnd.randrange(1 << 30), "avoid": avoid}
     edits += [e, {"do": "arrange", "how": "keep"}]
-    return edits
+    return effects(edits)

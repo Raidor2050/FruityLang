@@ -392,8 +392,7 @@ def _tune(w: _Work, part: str, spans: list[Span], rnd: random.Random) -> None:
 
 def _instrument(song: model.Project, g: genres.Genre, part: str) -> tuple[model.Project, int]:
     """The genre's own sound for a part, on a new channel, mixed as the genre does."""
-    sound = {"bass": g.bass_sound, "chords": g.chord_sound, "lead": g.lead_sound}[part]
-    path, name = str(catalog.sound(sound)), f"{g.name} {part}"
+    path, name = str(catalog.sound(genres.tune(g.id, part))), f"{g.name} {part}"
     i, insert = len(song.rack), free_insert(song, [])
     _room, echo, hall, loud = genres.MIX[g.id]
     level = {**genres.LEVELS, **loud}[part]
@@ -412,7 +411,7 @@ def _instrument(song: model.Project, g: genres.Genre, part: str) -> tuple[model.
              "mix": echo},
             {"do": "effect", "insert": insert, "slot": 1, "effect": "reverb", "mix": hall},
         ]  # fmt: skip
-    return apply(song, changes), i
+    return apply(song, genres.effects(changes)), i
 
 
 def blend(studio: Studio, genre: str, seed: int | None = None) -> dict[str, Any]:

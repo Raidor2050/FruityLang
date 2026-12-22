@@ -90,7 +90,11 @@ class Recorder:
         end = time.monotonic() + 60
         while s.files.busy and time.monotonic() < end:
             time.sleep(0.1)
-        song, live = s.project, s.channels()
+        song = s.project
+        if s.engine.apart and s.here.able:  # our own player is the clock, and plays all of it
+            empty = not (song.clips or song.outside) or start >= song.length()
+            return {"backing": "none" if empty else "fl", "fl": not empty, "tempo": song.tempo}
+        live = s.channels()
         ours = s.engine.fake or not song.rack or s.files.ours()
         fl = bool(live) and ours
         if fl and not s.engine.fake and song.rack and s.files.stale():

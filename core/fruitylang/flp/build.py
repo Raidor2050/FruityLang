@@ -85,6 +85,7 @@ class Channel:
     volume: float | None = None  # 0..1, 0.78 is FL's default
     pan: float | None = None  # -1..1
     cut_self: bool = False
+    off: bool = False  # muted
     root: int = 60  # the key that plays a sample at its own pitch
 
 
@@ -334,6 +335,8 @@ def _dress(events: list[Event], c: Channel) -> list[Event]:
         _put(events, E.text(NAME, c.name), (WRAPPER, PLUGIN, CHAN_TYPE))
     if c.color:
         _put(events, E.dword(COLOR, _bgr(c.color)), (155, NAME))
+    if c.off:
+        _put(events, E.byte(CHAN_ON, 0), (CHANNEL,))
     if c.insert is not None:
         _put(events, E.byte(INSERT, c.insert), (70, LEVELS))
     if c.volume is not None or c.pan is not None:
