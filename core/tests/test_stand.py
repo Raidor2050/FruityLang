@@ -1,5 +1,7 @@
 """What plays in the place of FL's effects (plugins/src/stand.cpp), measured."""
 
+# pyright: basic
+
 from __future__ import annotations
 
 import ctypes

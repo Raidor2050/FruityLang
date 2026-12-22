@@ -63,7 +63,7 @@ WRITER = 6
 
 def fingerprint(p: model.Project) -> str:
     """Everything that ends up in the project file, and the version of what writes it."""
-    ours = {"linked", "built", "base", "loop", "span", "version", "outside", "take", "genre"}
+    ours = {"linked", "built", "base", "loop", "span", "version", "outside", "take", "genre", "jam"}
     doc = p.model_dump(exclude={**dict.fromkeys(ours, True), "arrangements": {"__all__": {"take"}}})
     for item in [*doc["rack"], *doc["mixer"].values()]:
         item.pop("fresh", None)

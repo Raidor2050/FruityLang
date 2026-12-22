@@ -304,6 +304,21 @@ def hits(row: str, bars: int, swing: float = 0.0) -> Hits:
     return out
 
 
+def fill(pat: model.Pattern, key: str, when: Hits) -> None:
+    """Hits into a pattern: as steps for the channel rack, or as notes when they fall between."""
+    if all(float(at).is_integer() for at, _ in when):
+        row = [0] * pat.steps()
+        for at, vel in when:
+            row[int(at)] = vel
+        pat.rows[key] = row
+        return
+    ends = [at for at, _ in when[1:]] + [float(pat.steps())]
+    pat.roll[key] = [
+        (at, round(max(0.05, min(1.0, end - at)), 3), model.ROOT, vel)
+        for (at, vel), end in zip(when, ends, strict=True)
+    ]
+
+
 def _parts(rows: dict[str, str]) -> list[str]:
     return sorted(rows, key=ORDER.index)
 
@@ -480,18 +495,7 @@ def add(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                 id=new_id("p"), name=f"{name}: {title}", color=_look(part, genre)[0],
                 bars=size,
             )  # fmt: skip
-            key, when = str(channel[part]), hits(rows[part], size, swing)
-            if all(float(at).is_integer() for at, _ in when):  # steps, for the channel rack
-                row = [0] * pat.steps()
-                for at, vel in when:
-                    row[int(at)] = vel
-                pat.rows[key] = row
-            else:
-                ends = [at for at, _ in when[1:]] + [float(pat.steps())]
-                pat.roll[key] = [
-                    (at, round(max(0.05, min(1.0, end - at)), 3), model.ROOT, vel)
-                    for (at, vel), end in zip(when, ends, strict=True)
-                ]
+            fill(pat, str(channel[part]), hits(rows[part], size, swing))
             song.patterns.append(pat)
             made.append(pat.id)
             while len(song.lanes) <= lane + i:

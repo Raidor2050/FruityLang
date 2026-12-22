@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from fruitylang import __version__
 from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
-from fruitylang.studio import assets, create, face, skins
+from fruitylang.studio import assets, create, face, jam, skins
 from fruitylang.studio.model import MAX_BARS
 
 JsonBody = Annotated[dict[str, Any], Body()]
@@ -59,6 +59,7 @@ Upload = Annotated[bytes, Depends(_upload)]
 async def _play_notes(socket: WebSocket, engine: Engine) -> None:
     """{"do": "note", "index", "note", "velocity"}: keys played in the Studio, in order.
     {"do": "mouse", "id", "what", "x", "y"}: the mouse on a plugin window shown there.
+    {"do": "hear", "pcm"}: what the microphone hears on the Create tab, for studio/ears.py.
 
     Velocity 0 lets go. What is still held when the page goes away is let go too, or a synth
     would drone on.
@@ -83,6 +84,10 @@ async def _play_notes(socket: WebSocket, engine: Engine) -> None:
                         int(m["y"]),
                         int(m.get("by", 0)),
                     )
+                continue
+            if m.get("do") == "hear":  # the Create tab's microphone, a tenth of a second at a time
+                with contextlib.suppress(Exception):
+                    engine.studio.ears.sound(str(m["pcm"]))
                 continue
             if m.get("do") == "dock":
                 with contextlib.suppress(Exception):
@@ -210,7 +215,8 @@ def build(
     @api.post("/transport/play")
     def play(body: OptBody = None) -> Any:
         """{"mode": "song"|"pattern", "start": bar, "pattern": id, "loop"?: bars}: the live
-        player. With `loop` those bars go round, whatever the song's own loop is."""
+        player. With `loop` those bars go round, whatever the song's own loop is; "staged": true
+        plays Create's own playlist instead of the song's."""
         body = body or {}
 
         def go() -> dict[str, Any]:
@@ -227,6 +233,7 @@ def build(
                 hold=bool(body.get("hold")),
                 loop=int(body.get("loop") or 0),
                 into=float(body.get("into") or 0),
+                staged=bool(body.get("staged")),
             )
             return {"playing": started and not body.get("hold")}
 
@@ -696,9 +703,18 @@ def build(
 
     @api.post("/create/say")
     def create_say(body: JsonBody) -> Any:
-        """{"text"}: what was said or typed on the Create tab, as one command (studio/create.py):
-        {"do", "part"?, "parts"?, "hints"?, "value"?, "hum"?, "lead_in"?}."""
-        return wrap(lambda: create.parse(str(body.get("text", ""))[:300]).as_dict())
+        """{"text"}: what was said or typed on the Create tab, as a command (studio/create.py):
+        {"do", "part"?, "parts"?, "hints"?, "value"?, "groove"?, "hum"?, "lead_in"?}. When it asks
+        for several things, "then" has the rest, in order."""
+
+        def go() -> dict[str, Any]:
+            text = str(body.get("text", ""))[:300]
+            asked = [c.as_dict() for c, _ in create.parse_all(text)]
+            if not asked:
+                return create.Command("none", text=text).as_dict()
+            return {**asked[0], **({"then": asked[1:]} if asked[1:] else {})}
+
+        return wrap(go)
 
     @api.get("/create/ears")
     def create_ears() -> Any:
@@ -707,11 +723,14 @@ def build(
 
     @api.post("/create/ears")
     def create_ears_set(body: JsonBody) -> Any:
-        """{"on"?: bool, "hum"?: bool}: listen for commands, or stop. While a tune is hummed
+        """{"on"?: bool, "hum"?: bool, "get"?: true}: listen for commands, or stop; "get"
+        fetches the live recogniser's model, which Settings offers. While a tune is hummed
         ("hum": true) what is heard is ignored. What is heard comes as "speech" events."""
 
         def go() -> dict[str, Any]:
             ears = engine.studio.ears
+            if body.get("get"):  # the live recogniser's model, offered in Settings
+                return ears.get()
             if "on" in body:
                 (ears.start if body["on"] else ears.stop)()
             if "hum" in body:
@@ -757,6 +776,19 @@ def build(
     def create_change(body: JsonBody) -> Any:
         """{"pattern", "do": "remove" | "louder" | "quieter", "channels"?}: all, if none."""
         return wrap(lambda: create.change(engine.studio, body))
+
+    @api.post("/create/jam")
+    def create_jam(body: JsonBody) -> Any:
+        """Create's own playlist. {"do": "new", "from"?: pattern, "kind"?: "drop", "empty"?} |
+        {"do": "find" | "remove" | "times" | "name" | "move" | "part", and which: "section",
+        "pattern", "number" or "kind"; "times", "name", "to", "channel"} (studio/jam.py)."""
+        return wrap(lambda: jam.change(engine.studio, body))
+
+    @api.post("/create/send")
+    def create_send(body: OptBody = None) -> Any:
+        """{"start"?: bar}: Create's sections onto the playlist: the drums on one track, each
+        tune on its own. With no `start`, after what is there."""
+        return wrap(lambda: jam.send(engine.studio, body or {}))
 
     @api.post("/create/done")
     def create_done(body: JsonBody) -> Any:

@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### 0.14.0 · Say it, hear it (22 December 2026)
+
+- **Create listens while you talk.** Say "four on the floor drums and then a lead that goes..." and the drums are
+  playing before you finish the sentence; hum the lead and it is in the loop. Live voice runs
+  on your PC and nothing you say leaves it. Get it once in Settings, next to the updates (38 MB). Until then,
+  Windows' own speech recognition listens as before.
+- **Beats by name.** Four on the floor, trap, boom bap, breakbeat, dembow, house, techno, drill, half time, amapiano
+  and more. In an empty song the beat brings its tempo too.
+- **Several things in one breath, and nudges.** "A kick and a clap, then a bass that goes", "busier", "simpler",
+  "a darker lead", "another sound", "the bass up an octave".
+- **Create has its own playlist.** "Now the drop", "a breakdown", "new section": each is made from what you have, so a
+  drop has everything and a breakdown no drums. Click a section to loop it, a square to take a part out of it or
+  put it in. "Play it all" plays them in a row.
+- **"Send it" puts everything on the playlist**, after what is already there: the drums on one track, each tune on
+  its own, with the sections marked.
+
 ### 0.13.1 · Your plugins' real faces (22 December 2026)
 
 - **FL's own plugins look like themselves.** Open one, press "Get its real face", and FruityLang learns it from

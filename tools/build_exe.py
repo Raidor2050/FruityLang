@@ -118,6 +118,7 @@ def main() -> int:
     if not sound.is_file():
         print("build the plugins first: python tools/build_plugins.py")
         return 1
+    speech = CORE / ".venv" / "Lib" / "site-packages" / "sherpa_onnx" / "lib"
     args = [
         sys.executable,
         "-m",
@@ -164,6 +165,20 @@ def main() -> int:
         f"{sound}{SEP}fruitylang/studio/sound",
         "--collect-all",
         "soundfile",
+        # live speech: its two files side by side, or Windows' own, older onnxruntime is taken.
+        # The rest of the package is for C programs
+        "--collect-submodules",
+        "sherpa_onnx",
+        "--add-data",
+        f"{ROOT / 'docs' / 'third-party.md'}{SEP}fruitylang/licences",
+        "--add-data",
+        f"{next(speech.parents[1].glob('sherpa_onnx-*.dist-info'))}{SEP}fruitylang/licences/sherpa",
+        *[
+            x
+            for f in sorted(Path(speech).glob("*"))
+            if f.name.startswith(("_sherpa_onnx", "onnxruntime"))
+            for x in ("--add-binary", f"{f}{SEP}sherpa_onnx/lib")
+        ],
         # lazily imported modules PyInstaller can't see
         "--collect-submodules",
         "fruitylang",

@@ -24,6 +24,18 @@ function updateCard() {
   return card;
 }
 
+/** Live voice is an update of its own: the speech model, fetched once when it is asked for. */
+function voiceCard() {
+  const s = CR.ears, card = el("section", "upd" + (s.offer && s.fetching == null ? " new" : "")), head = el("div", "upd-head"), going = s.fetching != null; card.id = "upd-voice"; card.hidden = !(s.here || s.offer || going);
+  head.append(el("b", "", going ? `Getting live voice ${Math.round(s.fetching * 100)}%` : "Live voice for Create")); card.append(head);
+  if (going) { const bar = el("div", "bar"); bar.append(el("i")); bar.style.setProperty("--p", s.fetching); card.append(bar); }
+  else if (s.here) card.append(el("p", "", "Installed. Create acts on what you say while you say it"));
+  else { if (s.bad) card.append(el("p", "bad", s.bad)); card.append(el("p", "", `Create acts on your words while you say them. A one-time download of ${mb(s.offer)}; what you say stays on this PC`), btn("Get it", "btn hot big", voiceGet)); }
+  return card;
+}
+function voiceDraw() { $("#upd-voice")?.replaceWith(voiceCard()); }
+const voiceGet = () => api("POST", "/create/ears", { get: true }).then((state) => crEars({ state })).catch(quietly);
+
 function takeUpdate(u) {
   const was = UPD; UPD = u; $("#settings-btn").classList.toggle("new", u.newer); $("#settings-btn").title = u.newer ? `Settings: FruityLang ${u.latest} is ready` : "Settings";
   $("#upd")?.replaceWith(updateCard());
@@ -50,13 +62,14 @@ async function openSettings() {
   const keep = async () => { if (path.value.trim() && path.value.trim() !== s.fl_exe) try { const r = await api("PATCH", "/settings", { fl_exe: path.value.trim().replace(/^"|"$/g, "") }); path.value = s.fl_exe = r.fl_exe; toast("FL Studio found"); } catch { path.value = s.fl_exe || ""; } };
   path.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") path.blur(); }; path.onblur = keep;
   const links = el("div", "checks"); links.append(...fl);
-  openPop($("#settings-btn"), [el("h3", "", "Settings"), updateCard(), links, el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
+  openPop($("#settings-btn"), [el("h3", "", "Settings"), updateCard(), voiceCard(), links, el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
     toggle("Start with Windows", s.autostart, (v, box) => api("PATCH", "/settings", { autostart: v }).catch(() => (box.checked = !v))),
     toggle("Side panel", document.body.classList.contains("browse"), (v) => showBrowser(null, v)),
     toggle("Play songs in FL, with its own sound", s.sound === "fl", (v, box) => api("PATCH", "/settings", { sound: v ? "fl" : "here" }).then(() => toast(v ? "FL plays the songs it has open" : "FruityLang plays, and FL follows")).catch(() => (box.checked = !v))),
     toggle("Dial clicks", localStorage.clicks !== "0", (v) => { localStorage.clicks = v ? "1" : "0"; detent(120); }),
     filesPick(s.files), layoutPick(),
     lookPick()], "settings-pop");
+  api("GET", "/create/ears", undefined, { quiet: true }).then((e) => { CR.ears = e; voiceDraw(); }).catch(quietly);
   if (!UPD.checked) api("POST", "/update/check", undefined, { quiet: true }).then(takeUpdate).catch(quietly);
 }
 

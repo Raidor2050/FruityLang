@@ -12,10 +12,10 @@ from __future__ import annotations
 import itertools
 import math
 import re
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, cast
 
-from fruitylang.studio import model
+from fruitylang.studio import model, spoken
 from fruitylang.studio.edits import new_id
 from fruitylang.studio.record import free_insert
 
@@ -128,7 +128,9 @@ TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seve
 @dataclass(frozen=True)
 class Command:
     """`do`: add, again, remove, louder, quieter, tempo, faster, slower, undo, done, play, stop,
-    clear, help, or none. `part`: a key of PARTS, or "drums"."""
+    clear, help, or none; busier, simpler, sound, octave (`value` up or down); section (a new one,
+    `part` its kind), goto (`part`, or `value` its number), playall, send. `part`: a key of PARTS,
+    or "drums"."""
 
     do: str
     part: str = ""
@@ -137,6 +139,7 @@ class Command:
     text: str = ""
     lead_in: bool = False  # "...that goes": the hum follows straight on
     parts: tuple[str, ...] = field(default=())
+    groove: str = ""  # a beat by name: "house/Four on the floor"
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"do": self.do, "text": self.text}
@@ -145,13 +148,16 @@ class Command:
             out["parts"] = list(self.parts or (self.part,))
             p = PARTS.get(self.part)
             out["label"] = "Drums" if self.part == "drums" else p.label if p else self.part
-            out["hum"] = self.part != "drums" and p is not None and not p.drum
+            out["hum"] = (self.do in ("add", "again") and self.part != "drums" and p is not None
+                          and not p.drum)  # fmt: skip
         if self.hints:
             out["hints"] = list(self.hints)
         if self.value:
             out["value"] = self.value
         if self.lead_in:
             out["lead_in"] = True
+        if self.groove:
+            out["groove"], out["label"] = self.groove, self.groove.split("/")[1]
         return out
 
 
@@ -175,7 +181,7 @@ def _plain(text: str) -> str:
     ]
     for find, put in swaps:
         t = re.sub(find, put, t)
-    return " ".join(t.replace("'", "").split())
+    return " ".join(spoken.mend(" ".join(t.replace("'", "").split())).split())
 
 
 def number(words: list[str]) -> float:
@@ -251,6 +257,9 @@ def parse(text: str) -> Command:
         return re.search(rf"\b(?:{pattern})\b", t) is not None
 
     part, _ = _find_part(t)
+    song = _song_words(t, part, raw)
+    if song is not None:
+        return song
     if has(r"done|thats it|thats all|finish(ed)?|send it|to the playlist|wrap it up|ship it"):
         return Command("done", text=raw)
     if has(r"undo|scratch that|take that back|never ?mind|go back"):
@@ -269,6 +278,14 @@ def parse(text: str) -> Command:
         return Command("faster", text=raw)
     if has(r"slower|slow (it )?down"):
         return Command("slower", text=raw)
+    nudge = _nudge(t, part, raw)
+    if nudge is not None:
+        return nudge
+    beat = spoken.groove(t, part in ("drums", "kick") or has(r"rhythm|pattern"))
+    if beat is not None and (part in ("", "drums") or beat[1] == "Four on the floor"):
+        tune = part and part != "drums" and not PARTS[part].drum
+        if not tune:
+            return Command("add", part="drums", parts=KIT, groove="/".join(beat), text=raw)
     if has(r"again|redo|one more time|try that again|another take"):
         return Command("again", part=part, text=raw)
     adding = has(r"add|make|give me|lets|now|i want|i need|bring in|put in|create|throw in")
@@ -287,6 +304,113 @@ def parse(text: str) -> Command:
     if has(r"play|go|resume|start|lets hear( it)?"):
         return Command("play", text=raw)
     return Command("none", text=raw)
+
+
+def _song_words(t: str, part: str, raw: str) -> Command | None:
+    """What is said about the song as a whole: its parts, all of it, and sending it on."""
+
+    def has(pattern: str) -> bool:
+        return re.search(rf"\b(?:{pattern})\b", t) is not None
+
+    where = r"(the |my )?(playlist|song|arrangement|timeline)"
+    if has(r"(send|put|move|copy|drop|throw) (it|this|that|everything|all of it|the whole thing)"
+           r"( \w+)? (to|on|onto|in|into) " + where + "|send it"):  # fmt: skip
+        return Command("send", text=raw)
+    if has(r"play (it all|all of it|everything|the whole thing|the whole song|the song|from the "
+           r"top|from the start|the lot)"):  # fmt: skip
+        return Command("playall", text=raw)
+    kind = spoken.section(t)
+    if has(r"go to|go back to|back to|jump to|switch to|take me to"):
+        n = {"first": 1, "second": 2, "third": 3, "fourth": 4, "last": -1}
+        at = next((v for k, v in n.items() if has(k)), 0) or int(number(t.split()))
+        if kind or at:
+            return Command("goto", part=kind, value=float(at), text=raw)
+    fresh = has(r"(new|next|another|second|third|different|blank|empty|copy the|copy this) "
+                r"(section|part|idea|scene|one|bit)")  # fmt: skip
+    if fresh and not part:
+        clean = has(r"idea|scene|different|blank|empty")
+        return Command("section", part=kind, hints=("empty",) if clean else (), text=raw)
+    if kind and not part and not has(r"remove|delete|get rid of|lose|drop the"):
+        return Command("section", part=kind, text=raw)
+    return None
+
+
+def _nudge(t: str, part: str, raw: str) -> Command | None:
+    """A little more of this, a little less of that: for what is there already."""
+
+    def has(pattern: str) -> bool:
+        return re.search(rf"\b(?:{pattern})\b", t) is not None
+
+    kit = KIT if part == "drums" else ()
+    if has(
+        r"busier|more notes|more hits|fill it (up|in)|more complex|more movement|double (it|time)"
+    ):
+        return Command("busier", part=part, parts=kit, text=raw)
+    if has(r"simpler|less busy|fewer (notes|hits)|strip it (back|down)|more space|calmer|sparser"):
+        return Command("simpler", part=part, parts=kit, text=raw)
+    if has(r"octave|higher|lower|deeper") and (has(r"octave") or part or has(r"make (it|that)")):
+        down = has(r"down|lower|deeper")
+        return Command("octave", part=part, value=-1.0 if down else 1.0, text=raw)
+    changing = has(r"darker|brighter|warmer|softer sound|harder|dirtier|cleaner|wider|dreamier")
+    other = has(r"(another|different|new|other|next|change the|switch the) (\w+ )?sound|"
+                r"sounds? different|swap the sound")  # fmt: skip
+    if changing or other:
+        said = {"darker": "dark", "brighter": "bright", "warmer": "warm", "harder": "hard",
+                "dirtier": "dirty", "cleaner": "clean", "wider": "wide",
+                "dreamier": "dreamy"}  # fmt: skip
+        hints = tuple(v for k, v in said.items() if has(k))
+        return Command("sound", part=part, hints=hints, text=raw)
+    return None
+
+
+VERBS = re.compile(
+    r"\b(add|make|give|lets|bring|put|create|throw|remove|delete|drop|kill|lose|take|mute|get|turn|"
+    r"louder|quieter|softer|busier|simpler|darker|brighter|play|stop|send|go|set|undo|tempo|"
+    r"faster|slower|octave|start|clear|done|hum)\b"
+)
+
+
+def parse_all(text: str, before: str = "") -> list[tuple[Command, int]]:
+    """Everything a sentence asks for, in order, each with how many of its words (as `words` cuts
+    them) it reaches to. "Remove the hats and the clap" removes both: a request without a verb of
+    its own does what the one before it did (`before`: what was done before this text)."""
+    t = _plain(text)
+    ws = t.split()
+    out: list[tuple[Command, int]] = []
+    begin = 0
+    for a, b in spoken.clauses(t):
+        said = " ".join(ws[begin:b]) if begin < a else " ".join(ws[a:b])
+        cmd = parse(" ".join(ws[a:b]))
+        bare = not VERBS.search(" ".join(ws[a:b]))
+        on = before in ("remove", "louder", "quieter", "busier", "simpler") and bool(cmd.part)
+        if bare and on and cmd.do in ("add", "none"):
+            cmd = replace(cmd, do=before, lead_in=False, groove="")
+        chat = bare and b - a > 8  # a part's name in small talk
+        if cmd.do == "none" or chat:
+            continue  # words in between: they stay with what comes next
+        begin = b
+        out.append((replace(cmd, text=said), b))
+        before = cmd.do
+    # drums said one by one come in together, as one request
+    return _together(out)
+
+
+def _together(cmds: list[tuple[Command, int]]) -> list[tuple[Command, int]]:
+    out: list[tuple[Command, int]] = []
+    for cmd, end in cmds:
+        was = out[-1][0] if out else None
+        drum = cmd.part in PARTS and bool(PARTS[cmd.part].drum)
+        if (was and drum and cmd.do == was.do == "add" and not was.groove and was.part in PARTS
+                and PARTS[was.part].drum):  # fmt: skip
+            both = tuple(dict.fromkeys((*(was.parts or (was.part,)), cmd.part)))
+            out[-1] = (replace(was, parts=both, text=f"{was.text} and {cmd.text}"), end)
+        else:
+            out.append((cmd, end))
+    return out
+
+
+def words(text: str) -> list[str]:
+    return _plain(text).split()
 
 
 # ── the vocabulary, for a speech grammar ─────────────────────────────────
@@ -331,9 +455,10 @@ def _genre(song: model.Project) -> str:
     return min(genres.BY_ID, key=lambda g: (abs(genres.BY_ID[g].tempo - tempo), g != "house"))
 
 
-def pick_sound(kind: str, hints: list[str] | tuple[str, ...]) -> str:
+def pick_sound(kind: str, hints: list[str] | tuple[str, ...], instead: str = "") -> str:
     """The sound for a part: one of The LangLibrary's presets, the one whose name fits what was
-    said best; FL's own when FruityLang's plugins aren't there; "" when neither is."""
+    said best; FL's own when FruityLang's plugins aren't there; "" when neither is. `instead`:
+    the sound it has: the next one that fits, so asking again and again goes through them all."""
     from fruitylang.studio import catalog, suite
 
     p = PARTS[kind]
@@ -342,6 +467,7 @@ def pick_sound(kind: str, hints: list[str] | tuple[str, ...]) -> str:
         presets: list[dict[str, Any]] = list(lib.get("presets") or [])
         want = [f for h in hints for f in HINTS.get(h, (h,))]
         best: tuple[float, str] | None = None
+        fit: list[tuple[float, str]] = []
         for rank, group in enumerate(p.groups):
             for s in presets:
                 if s.get("group") != group:
@@ -349,8 +475,15 @@ def pick_sound(kind: str, hints: list[str] | tuple[str, ...]) -> str:
                 name = str(s.get("name", ""))
                 score = sum(2 for w in want if w in name.lower()) - rank * 0.5
                 score += 0.4 if name == p.default else 0
+                fit.append((score, name))
                 if best is None or score > best[0]:
                     best = (score, name)
+        if instead and fit:
+            now = re.split(r"[\\/]", instead)[-1].rsplit(".", 1)[0].lower()
+            some = [f for f in fit if f[0] >= 1] if want else []
+            names = [n for _, n in some] or [n for _, n in fit]
+            at = next((i for i, n in enumerate(names) if n.lower() in now), -1)
+            best = (0.0, names[(at + 1) % len(names)])
         if best is not None:
             try:
                 return str(catalog.sound(f"The LangLibrary: {best[1]}"))
@@ -364,7 +497,7 @@ def pick_sound(kind: str, hints: list[str] | tuple[str, ...]) -> str:
     return ""
 
 
-def _free_pattern_name(song: model.Project, base: str = "Create") -> str:
+def free_pattern_name(song: model.Project, base: str = "Create") -> str:
     used = {p.name for p in song.patterns}
     n = 1
     while f"{base} {n}" in used:
@@ -385,7 +518,7 @@ def _free_channel_name(song: model.Project, base: str) -> str:
 NEW_SONG = "This song plays FL's own channels. Start a new song to create here"
 
 
-def _ours(song: model.Project) -> None:
+def ours(song: model.Project) -> None:
     """Create adds its own instruments: not to a song whose patterns play FL's channels."""
     if not song.rack and song.channels():
         raise ValueError(NEW_SONG)
@@ -393,14 +526,18 @@ def _ours(song: model.Project) -> None:
 
 def _pattern(song: model.Project, pid: str | None, bars: int = 2) -> model.Pattern:
     """The Create pattern: the one asked for, or a new one."""
+    from fruitylang.studio import jam
+
     found = song.pattern(pid or "")
     if found is not None:
+        jam.join(song, found)
         return found
     pat = model.Pattern(
-        id=new_id("p"), name=_free_pattern_name(song), color="#ff8a3d",
+        id=new_id("p"), name=free_pattern_name(song), color="#ff8a3d",
         bars=max(1, min(MOST_BARS, bars)),
     )  # fmt: skip
     song.patterns.append(pat)
+    jam.join(song, pat)
     return pat
 
 
@@ -437,16 +574,78 @@ def _row(kind: str, genre: str, steps: int) -> list[int]:
     return [cells[i % len(cells)] for i in range(steps)]
 
 
-def add_drums(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
-    """{"pattern"?, "parts": ["kick", ...]}: drums into the Create pattern, at once."""
+def _drum_kind(drum: str) -> str:
+    """The part a drum of drums.py is: "hat" -> "hats"."""
+    return next((k for k, p in PARTS.items() if p.drum == drum), "perc")
+
+
+def add_groove(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
+    """{"pattern"?, "groove": "house/Four on the floor"}: a beat by its name, instead of the
+    loop's drums. A song with nothing else in it takes the beat's tempo too."""
+    from fruitylang.studio import drums, genres
+
+    genre, _, title = str(body.get("groove", "")).partition("/")
+    beat = next((rows for name, rows in drums.PATTERNS.get(genre, []) if name == title), None)
+    if beat is None:
+        raise ValueError("There's no beat with that name")
+    with studio.lock:
+        song = studio.project.model_copy(deep=True)
+        ours(song)
+        pat = _pattern(song, body.get("pattern"), 2)
+        alone = not song.clips and not any(
+            p.channels() - (drum_channels(song, p) if p is pat else set()) for p in song.patterns
+        )
+        for ch in drum_channels(song, pat):
+            for grid in (pat.rows, pat.notes, pat.roll):
+                grid.pop(str(ch), None)
+        tile(pat, drums.bars_of(beat))
+        added: list[dict[str, Any]] = []
+        for drum in sorted(beat, key=drums.ORDER.index):
+            try:
+                ch = drums.channel_for(song, drum, genre)
+            except FileNotFoundError as e:
+                raise ValueError(str(e)) from None
+            when = drums.hits(beat[drum], pat.bars, genres.BY_ID[genre].swing)
+            drums.fill(pat, str(ch), when)
+            added.append({"part": _drum_kind(drum), "channel": ch, "name": song.rack[ch].name,
+                          "color": song.rack[ch].color})  # fmt: skip
+        out: dict[str, Any] = {"pattern": pat.id, "name": pat.name, "bars": pat.bars,
+                               "added": added, "groove": title}  # fmt: skip
+        if alone:
+            song.genre = genre
+            out["tempo"] = genres.BY_ID[genre].tempo
+        studio.put(song.model_dump())
+    return out
+
+
+def drum_channels(song: model.Project, pat: model.Pattern) -> set[int]:
+    """The pattern's channels that are drums: samples from a drum kit, by their sound or name."""
     from fruitylang.studio import drums
 
+    out: set[int] = set()
+    for ch in pat.channels():
+        if ch >= len(song.rack):
+            continue
+        name = song.rack[ch].name.lower()
+        known = drums.role(name) not in ("", "other") and not re.search(r"bass|808|sub|lead", name)
+        hit = str(ch) in pat.rows and not any(pat.notes.get(str(ch), []))
+        if hit or known:
+            out.add(ch)
+    return out
+
+
+def add_drums(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
+    """{"pattern"?, "parts": ["kick", ...], "groove"?}: drums into the Create pattern, at once."""
+    from fruitylang.studio import drums
+
+    if body.get("groove"):
+        return add_groove(studio, body)
     kinds = [str(k) for k in body.get("parts") or [body.get("part", "")]]
     if not kinds or any(k not in PARTS or not PARTS[k].drum for k in kinds):
         raise ValueError("Say which drum: kick, snare, clap, hats, open hat, percussion")
     with studio.lock:
         song = studio.project.model_copy(deep=True)
-        _ours(song)
+        ours(song)
         genre = _genre(song)
         pat = _pattern(song, body.get("pattern"), int(body.get("bars") or 2))
         added: list[dict[str, Any]] = []
@@ -552,7 +751,7 @@ def hum(
     sound = pick_sound(part, hints) if channel is None else ""
     with studio.lock:
         song = studio.project.model_copy(deep=True)
-        _ours(song)
+        ours(song)
         pat = _pattern(song, pattern)
         notes, bars = fold(tune.notes, tune.first, pat.bars)
         if part == "chords":
@@ -577,12 +776,122 @@ def hum(
     }  # fmt: skip
 
 
+# where a busier drum gets its next hits, in 16ths of a bar, the first that is free first
+FILLS = {
+    "kick": (10, 7, 14, 3, 6, 11), "snare": (15, 7, 9, 2, 10, 5), "clap": (15, 11, 7),
+    "hats": (2, 6, 10, 14, 3, 7, 11, 15, 1, 5, 9, 13), "": (3, 11, 6, 14, 7, 15, 2, 10),
+}  # fmt: skip
+WEIGHT = (0, 14, 7, 11, 3, 13, 6, 10, 1, 15, 8, 12, 4, 9, 5, 2)  # of a 16th: 0 is strongest
+
+
+def busier_row(row: list[int], kind: str) -> list[int]:
+    """A quarter more hits, softer, where that drum likes them."""
+    out = list(row)
+    on = [v for v in row if v]
+    soft = max(30, round(sum(on) / len(on) * 0.62)) if on else 80
+    places = FILLS.get(kind, FILLS[""])
+    bars = max(1, len(row) // model.STEPS_PER_BAR)
+    left = max(bars, math.ceil(len(on) / 4))
+    for step in places:
+        for bar in range(bars):
+            at = bar * model.STEPS_PER_BAR + step
+            if left and at < len(out) and not out[at]:
+                out[at] = soft
+                left -= 1
+    return out
+
+
+def simpler_row(row: list[int]) -> list[int]:
+    """A quarter fewer hits: the softest in the weakest places go first. One always stays."""
+    out = list(row)
+    on = [i for i, v in enumerate(row) if v]
+    gone = sorted(on, key=lambda i: (-(WEIGHT[i % 16] - row[i] / 16), -i))
+    for i in gone[: max(1, len(on) // 4) if len(on) > 1 else 0]:
+        out[i] = 0
+    return out
+
+
+def busier_tune(notes: list[model.RollNote]) -> list[model.RollNote]:
+    """The longest notes are played twice as fast."""
+    long = sorted((n for n in notes if n[1] >= 2), key=lambda n: (-n[1], n[0]))
+    cut = set(long[: max(1, math.ceil(len(notes) / 3))])
+    out: list[model.RollNote] = []
+    for n in notes:
+        if n in cut:
+            half = n[1] / 2
+            out += [(n[0], half, n[2], n[3]), (n[0] + half, half, n[2], max(30, n[3] - 16))]
+        else:
+            out.append(n)
+    return out
+
+
+def simpler_tune(notes: list[model.RollNote]) -> list[model.RollNote]:
+    """The shortest, weakest notes go, and the ones before them are held in their place."""
+    starts = sorted({n[0] for n in notes})
+    if len(starts) < 2:
+        return notes
+    size = {s: max(n[1] for n in notes if n[0] == s) for s in starts}
+    weak = sorted(starts[1:], key=lambda s: (size[s], -WEIGHT[int(s) % 16]))
+    gone = set(weak[: max(1, len(starts) // 4)])
+    kept = [n for n in notes if n[0] not in gone]
+    out: list[model.RollNote] = []
+    stays = sorted({n[0] for n in kept})
+    for n in kept:
+        after = [g for g in gone if g >= n[0] and not any(n[0] < k <= g for k in stays)]
+        end = max([n[0] + n[1], *(g + size[g] for g in after)])
+        out.append((n[0], end - n[0], n[2], n[3]))
+    return out
+
+
+HOW = ("remove", "louder", "quieter", "busier", "simpler", "sound", "octave")
+
+
+def _nudged(song: model.Project, pat: model.Pattern, ch: int, how: str, body: dict[str, Any],
+            drum: bool) -> bool:  # fmt: skip
+    """One part of the loop, changed as asked. False: it couldn't be."""
+    key = str(ch)
+    kinds = cast("dict[str, Any]", body.get("kinds") or {})
+    kind = str(kinds.get(key, ""))
+    if how in ("busier", "simpler"):
+        more = how == "busier"
+        if key in pat.rows:
+            row = pat.rows[key]
+            pat.rows[key] = busier_row(row, kind) if more else simpler_row(row)
+            if key in pat.notes:  # new hits play the note before them
+                last = 0
+                for i, n in enumerate(pat.notes[key]):
+                    last = n or last
+                    if i < len(pat.rows[key]) and pat.rows[key][i]:
+                        pat.notes[key][i] = last
+        if key in pat.roll:
+            tune = pat.roll[key]
+            pat.roll[key] = busier_tune(tune) if more else simpler_tune(tune)
+        return True
+    if how == "octave":
+        by = 12 if float(body.get("value") or 1) > 0 else -12
+        if drum or key not in pat.roll or not all(12 <= n[2] + by <= 108 for n in pat.roll[key]):
+            return False
+        pat.roll[key] = [(a, b, n + by, v) for a, b, n, v in pat.roll[key]]
+        return True
+    if drum or ch >= len(song.rack):
+        return False
+    ins = song.rack[ch]
+    hints = [str(h) for h in cast("list[Any]", body.get("hints") or [])]
+    fresh = pick_sound(kind if kind in PARTS and not PARTS[kind].drum else "lead", hints, ins.sound)
+    if not fresh or fresh == ins.sound:
+        return False
+    ins.sound, ins.fresh = fresh, True
+    return True
+
+
 def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
-    """{"pattern", "do": "remove" | "louder" | "quieter", "channels"?: [..]}: no channels = all of
-    the pattern's."""
+    """{"pattern", "do": one of HOW, "channels"?: [..], "kinds"?: {channel: part}, "hints"?,
+    "value"?}: no channels = all of the pattern's. "sound" and "octave" are for tunes."""
     how = str(body.get("do", ""))
-    if how not in ("remove", "louder", "quieter"):
-        raise ValueError('do is "remove", "louder" or "quieter"')
+    if how not in HOW:
+        raise ValueError(f"do is one of {', '.join(HOW)}")
+    if not isinstance(body.get("kinds") or {}, dict):
+        raise ValueError("kinds is {channel: part}")
     with studio.lock:
         song = studio.project.model_copy(deep=True)
         pat = song.pattern(str(body.get("pattern", "")))
@@ -592,9 +901,12 @@ def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
         chosen = [int(c) for c in body.get("channels") or mine]
         if not set(chosen) <= set(mine):
             raise ValueError("That part isn't in the loop")
+        kit, did = drum_channels(song, pat), 0
         for ch in chosen:
             key = str(ch)
-            if how == "remove":
+            if how in ("busier", "simpler", "sound", "octave"):
+                did += _nudged(song, pat, ch, how, body, ch in kit)
+            elif how == "remove":
                 for grid in (pat.rows, pat.notes, pat.roll):
                     grid.pop(key, None)
             elif ch < len(song.rack):
@@ -602,9 +914,18 @@ def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                 by = 1.26 if how == "louder" else 0.79
                 ins.volume = round(max(0.05, min(1.0, (ins.volume or 0.78) * by)), 3)
                 ins.fresh = True
+        if how in ("busier", "simpler", "sound", "octave") and not did:
+            no = {"sound": "There's no other sound for that",
+                  "octave": "That can't move by an octave"}  # fmt: skip
+            raise ValueError(no.get(how, "Nothing to change"))
         studio.put(song.model_dump())
     levels = {str(c): song.rack[c].volume for c in chosen if c < len(song.rack)}
-    return {"pattern": pat.id, "channels": chosen, "levels": levels}
+    names = {str(c): _sound_name(song.rack[c].sound) for c in chosen if c < len(song.rack)}
+    return {"pattern": pat.id, "channels": chosen, "levels": levels, "sounds": names}
+
+
+def _sound_name(path: str) -> str:
+    return re.split(r"[\\/]", path)[-1].rsplit(".", 1)[0]
 
 
 def done(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
@@ -627,5 +948,6 @@ def done(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
         song.lanes[lane] = model.Lane(name=pat.name[:40])
         clip = model.Clip(id=new_id("c"), pattern=pat.id, lane=lane, start=start, bars=bars)
         song.clips.append(clip)
+        song.jam = [j for j in song.jam if j.pattern != pat.id]
         studio.put(song.model_dump())
     return {"clip": clip.id, "pattern": pat.id, "lane": lane, "start": start, "bars": bars}

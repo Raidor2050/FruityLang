@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from fruitylang.studio import jam
 from fruitylang.studio.model import REST, STEPS_PER_BAR, Cell, Project
 
 log = logging.getLogger("fruitylang.studio")
@@ -37,7 +38,8 @@ class Player:
         number: Callable[[str], tuple[int, int] | None] = lambda _: None,
     ) -> None:
         self.raw = raw
-        self.project = project
+        self._song = project
+        self.staged = False  # it plays Create's own playlist (jam.py), not the song's
         self.emit = emit
         self.native = native  # FL has this exact song: let it play its own playlist
         # FL's own copy of a pattern, for one that steps can't play in full: its number and bars
@@ -75,6 +77,10 @@ class Player:
         self.peaks: dict[int, float] = {}  # loudest level per mixer insert since play
         self._inserts: list[int] = [0]
         self._into = 0.0
+
+    def project(self) -> Project:
+        song = self._song()
+        return jam.staged(song) if self.staged else song
 
     # ── what to play ──────────────────────────────────────────────────────
 
@@ -149,14 +155,16 @@ class Player:
         into: float = 0.0,
         steps: bool = False,
         in_fl: bool = False,
+        staged: bool = False,
     ) -> bool:
         """With `hold`, everything is made ready and `go` starts it: one message, so on time.
         `into`: how far into the first bar, 0 to 1. Only FL's own playlist can start there.
         `steps`: the live player, even when FL could play the pattern itself.
         `in_fl`: FL plays it, even when we could: play was pressed there.
+        `staged`: Create's own playlist, its sections one after another.
         False: a stop or another play came while this one was getting ready."""
         turn = self.stop()
-        self.guest, self.taking = False, once or hold
+        self.guest, self.taking, self.staged = False, once or hold, staged and mode != "pattern"
         if mode != "pattern" and not (in_fl or hold or once or loop) and self._empty():
             self.hush()  # nothing here means nothing in FL either, whatever is on its playlist
             self.emit({"event": "yield", "text": EMPTY})
@@ -170,7 +178,8 @@ class Player:
         # can take seconds: FL may open the song first
         copy = None
         if mode != "pattern":
-            in_fl = self.native(True) if in_fl else self.native()
+            # FL has no copy of Create's playlist: steps play it there
+            in_fl = not self.staged and (self.native(True) if in_fl else self.native())
         else:
             copy = None if steps or once or loop else self.number(pattern or "")
             in_fl = copy is not None
@@ -252,6 +261,7 @@ class Player:
             turn = self.cancel()
             self.once, self.only, self.taking = False, None, False
             self.alone, self.in_fl, self.guest = False, True, True
+            self.staged = False
             self.mode, self.pattern_id = mode, pattern
             pat = self.project().pattern(pattern or "") if mode == "pattern" else None
             self._round, self._bars = pat, pat.bars if pat else 0
@@ -538,6 +548,7 @@ class Player:
                 "event": "player",
                 "playing": self.playing,
                 "mode": self.mode,
+                **({"staged": True} if self.staged else {}),
                 "bar": self.bar,
                 "pattern": self.pattern_id,
                 "length": self._length(),

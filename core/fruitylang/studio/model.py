@@ -204,6 +204,15 @@ class Section(BaseModel):
     bars: float = Field(gt=0, le=MAX_BARS)
 
 
+class Jam(BaseModel):
+    """A section on the Create tab's own playlist: a loop and how many times it plays."""
+
+    id: str
+    name: str = Field(default="A", max_length=40)
+    pattern: str
+    times: int = Field(default=1, ge=1, le=32)
+
+
 HELD = ("lanes", "clips", "automation", "outside", "sections", "take")
 
 
@@ -241,6 +250,7 @@ class Project(BaseModel):
     genre: str = ""  # whose arrangements suit it
     arrangements: list[Arrangement] = Field(default_factory=list[Arrangement])
     arrangement: str = ""  # the open one
+    jam: list[Jam] = Field(default_factory=list[Jam])  # what Create is making (jam.py)
     base: str = ""  # the .flp this song is built on ("" = a blank project)
     linked: str = ""  # the .flp FruityLang last wrote and opened in FL
     built: str = ""  # what it held, to tell whether FL is up to date

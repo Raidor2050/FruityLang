@@ -23,6 +23,12 @@ GET   /api/v1/studio                 the Studio arrangement (below)
 PUT   /api/v1/studio                 replace it; FL updates live if playing; returns {"rev"}
 GET   /api/v1/library                FL's synths, channel presets, samples, VSTs
 POST  /api/v1/library/load           {"path"}: add a sound to FL's channel rack (new channel)
+POST  /api/v1/create/say             {"text"}: what was said, as commands ("then": the rest of the sentence)
+POST  /api/v1/create/ears            {"on"}: listen on the Create tab; words and commands come as "speech" events
+POST  /api/v1/create/drums           {"pattern"?, "parts" | "groove": "house/Four on the floor"}
+POST  /api/v1/create/change          {"pattern", "do": remove, louder, quieter, busier, simpler, sound, octave, "channels"}
+POST  /api/v1/create/jam             Create's own playlist: {"do": new, find, part, times, name, move, remove, ...}
+POST  /api/v1/create/send            {"start"?}: all of Create's sections onto the playlist
 POST  /api/v1/assistant              {"prompt"}: natural language, run by your Claude Code session
 WS    /api/v1/live                   realtime events (below)
 WS    /api/v1/levels                 the computer's sound, 40 times a second: 16 bands, loudness, beat (18 bytes)

@@ -476,8 +476,9 @@ function connect() {
     if (e.event === "tick") { tock(e); movePlayhead(); onStep(); recTick(e); humTick(e); loopTick(e); nowPart(); crTick(e); }
     else if (e.event === "meter") { LY.levels = e.levels; meters(e.levels); crMeter(e); }
     else if (e.event === "speech") crHeard(e);
+    else if (e.event === "ears") crEars(e);
     else if (e.event === "tryout" || (e.event === "player" && e.mode === "tryout")) tryEvent(e);
-    else if (e.event === "player") { playing = e.playing; bar = e.bar; frac = 0; BY = playing ? e.by : null; WHY = playing && e.why || ""; leftOut(e.without); if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } else if (e.rest !== undefined && e.mode === "song") restAt(e.rest); setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
+    else if (e.event === "player") { playing = e.playing; CR.staged = playing && !!e.staged; bar = e.bar; frac = 0; BY = playing ? e.by : null; WHY = playing && e.why || ""; leftOut(e.without); if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } else if (e.rest !== undefined && e.mode === "song") restAt(e.rest); setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
     else if (e.event === "system") { showSystem(e); if (e.ready && !CH.length) loadChannels(); }
     else if (e.event === "assistant") onAssistant(e);
     else if (e.event === "update") takeUpdate(e);

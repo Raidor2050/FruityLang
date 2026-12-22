@@ -1,4 +1,9 @@
-"""Listening for what to make: Windows' own speech recognition, offline.
+"""Listening for what to make, on this computer.
+
+Best is the live recogniser (hearing.py): the page sends its microphone's sound, words come back
+while they are said, and `Phrase` acts on each request as soon as it is clear, not at the end of
+the sentence. Its model is an update of its own, in Settings: fetched once, when it is asked for.
+Until it is there, and where it can't be, Windows' own speech recognition listens:
 
 System.Speech (the desktop recogniser every English Windows has) is reached through pythonnet,
 which the Studio's window already brings. It hears a small fixed grammar built from the Create
@@ -12,15 +17,19 @@ the phrase is over, so the hum can follow without a pause.
 
 from __future__ import annotations
 
+import base64
 import importlib
 import logging
+import queue
 import sys
 import threading
 import time
 from collections.abc import Callable
 from typing import Any
 
-from fruitylang.studio import create
+import numpy as np
+
+from fruitylang.studio import create, hearing
 
 log = logging.getLogger("fruitylang.ears")
 
@@ -52,6 +61,57 @@ def grammar_phrases() -> dict[str, list[str]]:
             "after": list(AFTER), "words": list(WORDS), "tempo": create.tempo_words()}  # fmt: skip
 
 
+class Phrase:
+    """Words as they come, into commands as soon as each is clear. All but the last request of a
+    sentence are clear when the next begins; the last one when it leads into a hum ("...that
+    goes"), when no word has come for `STILL` seconds, or when the phrase is over."""
+
+    STILL = 0.55
+    WHOLE = ("clear", "send", "done")  # too big to act on half a sentence
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.text, self.used, self.before = "", 0, ""
+        self.since = 0.0  # when the words last changed
+        self.did = 0
+
+    def hear(self, text: str, over: bool, now: float) -> list[create.Command]:
+        words = create.words(text)
+        if words != create.words(self.text):
+            self.text, self.since = text, now
+        out: list[create.Command] = []
+        rest = words[min(self.used, len(words)) :]
+        if rest:
+            joined = rest[0] in ("and", "plus", "also")
+            asked = create.parse_all(" ".join(rest), self.before if joined else "")
+            still = now - self.since >= self.STILL
+            for i, (cmd, end) in enumerate(asked):
+                last = i == len(asked) - 1
+                goes_on = cmd.do == "add" and cmd.lead_in and end == len(rest)
+                goes_on = goes_on or self._next_begins(cmd, rest[end : end + 2])
+                if last and not (over or goes_on or (still and cmd.do not in self.WHOLE)):
+                    break
+                if cmd.do in self.WHOLE and not over and last:
+                    break
+                out.append(cmd)
+                self.used, self.before = len(words) - len(rest) + end, cmd.do
+                if cmd.as_dict().get("hum"):  # what follows is the tune, not words
+                    break
+        self.did += len(out)
+        return out
+
+    @staticmethod
+    def _next_begins(cmd: create.Command, after: list[str]) -> bool:
+        """ "Give me some drums and then...": this one is over, whatever comes. "And" alone says so
+        only after drums: "the bass and the lead louder" isn't over."""
+        if after[:1] == ["then"] or after == ["and", "then"] or after == ["and", "now"]:
+            return True
+        asked = bool(cmd.groove or create.VERBS.search(cmd.text))
+        return after[:1] == ["and"] and cmd.do == "add" and cmd.part == "drums" and asked
+
+
 class Ears:
     """`heard(event)` gets {"event": "speech", "text", "final", "command"?, "early"?}."""
 
@@ -65,10 +125,17 @@ class Ears:
         self.deaf = False  # a tune is being hummed: words are ignored
         self._fired = 0.0  # when a command was acted on early: its phrase's end is skipped
         self._said = ""
+        self.live = False  # the page sends sound, and the live recogniser hears it
+        self.fetch = hearing.Fetch()
+        self._sound: queue.Queue[Any] = queue.Queue(maxsize=100)  # ten seconds: more is dropped
+        self._thread: threading.Thread | None = None
+        self._hearing: hearing.Hearing | None = None
 
     # ── can it listen here ────────────────────────────────────────────────
 
     def able(self) -> tuple[bool, str]:
+        if self.can_live():
+            return True, ""
         if self._able is None:
             self._able = self._check()
         return self._able
@@ -85,6 +152,9 @@ class Ears:
             return False, "Windows speech recognition isn't here. Type what to make"
         return True, ""
 
+    def can_live(self) -> bool:
+        return hearing.here() and hearing.able()
+
     def _recogniser(self) -> Any:
         found: list[Any] = list(_speech().SpeechRecognitionEngine.InstalledRecognizers())
         english = [r for r in found if str(r.Culture.Name).startswith("en")]
@@ -94,14 +164,124 @@ class Ears:
 
     def state(self) -> dict[str, Any]:
         ok, why = self.able()
-        return {"able": ok, "on": self.on, "deaf": self.deaf, "why": why,
-                "by": "Windows speech recognition" if ok else ""}  # fmt: skip
+        coming = self.fetch.busy
+        live = self.live if self.on else self.can_live()
+        by = "FruityLang's own ears, on this computer" if live else "Windows speech recognition"
+        return {
+            "able": ok or coming, "on": self.on, "deaf": self.deaf, "live": live,
+            "why": why or self.fetch.why, "bad": self.fetch.why, "by": by if ok else "",
+            "here": hearing.here(), "offer": hearing.SIZE if self.offer() else 0,
+            "fetching": round(self.fetch.part, 2) if coming else None,
+        }  # fmt: skip
 
     # ── listening ─────────────────────────────────────────────────────────
 
+    def _coming(self, _part: float) -> None:
+        self._heard({"event": "ears", "state": self.state()})
+
+    def _came(self, ok: bool) -> None:
+        """The model is here: the page hears about it, and starts again with it if it listens."""
+        self._heard({"event": "ears", "state": self.state(), "came": ok})
+
+    def offer(self) -> bool:
+        """Could the live recogniser's model be fetched here, and isn't it yet?"""
+        return bool(not self._fake and hearing.SUM and not hearing.here() and hearing.able())
+
+    def get(self) -> dict[str, Any]:
+        """Fetch the live recogniser's model, once, in the background."""
+        if self.offer():
+            self.fetch.start(self._came, self._coming)
+        return self.state()
+
+    def _start_live(self) -> None:
+        with self._lock:
+            if self.live and self._thread is not None:
+                self.deaf = False
+                return
+            self.on = self.live = True
+            self.deaf = False
+            while not self._sound.empty():
+                self._sound.get_nowait()
+            self._thread = threading.Thread(target=self._listen, name="fruity-ears", daemon=True)
+            self._thread.start()
+
+    def _listen(self) -> None:
+        """The live recogniser's thread: sound in, commands out."""
+        me = threading.current_thread()
+        try:
+            hears = self._hearing or hearing.Hearing()
+            hears.fresh()
+            self._hearing = hears
+        except Exception as e:
+            log.warning("live speech didn't start: %s", e)
+            with self._lock:
+                self.on = self.live = False
+                self._thread = None
+            self._heard({"event": "ears", "state": self.state()})
+            return
+        phrase, was_deaf = Phrase(), False
+        while self.on and self.live and self._thread is me:
+            try:
+                sound = self._sound.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            if self.deaf:
+                was_deaf = True
+                continue
+            if was_deaf:  # what was hummed is no beginning of a sentence
+                hears.fresh()
+                phrase.reset()
+                was_deaf = False
+            try:
+                text, over = hears.feed(sound)
+                self.heard_live(phrase, text, over, time.monotonic())
+            except Exception as e:
+                log.warning("speech: %s", e)
+                hears.fresh()
+                phrase.reset()
+
+    def sound(self, pcm: str) -> None:
+        """A tenth of a second from the page's microphone: base64 of 16-bit at 16 kHz."""
+        if not (self.on and self.live) or len(pcm) > 90_000:
+            return
+        raw = base64.b64decode(pcm, validate=True)
+        data = np.frombuffer(raw[: len(raw) // 2 * 2], dtype="<i2").astype(np.float32) / 32768
+        try:
+            self._sound.put_nowait(data)
+        except queue.Full:
+            log.info("speech: the recogniser can't keep up")
+
+    def heard_live(self, phrase: Phrase, text: str, over: bool, now: float) -> int:
+        """The words so far: tell the page, and what they ask for. How many commands there were."""
+        said = " ".join(create.words(text))
+        # one stray syllable is more often the room than a word
+        fresh = text != phrase.text and (" " in said or create.parse(said).do != "none")
+        asked = phrase.hear(text, over, now)
+        if fresh:
+            self._heard({"event": "speech", "text": said, "final": False, "live": True})
+        for cmd in asked:
+            out = cmd.as_dict()
+            if out.get("hum"):
+                self.deaf = True  # until the page says the tune is over
+            self._heard({"event": "speech", "text": cmd.text, "final": True, "live": True,
+                         "early": not over, "command": out})  # fmt: skip
+        if over:
+            if " " in said and not phrase.did:
+                self._heard({"event": "speech", "text": said, "final": True, "live": True,
+                             "command": None})  # fmt: skip
+            phrase.reset()
+        return len(asked)
+
     def start(self) -> dict[str, Any]:
+        if self.can_live():
+            if self._engine is not None:
+                self.stop()
+            self._start_live()
+            return self.state()
         ok, why = self.able()
         if not ok:
+            if self.fetch.busy:
+                return self.state()  # it listens as soon as the model is here
             raise ValueError(why)
         with self._lock:
             if self._engine is None:
@@ -119,7 +299,8 @@ class Ears:
     def stop(self) -> dict[str, Any]:
         with self._lock:
             engine, self._engine = self._engine, None
-            self.on = False
+            self.on = self.live = False
+            self._thread = None
         if engine is not None:
             try:
                 engine.RecognizeAsyncCancel()

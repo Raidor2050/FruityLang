@@ -16,9 +16,9 @@ from fruitylang.bridge.fakefl import FakeFL
 from fruitylang.daemon.engine import Engine
 from fruitylang.daemon.server import create_app
 from fruitylang.journal.store import Journal
-from fruitylang.studio import catalog, create, drums, model, suite
+from fruitylang.studio import catalog, create, drums, jam, model, suite
 from fruitylang.studio.create import parse
-from fruitylang.studio.ears import Ears, grammar_phrases
+from fruitylang.studio.ears import Ears, Phrase, grammar_phrases
 
 from .singer import sing
 
@@ -52,7 +52,19 @@ TUNE = [(0, 4, 45), (4, 4, 48), (8, 4, 52), (12, 4, 50), (16, 8, 45), (24, 8, 43
         ("get rid of the drums", "remove", "drums"),
         ("done", "done", ""),
         ("That's it", "done", ""),
-        ("send it to the playlist", "done", ""),
+        ("send it to the playlist", "send", ""),
+        ("give me a four on the floor beat", "add", "drums"),
+        ("boom bap", "add", "drums"),
+        ("trap lead", "add", "lead"),
+        ("now the drop", "section", "drop"),
+        ("drop the hats", "remove", "hats"),
+        ("go back to the verse", "goto", "verse"),
+        ("play it all", "playall", ""),
+        ("new section", "section", ""),
+        ("make the hats busier", "busier", "hats"),
+        ("a darker bass", "sound", "bass"),
+        ("take the lead down an octave", "octave", "lead"),
+        ("ADD A SUB BASE THAT GOES", "add", "sub"),
         ("undo", "undo", ""),
         ("scratch that", "undo", ""),
         ("start over", "clear", ""),
@@ -105,6 +117,51 @@ def test_everything_the_speech_grammar_can_hear_means_something() -> None:
     assert all(parse(w).do != "none" for w in g["words"])
     for n, words in enumerate(g["tempo"], start=60):
         assert parse(f"tempo {words}").value == n
+
+
+def _asked(text: str) -> list[tuple[str, str]]:
+    return [(c.do, c.part) for c, _ in create.parse_all(text)]
+
+
+def test_one_sentence_can_ask_for_several_things() -> None:
+    first, second = (c for c, _ in create.parse_all("four on the floor drums and a lead that goes"))
+    assert first.groove == "house/Four on the floor"
+    assert (second.do, second.part, second.lead_in) == ("add", "lead", True)
+    kit = create.parse_all("a kick and a clap and some hi hats")
+    assert [c.parts for c, _ in kit] == [("kick", "clap", "hats")]
+    assert _asked("remove the hats and the clap") == [("remove", "hats"), ("remove", "clap")]
+    assert _asked("make the bass louder and the hats quieter") == [
+        ("louder", "bass"), ("quieter", "hats")]  # fmt: skip
+    assert _asked("a drum and bass beat") == [("add", "drums")]
+    assert create.parse_all("tempo one hundred and forty")[0][0].value == 140
+    small_talk = "we were at the house of the man who plays guitar in the evening"
+    assert _asked(small_talk) == []
+
+
+def test_every_beat_with_a_name_is_there() -> None:
+    from fruitylang.studio import spoken
+
+    for genre, title in spoken.GROOVES.values():
+        assert title in [name for name, _ in drums.PATTERNS[genre]], (genre, title)
+
+
+def test_live_words_are_acted_on_while_the_sentence_goes_on() -> None:
+    p = Phrase()
+
+    def did(text: str, at: float, over: bool = False) -> list[tuple[str, str]]:
+        return [(c.do, c.part) for c in p.hear(text, over, at)]
+
+    assert did("give me some drums", 0) == []  # there may be more to it
+    assert did("give me some drums and", 0.3) == [("add", "drums")]  # there is: they can start
+    assert did("give me some drums and a bass", 0.6) == []
+    assert did("give me some drums and a bass line that goes", 0.9) == [("add", "bass")]
+    p.reset()
+    assert did("remove the hats", 0) == [] and did("remove the hats", 0.6) == [("remove", "hats")]
+    assert did("remove the hats and the clap", 0.9) == []
+    assert did("remove the hats and the clap", 1.5) == [("remove", "clap")]
+    p.reset()
+    assert did("send it", 0) == [] and did("send it", 2) == []  # big: only when the phrase ends
+    assert did("send it", 2.1, over=True) == [("send", "")]
 
 
 # ── the hum, folded into the loop ────────────────────────────────────────
@@ -175,7 +232,11 @@ def test_a_lead_in_is_acted_on_before_the_phrase_ends_and_once() -> None:
 @pytest.fixture
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, Engine]]:
     monkeypatch.setattr(drums, "sound", lambda part, _genre: tmp_path / f"{part}.wav")
-    monkeypatch.setattr(create, "pick_sound", lambda kind, _hints: f"sound of {kind}")
+    monkeypatch.setattr(
+        create,
+        "pick_sound",
+        lambda kind, _hints, instead="": f"sound of {kind}" + ("!" if instead else ""),
+    )
     fl = FakeFL()
     engine = Engine(
         lambda: BridgeClient(FakeTransport(fl)), journal=Journal(tmp_path / "j.db"), fake=True
@@ -239,3 +300,109 @@ def test_create_leaves_a_song_of_fls_own_channels_alone(app: tuple[TestClient, E
     engine.studio.put(model.starter().model_dump())
     r = client.post("/api/v1/create/drums", json={"parts": ["kick"]}, headers=AUTH)
     assert r.status_code == 400 and "new song" in r.json()["error"]["message"]
+
+
+def _hummed(client: TestClient, pid: str) -> int:
+    params = {"part": "sub", "tempo": 124, "zero": 0.5, "pattern": pid}
+    return _post(client, "/create/hum", content=sing(TUNE, 124), params=params)["channel"]
+
+
+def test_a_named_beat_brings_its_own_drums_and_tempo(app: tuple[TestClient, Engine]) -> None:
+    client, engine = app
+    first = _post(client, "/create/drums", {"parts": ["kick", "hats"]})
+    got = _post(
+        client, "/create/drums", {"pattern": first["pattern"], "groove": "trap/Rolling hats"}
+    )
+    pat = engine.studio.project.pattern(got["pattern"])
+    assert pat is not None and got["pattern"] == first["pattern"]
+    assert pat.channels() == {a["channel"] for a in got["added"]}  # instead of the old drums
+    hat = next(a["channel"] for a in got["added"] if a["part"] == "hats")
+    assert any(n[1] < 1 for n in pat.roll[str(hat)])  # its rolls are quicker than 16ths
+    assert got["tempo"] > 125 and engine.studio.project.genre == "trap"
+
+
+def test_nudges_change_what_is_there(app: tuple[TestClient, Engine]) -> None:
+    client, engine = app
+    made = _post(client, "/create/drums", {"parts": ["kick", "hats"]})
+    pid, kick, hat = made["pattern"], *(a["channel"] for a in made["added"])
+    sub = _hummed(client, pid)
+
+    def loop() -> model.Pattern:
+        pat = engine.studio.project.pattern(pid)
+        assert pat is not None
+        return pat
+
+    def nudge(do: str, ch: int, **more: Any) -> None:
+        kinds = {str(kick): "kick", str(hat): "hats", str(sub): "sub"}
+        body = {"pattern": pid, "do": do, "channels": [ch], "kinds": kinds, **more}
+        _post(client, "/create/change", body)
+
+    def count(ch: int) -> int:
+        return sum(1 for v in loop().rows[str(ch)] if v)
+
+    was = count(hat)
+    nudge("busier", hat)
+    assert count(hat) > was
+    nudge("simpler", kick)
+    assert loop().rows[str(kick)][0] and count(kick) == 6  # the downbeat stays
+    low = [n[2] for n in loop().roll[str(sub)]]
+    nudge("octave", sub, value=1)
+    assert [n[2] for n in loop().roll[str(sub)]] == [n + 12 for n in low]
+    nudge("busier", sub)
+    assert len(loop().roll[str(sub)]) > len(low)
+    nudge("sound", sub, hints=["dark"])
+    assert engine.studio.project.rack[sub].sound == "sound of sub!"
+    bad = {"pattern": pid, "do": "octave", "channels": [kick]}
+    assert client.post("/api/v1/create/change", json=bad, headers=AUTH).status_code == 400
+
+
+def test_sections_make_a_song_and_all_of_it_is_sent(app: tuple[TestClient, Engine]) -> None:
+    client, engine = app
+    made = _post(client, "/create/drums", {"parts": ["kick", "hats"]})
+    pid, kick, hat = made["pattern"], *(a["channel"] for a in made["added"])
+    sub = _hummed(client, pid)
+
+    def song() -> model.Project:
+        return engine.studio.project
+
+    def of(j: model.Jam) -> set[int]:
+        pat = song().pattern(j.pattern)
+        assert pat is not None
+        return pat.channels()
+
+    assert [(j.name, j.pattern, j.times) for j in song().jam] == [("A", pid, 4)]
+    down = _post(client, "/create/jam", {"do": "new", "from": pid, "kind": "breakdown"})
+    drop = _post(client, "/create/jam", {"do": "new", "from": down["pattern"], "kind": "drop"})
+    assert [j.name for j in song().jam] == ["A", "Breakdown", "Drop"]
+    assert [of(j) for j in song().jam] == [{kick, hat, sub}, {sub}, {kick, hat, sub}]
+    assert _post(client, "/create/jam", {"do": "find", "kind": "drop"})["number"] == 3
+    _post(client, "/create/jam", {"do": "part", "section": down["section"]["id"], "channel": hat})
+    assert of(song().jam[1]) == {sub, hat}
+    _post(client, "/create/jam", {"do": "times", "section": drop["section"]["id"], "times": 2})
+    whole = jam.staged(song())
+    assert [(c.start, c.bars) for c in whole.clips] == [(0, 8), (8, 8), (16, 4)]
+
+    sent = _post(client, "/create/send", {})
+    lanes = {song().lanes[c.lane].name for c in song().clips}
+    assert lanes == {"Drums", "Sub bass"} and sent["bars"] == 20 and song().jam == []
+    bass = [c for c in song().clips if song().lanes[c.lane].name == "Sub bass"]
+    assert [(c.start, c.bars) for c in bass] == [(0, 20)]  # the same all through: one clip
+    beat = [c for c in song().clips if song().lanes[c.lane].name == "Drums"]
+    assert [(c.start, c.bars) for c in beat] == [(0, 8), (8, 8), (16, 4)]
+    assert beat[0].pattern == beat[2].pattern != beat[1].pattern
+    assert song().pattern(pid) is None  # its loop went with it
+    assert [s.name for s in song().sections] == ["A", "Breakdown", "Drop"]
+
+
+def test_play_it_all_plays_the_sections_not_the_song(app: tuple[TestClient, Engine]) -> None:
+    client, engine = app
+    made = _post(client, "/create/drums", {"parts": ["kick"]})
+    _post(client, "/create/jam", {"do": "new", "from": made["pattern"]})
+    assert _post(client, "/transport/play", {"mode": "song", "staged": True})["playing"]
+    p = engine.studio.player
+    try:
+        assert p.staged and not p.in_fl and p.project().length() == 16
+    finally:
+        _post(client, "/transport/stop", {})
+    assert _post(client, "/transport/play", {"mode": "song"})["playing"] is False  # empty
+    assert not p.staged
