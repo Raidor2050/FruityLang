@@ -34,6 +34,7 @@ struct Stream : Unknown {
     virtual Result __stdcall write(void* from, int32_t n, int32_t* put) = 0;
     virtual Result __stdcall seek(int64_t pos, int32_t mode, int64_t* now) = 0;
     virtual Result __stdcall tell(int64_t* pos) = 0;
+    static constexpr Iid iid{0xC3BF6EA2, 0x30994752, 0x9B6BF990, 0x1EE33E9B};
 };
 
 struct PluginBase : Unknown {
@@ -78,17 +79,20 @@ struct Events : Unknown {
     virtual int32_t __stdcall getEventCount() = 0;
     virtual Result __stdcall getEvent(int32_t, Event&) = 0;
     virtual Result __stdcall addEvent(Event&) = 0;
+    static constexpr Iid iid{0x3A2C4214, 0x346349FE, 0xB2C4F397, 0xB9695A44};
 };
 struct Points : Unknown {
     virtual uint32_t __stdcall getParameterId() = 0;
     virtual int32_t __stdcall getPointCount() = 0;
     virtual Result __stdcall getPoint(int32_t, int32_t& at, double& value) = 0;
     virtual Result __stdcall addPoint(int32_t at, double value, int32_t& index) = 0;
+    static constexpr Iid iid{0x01263A18, 0xED074F6F, 0x98C9D356, 0x4686F9BA};
 };
 struct Changes : Unknown {
     virtual int32_t __stdcall getParameterCount() = 0;
     virtual Points* __stdcall getParameterData(int32_t) = 0;
     virtual Points* __stdcall addParameterData(const uint32_t& id, int32_t& index) = 0;
+    static constexpr Iid iid{0xA4779663, 0x0BB64A56, 0xB44384A8, 0x466FEB9D};
 };
 struct Context {
     uint32_t state; double rate; int64_t samples, system, steady;
@@ -142,10 +146,14 @@ struct Handler : Unknown {
     virtual Result __stdcall performEdit(uint32_t, double) = 0;
     virtual Result __stdcall endEdit(uint32_t) = 0;
     virtual Result __stdcall restartComponent(int32_t) = 0;
+    static constexpr Iid iid{0x93A0BEA3, 0x0BD045DB, 0x8E890B0C, 0xC1E46AC6};
 };
 struct Rect { int32_t left, top, right, bottom; };
 struct View;
-struct Frame : Unknown { virtual Result __stdcall resizeView(View*, Rect*) = 0; };
+struct Frame : Unknown {
+    virtual Result __stdcall resizeView(View*, Rect*) = 0;
+    static constexpr Iid iid{0x367FAF01, 0xAFA94693, 0x8D4DA2A0, 0xED0882A3};
+};
 struct View : Unknown {
     virtual Result __stdcall isPlatformTypeSupported(const char*) = 0;
     virtual Result __stdcall attached(void* parent, const char*) = 0;
@@ -181,5 +189,38 @@ struct MidiMap : Unknown {
     virtual Result __stdcall getMidiControllerAssignment(int32_t bus, int16_t channel, int16_t cc, uint32_t& id) = 0;
     static constexpr Iid iid{0xDF0FF9F7, 0x49B74669, 0xB63AB732, 0x7ADBF5E5};
 };
+
+// ── what a host gives the plugins it loads ──────────────────────────────
+struct Attributes : Unknown {
+    virtual Result __stdcall setInt(const char* id, int64_t) = 0;
+    virtual Result __stdcall getInt(const char* id, int64_t&) = 0;
+    virtual Result __stdcall setFloat(const char* id, double) = 0;
+    virtual Result __stdcall getFloat(const char* id, double&) = 0;
+    virtual Result __stdcall setString(const char* id, const char16_t*) = 0;
+    virtual Result __stdcall getString(const char* id, char16_t*, uint32_t bytes) = 0;
+    virtual Result __stdcall setBinary(const char* id, const void*, uint32_t bytes) = 0;
+    virtual Result __stdcall getBinary(const char* id, const void*&, uint32_t& bytes) = 0;
+    static constexpr Iid iid{0x1E5F0AEB, 0xCC7F4533, 0xA2544011, 0x38AD5EE4};
+};
+struct Message : Unknown {
+    virtual const char* __stdcall getMessageID() = 0;
+    virtual void __stdcall setMessageID(const char*) = 0;
+    virtual Attributes* __stdcall getAttributes() = 0;
+    static constexpr Iid iid{0x936F033B, 0xC6C047DB, 0xBB0882F8, 0x13C1E613};
+};
+struct Connection : Unknown {
+    virtual Result __stdcall connect(Connection* other) = 0;
+    virtual Result __stdcall disconnect(Connection* other) = 0;
+    virtual Result __stdcall notify(Message*) = 0;
+    static constexpr Iid iid{0x70A4156F, 0x6E6E4026, 0x989148BF, 0xAA60D8D1};
+};
+struct HostApp : Unknown {
+    virtual Result __stdcall getName(char16_t* name) = 0;  // 128
+    virtual Result __stdcall createInstance(const char* cid, const char* iid, void** obj) = 0;
+    static constexpr Iid iid{0x58E595CC, 0xDB2D4969, 0x8B6AAF8C, 0x36A664E5};
+};
+enum : uint32_t { CTX_PLAYING = 1 << 1, CTX_MUSIC = 1 << 9, CTX_TEMPO = 1 << 10, CTX_BAR = 1 << 11, CTX_SIG = 1 << 13, CTX_CONT = 1 << 17 };
+enum : int32_t { RESTART_VALUES = 1 << 2, RESTART_TITLES = 1 << 4 };
+enum : uint64_t { STEREO = 3, MONO = 1 << 19 };
 
 }  // namespace vst

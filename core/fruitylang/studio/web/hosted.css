@@ -1,0 +1,24 @@
+/* Plugins that aren't ours, in FruityLang's own look: black, one glowing colour, scan lines */
+.ly.hz { aspect-ratio: 8 / 5; }
+.hz-scope { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .9; }
+.ly.hz::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: repeating-linear-gradient(#0000 0 2px, #0006 2px 3px); mix-blend-mode: multiply; }
+.ly.hz header { z-index: 3; }
+.hz .ly-name b { color: var(--c); }
+.hz-badge { flex: none; height: 3.4cqw; padding: 0 1.4cqw; border-radius: 1.7cqw; display: flex; align-items: center; font-size: 1.35cqw; font-weight: 600; letter-spacing: .02em; color: #000; background: var(--c); box-shadow: 0 0 2cqw color-mix(in srgb, var(--c) 55%, transparent); }
+.hz[data-plays=fl] .hz-badge { color: var(--c); background: #000a; box-shadow: inset 0 0 0 1px var(--c); }
+.hz-tools { display: flex; align-items: center; gap: .8cqw; }
+.hz-tools .find { width: 17cqw; height: 4cqw; padding: 0 1.4cqw; border-radius: 2cqw; font-size: 1.5cqw; color: #fff; background: #000b; box-shadow: 0 0 0 1px #ffffff1f; }
+.hz-open { height: 4cqw; padding: 0 1.6cqw; border-radius: 2cqw; font-size: 1.5cqw; color: #fffc; background: #000b; box-shadow: 0 0 0 1px #ffffff2b; transition: background .2s, color .2s; } .hz-open:hover { color: #fff; background: #ffffff1a; } .hz-open.on { color: #000; background: var(--c); font-weight: 600; }
+.ly.hz .hz-main { z-index: 2; top: 9cqw; bottom: 4.6cqw; } .ly.hz:has(.ly-keys) .hz-main { bottom: 15.4cqw; } .ly.hz:has(.hz-fx) .hz-main { bottom: 9.6cqw; }
+.hz-grid { height: 100%; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.6cqw, 1fr)); align-content: start; gap: .6cqw .4cqw; padding: 1cqw; border-radius: 2cqw; background: #000a; scrollbar-width: thin; }
+.hz-grid .ly-knob svg { width: 6.2cqw; height: 6.2cqw; } .hz-grid .ly-knob span { font-size: 1.2cqw; margin-top: -.4cqw; } .hz-grid .ly-knob b { top: 2.2cqw; font-size: 1.15cqw; }
+.hz-empty { grid-column: 1 / -1; margin: 3cqw auto; font-size: 1.7cqw; color: #fffa; text-align: center; max-width: 60cqw; }
+.hz-more { grid-column: 1 / -1; justify-self: center; }
+.hz-foot { position: absolute; z-index: 2; left: 2.5cqw; bottom: 1.4cqw; font-size: 1.25cqw; color: #fff8; } .ly.hz:has(.ly-keys) .hz-foot, .ly.hz:has(.hz-fx) .hz-foot { display: none; }
+.hz-fx { position: absolute; z-index: 2; left: 2.5cqw; right: 2.5cqw; bottom: 1.6cqw; display: flex; align-items: center; gap: 1cqw; padding: .8cqw 1.4cqw; border-radius: 2cqw; background: #000c; } .hz-fx .knob { flex: 1; }
+.ly.hz.dead .hz-grid { opacity: .35; filter: grayscale(1); pointer-events: none; } .ly.hz.dead .hz-badge { background: #ff5d5d; color: #000; }
+.box[data-page=hosted] .bx-body { border-radius: 0 0 22px 22px; }
+.box[data-page=knobs] .bx-body:has(.hz) { padding: 0; max-height: none; }
+/* where a plugin makes its sound, on its panel in the Plugins tab */
+.plug .hz-plays { position: absolute; top: 7px; right: 7px; z-index: 2; padding: 2px 8px; border-radius: 9px; font-size: 11px; font-weight: 600; color: #000; background: #a6f04f; box-shadow: 0 0 12px #a6f04f66; pointer-events: none; }
+.plug .hz-plays.fl { color: #7fd7ff; background: #000c; box-shadow: inset 0 0 0 1px #7fd7ff88; } .plug .hz-plays.trying { color: #fff; background: #000c; box-shadow: inset 0 0 0 1px #fff4; }

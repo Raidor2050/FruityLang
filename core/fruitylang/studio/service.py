@@ -21,6 +21,7 @@ from fruitylang.studio import (
     blend,
     catalog,
     edits,
+    foreign,
     genres,
     midi,
     model,
@@ -98,6 +99,7 @@ class Studio:
             suite.dll().lang_loud(0.0)
         self.tryouts = Tryouts(self)
         self._strips: tuple[str, list[dict[str, Any]]] = ("", [])  # the mixer when last seen
+        self._hosted_now: dict[str, dict[int, float]] = {}  # VST3 knobs as last seen
         self.recorder = Recorder(self)
         self.mirror = Mirror(self)
         self.assistant = Assistant(self)
@@ -217,9 +219,9 @@ class Studio:
             fx = p.mixer[where[0]].effects.get(where[1])
             sound = fx.preset if fx else ""
         ours = suite.what(sound)
-        if ours is None:
+        if ours is None and foreign.what(sound) is None:
             return
-        n = self.here.ids(ours[0]).get(knob)
+        n = self.here.ids(ours[0]).get(knob) if ours else foreign.fl_param(sound, knob)
         args = {"index": int(where[0]), "slot": int(where[1]) if kind == "fx" else -1}
         if n is not None:
             now = {**args, "param": n, "value": value}
@@ -331,7 +333,9 @@ class Studio:
         calls: list[tuple[str, dict[str, Any]]] = []
         for i, ins in enumerate(new.rack[: len(old.rack)]):
             was = old.rack[i]
-            same = suite.moves(i, -1, (was.sound, was.knobs), (ins.sound, ins.knobs))
+            same = foreign.moves(
+                i, -1, (was.sound, was.knobs, was.state), (ins.sound, ins.knobs, ins.state)
+            )
             if ins.fresh and (same is None or ins.cut != was.cut or was.fresh):
                 reopen = True
             elif ins.fresh:
@@ -349,7 +353,12 @@ class Studio:
                     continue
                 if not fx.fresh:
                     continue
-                same = suite.moves(int(key), int(s), (had.preset, had.knobs), (fx.preset, fx.knobs))
+                same = foreign.moves(
+                    int(key),
+                    int(s),
+                    (had.preset, had.knobs, had.state),
+                    (fx.preset, fx.knobs, fx.state),
+                )
                 if same is None or (fx.mix, fx.on) != (had.mix, had.on):
                     reopen = True
                 else:
@@ -502,6 +511,83 @@ class Studio:
     def suite(self) -> dict[str, Any]:
         """FruityLang's own plugins, with every knob, preset and picture."""
         return {"plugins": suite.plugins(), "scenes": suite.scenes()}
+
+    # ── other makers' VST3s, played here (studio/foreign.py) ──────────────
+
+    def _hosted_unit(self, at: str) -> Any:
+        unit = self.here.other(at, self.project)
+        if unit is None:
+            sound = self.here.item(at, self.project)[0]
+            ref = foreign.what(sound) if sound else None
+            if ref is None:
+                raise ValueError("that isn't a VST3 FruityLang can play")
+            raise ValueError(f"FruityLang can't play it: {foreign.why(ref)}")
+        return unit
+
+    def hosted(self, at: str) -> dict[str, Any]:
+        """A VST3 of another maker in the song, loaded here: what it is, every knob, its window."""
+        unit = self._hosted_unit(at)
+        knobs = [
+            p
+            for p in foreign.params(unit)
+            if not (p["flags"] & 16) and not str(p["name"]).startswith("MIDI CC")
+        ]
+        self._hosted_now[at] = {p["id"]: p["value"] for p in knobs}
+        rev, shows, dead = foreign.seen(unit)
+        fl = not self.engine.fake and bool(self.engine.link()) and self._ours_now()
+        return {**foreign.about(unit), "params": knobs, "rev": rev, "window": shows,
+                "dead": dead, "fl": fl}  # fmt: skip
+
+    def hosted_turn(self, at: str, param: int, value: float) -> dict[str, Any]:
+        """A knob: heard at once, here and in FL. Its words come back."""
+        self.turn(at, str(param), value)
+        unit = self._hosted_unit(at)
+        self._hosted_now.setdefault(at, {})[param] = value
+        return {"text": foreign.text(unit, param, value)}
+
+    def hosted_window(self, at: str, on: bool) -> dict[str, Any]:
+        return {"window": foreign.edit(self._hosted_unit(at), on)}
+
+    def hosted_seen(self, at: str) -> dict[str, Any]:
+        rev, shows, dead = foreign.seen(self._hosted_unit(at))
+        return {"rev": rev, "window": shows, "dead": dead}
+
+    def hosted_take(self, at: str) -> dict[str, Any]:
+        """Its state as its own window left it, for the song to keep. FL, when it has the song,
+        gets the knobs that moved at once, so it needn't open the song again."""
+        unit = self._hosted_unit(at)
+        state = foreign.save(unit)
+        if not state:
+            raise ValueError("it won't say what it is set to")
+        self.here.kept(at, state)
+        was = self._hosted_now.get(at, {})
+        now = {p["id"]: (p["index"], p["value"]) for p in foreign.params(unit)}
+        self._hosted_now[at] = {k: v for k, (_, v) in now.items()}
+        kind, *where = at.split(":")
+        if was and not self.engine.fake and self.engine.link() and self._ours_now():
+            slot = int(where[1]) if kind == "fx" else -1
+            calls: list[tuple[str, dict[str, Any]]] = [
+                ("plugin.set", {"index": int(where[0]), "slot": slot, "param": i, "value": v})
+                for k, (i, v) in now.items()
+                if k in was and abs(was[k] - v) > 1e-6
+            ]
+            with contextlib.suppress(Exception):
+                if calls:
+                    self.engine.many(calls)
+                foreign.mirrored.add(state)
+        return {"state": state}
+
+    @staticmethod
+    def hosted_probe(path: str) -> dict[str, Any]:
+        """Try a .vst3 in a process of its own: its sounds, and whether each plays here."""
+        got = foreign.probe(path) or {"classes": [], "why": "it took too long to load"}
+        sounds = [
+            {"cid": c.get("cid", ""), "name": c.get("name", ""), "ok": bool(c.get("ok")),
+             "kind": "instrument" if c.get("instrument") else "effect",
+             "vendor": c.get("vendor", ""), "why": c.get("why", "")}
+            for c in got.get("classes", [])
+        ]  # fmt: skip
+        return {"path": path, "sounds": sounds, "why": got.get("why", "")}
 
     def edit(self, changes: list[dict[str, Any]]) -> dict[str, Any]:
         """Apply small edits (see `edits`): all of them, or none if one is wrong."""

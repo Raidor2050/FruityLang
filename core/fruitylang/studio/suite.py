@@ -197,25 +197,35 @@ def chunk(i: int, state: str) -> bytes:
     plugin's state (3), the same for its controller (2), and the numbers of its knobs (4).
     Anything else and FL opens an empty Fruity Wrapper."""
     raw = state.encode()
-    ids = [*range(len(plugins()[i]["params"])), *LOOSE]
+    return vst3_state(raw, raw, [*range(len(plugins()[i]["params"])), *LOOSE])
+
+
+def vst3_state(component: bytes, controller: bytes, ids: list[int]) -> bytes:
+    """Any VST3's state the way FL keeps it: the component's, the controller's, and the ids of
+    its knobs in the order FL numbers them."""
     head = struct.pack("<4I", 1, 1, 64, 0) + struct.pack("<I", 1) + bytes(60)
     knobs = struct.pack(f"<{len(ids) + 1}I", len(ids), *ids)
-    return head + _part(3, raw) + _part(2, raw) + _part(4, knobs)
+    return head + _part(3, component) + _part(2, controller) + _part(4, knobs)
 
 
-def wrapped(i: int, state: str) -> bytes:
-    """FL's wrapper around one of our plugins: which file, which class in it, and its state."""
-    p = plugins()[i]
-    kind = EFFECT if p["kind"] == "effect" else INSTRUMENT
+def wrapper(name: str, path: str, cid: bytes, effect: bool, maker: str, state: bytes) -> bytes:
+    """FL's wrapper around a VST3: which file, which class in it, and its state (chunk())."""
     flags = bytes.fromhex("00c80000000000000000a0790400000000000000000000000000")[:25]
     out = struct.pack("<I", 10)
     out += _part(1, struct.pack("<iiIII", -1, -1, 12, 0, 0)) + _part(2, flags)
     out += _part(30, struct.pack("<IIII", 1, 1, 0, 0))
     out += _part(31, struct.pack("<III", 0, 1, 0)) + _part(32, struct.pack("<III", 0, 1, 0))
-    out += _part(50, struct.pack("<IIII", kind, 0, 0, 0)) + _part(52, class_id(i))
-    out += _part(54, p["name"].encode()) + _part(55, str(vst_file(p)).encode())
-    out += _part(56, MAKER.encode())
-    return out + (_part(53, chunk(i, state)) if state else b"")
+    out += _part(50, struct.pack("<IIII", EFFECT if effect else INSTRUMENT, 0, 0, 0))
+    out += _part(52, cid) + _part(54, name.encode()) + _part(55, path.encode())
+    out += _part(56, maker.encode())
+    return out + (_part(53, state) if state else b"")
+
+
+def wrapped(i: int, state: str) -> bytes:
+    """FL's wrapper around one of our plugins: which file, which class in it, and its state."""
+    p = plugins()[i]
+    st = chunk(i, state) if state else b""
+    return wrapper(p["name"], str(vst_file(p)), class_id(i), p["kind"] == "effect", MAKER, st)
 
 
 def fst(i: int, preset: int = 0, knobs: Knobs | None = None) -> bytes:

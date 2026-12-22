@@ -139,12 +139,12 @@ function renderPlugins() {
     if (!some.length) return; const h = el("h3", "maker", name); h.append(el("small", "", about)); out.push(h);
     for (const kind of ["instrument", "effect"]) { const of = some.filter(p => p.kind === kind); if (of.length) { const s = el("h4", "", kind === "effect" ? "Effects" : "Instruments"); s.append(el("small", "", String(of.length))); out.push(s, wall(of)); } }
   };
-  maker("FL Studio", ready.filter(p => !p.vst), "Its own plugins. They open in FL");
+  maker("FL Studio", ready.filter(p => !p.vst), "Its own plugins. They play in FL; their knobs open here too");
   if (waiting.length || (plugFrom === "vst" && !ready.length)) {
-    const note = el("div", "scan"), say = el("p"); say.append(el("b", "", waiting.length ? "Waiting for FL" : "No VSTs yet"), el("span", "", waiting.length ? "Installed here. FL can load them once it has scanned them." : "Add one above, or let FL look for them."));
+    const note = el("div", "scan"), say = el("p"); say.append(el("b", "", waiting.length ? "Waiting for FL" : "No VSTs yet"), el("span", "", waiting.length ? "Installed here. A VST3 plays in FruityLang already; FL loads them once it has scanned them." : "Add one above, or let FL look for them."));
     note.append(say, btn("Scan in FL", "btn", scanPlugins)); out.push(note); if (waiting.length) out.push(wall(waiting));
   }
-  maker("Other VSTs", ready.filter(p => p.vst), "Installed on this PC");
+  maker("Other VSTs", ready.filter(p => p.vst), "Installed on this PC. A VST3 plays right here as well, and goes to FL with the song");
   if (!list.length && plugFrom !== "vst") out.push(el("div", "empty", "Nothing matches"));
   box.replaceChildren(...out); markStaged();
 }
@@ -169,10 +169,11 @@ async function hang(b) { const url = await artURL(b.plug), i = $("img", b); i.on
 function panel(p, w, h) {
   const b = btn("", "plug", () => setStage(p, b)); b.plug = p; b.style.cssText = `width:${w}px;height:${h}px`; b.style.setProperty("--c", hue(p.group || p.name)); b.draggable = !!p.kind; b.setAttribute("aria-label", p.name); b.dataset.pid = pid(p);
   const pic = el("img"), tag = el("span", "", p.name); pic.alt = ""; pic.draggable = false; b.append(pic, tag);
-  b.ondblclick = () => p.kind && usePlugin(p);
+  if (p.plays && !p.ours) { const w = el("i", "hz-plays " + p.plays, p.plays === "here" ? "Plays here" : p.plays === "trying" ? "Trying it" : "Plays in FL"); b.title = p.plays === "here" ? `${p.name}: FruityLang plays it itself, and FL gets it with the song` : p.plays === "trying" ? `${p.name}: FruityLang is trying it` : `${p.name}: its sound is made in FL Studio`; b.append(w); }
+  b.ondblclick = () => (p.kind ? usePlugin(p) : p.path && p.plays !== "fl" && hzUse(p, b));
   b.ondragstart = (e) => { e.dataTransfer.setData(p.kind === "effect" ? "text/fl-effect" : "text/fl-sound", p.kind === "effect" ? p.name : p.path); e.dataTransfer.effectAllowed = "copy"; };
   b.onpointermove = (e) => { if (still.matches) return; const r = b.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; b.style.setProperty("--rx", (0.5 - y) * 9 + "deg"); b.style.setProperty("--ry", (x - 0.5) * 9 + "deg"); b.style.setProperty("--mx", x * 100 + "%"); b.style.setProperty("--my", y * 100 + "%"); };
-  b.oncontextmenu = (e) => openMenu(e, [...(p.kind ? [[p.kind === "effect" ? "Add to the mixer" : "Add to the rack", () => usePlugin(p)]] : [["Scan in FL", scanPlugins]]), ...pictureMenu(p)]);
+  b.oncontextmenu = (e) => openMenu(e, [...(p.kind ? [[p.kind === "effect" ? "Add to the mixer" : "Add to the rack", () => usePlugin(p)]] : [...(p.path && p.plays !== "fl" ? [["Play it in FruityLang", () => hzUse(p, b)]] : []), ["Scan in FL", scanPlugins]]), ...pictureMenu(p)]);
   if (p.ours) { const own = LY.list.find(x => x.id === p.ours); b.style.setProperty("--c", "#" + own.look.split(" ")[0]); lyWake(b, own); }
   near.observe(b); return b;
 }
@@ -186,8 +187,8 @@ async function setStage(p, from) {
   const url = await artURL(p); if (me !== stageRun) return; const pic = $("#stage-pic"), info = $("#stage-info"), start = from && from.getBoundingClientRect();
   $("#stage-glow").style.backgroundImage = `url("${url}")`; pic.style.setProperty("--w", p.art ? p.art[0] : 640); pic.style.setProperty("--h", p.art ? p.art[1] : 360); $("img", pic).src = url;
   lyLeave(); const own = LY.list.find(x => x.id === p.ours), mine = own && lyStage(own, pic); $("#plug-stage").classList.toggle("ours", !!own);
-  const fx = p.kind === "effect", h = el("h2", "", p.name), about = [p.kind ? (fx ? "Effect" : "Instrument") : "Not scanned yet", p.group, p.ours ? "Made for FruityLang" : p.vst ? "VST" : "Comes with FL Studio", p.presets ? `${p.presets} preset${p.presets > 1 ? "s" : ""}` : ""].filter(Boolean), acts = el("div", "stage-acts");
-  acts.append(btn(p.kind ? (fx ? "Add to the mixer" : "Add to the rack") : "Scan in FL", "btn hot", (e) => (mine ? usePlugin(p, all[mine.preset], e.currentTarget, { ...mine.knobs }) : p.kind ? usePlugin(p, undefined, e.currentTarget) : scanPlugins())), mine ? (mine.hear = btn("Hear it", "btn", () => lyDemo(!mine.demo), "A few bars that suit it")) : btn(p.art ? "Change picture" : "Add a picture", "btn", () => pickPicture(p), "Or drop a picture here"));
+  const fx = p.kind === "effect", h = el("h2", "", p.name), about = [p.kind ? (fx ? "Effect" : "Instrument") : "Not scanned by FL yet", p.group, p.ours ? "Made for FruityLang" : p.vst ? "VST" : "Comes with FL Studio", p.ours || p.plays === "here" ? "Plays here in FruityLang" : p.plays === "trying" ? "FruityLang is trying it" : "Plays in FL Studio", p.presets ? `${p.presets} preset${p.presets > 1 ? "s" : ""}` : ""].filter(Boolean), acts = el("div", "stage-acts"), tryIt = !p.kind && p.path && p.plays !== "fl";
+  acts.append(btn(p.kind ? (fx ? "Add to the mixer" : "Add to the rack") : tryIt ? "Play it here" : "Scan in FL", "btn hot", (e) => (mine ? usePlugin(p, all[mine.preset], e.currentTarget, { ...mine.knobs }) : p.kind ? usePlugin(p, undefined, e.currentTarget) : tryIt ? hzUse(p, e.currentTarget) : scanPlugins())), mine ? (mine.hear = btn("Hear it", "btn", () => lyDemo(!mine.demo), "A few bars that suit it")) : btn(p.art ? "Change picture" : "Add a picture", "btn", () => pickPicture(p), "Or drop a picture here"));
   if (p.mine) acts.append(btn("Use the original", "text", pictureMenu(p)[1][1]));
   let all = []; const sets = el("div", "stage-presets"); info.replaceChildren(h, el("p", "", about.join(" · ")), acts, kbStrip(p), sets); kbShow();
   if (from && start) {

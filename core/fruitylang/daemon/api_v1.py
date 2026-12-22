@@ -889,6 +889,45 @@ def build(
         args = {k: body[k] for k in ("index", "slot", "param", "value") if k in body}
         return wrap(lambda: engine.raw("plugin.set", args))
 
+    # ── other makers' VST3s, played here (studio/foreign.py) ──────────────
+
+    @api.get("/hosted")
+    def hosted(at: str) -> Any:
+        """A VST3 of another maker at "ch:3" or "fx:2:0", loaded here: {name, vendor,
+        instrument, params: [{index, id, name, units, steps, def, value, text}], window, fl}."""
+        return wrap(lambda: engine.studio.hosted(at))
+
+    @api.post("/hosted/knob")
+    def hosted_knob(body: JsonBody) -> Any:
+        """{"at", "id", "value": 0..1}: heard at once, here and in FL. Its words come back."""
+        return wrap(
+            lambda: engine.studio.hosted_turn(
+                str(body["at"]), int(body["id"]), float(body["value"])
+            )
+        )
+
+    @api.post("/hosted/window")
+    def hosted_window(body: JsonBody) -> Any:
+        """{"at", "on"}: the plugin's own window, on the screen or not."""
+        return wrap(
+            lambda: engine.studio.hosted_window(str(body["at"]), bool(body.get("on", True)))
+        )
+
+    @api.get("/hosted/seen")
+    def hosted_seen(at: str) -> Any:
+        """{rev, window, dead}: rev goes up when its own window moved something."""
+        return wrap(lambda: engine.studio.hosted_seen(at))
+
+    @api.post("/hosted/take")
+    def hosted_take(body: JsonBody) -> Any:
+        """{"at"}: its state as it is now, for the song to keep ({state})."""
+        return wrap(lambda: engine.studio.hosted_take(str(body["at"])))
+
+    @api.get("/hosted/probe")
+    def hosted_probe(path: str) -> Any:
+        """Try a .vst3 in a process of its own: {path, sounds: [{cid, name, kind, ok, why}]}."""
+        return wrap(lambda: engine.studio.hosted_probe(path))
+
     return api
 
 

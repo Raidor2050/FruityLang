@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from fruitylang.paths import fruity_home
-from fruitylang.studio import assets, suite
+from fruitylang.studio import assets, foreign, suite
 
 # what people call it -> the plugin
 WORDS = {
@@ -129,13 +129,37 @@ def overview(*, refresh: bool = False) -> dict[str, Any]:
     plugins.sort(
         key=lambda p: (not p["ours"], not p["vst"], "" if p["ours"] else p["name"].lower())
     )
+    for p in plugins:
+        p["plays"] = "here" if p["ours"] else _plays(p["path"]) if p["vst"] else "fl"
     known = {re.sub(r"[^a-z0-9]", "", p["name"].lower()) for p in plugins}
     waiting = {n for n in _vst_files() if re.sub(r"[^a-z0-9]", "", n.lower()) not in known}
+    files = foreign.installed()
     unscanned = [
-        {"kind": "", "name": n, "group": "", "vst": True, "presets": 0, "path": ""}
+        {"kind": _kind(files.get(n, "")), "name": n, "group": "", "vst": True, "presets": 0,
+         "path": files.get(n, ""), "plays": _plays(files[n]) if n in files else "fl",
+         "scanned": False}
         for n in sorted(waiting, key=str.lower)
-    ]
+    ]  # fmt: skip
     return {"plugins": plugins, "unscanned": unscanned}
+
+
+def _plays(path: str) -> str:
+    """Where a plugin makes its sound: "here" (FruityLang plays it too), "fl" (only FL), or
+    "trying" while FruityLang finds out (a VST3, in a process of its own)."""
+    ref = foreign.what(path) if path else None
+    if ref is None:
+        return "fl"
+    got = foreign.probe(ref.path, wait=False)
+    if got is None:
+        return "trying"
+    return "here" if foreign.info(ref) else "fl"
+
+
+def _kind(path: str) -> str:
+    """An unscanned VST3's kind, once FruityLang has tried it."""
+    ref = foreign.what(path) if path else None
+    c = foreign.info(ref) if ref else None
+    return "" if c is None else "instrument" if c.get("instrument") else "effect"
 
 
 def _vst_files() -> set[str]:
@@ -177,6 +201,8 @@ def search(query: str, kind: str | None = None, limit: int = 25) -> list[dict[st
 
 def _find(query: str, kind: str) -> Path:
     q = query.strip().strip('"')
+    if foreign.what(q) is not None and q.lower().split("|")[0].endswith(".vst3"):
+        return Path(q)  # a VST3 FL hasn't scanned: FruityLang plays it
     if suite.what(q):
         return suite.file_for(q, {})
     if q.lower().endswith(".fst") and Path(q).is_file():

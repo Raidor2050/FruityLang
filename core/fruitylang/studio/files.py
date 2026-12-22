@@ -28,7 +28,7 @@ from fruitylang.flp import build as B
 from fruitylang.flp import events as E
 from fruitylang.flp import facts as F
 from fruitylang.paths import fruity_home
-from fruitylang.studio import assets, model, suite
+from fruitylang.studio import assets, foreign, model
 from fruitylang.studio.edits import COLORS
 
 if TYPE_CHECKING:
@@ -110,7 +110,7 @@ def to_song(
             raise ValueError(f"channel {i + 1} ({ins.name}) has no sound")
         c = B.Channel(name=ins.name if new else "")
         if new:
-            c.sound = suite.file_for(ins.sound, ins.knobs) if ins.sound else None
+            c.sound = foreign.file_for(ins.sound, ins.knobs, ins.state) if ins.sound else None
             if c.sound is not None and not c.sound.is_file():
                 raise FileNotFoundError(f"the sound for {ins.name} is gone: {c.sound}")
             c.color, c.insert, c.volume, c.pan = ins.color, ins.insert, ins.volume, ins.pan
@@ -144,7 +144,7 @@ def to_song(
                 ins.effects[int(slot)] = None
             elif fx.fresh:
                 ins.effects[int(slot)] = B.Fx(
-                    suite.file_for(fx.preset, fx.knobs), "", fx.mix, fx.on
+                    foreign.file_for(fx.preset, fx.knobs, fx.state), "", fx.mix, fx.on
                 )
         ins.muted = p.silent(key)
         song.inserts[int(key)] = ins

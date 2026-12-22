@@ -39,7 +39,7 @@ function keepFace(b) {
 function about(b) {
   if (b.kind === "ch") {
     const c = chOf(b), ins = P.rack[b.index]; if (!c && !ins) return null; const sound = ins ? ins.source || ins.sound : "";
-    return { name: c ? c.name : ins.name, color: hexOf(c || { index: b.index, hex: ins.color }, null), sample: isSample(sound), path: sound, plays: ins ? ins.sound : "", away: !c || !!c.away, plugin: sound && !isSample(sound) ? sound.split(/[\\/]/).pop().replace(/\.fst$/i, "") : "" };
+    return { name: c ? c.name : ins.name, color: hexOf(c || { index: b.index, hex: ins.color }, null), sample: isSample(sound), path: sound, plays: ins ? ins.sound : "", away: !c || !!c.away, plugin: sound && !isSample(sound) ? sound.split(/[\\/]/).pop().replace(/\|[0-9a-f]{32}$/i, "").replace(/\.(fst|vst3)$/i, "") : "" };
   }
   const m = MX.find(x => x.index === b.insert), name = (m && (m.effects || {})[b.slot]) || Object(((P.mixer || {})[b.insert] || {}).effects)[b.slot]?.name; if (!name) return null;
   return { name: String(name), on: m ? m.name : `Mixer ${b.insert}`, color: m ? m.hex || (m.color ? cssColor(m.color) : "#ff8a3d") : "#ff8a3d", plugin: String(name).split(":")[0], away: !PROJ.open };
@@ -53,7 +53,7 @@ function openBox(what) {
   if (old) { old.docked ? restore(old) : front(old); return old; }
   const b = { ...what, key, id: 0, mark: "", docked: "", page: "", pic: el("canvas", "face"), el: el("section", "box"), hot: 0, tries: 0 }, a = about(b); if (!a) return null;
   BOXES.set(key, b); build(b, a); $("#boxes").append(b.el); place(b); front(b);
-  slideIn(b); if (b.page !== "suite") connectBox(b); renderDocks(); return b;
+  slideIn(b); if (b.page !== "suite" && b.page !== "hosted") connectBox(b); renderDocks(); return b;
 }
 function slideIn(b) {
   const far = b.el.getBoundingClientRect().right + 40;
@@ -66,7 +66,7 @@ function place(b) {
 }
 /** Never larger than the room there is; the picture keeps its shape. */
 function fitBox(b) {
-  if (b.page === "suite") return void (b.el.style.width = Math.round(Math.max(420, Math.min(mainWide() - 60, (innerHeight - 210 - (DECK.on ? $("#deck").offsetHeight || 236 : 0)) * 1.6, 860))) + "px");
+  if (b.page === "suite" || b.page === "hosted" || (b.page === "knobs" && b.face)) return void (b.el.style.width = Math.round(Math.max(420, Math.min(mainWide() - 60, (innerHeight - 210 - (DECK.on ? $("#deck").offsetHeight || 236 : 0)) * 1.6, 860))) + "px");
   const w = b.pic.width, h = b.pic.height; if (!(b.id || b.ghost) || b.page !== "window" || !w) { b.el.style.width = ""; return; }
   const dpr = devicePixelRatio || 1, roomW = mainWide() - 50, roomH = innerHeight - 190 - (DECK.on ? $("#deck").offsetHeight || 236 : 0), s = Math.min(1 / dpr, roomW / w, roomH / h), min = Math.max(w * s, 340);
   b.el.style.width = Math.round(min) + "px"; b.pic.style.width = Math.round(w * s) + "px"; b.pic.style.height = Math.round(h * s) + "px";
@@ -85,17 +85,18 @@ function build(b, a) {
     const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); b.el.classList.remove("held"); }; addEventListener("pointermove", mv); addEventListener("pointerup", up);
   };
   head.ondblclick = (e) => { if (!e.target.closest("button")) dock(b, "bottom"); };
-  wireFace(b); show(b, a.sample ? "wave" : lyBox(b) ? "suite" : "window");
+  wireFace(b); show(b, a.sample ? "wave" : lyBox(b) ? "suite" : hzBox(b) ? "hosted" : "window");
 }
 /** Which side of it is showing: FL's window, the wave, or our own sliders. */
 function show(b, page) {
   const a = about(b); if (!a) return closeBox(b); b.page = page; b.el.dataset.page = page;
-  if (b.face && page !== "suite") { b.face.gone = true; b.face = null; }
-  const pages = a.sample ? [["wave", "Wave"], ["window", "In FL"]] : lyBox(b) ? [["suite", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : [["window", "Window"], ["knobs", "Controls"]];
+  if (b.face) { b.face.gone = true; b.face = null; }
+  const pages = a.sample ? [["wave", "Wave"], ["window", "In FL"]] : lyBox(b) ? [["suite", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : hzBox(b) ? [["hosted", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : [["window", "Window"], ["knobs", "Knobs"]];
   b.tabs.replaceChildren(...pages.map(([p, t]) => btn(t, p === page ? "on" : "", () => { if (b.page !== p) { show(b, p); spring(b.body, [{ opacity: 0, transform: "translateX(26px)" }, { opacity: 1, transform: "none" }], { ms: 420 }); } })));
   b.steps.hidden = page !== "window" || !b.id || a.sample;
   if (page === "suite") { b.face = lyOpen(b.key); if (!b.face) return show(b, "window"); b.body.replaceChildren(b.face.el); fitBox(b); return; }
-  if (page === "wave") b.body.replaceChildren(...wavePage(b, a)); else if (page === "knobs") b.body.replaceChildren(knobPage(b, a)); else { b.body.replaceChildren(b.id ? b.pic : ghostFace(b, a) || waiting(b, a)); if (b.id) b.hot = performance.now() + 500; else if (b.tried || lyBox(b)) connectBox(b); }
+  if (page === "hosted") { b.face = hzOpen(b.key); if (!b.face) return show(b, "window"); b.body.replaceChildren(b.face.el); fitBox(b); return; }
+  if (page === "wave") b.body.replaceChildren(...wavePage(b, a)); else if (page === "knobs") b.body.replaceChildren(hzFL(b, a)); else { b.body.replaceChildren(b.id ? b.pic : ghostFace(b, a) || waiting(b, a)); if (b.id) b.hot = performance.now() + 500; else if (b.tried || lyBox(b) || hzBox(b)) connectBox(b); }
   fitBox(b);
 }
 function waiting(b, a, text) {
@@ -115,7 +116,7 @@ async function connectBox(b) {
   b.joining = false; if (BOXES.get(b.key) !== b) { if (r && !BOXES.has(b.key)) api("DELETE", `/faces/${r.id}`, undefined, { quiet: true }).catch(quietly); return; }
   if (!r) {
     b.id = 0; if (b.page !== "window") return;
-    if (b.kind === "fx" && /no window/.test(why)) return show(b, "knobs");  // a few of FL's own effects won't open by themselves
+    if (b.kind === "fx" && /no window/.test(why)) return show(b, "knobs");  // FL's own: its knobs, here  // a few of FL's own effects won't open by themselves
     b.body.replaceChildren(waiting(b, a, why)); return;
   }
   const keep = b.ghost && b.pic.width === r.width && b.pic.height === r.height;  // same size: the old picture stays until the new one is in
@@ -175,20 +176,6 @@ function wavePage(b, a) {
   vol.onchange = () => { if (ins) edit(() => (P.rack[b.index].volume = +vol.value)); else api("PATCH", `/channels/${b.index}`, { volume: +vol.value }).catch(quietly); };
   acts.append(btn("Hear it", "btn hot", () => hearIt()), btn(`Pitch ${ins && ins.pitch > 0 ? "+" : ""}${(ins && ins.pitch) || 0}`, "btn", (e) => openPitch(ch, e.currentTarget)), btn("Change", "btn", (e) => openSwap(ch, e.currentTarget)), vol, el("span", "grow"), info);
   if (!ins) acts.children[1].hidden = true; return [cv, acts];
-}
-function knobPage(b, a) {
-  const box = el("div", "bx-knobs"), i = b.kind === "ch" ? b.index : b.insert, slot = b.kind === "ch" ? -1 : b.slot, find = el("input", "find"), list = el("div", "params"); find.placeholder = "Find a control"; find.spellcheck = false;
-  if (b.kind === "fx") {
-    const m = MX.find(x => x.index === i), [mix, on] = ((m && m.mix) || {})[slot] || [1, true], row = el("div", "fx-acts");
-    row.append(btn(on ? "Bypass" : "Turn on", "btn", () => mixEdit([{ do: "effect", insert: i, slot, on: !on }]).then(() => show(b, "knobs"))), btn("Remove", "btn", () => { closeBox(b); mixEdit([{ do: "remove_effect", insert: i, slot }]); }));
-    box.append(slider("Mix", mix, (v) => mixEdit([{ do: "effect", insert: i, slot, mix: v }])), row);
-  }
-  const look = async () => {
-    let r; try { r = await api("GET", `/plugins/params?index=${i}&slot=${slot}&find=${encodeURIComponent(find.value)}`, undefined, { quiet: true }); } catch { list.replaceChildren(el("p", "empty", PROJ.open ? "FL doesn't offer any controls for this one." : "Press Open in FL to reach every knob.")); return; }
-    list.replaceChildren(...r.params.map(q => slider(q.name, q.value, (v) => api("POST", "/plugins/param", { index: i, slot, param: q.param, value: v }).then(look).catch(quietly), q.text,
-      b.kind === "fx" ? () => automate({ on: "effect", index: i, slot, param: q.param }, `${a.plugin} ${q.name}`, q.value) : null)));
-  };
-  let t; find.oninput = () => { clearTimeout(t); t = setTimeout(look, 200); }; look(); box.append(find, list); return box;
 }
 
 // ── putting it away ──────────────────────────────────────────────────────

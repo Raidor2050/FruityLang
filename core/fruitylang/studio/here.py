@@ -1,12 +1,14 @@
 """Playing without FL Studio: the song's samples and FruityLang's own plugins, through a rack and
 a mixer of our own (plugins/src/host.cpp), straight to the speakers.
 
-A channel that needs one of FL's synths, which only FL can play, gets a sound of ours that is
-like it until the song is opened there.
+A VST3 of another maker plays here too (studio/foreign.py), once it has passed its trial. A
+channel that needs one of FL's synths, which only FL can play, gets a sound of ours that is like
+it until the song is opened there.
 """
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import io
 import logging
@@ -16,7 +18,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from fruitylang.studio import assets, model, suite
+from fruitylang.studio import assets, foreign, model, suite
 
 log = logging.getLogger("fruitylang.here")
 
@@ -89,6 +91,8 @@ class Here:
     def __init__(self) -> None:
         self.lock = threading.RLock()
         self._units: dict[str, tuple[int, int, suite.Knobs, Any]] = {}  # where -> what is there
+        # where -> (another maker's plugin and the state it was given, knobs since, its unit)
+        self._others: dict[str, tuple[tuple[foreign.Ref, str], suite.Knobs, Any]] = {}
         self._waves: dict[str, Any] = {}
         self._why: dict[str, str] = {}
         self._tracks = self._buses = 0
@@ -103,6 +107,7 @@ class Here:
     def _unit(self, at: str, i: int, preset: int, knobs: suite.Knobs) -> Any:
         """The plugin at a place in the song, as it should be now. Knobs move without a break."""
         d, had = suite.dll(), self._units.get(at)
+        self._drop_other(at)
         if had is None or had[0] != i:
             if had:
                 d.lang_free(had[3])
@@ -121,6 +126,71 @@ class Here:
                     d.lang_turn(unit, ids[k], v)
         self._units[at] = (i, preset, dict(knobs), unit)
         return unit
+
+    def _drop_other(self, at: str) -> None:
+        if at in self._others:
+            suite.dll().lang_free(self._others.pop(at)[2])
+
+    def _other(self, at: str, ref: foreign.Ref, knobs: suite.Knobs, state: str) -> Any:
+        """Another maker's plugin at a place in the song: made once, its state given again only
+        when that changes, knobs turned as they move."""
+        had = self._others.get(at)
+        fresh: suite.Knobs = {}
+        if at in self._units:
+            suite.dll().lang_free(self._units.pop(at)[3])
+        if had is None or had[0] != (ref, state):
+            if had and had[0][0] == ref and state:  # the same plugin, another state: given it
+                foreign.load(had[2], state)
+                had = ((ref, state), fresh, had[2])
+            else:
+                if had:
+                    suite.dll().lang_free(had[2])
+                unit = foreign.open_unit(ref, state)
+                if unit is None:
+                    self._others.pop(at, None)
+                    return None
+                had = ((ref, state), fresh, unit)
+        for k, v in knobs.items():
+            if had[1].get(k) != v:
+                with contextlib.suppress(ValueError):
+                    foreign.turn(had[2], int(k), v)
+        self._others[at] = (had[0], dict(knobs), had[2])
+        return had[2]
+
+    def other(self, at: str, p: model.Project) -> Any:
+        """The unit of another maker's plugin at "ch:3" or "fx:2:0", loaded if it isn't yet:
+        for its knobs and its window, whether the song plays here or in FL."""
+        with self.lock:
+            sound, knobs, state = self.item(at, p)
+            ref = foreign.what(sound) if sound else None
+            if ref is None:
+                return None
+            got = self._others.get(at)
+            if got and got[0][0] == ref:
+                return got[2]
+            if foreign.info(ref, wait=True) is None:
+                return None
+            return self._other(at, ref, knobs, state)
+
+    def kept(self, at: str, state: str) -> None:
+        """The song took the state its unit has now: nothing to give it back."""
+        with self.lock:
+            had = self._others.get(at)
+            if had:
+                self._others[at] = ((had[0][0], state), {}, had[2])
+
+    @staticmethod
+    def item(at: str, p: model.Project) -> tuple[str, suite.Knobs, str]:
+        """(sound, knobs, state) of a channel or a mixer slot."""
+        kind, *where = at.split(":")
+        try:
+            if kind == "ch":
+                ins = p.rack[int(where[0])]
+                return ins.sound, ins.knobs, ins.state
+            fx = p.mixer[where[0]].effects.get(where[1])
+            return (fx.preset, fx.knobs, fx.state) if fx else ("", {}, "")
+        except (IndexError, KeyError, ValueError):
+            return "", {}, ""
 
     @staticmethod
     def ids(i: int) -> dict[str, int]:
@@ -156,7 +226,8 @@ class Here:
 
     def plays(self, ins: model.Instrument) -> bool:
         """Does it sound here exactly as it will in FL?"""
-        return ins.sound.lower().endswith(SAMPLES) or suite.what(ins.sound) is not None
+        s = ins.sound
+        return s.lower().endswith(SAMPLES) or suite.what(s) is not None or foreign.plays(s)
 
     def load(self, p: model.Project) -> None:
         """The song's channels and mixer. While it plays, only what changed changes."""
@@ -170,6 +241,10 @@ class Here:
                 if ins.sound.lower().endswith(SAMPLES):
                     r.wave = self._wave(ins.sound)
                     r.holds = 0
+                elif ins.sound and (ref := self._other_ref(ins.sound, True)):
+                    r.play = self._other(at, ref, ins.knobs, ins.state)
+                    if r.play:
+                        keep.add(at)
                 elif ins.sound:
                     ours = suite.what(ins.sound)
                     n, preset = ours or self.like(ins.name, ins.sound)
@@ -188,6 +263,14 @@ class Here:
                     fx = s.effects[slot] if s else None
                     if fx is None or not fx.on:
                         continue
+                    at = f"fx:{b}:{slot}"
+                    if ref := self._other_ref(fx.preset, False):
+                        unit = self._other(at, ref, fx.knobs, fx.state)
+                        if unit:
+                            units.append(unit)
+                            mixes.append(fx.mix)
+                            keep.add(at)
+                        continue
                     ours, mix = suite.what(fx.preset), fx.mix
                     if ours is None:
                         near = next(
@@ -204,7 +287,6 @@ class Here:
                         ours, mix = (n, 0), fx.mix * near[2]
                     if suite.plugins()[ours[0]]["kind"] != "effect":
                         continue
-                    at = f"fx:{b}:{slot}"
                     units.append(self._unit(at, *ours, fx.knobs if suite.what(fx.preset) else {}))
                     mixes.append(mix)
                     keep.add(at)
@@ -221,6 +303,15 @@ class Here:
             self._tracks, self._buses = len(p.rack), top + 1
             for at in [k for k in self._units if k not in keep and k[:3] in ("ch:", "fx:")]:
                 d.lang_free(self._units.pop(at)[3])
+            for at in [k for k in self._others if k not in keep]:
+                d.lang_free(self._others.pop(at)[2])
+
+    @staticmethod
+    def _other_ref(sound: str, instrument: bool) -> foreign.Ref | None:
+        """Another maker's plugin of that kind that plays here."""
+        ref = foreign.what(sound)
+        c = foreign.info(ref) if ref else None
+        return ref if c is not None and bool(c.get("instrument")) == instrument else None
 
     def song(
         self,
@@ -263,6 +354,13 @@ class Here:
     def turn(self, at: str, knob: str, value: float) -> bool:
         """Move a knob at once; the song remembers it when the page saves."""
         with self.lock:
+            other = self._others.get(at)
+            if other is not None:
+                with contextlib.suppress(ValueError):
+                    other[1][knob] = value
+                    foreign.turn(other[2], int(knob), value)
+                    return True
+                return False
             had = self._units.get(at)
             n = self.ids(had[0]).get(knob) if had else None
             if had is None or n is None:
@@ -274,10 +372,11 @@ class Here:
     def scope(self, at: str) -> bytes:
         """What its picture is drawn from: the wave, how loud, and what the sound is doing."""
         had = self._units.get(at)
-        if had is None:
+        unit = had[3] if had else (self._others[at][2] if at in self._others else None)
+        if unit is None:
             return b""
         wave, level = (ctypes.c_float * 512)(), (ctypes.c_float * 11)()
-        suite.dll().lang_scope(had[3], wave, 512, level)
+        suite.dll().lang_scope(unit, wave, 512, level)
         return bytes(level) + bytes(wave)
 
     # ── trying a plugin that isn't in the song ────────────────────────────

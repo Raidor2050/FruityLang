@@ -276,6 +276,22 @@ static void speaker(bool on) {
 }
 
 #define API extern "C" __declspec(dllexport)
+std::mutex& host_lock() { return live.lock; }
+Engine* engine_of(void* unit) { return unit ? ((Unit*)unit)->e.get() : nullptr; }
+Engine* foreign_open(const wchar_t* path, const char* cid, double rate, std::string& why);  // foreign.cpp
+// A VST 3 of another maker, as a unit like ours: `cid` (16 bytes) picks one class of the file, or
+// null the first. Null when it can't be played, and the reason in `why`.
+API Unit* lang_open(const wchar_t* path, const char* cid, double rate, char* why, int room) {
+    std::string said;
+    Engine* e = foreign_open(path, cid, rate, said);
+    if (!e) {
+        if (why && room > 0) strncpy_s(why, room, said.c_str(), _TRUNCATE);
+        return nullptr;
+    }
+    Unit* u = new Unit;
+    u->e.reset(e), u->rate = rate;
+    return u;
+}
 API const char* lang_describe() {
     static std::string all = describe();
     return all.c_str();

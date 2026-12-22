@@ -130,7 +130,8 @@ class Instrument(BaseModel):
     cut: bool = False  # a new note stops the last one (808s, hats)
     knobs: dict[str, float] = Field(
         default_factory=dict
-    )  # one of our plugins: moved from its preset
+    )  # one of our plugins: moved from its preset; another maker's VST3: by param id
+    state: str = ""  # another maker's VST3: its whole state (base64), the knobs move from it
     fresh: bool = True  # changed since FL last opened the project
 
 
@@ -140,6 +141,7 @@ class Effect(BaseModel):
     mix: float = Field(default=1.0, ge=0, le=1)
     on: bool = True
     knobs: dict[str, float] = Field(default_factory=dict)
+    state: str = ""  # another maker's VST3, as on Instrument
     fresh: bool = True
 
 

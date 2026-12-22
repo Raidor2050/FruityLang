@@ -19,6 +19,7 @@ const lyBase = (p, n, id) => p.presets[n].v[id] ?? p.params[p.at.get(id)].def;
 
 /** A knob's value in words, as the plugin itself says it. */
 function lyText(k, n) {
+  if (k.say) return k.say(n);  // a plugin of another maker says it in its own words
   const names = k.list ? k.list.split(",") : null; if (names) return names[Math.round(n * (names.length - 1))] || "";
   const v = k.kind === "exp" ? k.lo * (k.hi / k.lo) ** n : k.kind === "cube" ? k.lo + (k.hi - k.lo) * n ** 3 : k.kind === "int" ? Math.round(k.lo + (k.hi - k.lo) * n) : k.lo + (k.hi - k.lo) * n;
   if (k.unit === "%") return Math.round(v * 100) + "%"; if (k.unit === "Hz") return v >= 1000 ? (v / 1000).toFixed(2) + " kHz" : v >= 20 ? Math.round(v) + " Hz" : v.toFixed(2) + " Hz";
