@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 0.10.2 · FruityLang's instruments play in FL (22 December 2026)
+
+- **Fixed: FruityLang's own instruments could be silent in FL Studio.** They read the notes FL sent
+  from the wrong place, so every note arrived with no velocity. They now read FL's notes the way
+  VST 3 lays them out.
+
 ### 0.10.1 · Your hummed recording plays in FL's projects too (22 December 2026)
 
 - **A hum's recording plays in any project.** In a project whose sounds are all in FL, switching a

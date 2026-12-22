@@ -2,6 +2,7 @@
 // nothing but the compiler. Layouts and ids follow Steinberg's public interface (MIT since 3.8).
 // VST is a trademark of Steinberg Media Technologies GmbH.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -68,10 +69,11 @@ struct Factory3 : Unknown {
 // ── what comes with each block of audio ─────────────────────────────────
 struct NoteOn { int16_t channel, pitch; float tuning, velocity; int32_t length, id; };
 struct NoteOff { int16_t channel, pitch; float velocity; int32_t id; float tuning; };
-struct Event {
+struct Event {  // 48 bytes: the SDK's union holds pointers, so it starts at 24
     int32_t bus, at; double ppq; uint16_t flags, type;
-    union { NoteOn on; NoteOff off; char room[24]; };
+    union { NoteOn on; NoteOff off; char room[24]; const void* text; };
 };
+static_assert(sizeof(Event) == 48 && offsetof(Event, on) == 24, "VST 3's own layout");
 struct Events : Unknown {
     virtual int32_t __stdcall getEventCount() = 0;
     virtual Result __stdcall getEvent(int32_t, Event&) = 0;
