@@ -22,9 +22,9 @@ function landClips(ids) {
 }
 
 // ── views ────────────────────────────────────────────────────────────────
-const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins", "record"];
-const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs", record: "Record" };
-const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer", record: "playlist" };
+const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins", "record", "create"];
+const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs", record: "Record", create: "Create" };
+const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer", record: "playlist", create: "playlist" };
 const ASK = {
   playlist: "Ask for anything: a beat, a remix, a whole song",
   rack: "Ask for drums, sounds or a groove",
@@ -32,6 +32,7 @@ const ASK = {
   mixer: "Ask for effects, a mix move or automation",
   plugins: "Ask for a synth, an effect or a sound",
   record: "Ask for something to record over",
+  create: "Say what to make",
 };
 const IDEAS = {
   playlist: [],
@@ -40,6 +41,7 @@ const IDEAS = {
   mixer: ["Put a big reverb on the lead", "Glue the drums with light compression", "Sweep a filter up into the drop"],
   record: ["Make a simple beat to sing over", "Write four bars of soft chords", "Add reverb to my last recording"],
   plugins: ["Add a warm pad for the chords", "Find a good vocal reverb", "Swap the bass for a growling synth"],
+  create: [],
 };
 const drafts = {}, answers = {};
 let lastView = "rack";
@@ -51,7 +53,7 @@ function goView(v) {
   lastView = view; view = v; document.body.dataset.view = v; localStorage.view = v;
   input.value = drafts[v] || ""; grow();
   const old = answers[v]; box.hidden = !old; if (old) { box.className = old.cls; box.replaceChildren(...old.nodes); } showPanel(); syncCollage(true);
-  movePuck(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord();
+  movePuck(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord(); if (left === "create") leaveCreate(); if (v === "create") enterCreate();
   if (!inCollage(v)) spring(viewBox(v), [{ opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)` }, { opacity: 1, transform: "none" }], { ms: 640 });
   if (!calm) spring($("#ask"), [{ transform: "scale(.94, .84)" }, { transform: "none" }]);
 }
@@ -609,7 +611,7 @@ function wireViews() {
   addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     if (e.ctrlKey && k === "tab") { e.preventDefault(); e.stopPropagation(); switchStep(e.shiftKey); }
-    else if (e.altKey && "123456".includes(k)) { e.preventDefault(); goView(VIEWS[+k - 1]); }
+    else if (e.altKey && "1234567".includes(k)) { e.preventDefault(); goView(VIEWS[+k - 1]); }
     else if (k === "f11") { e.preventDefault(); if (!e.repeat) fullScreen(); }
     // an app window, so none of the browser's own keys
     else if (["f3", "f5", "f7"].includes(k) || (e.ctrlKey && k.length === 1 && "rpfgjuos+-=0".includes(k))) e.preventDefault();
@@ -618,4 +620,4 @@ function wireViews() {
   addEventListener("blur", switchEnd);
 }
 
-boot().then(() => { movePuck(); if (view === "plugins") loadPlugins(); if (view === "record") enterRecord(); });
+boot().then(() => { movePuck(); if (view === "plugins") loadPlugins(); if (view === "record") enterRecord(); if (view === "create") enterCreate(); });

@@ -1,0 +1,247 @@
+"""Listening for what to make: Windows' own speech recognition, offline.
+
+System.Speech (the desktop recogniser every English Windows has) is reached through pythonnet,
+which the Studio's window already brings. It hears a small fixed grammar built from the Create
+vocabulary (create.py) best, and free speech as a fallback, both on this computer: nothing is
+downloaded and nothing leaves it. While a tune is hummed the words are ignored, so the hum can't
+be taken for a command. Where there is no recogniser the page has a line to type into instead.
+
+A command that ends in "...that goes" or "...like this" is acted on as soon as it is heard, before
+the phrase is over, so the hum can follow without a pause.
+"""
+
+from __future__ import annotations
+
+import importlib
+import logging
+import sys
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+
+from fruitylang.studio import create
+
+log = logging.getLogger("fruitylang.ears")
+
+SPEECH = "System.Speech, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"
+SURE = {"commands": 0.42, "free": 0.6}  # how sure the recogniser must be, per grammar
+LEAD = ("let's make a", "let's make", "let's add a", "let's add some", "let's add", "make a",
+        "make", "add a", "add some", "add", "give me a", "give me some", "give me", "now a",
+        "now some", "now", "I want a", "I want some", "bring in a", "bring in some", "and a",
+        "and some")  # fmt: skip
+AFTER = ("that goes", "that goes like", "like this", "that sounds like", "please", "like")
+WORDS = ("done", "that's it", "that's all", "send it to the playlist", "finish", "undo",
+         "scratch that", "take that back", "start over", "louder", "quieter", "softer",
+         "turn it up", "turn it down", "faster", "slower", "speed it up", "slow it down", "stop",
+         "pause", "play", "let's hear it", "again", "try again", "hum it again", "one more time",
+         "help", "what can I say")  # fmt: skip
+
+
+def _speech() -> Any:
+    """System.Speech.Recognition, through pythonnet (Windows only)."""
+    clr: Any = importlib.import_module("clr")
+    clr.AddReference(SPEECH)
+    return importlib.import_module("System.Speech.Recognition")
+
+
+def grammar_phrases() -> dict[str, list[str]]:
+    """The pieces of the command grammar (also what the tests check the parser against)."""
+    hints = sorted(create.HINTS)
+    return {"lead": list(LEAD), "hints": hints, "parts": create.spoken_parts(),
+            "after": list(AFTER), "words": list(WORDS), "tempo": create.tempo_words()}  # fmt: skip
+
+
+class Ears:
+    """`heard(event)` gets {"event": "speech", "text", "final", "command"?, "early"?}."""
+
+    def __init__(self, heard: Callable[[dict[str, Any]], None], *, fake: bool = False) -> None:
+        self._heard = heard
+        self._fake = fake
+        self._lock = threading.Lock()
+        self._engine: Any = None
+        self._able: tuple[bool, str] | None = None
+        self.on = False
+        self.deaf = False  # a tune is being hummed: words are ignored
+        self._fired = 0.0  # when a command was acted on early: its phrase's end is skipped
+        self._said = ""
+
+    # ── can it listen here ────────────────────────────────────────────────
+
+    def able(self) -> tuple[bool, str]:
+        if self._able is None:
+            self._able = self._check()
+        return self._able
+
+    def _check(self) -> tuple[bool, str]:
+        if self._fake:
+            return False, "The simulator doesn't listen. Type what to make"
+        if sys.platform != "win32":
+            return False, "Speech needs Windows. Type what to make"
+        try:
+            self._recogniser()
+        except Exception as e:
+            log.info("speech: %s", e)
+            return False, "Windows speech recognition isn't here. Type what to make"
+        return True, ""
+
+    def _recogniser(self) -> Any:
+        found: list[Any] = list(_speech().SpeechRecognitionEngine.InstalledRecognizers())
+        english = [r for r in found if str(r.Culture.Name).startswith("en")]
+        if not (english or found):
+            raise RuntimeError("no recogniser is installed")
+        return (english or found)[0]
+
+    def state(self) -> dict[str, Any]:
+        ok, why = self.able()
+        return {"able": ok, "on": self.on, "deaf": self.deaf, "why": why,
+                "by": "Windows speech recognition" if ok else ""}  # fmt: skip
+
+    # ── listening ─────────────────────────────────────────────────────────
+
+    def start(self) -> dict[str, Any]:
+        ok, why = self.able()
+        if not ok:
+            raise ValueError(why)
+        with self._lock:
+            if self._engine is None:
+                try:
+                    self._engine = self._open()
+                except Exception as e:
+                    log.warning("speech didn't start: %s", e)
+                    raise ValueError(
+                        "Windows couldn't start listening. Is a microphone plugged in, and "
+                        "allowed in Windows' privacy settings?"
+                    ) from None
+            self.on, self.deaf = True, False
+        return self.state()
+
+    def stop(self) -> dict[str, Any]:
+        with self._lock:
+            engine, self._engine = self._engine, None
+            self.on = False
+        if engine is not None:
+            try:
+                engine.RecognizeAsyncCancel()
+                engine.SetInputToNull()
+                engine.Dispose()
+            except Exception as e:  # it is going anyway
+                log.info("speech stop: %s", e)
+        return self.state()
+
+    def hum(self, on: bool) -> dict[str, Any]:
+        """A tune is being hummed (on): words are ignored until it's over."""
+        self.deaf = on
+        if not on:
+            self._fired = 0.0
+        return self.state()
+
+    def _open(self) -> Any:
+        engine = self.build()
+        engine.SetInputToDefaultAudioDevice()
+        engine.RecognizeAsync(_speech().RecognizeMode.Multiple)
+        return engine
+
+    def build(self) -> Any:
+        """The recogniser with its grammars, not yet listening to anything."""
+        sr = _speech()
+        Choices, GrammarBuilder = sr.Choices, sr.GrammarBuilder
+        info = self._recogniser()
+        engine: Any = sr.SpeechRecognitionEngine(info)
+        culture = info.Culture
+        bits = grammar_phrases()
+
+        def one_of(words: list[str]) -> Any:
+            g = GrammarBuilder(Choices(list(words)))
+            g.Culture = culture
+            return g
+
+        def maybe(into: Any, words: list[str], most: int = 1) -> None:
+            into.Append(one_of(words), 0, most)
+
+        def article() -> list[str]:
+            return ["a", "an", "some", "the"]
+
+        add = GrammarBuilder()
+        add.Culture = culture
+        maybe(add, bits["lead"])
+        maybe(add, bits["hints"], 2)
+        add.Append(one_of(bits["parts"]))
+        maybe(add, bits["after"])
+        change = GrammarBuilder()
+        change.Culture = culture
+        change.Append(one_of(["remove", "delete", "drop", "mute", "louder", "quieter", "more",
+                              "less", "redo", "turn up", "turn down"]))  # fmt: skip
+        maybe(change, article())
+        change.Append(one_of(bits["parts"]))
+        tempo = GrammarBuilder()
+        tempo.Culture = culture
+        tempo.Append(one_of(["tempo", "set the tempo to", "bpm"]))
+        tempo.Append(one_of(bits["tempo"]))
+        every = GrammarBuilder(Choices([add, change, tempo, one_of(bits["words"])]))
+        every.Culture = culture
+        commands = sr.Grammar(every)
+        commands.Name, commands.Priority, commands.Weight = "commands", 10, 1.0
+        free = sr.DictationGrammar()
+        free.Name, free.Priority, free.Weight = "free", 0, 0.4
+        engine.LoadGrammar(commands)
+        engine.LoadGrammar(free)
+        engine.SpeechHypothesized += self._hypothesized
+        engine.SpeechRecognized += self._recognized
+        engine.SpeechRecognitionRejected += self._rejected
+        return engine
+
+    # ── what was heard (on the recogniser's own thread) ───────────────────
+
+    def _hypothesized(self, _sender: Any, e: Any) -> None:
+        try:
+            self.heard_now(str(e.Result.Text), float(e.Result.Confidence), final=False)
+        except Exception as ex:
+            log.info("speech: %s", ex)
+
+    def _recognized(self, _sender: Any, e: Any) -> None:
+        try:
+            r = e.Result
+            self.heard_now(
+                str(r.Text), float(r.Confidence), final=True, grammar=str(r.Grammar.Name)
+            )
+        except Exception as ex:
+            log.info("speech: %s", ex)
+
+    def _rejected(self, _sender: Any, _e: Any) -> None:
+        if self._fired:
+            self._fired = 0.0
+            return
+        if self.on and not self.deaf:
+            self._heard({"event": "speech", "text": "", "final": True, "command": None})
+
+    def heard_now(
+        self, text: str, sure: float, *, final: bool, grammar: str = "commands"
+    ) -> dict[str, Any] | None:
+        """One thing heard: what the page is told, if anything (and the tests' way in)."""
+        if not self.on or self.deaf or not text.strip():
+            return None
+        if not final:
+            cmd = create.parse(text)
+            early = cmd.do == "add" and cmd.lead_in and not self._fired and sure >= 0.3
+            if early:
+                self._fired = time.monotonic()
+                out = {"event": "speech", "text": text, "final": True, "early": True,
+                       "command": cmd.as_dict()}  # fmt: skip
+            elif text != self._said:
+                out = {"event": "speech", "text": text, "final": False}
+            else:
+                return None
+            self._said = text
+            self._heard(out)
+            return out
+        self._said = ""
+        if self._fired:  # the end of a phrase already acted on
+            self._fired = 0.0
+            return None
+        cmd = create.parse(text)
+        known = sure >= SURE.get(grammar, 0.6) and cmd.do != "none"
+        out = {"event": "speech", "text": text, "final": True,
+               "command": cmd.as_dict() if known else None}  # fmt: skip
+        self._heard(out)
+        return out

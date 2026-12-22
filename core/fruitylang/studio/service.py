@@ -28,6 +28,7 @@ from fruitylang.studio import (
     suite,
 )
 from fruitylang.studio.assistant import Assistant
+from fruitylang.studio.ears import Ears
 from fruitylang.studio.faces import Faces
 from fruitylang.studio.files import Files
 from fruitylang.studio.here import Here
@@ -103,8 +104,10 @@ class Studio:
         self.assistant = Assistant(self)
         self.system = System(engine)
         self.updates = Updater(engine.emit)
+        self.ears = Ears(self.emit, fake=engine.fake)  # the Create tab's voice commands
 
     def close(self) -> None:
+        self.ears.stop()
         self.mirror.close()
         self.system.close()
         self.assistant.cancel()

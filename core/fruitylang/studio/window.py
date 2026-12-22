@@ -16,7 +16,7 @@ from typing import Any
 from fruitylang.update import note_window
 
 TITLE = "FruityLang Studio"
-MICROPHONE, MIDI = 1, 11  # WebView2's numbers for what a page may ask to use
+MICROPHONE, CAMERA, MIDI = 1, 2, 11  # WebView2's numbers for what a page may ask to use
 log = logging.getLogger("fruitylang.studio")
 
 
@@ -44,8 +44,9 @@ def _dress(hwnd: int) -> None:
 
 
 def _allow_recording(window: Any) -> None:
-    """Let our own page, and only it, use the microphone and MIDI keyboards without a browser
-    prompt. Windows' own privacy switch still decides."""
+    """Let our own page, and only it, use the microphone, MIDI keyboards and the camera (the
+    Create tab's head tracking, only once it is switched on there) without a browser prompt.
+    Windows' own privacy switches still decide."""
     try:
         from Microsoft.Web.WebView2.Core import (  # pyright: ignore
             CoreWebView2PermissionState,
@@ -55,6 +56,7 @@ def _allow_recording(window: Any) -> None:
         def asked(_sender: Any, e: Any) -> None:
             if str(e.Uri).startswith("http://127.0.0.1:") and int(e.PermissionKind) in (
                 MICROPHONE,
+                CAMERA,
                 MIDI,
             ):
                 e.State = CoreWebView2PermissionState.Allow
