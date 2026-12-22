@@ -76,6 +76,15 @@ def loud(x: Any) -> float:
 
 
 LOW = ("808", "Subs", "Basses", "Log Drums")
+LAYOUTS = ("Kit and bass", "Kit only", "Bass only")  # Beatmaker's: where the drums and the bass are
+
+
+def beatmaker(plug: dict[str, Any], pre: dict[str, Any]) -> tuple[bool, list[int]]:
+    """Does a Beatmaker preset have drums, and which keys play its bass."""
+    at = {k["id"]: k for k in plug["params"]}
+    v = pre["v"].get("layout", at["layout"]["def"])
+    layout = round(v * (len(LAYOUTS) - 1))
+    return layout != 2, [] if layout == 1 else [57] if layout == 0 else [33]
 
 
 def keys(group: str) -> list[int]:
@@ -101,7 +110,9 @@ def look(i: int) -> dict[str, Any]:
         d.lang_hush(u)
         d.lang_preset(u, n)
         if plug["kind"] == "instrument":
-            drum = pre["group"] == "Drums"
+            drum, bass = pre["group"] == "Drums", keys(pre["group"])
+            if plug["id"] == "beatmaker":
+                drum, bass = beatmaker(plug, pre)
             t = time.perf_counter()
             parts = []
             if drum:
@@ -109,12 +120,12 @@ def look(i: int) -> dict[str, Any]:
                     d.lang_note(u, 36 + k, 0.9)
                     parts.append(run(d, u, np.zeros((2, RATE // 3), np.float32), k * 0.7))
                     d.lang_note(u, 36 + k, 0)
-            else:
-                for k in keys(pre["group"]):
+            if bass and (not drum or plug["id"] == "beatmaker"):
+                for k in bass:
                     d.lang_note(u, k, 0.8)
                 long = 5 if pre["group"] == "Effects" else 1
                 parts.append(run(d, u, np.zeros((2, int(RATE * 1.4 * long)), np.float32)))
-                for k in keys(pre["group"]):
+                for k in bass:
                     d.lang_note(u, k, 0)
                 parts.append(run(d, u, np.zeros((2, RATE), np.float32), 3))
             x = np.concatenate(parts, axis=1)

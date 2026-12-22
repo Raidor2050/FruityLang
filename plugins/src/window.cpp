@@ -29,7 +29,7 @@ template <class T> struct Com {  // lets go by itself
 };
 
 const char* HEAD = R"(
-cbuffer Now : register(b0) { float4 size; float4 now; float4 tint[3]; float4 knobs[3]; float4 extras[2]; };
+cbuffer Now : register(b0) { float4 size; float4 now; float4 tint[3]; float4 knobs[3]; float4 extras[2]; float4 place; };
 Texture1D wave : register(t0); SamplerState soft : register(s0);
 #define vec2 float2
 #define vec3 float3
@@ -47,16 +47,17 @@ float R(float x) { return W(1 - abs(2 * x - 1)); }
 const char* FOOT = R"(
 float4 corner(uint i : SV_VertexID) : SV_Position { return float4(i == 2 ? 3 : -1, i == 1 ? 3 : -1, 0, 1); }
 float4 draw(float4 at : SV_Position) : SV_Target {
+  at.xy -= place.xy;  // a tile of the Home page is drawn where it sits, as if it were a whole window
   T = now.x; L = now.y; B = now.z; C1 = tint[0].rgb; C2 = tint[1].rgb; C3 = tint[2].rgb;
   float s = size.z; float2 p = float2(at.x - size.x * 0.5, 250 * s - at.y) / (215 * s);
   float3 o = scene(p); o = 1 - exp(-o * 1.35);
   o *= lerp(1, 0.90 + 0.10 * sin(at.y * 2.094 / max(1, s)), 0.8);
   o *= lerp(1, now.w, smoothstep(330 * s, 470 * s, at.y)); o *= smoothstep(-10 * s, 150 * s, at.y) * 0.5 + 0.5;
-  return float4(pow(saturate(o), 1.05), 1);
+  return float4(pow(saturate(o * (1 - place.z)), 1.05), 1);
 }
 )";
 
-struct Block { float size[4], now[4], tint[3][4], knobs[3][4], extras[2][4]; };
+struct Block { float size[4], now[4], tint[3][4], knobs[3][4], extras[2][4], place[4]; };
 struct Color { float r = 1, g = 1, b = 1; };
 
 ID3DBlob* compiled(int scene, const char* entry, const char* target) {  // once per scene, not per window
@@ -72,15 +73,15 @@ ID3DBlob* compiled(int scene, const char* entry, const char* target) {  // once 
     return kept[key] = code;
 }
 
-enum What { NOTHING, KNOB, SWITCH, NEXT, PREV, OPEN, SHUT, GROUP, PRESET, PAGE, KEYS, STEPS, GRIP, RECORD, PANEL };
+enum What { NOTHING, KNOB, SWITCH, NEXT, PREV, OPEN, SHUT, GROUP, PRESET, PAGE, KEYS, STEPS, GRIP, RECORD, PANEL, PAD, TILE };
 struct Spot { float x, y, w, h; int what, arg; };
 
 struct Window final : View {
     std::atomic<uint32_t> refs{1};
     Panel& panel;
-    Engine& e;
-    const Def& def;
-    const std::vector<Param>& knobs;
+    Engine* e;           // the sound shown: The LangLibrary can swap it for another of ours
+    const Def* def;
+    const std::vector<Param>* knobs;
     Frame* frame = nullptr;
     HWND hwnd = nullptr;
     Rect rect{};
@@ -106,25 +107,45 @@ struct Window final : View {
     std::vector<Spot> spots;
     std::vector<float> shown, hot;  // each knob as drawn, on its way to where it is
     std::vector<std::string> groups;
-    float mx = -1, my = -1, scale = 1, loud = 0, browse = 0, flash = 0, lit[128]{}, scroll = 0, scroll_to = 0, deep = 0, deep_to = 0, open_fade = 0, name_in = 1;
+    float mx = -1, my = -1, scale = 1, loud = 0, browse = 0, flash = 0, lit[128]{}, pad_v[12]{}, scroll = 0, scroll_to = 0, deep = 0, deep_to = 0, open_fade = 0, name_in = 1;
     double start = 0, last = 0;
-    bool browsing = false, sound = false, tracking = false;
+    bool browsing = false, sound = false, tracking = false, home = false;
+    const bool hub = which() == 0;  // The LangLibrary: a Home page of every plugin, and any instrument of them inside it
+    std::vector<ID3D11PixelShader*> tile_ps;  // each plugin's picture, for its tile on Home
+    float tile_v[64]{};
     int group = 0, held = -1, held_what = 0, held_key = -1, lane = -1, ticks = 0, was_preset = -1;
     float held_y = 0, held_v = 0, held_x = 0;
     Rect held_rect{};
 
-    explicit Window(Panel& p) : panel(p), e(p.sound()), def(e.def), knobs(*e.def.params), shown(e.count), hot(e.count) {
+    explicit Window(Panel& p) : panel(p) {
         panel.hold();
         float k = GetDpiForSystem() / 96.f;
         rect = {0, 0, (int)(W * k), (int)(H * k)};
-        unsigned c[3] = {0xffffff, 0xffffff, 0xffffff};
-        sscanf(def.look.c_str(), "%x %x %x", &c[0], &c[1], &c[2]);
-        for (int i = 0; i < 3; i++) tint[i] = {(c[i] >> 16) / 255.f, (c[i] >> 8 & 255) / 255.f, (c[i] & 255) / 255.f};
-        for (const Preset& s : def.presets) if (std::find(groups.begin(), groups.end(), s.group) == groups.end()) groups.push_back(s.group);
-        for (int i = 0; i < e.count; i++) shown[i] = e.knob(i);
+        bind();
+        home = hub && def->index == 0;  // The LangLibrary itself opens on Home; another sound inside it on its own page
         start = clock();
     }
+    void bind() {  // the sound this window shows; again whenever The LangLibrary puts another inside it
+        e = &panel.sound(), def = &e->def, knobs = def->params;
+        unsigned c[3] = {0xffffff, 0xffffff, 0xffffff};
+        sscanf(def->look.c_str(), "%x %x %x", &c[0], &c[1], &c[2]);
+        for (int i = 0; i < 3; i++) tint[i] = {(c[i] >> 16) / 255.f, (c[i] >> 8 & 255) / 255.f, (c[i] & 255) / 255.f};
+        groups.clear();
+        for (const Preset& s : def->presets) if (std::find(groups.begin(), groups.end(), s.group) == groups.end()) groups.push_back(s.group);
+        shown.assign(e->count, 0), hot.assign(e->count, 0);
+        for (int i = 0; i < e->count; i++) shown[i] = e->knob(i);
+        was_preset = -1, group = 0, held = held_key = lane = -1, held_what = 0, browsing = sound = false, deep = deep_to = 0;
+        for (float& v : pad_v) v = 0;
+    }
+    void follow() {  // the plugin swapped its sound: show the new one, with its own picture
+        if (&panel.sound() == e) return;
+        if (GetCapture() == hwnd) ReleaseCapture();
+        bind(), flash = 1;
+        if (dev) if (ID3DBlob* v = compiled(def->index, "draw", "ps_4_0")) dev->CreatePixelShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &ps);
+    }
+    void drop_tiles() { for (auto*& t : tile_ps) if (t) t->Release(), t = nullptr; tile_ps.clear(); }
     ~Window() {
+        drop_tiles();
         removed();
         for (auto& f : fonts) if (f.second) f.second->Release();
         panel.let_go();
@@ -204,8 +225,8 @@ struct Window final : View {
             if (!maker || FAILED(maker->CreateSwapChainForHwnd(dev, hwnd, &d, nullptr, nullptr, &chain))) return;
         }
         maker->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER);
-        if (ID3DBlob* v = compiled(def.index, "corner", "vs_4_0")) dev->CreateVertexShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &vs);
-        if (ID3DBlob* v = compiled(def.index, "draw", "ps_4_0")) dev->CreatePixelShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &ps);
+        if (ID3DBlob* v = compiled(def->index, "corner", "vs_4_0")) dev->CreateVertexShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &vs);
+        if (ID3DBlob* v = compiled(def->index, "draw", "ps_4_0")) dev->CreatePixelShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &ps);
         D3D11_BUFFER_DESC b{sizeof(Block), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER};
         dev->CreateBuffer(&b, nullptr, &block);
         D3D11_TEXTURE1D_DESC t{256, 1, 1, DXGI_FORMAT_R16_FLOAT, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE};
@@ -233,7 +254,7 @@ struct Window final : View {
         scale = (rect.right - rect.left) / W;
     }
     void lost() {  // the driver was updated or the card went away: begin again
-        ink.drop(), g.drop(), target.drop(), chain.drop(), vs.drop(), ps.drop(), block.drop(), wave.drop(), wave_view.drop(), soft.drop(), round.drop(), d2.drop(), ctx.drop(), dev.drop();
+        drop_tiles(), ink.drop(), g.drop(), target.drop(), chain.drop(), vs.drop(), ps.drop(), block.drop(), wave.drop(), wave_view.drop(), soft.drop(), round.drop(), d2.drop(), ctx.drop(), dev.drop();
         ready();
     }
 
@@ -273,12 +294,12 @@ struct Window final : View {
     bool over(float x, float y, float w, float h) const { return mx >= x && my >= y && mx < x + w && my < y + h; }
     bool spot(float x, float y, float w, float h, int what, int arg = 0) { return spots.push_back({x, y, w, h, what, arg}), over(x, y, w, h) && (held < 0 && held_what == 0); }
 
-    std::string name_of(int i) const { return !def.effect() && i >= K::m1 && i < K::m1 + (int)def.macros.size() ? def.macros[i - K::m1].name : knobs[i].name; }
+    std::string name_of(int i) const { return !def->effect() && i >= K::m1 && i < K::m1 + (int)def->macros.size() ? def->macros[i - K::m1].name : (*knobs)[i].name; }
     void knob(int i, float x, float y, float r, float fade = 1, bool names = true) {
-        const Param& k = knobs[i];
+        const Param& k = (*knobs)[i];
         float w = r * 2 + 18, v = shown[i], &h = hot[i];
         if (k.kind == LIST && k.count == 2) {  // on or off
-            bool on = e.knob(i) > .5f, near_ = spot(x - w / 2, y - r, w, r * 2 + 24, SWITCH, i);
+            bool on = e->knob(i) > .5f, near_ = spot(x - w / 2, y - r, w, r * 2 + 24, SWITCH, i);
             h += ((near_ || on ? 1.f : 0.f) - h) * .22f;
             float sw = std::min(46.f, r * 1.7f), sh = sw * .56f;
             pill(x - sw / 2, y - sh / 2, sw, sh, on ? tint[0] : Color{1, 1, 1}, (on ? .9f : .13f) * fade);
@@ -294,43 +315,46 @@ struct Window final : View {
         for (float glow : {9.f, 3.2f}) arc(x, y, r, both ? .5f : 0, v, glow, tint[0], (glow > 5 ? .10f + .22f * h : .95f) * fade);
         float a = (v * 270 - 225) * 3.14159265f / 180, c = std::cos(a), s = std::sin(a);
         g->DrawLine({x + c * (r - 17 - h * 3), y + s * (r - 17 - h * 3)}, {x + c * (r - 9), y + s * (r - 9)}, pen({1, 1, 1}, fade), 2.6f, round);
-        std::string t = k.text(e.knob(i));
+        std::string t = k.text(e->knob(i));
         if (r > 26 || h > .02f) text(t, x - 40, y - 9, 80, 18, r > 26 ? 12.5f : 11, {1, 1, 1}, (r > 26 ? .35f + .65f * h : h) * fade, 2);
         if (names) text(name_of(i), x - 60, y + r + 3, 120, 16, r > 26 ? 13.f : 11.5f, {1, 1, 1}, (.62f + .38f * h) * fade, 2);
     }
 
     void header() {
-        text(def.name, 30, 18, 420, 40, 31, {1, 1, 1}, 1, 0, 600);
-        text(def.line, 31, 55, 430, 18, 13, {1, 1, 1}, .6f);
+        text(def->name, 30, 18, 420, 40, 31, {1, 1, 1}, 1, 0, 600);
+        text(def->line, 31, 55, hub ? 335.f : 430.f, 18, hub ? 12.f : 13.f, {1, 1, 1}, .6f);
         float x = 590, y = 24, w = 340, h = 42;
-        int n = std::clamp(e.preset.load(), 0, (int)def.presets.size() - 1);
+        int n = std::clamp(e->preset.load(), 0, (int)def->presets.size() - 1);
         if (n != was_preset) name_in = was_preset < 0 ? 1.f : 0.f, was_preset = n;
         name_in += (1 - name_in) * .16f;
         bool near_ = over(x, y, w, h);
         pill(x, y, w, h, {0, 0, 0}, .66f), edge(x + .5f, y + .5f, w - 1, h - 1, tint[0], near_ ? .75f : .32f, h / 2);
         spot(x + 40, y, w - 80, h, OPEN);
-        if (n >= 0 && n < (int)def.presets.size()) {
-            text(def.presets[n].name, x + 44, y + 4 + (1 - name_in) * 12, w - 88, 20, 15, {1, 1, 1}, name_in, 2, 600);
-            text(def.presets[n].group, x + 44, y + 22, w - 88, 15, 11.5f, tint[0], .85f * name_in, 2);
+        if (n >= 0 && n < (int)def->presets.size()) {
+            text(def->presets[n].name, x + 44, y + 4 + (1 - name_in) * 12, w - 88, 20, 15, {1, 1, 1}, name_in, 2, 600);
+            text(def->presets[n].group, x + 44, y + 22, w - 88, 15, 11.5f, tint[0], .85f * name_in, 2);
         }
         for (int d : {0, 1}) {
             float ax = d ? x + w - 24 : x + 24, s = d ? 1.f : -1.f, k = spot(d ? x + w - 44 : x, y, 44, h, d ? NEXT : PREV) ? 1.f : .6f;
             g->DrawLine({ax - s * 3, y + h / 2 - 6}, {ax + s * 3, y + h / 2}, pen({1, 1, 1}, k), 2, round), g->DrawLine({ax + s * 3, y + h / 2}, {ax - s * 3, y + h / 2 + 6}, pen({1, 1, 1}, k), 2, round);
         }
-        if (def.effect()) return;
-        for (int i : {0, 1}) {
-            float px = 440 + i * 68.f;
-            bool on = sound == (i == 1), hit = spot(px, 30, 64, 30, PAGE, i);
+        if (def->effect()) return;
+        static const int pages[] = {2, 0, 1};
+        static const char* says[] = {"Play", "Sound", "Home"};
+        for (int k = hub ? 0 : 1, at = 0; k < 3; k++, at++) {
+            int i = pages[k];
+            float px = (hub ? 372 : 440) + at * 68.f;
+            bool on = i == 2 ? home : !home && sound == (i == 1), hit = spot(px, 30, 64, 30, PAGE, i);
             if (on) pill(px, 30, 64, 30, tint[0], .95f);
             else if (hit) pill(px, 30, 64, 30, {1, 1, 1}, .12f);
-            text(i ? "Sound" : "Play", px, 30, 64, 30, 13.5f, on ? Color{0, 0, 0} : Color{1, 1, 1}, on ? 1.f : .75f, 2, on ? 600 : 400);
+            text(says[i], px, 30, 64, 30, 13.5f, on ? Color{0, 0, 0} : Color{1, 1, 1}, on ? 1.f : .75f, 2, on ? 600 : 400);
         }
     }
     void keys() {
         const float x = 30, y = 536, w = 900, h = 46, one = w / 35;
         static const int whites[] = {0, 2, 4, 5, 7, 9, 11};
         spots.push_back({x, y, w, h, KEYS, 0});
-        for (int i = 0; i < 128; i++) lit[i] += ((e.lit[i] ? 1.f : 0.f) - lit[i]) * (e.lit[i] ? .6f : .14f);
+        for (int i = 0; i < 128; i++) lit[i] += ((e->lit[i] ? 1.f : 0.f) - lit[i]) * (e->lit[i] ? .6f : .14f);
         for (int i = 0; i < 35; i++) {
             int key = 36 + i / 7 * 12 + whites[i % 7];
             pill(x + i * one + 1, y, one - 2, h, {1, 1, 1}, .13f, 4);
@@ -357,27 +381,132 @@ struct Window final : View {
     }
 
     void play_page(float fade) {
+        if (def->role == Def::BEATMAKER) return beat_page(fade);
         std::vector<int> all;
-        int to = def.effect() ? def.role == Def::TIMEPEEL ? 10 : e.count : K::m1 + (int)def.macros.size();
-        for (int i = 1; i < to; i++) if (def.role != Def::TAKEONE || i > 1) all.push_back(i);
+        int to = def->effect() ? def->role == Def::TIMEPEEL ? 10 : e->count : K::m1 + (int)def->macros.size();
+        for (int i = 1; i < to; i++) if (def->role != Def::TAKEONE || i > 1) all.push_back(i);
         int n = (int)all.size();
-        float y = def.effect() ? 524.f : 462.f, r = n > 10 ? 25.f : n > 9 ? 28.f : 32.f, gap = 900.f / n;
-        if (def.role == Def::TIMEPEEL) steps(fade);
+        float y = def->effect() ? 524.f : 462.f, r = n > 10 ? 25.f : n > 9 ? 28.f : 32.f, gap = 900.f / n;
+        if (def->role == Def::TIMEPEEL) steps(fade);
         for (int i = 0; i < n; i++) knob(all[i], 30 + gap * (i + .5f), y, r, fade);
-        if (def.role == Def::TAKEONE) {
-            float on = e.extra[0], secs = e.extra[1];
+        if (def->role == Def::TAKEONE) {
+            float on = e->extra[0], secs = e->extra[1];
             char t[32];
             snprintf(t, sizeof t, on > .5f ? "%d:%02d.%d" : "Record", (int)secs / 60, (int)secs % 60, (int)(secs * 10) % 10);
             spot(480 - 74, 250 - 74, 148, 148, RECORD);
             text(t, 380, 236, 200, 30, on > .5f ? 27.f : 23.f, {1, 1, 1}, fade, 2, 600);
-            snprintf(t, sizeof t, e.extra[2] >= 1 ? "%d saved" : "", (int)e.extra[2]);
+            snprintf(t, sizeof t, e->extra[2] >= 1 ? "%d saved" : "", (int)e->extra[2]);
             text(t, 380, 266, 200, 18, 12, {1, 1, 1}, .7f * fade, 2);
         }
     }
+    // ── Home (The LangLibrary): every plugin FruityLang makes, each a moving picture ──
+    static constexpr int COLS = 6;
+    static constexpr float TX = 30, TY = 102, TG = 10, TW = (900 - TG * (COLS - 1)) / COLS, TH = TW * 5 / 8;
+    static void tile_at(int i, float& x, float& y) { x = TX + (i % COLS) * (TW + TG), y = TY + (i / COLS) * (TH + TG); }
+    static Color ink_of(const Def& d, int n) {
+        unsigned c[3] = {0xffffff, 0xffffff, 0xffffff};
+        sscanf(d.look.c_str(), "%x %x %x", &c[0], &c[1], &c[2]);
+        return {(c[n] >> 16) / 255.f, (c[n] >> 8 & 255) / 255.f, (c[n] & 255) / 255.f};
+    }
+    void tiles_gpu(double t, float s) {  // each tile's picture, through its own corner of the window
+        const auto& all = plugins();
+        if (tile_ps.size() != all.size()) drop_tiles(), tile_ps.assign(all.size(), nullptr);
+        int made = 0;
+        for (size_t i = 0; i < all.size() && i < 64; i++) {
+            if (!tile_ps[i] && made < 2) {  // a couple a picture: the first look at Home stays quick
+                made++;
+                if (ID3DBlob* v = compiled((int)i, "draw", "ps_4_0")) dev->CreatePixelShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &tile_ps[i]);
+            }
+            if (!tile_ps[i]) continue;
+            const Def& d = all[i];
+            float x, y;
+            tile_at((int)i, x, y);
+            Block b{};
+            b.size[0] = TW * s, b.size[1] = TH * s, b.size[2] = TW * s / W, b.place[0] = x * s, b.place[1] = y * s;
+            double age = t - start;
+            b.now[0] = (float)std::fmod(age + i * 3.1, 4096), b.now[1] = .2f + .25f * tile_v[i] + .08f * (float)std::max(0.0, std::sin(age * 2.6 + i)), b.now[2] = (float)age * 2, b.now[3] = .75f;
+            for (int k = 0; k < 3; k++) { Color c = ink_of(d, k); b.tint[k][0] = c.r, b.tint[k][1] = c.g, b.tint[k][2] = c.b; }
+            if (!d.presets.empty()) for (int k = 1; k < 12 && k < (int)d.presets[0].norm.size(); k++) b.knobs[k / 4][k % 4] = d.presets[0].norm[k];
+            ctx->UpdateSubresource(block, 0, nullptr, &b, 0, 0);
+            D3D11_VIEWPORT vp{x * s, y * s, TW * s, TH * s, 0, 1};
+            ctx->RSSetViewports(1, &vp), ctx->PSSetShader(tile_ps[i], nullptr, 0), ctx->Draw(3, 0);
+        }
+    }
+    void home_page() {
+        const auto& all = plugins();
+        int synths = 0, sounds = 0, over_ = -1;
+        for (const Def& d : all) synths += !d.effect(), sounds += (int)d.presets.size();
+        for (size_t i = 0; i < all.size() && i < 64; i++) {
+            const Def& d = all[i];
+            float x, y;
+            tile_at((int)i, x, y);
+            bool fx = d.effect(), mine = (int)i == def->index, near_ = spot(x, y, TW, TH, TILE, (int)i);
+            if (near_) over_ = (int)i;
+            tile_v[i] += ((near_ && !fx ? 1.f : 0.f) - tile_v[i]) * .18f;
+            Color c = ink_of(d, 0);
+            if (i >= tile_ps.size() || !tile_ps[i]) pill(x, y, TW, TH, c, .14f, 10);
+            if (fx) pill(x, y, TW, TH, {0, 0, 0}, near_ ? .25f : .42f, 10);
+            g->FillRectangle(D2D1::RectF(x + 1, y + TH - 31, x + TW - 1, y + TH - 1), pen({0, 0, 0}, .55f));
+            edge(x + .5f, y + .5f, TW - 1, TH - 1, c, mine ? 1.f : .3f + .6f * tile_v[i], 10, mine ? 2.5f : 1.2f);
+            text(d.name, x + 9, y + TH - 31, TW - 18, 17, 12.5f, {1, 1, 1}, fx ? .7f : 1.f, 0, 600);
+            text(mine ? "Playing" : fx ? "Effect" : d.genre.empty() ? "Every genre" : d.genre, x + 9, y + TH - 16, TW - 18, 13, 10, c, .9f, 0);
+        }
+        char t[200];
+        snprintf(t, sizeof t, "%d instruments, %d effects, %d presets. Pick an instrument: it plays right here, inside The LangLibrary", synths, (int)all.size() - synths, sounds);
+        if (over_ >= 0 && all[over_].effect()) snprintf(t, sizeof t, "%s is an effect: put it on a mixer track in FL", all[over_].name.c_str());
+        text(t, 30, 506, 900, 22, 13, {1, 1, 1}, .72f);
+    }
+    // Beatmaker: twelve pads that light with their drums, the bass as a wave, its eight knobs
+    static constexpr float PX = 30, PY = 96, PW = 140, PH = 96, PGX = 152, PGY = 108;
+    void beat_page(float fade) {
+        static const char* names[12] = {"Kick", "Rim", "Snare", "Clap", "Snap", "Low Tom", "Hat", "Perc", "Shaker", "Tom", "Open Hat", "Cymbal"};
+        static const char* notes[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+        int layout = (int)(*knobs)[def->find("layout")].value(e->knob(def->find("layout"))), type = (int)(*knobs)[def->find("b_type")].value(e->knob(def->find("b_type")));
+        float lo = e->extra[6], hi = e->extra[7], dim = layout == 2 ? .35f : 1;
+        for (int i = 0; i < 12; i++) {
+            float& from = i < 6 ? lo : hi, lv = std::fmod(from, 16.f) / 15;
+            from = std::floor(from / 16);
+            lv = std::max(lv, lit[36 + i] * .75f);
+            pad_v[i] += (lv - pad_v[i]) * (lv > pad_v[i] ? .75f : .16f);
+            float x = PX + (i % 6) * PGX, y = PY + (i / 6) * PGY, v = pad_v[i] * dim;
+            bool near_ = spot(x, y, PW, PH, PAD, i), on = v > .45f;
+            pill(x, y, PW, PH, {0, 0, 0}, .58f * fade, 14);
+            if (v > .01f) pill(x, y, PW, PH, tint[0], v * .85f * fade, 14), pill(x - 3, y - 3, PW + 6, PH + 6, tint[0], v * .12f * fade, 17);
+            pill(x + 12, y + PH - 9, (PW - 24) * clamp01(v), 3, tint[1], .9f * fade, 1.5f);
+            edge(x + .5f, y + .5f, PW - 1, PH - 1, tint[0], ((near_ ? .7f : .26f) + .6f * v) * fade * dim, 14, 1.5f);
+            text(names[i], x + 14, y + 10, PW - 28, 24, 16, on ? Color{0, 0, 0} : Color{1, 1, 1}, .92f * fade * (layout == 2 ? .5f : 1), 0, 600);
+            text(std::string(notes[i]) + (layout == 1 ? "" : "3"), x + 14, y + PH - 34, PW - 28, 18, 11.5f, on ? Color{0, 0, 0} : tint[1], .72f * fade * dim);
+        }
+        // the bass: what it is, the note it is on, and its wave
+        const float bx = 30, by = 312, bw = 900, bh = 80;
+        float bl = std::min(1.f, e->extra[3].load()), bdim = layout == 1 ? .3f : 1;
+        pill(bx, by, bw, bh, {0, 0, 0}, .6f * fade, 16), edge(bx + .5f, by + .5f, bw - 1, bh - 1, tint[2], (.2f + .6f * bl) * fade * bdim, 16, 1.5f);
+        static const char* types[6] = {"808", "Sub", "Reese", "Acid", "Donk", "Log drum"};
+        text(layout == 1 ? "No bass" : types[std::clamp(type, 0, 5)], bx + 18, by + 14, 120, 24, 17, tint[2], .95f * fade * bdim, 0, 600);
+        int n = (int)std::round(e->extra[4] * 48 + 24);
+        text(bl > .02f ? std::string(notes[n % 12]) + std::to_string(n / 12) : layout == 0 ? "C4 and up" : layout == 2 ? "every key" : "", bx + 18, by + 42, 120, 20, 12, {1, 1, 1}, .7f * fade * bdim);
+        int at = e->scope_at, from = 0;
+        for (int i = 1; i < 600; i++) if (e->scope[(at - 700 + i + 4 * Engine::SCOPE) % Engine::SCOPE] <= 0 && e->scope[(at - 699 + i + 4 * Engine::SCOPE) % Engine::SCOPE] > 0) { from = i; break; }
+        Com<ID2D1PathGeometry> path;
+        Com<ID2D1GeometrySink> sink;
+        if (d2 && SUCCEEDED(d2->CreatePathGeometry(&path)) && SUCCEEDED(path->Open(&sink))) {
+            const float x0 = bx + 150, x1 = bx + bw - 20, mid = by + bh / 2;
+            for (int i = 0; i < 160; i++) {
+                float v = std::clamp(e->scope[(at - 700 + from + i * 2 + 4 * Engine::SCOPE) % Engine::SCOPE].load(), -1.f, 1.f);
+                D2D1_POINT_2F pt{x0 + (x1 - x0) * i / 159, mid - v * bh * .4f};
+                if (i) sink->AddLine(pt); else sink->BeginFigure(pt, D2D1_FIGURE_BEGIN_HOLLOW);
+            }
+            sink->EndFigure(D2D1_FIGURE_END_OPEN), sink->Close();
+            g->DrawGeometry(path, pen(tint[2], (.08f + .2f * bl) * fade * bdim), 7, round);
+            g->DrawGeometry(path, pen(tint[2], (.45f + .55f * bl) * fade * bdim), 2, round);
+        }
+        for (int i = 0; i < 8; i++) knob(1 + i, 30 + 112.5f * (i + .5f), 462, 30, fade);
+    }
+    static float clamp01(float v) { return std::clamp(v, 0.f, 1.f); }
     static constexpr float SX = 92, SW = 838, SY[3] = {262, 338, 402}, SH[3] = {68, 56, 48};
     void steps(float fade) {  // Timepeel's three rows of 32
         static const char* names[] = {"Back", "Speed", "Volume"};
-        int first = def.find("t1"), now = (int)(e.extra[0] * 32);
+        int first = def->find("t1"), now = (int)(e->extra[0] * 32);
         for (int l = 0; l < 3; l++) {
             pill(SX - 4, SY[l] - 3, SW + 8, SH[l] + 6, {0, 0, 0}, .6f * fade, 8);
             text(names[l], 28, SY[l], 60, SH[l], 13, {1, 1, 1}, .75f * fade);
@@ -393,11 +522,20 @@ struct Window final : View {
             }
         }
     }
-    void sound_page(float fade) {  // every knob the engine has, in the order the sound goes through them
-        struct Part { const char* name; int from, to; };
-        static const Part parts[] = {{"Oscillator A", K::a_wave, K::a_wide}, {"Oscillator B", K::b_wave, K::fm}, {"Sub and noise", K::sub, K::noise_tone}, {"Body", K::body, K::body_decay}, {"Filter", K::f_type, K::f_vel},
+    struct Part { std::string name; int from, to; };
+    std::vector<Part> parts_of() const {
+        if (def->role == Def::BEATMAKER) {
+            static const char* pads[12][2] = {{"Kick", "kick"}, {"Rim", "rim"}, {"Snare", "snare"}, {"Clap", "clap"}, {"Snap", "snap"}, {"Low tom", "lotom"}, {"Hat", "hat"}, {"Perc", "perc"}, {"Shaker", "shaker"}, {"Tom", "tom"}, {"Open hat", "open"}, {"Cymbal", "cymbal"}};
+            std::vector<Part> out{{"Kit and output", def->find("layout"), def->find("volume")}, {"Bass", def->find("b_type"), def->find("duck")}, {"Bass shape", def->find("b_decay"), def->find("b_env")}};
+            for (auto& p : pads) out.push_back({p[0], def->find(std::string(p[1]) + "_tune"), def->find(std::string(p[1]) + "_level")});
+            return out;
+        }
+        return {{"Oscillator A", K::a_wave, K::a_wide}, {"Oscillator B", K::b_wave, K::fm}, {"Sub and noise", K::sub, K::noise_tone}, {"Body", K::body, K::body_decay}, {"Filter", K::f_type, K::f_vel},
             {"Volume over time", K::e_a, K::e_r}, {"Filter over time", K::g_a, K::g_r}, {"Pitch and touch", K::p_amt, K::vel}, {"LFO", K::l_rate, K::l_fade}, {"Vibrato", K::vib, K::vib_rate}, {"Voices", K::mode, K::chord},
             {"Arp and drums", K::arp, K::kit}, {"Dirt", K::drive_type, K::dust}, {"Tone", K::low, K::locut}, {"Chorus and echo", K::chorus, K::d_tone}, {"Reverb", K::rev, K::shimmer}, {"Output", K::pump, K::volume}};
+    }
+    void sound_page(float fade) {  // every knob the engine has, in the order the sound goes through them
+        const std::vector<Part> parts = parts_of();
         pill(24, 92, 912, 428, {0, 0, 0}, .74f * fade, 22);
         g->PushAxisAlignedClip(D2D1::RectF(24, 96, 936, 516), D2D1_ANTIALIAS_MODE_ALIASED);
         deep += (deep_to - deep) * .22f;
@@ -436,15 +574,15 @@ struct Window final : View {
         }
         scroll += (scroll_to - scroll) * .22f;
         g->PushAxisAlignedClip(D2D1::RectF(224, 98 + up, 930, 566 + up), D2D1_ANTIALIAS_MODE_ALIASED);
-        int n = 0, now = e.preset;
-        for (size_t i = 0; i < def.presets.size(); i++) {
-            if (def.presets[i].group != groups[group]) continue;
+        int n = 0, now = e->preset;
+        for (size_t i = 0; i < def->presets.size(); i++) {
+            if (def->presets[i].group != groups[group]) continue;
             float in = std::clamp(a * 2.2f - n * .05f, 0.f, 1.f), x = 232 + n % 3 * 230.f, y = 104 + up + n / 3 * 46.f - scroll + (1 - in) * 14;
             bool on = (int)i == now, seen = y > 60 && y < 570, hit = seen && spot(x, y, 222, 40, PRESET, (int)i);
             if (seen) {
                 pill(x, y, 222, 40, on ? tint[0] : Color{1, 1, 1}, (on ? .22f : hit ? .13f : .05f) * in, 13);
                 if (on) edge(x + .5f, y + .5f, 221, 39, tint[0], .9f * in, 13);
-                text(def.presets[i].name, x + 16, y, 196, 40, 14.5f, on ? tint[1] : Color{1, 1, 1}, (on || hit ? 1.f : .84f) * in);
+                text(def->presets[i].name, x + 16, y, 196, 40, 14.5f, on ? tint[1] : Color{1, 1, 1}, (on || hit ? 1.f : .84f) * in);
             }
             n++;
         }
@@ -455,23 +593,24 @@ struct Window final : View {
     void draw() {
         if (!chain || !target || !g || !ps) return;
         double t = clock();
-        float level = std::max(e.level[0].load(), e.level[1].load());
+        float level = std::max(e->level[0].load(), e->level[1].load());
         loud += (std::min(1.f, level * 1.6f) - loud) * (level * 1.6f > loud ? .5f : .12f);
-        for (int i = 0; i < e.count; i++) shown[i] += (e.knob(i) - shown[i]) * (held == i ? .7f : .24f);
+        for (int i = 0; i < e->count; i++) shown[i] += (e->knob(i) - shown[i]) * (held == i ? .7f : .24f);
         browse += ((browsing ? 1.f : 0.f) - browse) * .2f, open_fade += ((sound ? 1.f : 0.f) - open_fade) * .2f;
 
         float w = (float)(rect.right - rect.left), h = (float)(rect.bottom - rect.top);
         Block b{};
         b.size[0] = w, b.size[1] = h, b.size[2] = scale;
-        b.now[0] = (float)std::fmod(t - start, 4096), b.now[1] = loud, b.now[2] = e.beat, b.now[3] = .16f;
+        b.now[0] = (float)std::fmod(t - start, 4096), b.now[1] = loud, b.now[2] = e->beat, b.now[3] = .16f;
         for (int i = 0; i < 3; i++) b.tint[i][0] = tint[i].r, b.tint[i][1] = tint[i].g, b.tint[i][2] = tint[i].b;
-        for (int i = 0; i < 12 && i < e.count; i++) b.knobs[i / 4][i % 4] = shown[i];
-        for (int i = 0; i < 8; i++) b.extras[i / 4][i % 4] = e.extra[i];
+        for (int i = 0; i < 12 && i < e->count; i++) b.knobs[i / 4][i % 4] = shown[i];
+        if (home) b.place[2] = .5f, b.now[3] = .5f;
+        for (int i = 0; i < 8; i++) b.extras[i / 4][i % 4] = e->extra[i];
         ctx->UpdateSubresource(block, 0, nullptr, &b, 0, 0);
         uint16_t line[256];
-        int at = e.scope_at, from = 0;  // begins where the wave crosses zero, so it stands still
-        for (int i = 1; i < 500; i++) if (e.scope[(at + i) % Engine::SCOPE] <= 0 && e.scope[(at + i + 1) % Engine::SCOPE] > 0) { from = i; break; }
-        for (int i = 0; i < 256; i++) line[i] = half(std::clamp(e.scope[(at + from + i * 2) % Engine::SCOPE].load(), -1.f, 1.f) * .8f);
+        int at = e->scope_at, from = 0;  // begins where the wave crosses zero, so it stands still
+        for (int i = 1; i < 500; i++) if (e->scope[(at + i) % Engine::SCOPE] <= 0 && e->scope[(at + i + 1) % Engine::SCOPE] > 0) { from = i; break; }
+        for (int i = 0; i < 256; i++) line[i] = half(std::clamp(e->scope[(at + from + i * 2) % Engine::SCOPE].load(), -1.f, 1.f) * .8f);
         ctx->UpdateSubresource(wave, 0, nullptr, line, sizeof line, 0);
         D3D11_VIEWPORT vp{0, 0, w, h, 0, 1};
         ctx->OMSetRenderTargets(1, &target.p, nullptr), ctx->RSSetViewports(1, &vp);
@@ -479,14 +618,18 @@ struct Window final : View {
         ctx->VSSetShader(vs, nullptr, 0), ctx->PSSetShader(ps, nullptr, 0), ctx->PSSetConstantBuffers(0, 1, &block.p);
         ctx->PSSetShaderResources(0, 1, &wave_view.p), ctx->PSSetSamplers(0, 1, &soft.p);
         ctx->Draw(3, 0);
+        if (home) tiles_gpu(t, w / W);
 
         spots.clear();
         g->BeginDraw();
         g->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale));
         header();
-        if (open_fade < .98f && !sound) play_page(1 - open_fade);
-        if (sound) sound_page(open_fade);
-        if (!def.effect()) keys();
+        if (home) home_page();
+        else {
+            if (open_fade < .98f && !sound) play_page(1 - open_fade);
+            if (sound) sound_page(open_fade);
+            if (!def->effect()) keys();
+        }
         spots.push_back({W - 22, H - 22, 22, 22, GRIP, 0});
         for (int i = 0; i < 3; i++) g->FillEllipse({{W - 7 - i * 5.f, H - 7}, 1.1f, 1.1f}, pen({1, 1, 1}, .4f)), g->FillEllipse({{W - 7, H - 7 - i * 5.f}, 1.1f, 1.1f}, pen({1, 1, 1}, .4f));
         if (browse > .01f) {
@@ -511,22 +654,22 @@ struct Window final : View {
     }
     void set(int i, double v) { panel.grab(i), panel.turn(i, v), panel.drop(i); }
     void pick(int n) {
-        int many = (int)def.presets.size();
+        int many = (int)def->presets.size();
         if (many > 1) set(0, (double)((n % many + many) % many) / (many - 1));
-        group = (int)(std::find(groups.begin(), groups.end(), def.presets[(n % many + many) % many].group) - groups.begin());
+        group = (int)(std::find(groups.begin(), groups.end(), def->presets[(n % many + many) % many].group) - groups.begin());
     }
     double snapped(int i, double v) const {
-        const Param& k = knobs[i];
+        const Param& k = (*knobs)[i];
         v = std::clamp(v, 0., 1.);
         return k.count > 1 ? std::round(v * (k.count - 1)) / (k.count - 1) : v;
     }
     void paint_step(bool back) {
         if (lane < 0) return;
-        int i = std::clamp((int)((mx - SX) / (SW / 32)), 0, 31), knob = def.find("t1") + lane * 32 + i;
-        double v = back ? knobs[knob].norm(knobs[knob].def) : 1 - (my - SY[lane]) / SH[lane];
+        int i = std::clamp((int)((mx - SX) / (SW / 32)), 0, 31), knob = def->find("t1") + lane * 32 + i;
+        double v = back ? (*knobs)[knob].norm((*knobs)[knob].def) : 1 - (my - SY[lane]) / SH[lane];
         if (lane == 1 && std::fabs(v - .5) < .05) v = .5;
         v = snapped(knob, v);
-        if (std::fabs(v - e.knob(knob)) > 1e-4) set(knob, v);
+        if (std::fabs(v - e->knob(knob)) > 1e-4) set(knob, v);
     }
     void down(bool twice) {
         const Spot* s = hit();
@@ -536,30 +679,32 @@ struct Window final : View {
         held_x = mx, held_y = my;
         switch (s->what) {
             case KNOB:
-                if (twice) return set(i, knobs[i].norm(i >= K::m1 && !def.effect() && i < K::m1 + (int)def.macros.size() ? def.macros[i - K::m1].def : knobs[i].def));
-                held = i, held_what = KNOB, held_v = e.knob(i), panel.grab(i);
+                if (twice) return set(i, (*knobs)[i].norm(i >= K::m1 && !def->effect() && i < K::m1 + (int)def->macros.size() ? def->macros[i - K::m1].def : (*knobs)[i].def));
+                held = i, held_what = KNOB, held_v = e->knob(i), panel.grab(i);
                 break;
-            case SWITCH: set(i, e.knob(i) > .5f ? 0 : 1); break;
-            case NEXT: pick(e.preset + 1); break;
-            case PREV: pick(e.preset - 1); break;
-            case OPEN: browsing = !browsing, scroll = scroll_to = 0; if (browsing) group = (int)(std::find(groups.begin(), groups.end(), def.presets[e.preset].group) - groups.begin()); break;
+            case SWITCH: set(i, e->knob(i) > .5f ? 0 : 1); break;
+            case NEXT: pick(e->preset + 1); break;
+            case PREV: pick(e->preset - 1); break;
+            case OPEN: browsing = !browsing, scroll = scroll_to = 0; if (browsing) group = (int)(std::find(groups.begin(), groups.end(), def->presets[e->preset].group) - groups.begin()); break;
             case SHUT: browsing = false; break;
             case GROUP: group = i, scroll = scroll_to = 0, browse = .45f; break;
             case PRESET: pick(i); if (twice) browsing = false; break;
-            case PAGE: sound = i == 1; break;
+            case PAGE: sound = i == 1, home = i == 2; break;
+            case TILE: if (!plugins()[i].effect()) panel.host(i), home = false, sound = false; break;
             case KEYS: held_what = KEYS, held_key = key_at(mx, my), panel.play(held_key, .85f); break;
+            case PAD: held_what = PAD, held_key = 36 + i, panel.play(held_key, std::clamp(.55f + .45f * (my - PY - (i / 6) * PGY) / PH, .3f, 1.f)); break;
             case STEPS: held_what = STEPS, lane = i, paint_step(false); break;
             case GRIP: held_what = GRIP, held_rect = rect; break;
-            case RECORD: set(def.find("rec"), e.knob(def.find("rec")) > .5f ? 0 : 1); break;
+            case RECORD: set(def->find("rec"), e->knob(def->find("rec")) > .5f ? 0 : 1); break;
         }
     }
     void move() {
         if (held >= 0) {
-            const Param& k = knobs[held];
+            const Param& k = (*knobs)[held];
             float reach = GetKeyState(VK_SHIFT) < 0 ? 1100.f : k.count > 1 && k.count < 12 ? 110.f : 190.f;
             held_v = std::clamp(held_v + (held_y - my) / reach, 0.f, 1.f), held_y = my;
             double v = snapped(held, held_v);
-            if (std::fabs(v - e.knob(held)) > 1e-5) panel.turn(held, v);
+            if (std::fabs(v - e->knob(held)) > 1e-5) panel.turn(held, v);
         } else if (held_what == KEYS) {
             int k = key_at(mx, my);
             if (k != held_key) panel.play(held_key, 0), panel.play(held_key = k, .85f);
@@ -574,11 +719,11 @@ struct Window final : View {
     }
     void up() {
         if (held >= 0) {
-            const Param& k = knobs[held];
-            if (k.kind == LIST && std::fabs(my - held_y) < 1 && std::fabs(mx - held_x) < 2 && std::fabs(held_v - e.knob(held)) < 1e-4 && k.count > 1 && clicked) panel.turn(held, std::fmod(std::round(e.knob(held) * (k.count - 1)) + 1, k.count) / (k.count - 1));
+            const Param& k = (*knobs)[held];
+            if (k.kind == LIST && std::fabs(my - held_y) < 1 && std::fabs(mx - held_x) < 2 && std::fabs(held_v - e->knob(held)) < 1e-4 && k.count > 1 && clicked) panel.turn(held, std::fmod(std::round(e->knob(held) * (k.count - 1)) + 1, k.count) / (k.count - 1));
             panel.drop(held);
         }
-        if (held_what == KEYS && held_key >= 0) panel.play(held_key, 0);
+        if ((held_what == KEYS || held_what == PAD) && held_key >= 0) panel.play(held_key, 0);
         held = held_key = lane = -1, held_what = 0;
         if (GetCapture() == hwnd) ReleaseCapture();
     }
@@ -588,8 +733,8 @@ struct Window final : View {
         const Spot* s = hit();
         if (sound) { deep_to -= d * 104; return; }
         if (!s || (s->what != KNOB && s->what != SWITCH)) return;
-        const Param& k = knobs[s->arg];
-        set(s->arg, snapped(s->arg, e.knob(s->arg) + (k.count > 1 ? (d > 0 ? 1. : -1.) / (k.count - 1) : d * (GetKeyState(VK_SHIFT) < 0 ? .005 : .03))));
+        const Param& k = (*knobs)[s->arg];
+        set(s->arg, snapped(s->arg, e->knob(s->arg) + (k.count > 1 ? (d > 0 ? 1. : -1.) / (k.count - 1) : d * (GetKeyState(VK_SHIFT) < 0 ? .005 : .03))));
     }
 
     static LRESULT CALLBACK proc(HWND hw, UINT m, WPARAM wp, LPARAM lp) {
@@ -599,8 +744,9 @@ struct Window final : View {
         auto at = [&] { w->mx = GET_X_LPARAM(lp) / w->scale, w->my = GET_Y_LPARAM(lp) / w->scale; };
         switch (m) {
             case WM_TIMER: {
-                w->panel.tick();
-                bool quiet = w->loud < .003f && w->mx < 0 && w->browse < .01f;
+                w->follow();
+                w->panel.tick(w->e);
+                bool quiet = w->loud < .003f && w->mx < 0 && w->browse < .01f && !w->home;
                 if (IsWindowVisible(hw) && !(quiet && ++w->ticks % 3)) w->draw();  // slower when nothing happens
                 return 0;
             }
@@ -632,7 +778,7 @@ struct Window final : View {
         return DefWindowProcW(hw, m, wp, lp);
     }
 };
-constexpr float Window::SY[3], Window::SH[3];
+constexpr float Window::SY[3], Window::SH[3], Window::TX, Window::TY, Window::TG, Window::TW, Window::TH, Window::PX, Window::PY, Window::PW, Window::PH, Window::PGX, Window::PGY;
 }  // namespace
 
 vst::View* open_window(Panel& panel) { return new Window(panel); }

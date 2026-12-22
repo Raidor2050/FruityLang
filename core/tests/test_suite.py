@@ -200,3 +200,55 @@ def test_what_fl_saved_comes_back() -> None:
     got = F._channel(events)  # pyright: ignore[reportPrivateUsage]
     assert got["state"][:2] == [2, 4] and got["state"][2] == pytest.approx({"m3": 0.4})
     assert Path(suite.sound_of(got["state"])).name.endswith(".fst")
+
+
+def _render(i: int, preset: int, keys: list[int], seconds: float = 0.6) -> Any:
+    import ctypes
+
+    d, rate = suite.dll(), 48000
+    u = d.lang_new(i, float(rate))
+    try:
+        d.lang_preset(u, preset)
+        for k in keys:
+            d.lang_note(u, k, 0.9)
+        n = int(rate * seconds)
+        left, right = np.zeros(n, np.float32), np.zeros(n, np.float32)
+        f = ctypes.POINTER(ctypes.c_float)
+        c = ctypes  # the app never calls lang_run, so it has no shape: each argument says its own
+        at, tempo = (left.ctypes.data_as(f), right.ctypes.data_as(f)), c.c_double(120)
+        d.lang_run(c.c_void_p(u), *at, c.c_int(n), tempo, c.c_double(0), c.c_int(1))
+        return np.stack([left, right])
+    finally:
+        d.lang_free(u)
+
+
+@needs_dll
+def test_beatmaker_plays_a_kick_and_a_bass() -> None:
+    i, p = next((n, p) for n, p in enumerate(suite.plugins()) if p["id"] == "beatmaker")
+    assert p["kind"] == "instrument" and p["tag"] == "Instrument|Drum" and len(p["presets"]) >= 30
+    kick = _render(i, 0, [36])
+    assert np.isfinite(kick).all() and 0.05 < np.abs(kick).max() <= 1
+    bass = _render(i, 0, [57])[0, 4800:]  # C4 and up: the bass, two octaves down (A1, 55 Hz)
+    assert np.abs(bass).max() > 0.02
+    spectrum = np.abs(np.fft.rfft(bass * np.hanning(len(bass))))
+    assert abs(np.fft.rfftfreq(len(bass), 1 / 48000)[spectrum.argmax()] - 55) < 4
+    hat, kick_only = _render(i, 0, [42]), kick
+    assert not np.allclose(hat, kick_only)  # every pad its own drum
+
+
+@needs_dll
+def test_beatmaker_is_installed_like_the_others(home: Path) -> None:
+    i = next(n for n, p in enumerate(suite.plugins()) if p["id"] == "beatmaker")
+    assert suite.class_id(i)[-1] == i + 1 and i == len(suite.plugins()) - 1
+    card = suite.card(i)
+    assert "ps_name=Beatmaker" in card and "ps_file_category_0=Instrument|Drum" in card
+    assert suite.what(str(suite.preset_file(suite.plugins()[i], 3))) == (i, 3)
+    beat = here.groove(suite.plugins()[i], 0)
+    assert {k for _, _, k, _ in beat} >= {36, 38, 42, 57}
+
+
+@needs_dll
+def test_a_sound_inside_the_langlibrary_reads_as_that_sound() -> None:
+    i = next(n for n, p in enumerate(suite.plugins()) if p["id"] == "beatmaker")
+    saved = b"LANG1 beatmaker\npreset=3\nkick_level=0.25\ninside=langlibrary\n"
+    assert suite.read_state(saved) == (i, 3, {"kick_level": 0.25})

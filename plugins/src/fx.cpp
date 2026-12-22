@@ -10,6 +10,7 @@
 #include <thread>
 
 Engine* make_synth(const Def& d);
+Engine* make_beatmaker(const Def& d);
 
 namespace {
 
@@ -400,6 +401,7 @@ Engine* Engine::make(const Def& d) {
         case Def::DRIFT: return new Drift(d);
         case Def::TIMEPEEL: return new Timepeel(d);
         case Def::TAKEONE: return new TakeOne(d);
+        case Def::BEATMAKER: return make_beatmaker(d);
         default: return make_synth(d);
     }
 }

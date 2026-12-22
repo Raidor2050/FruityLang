@@ -36,12 +36,12 @@ struct Def {
     int index = 0;
     std::string id, name, tag, line, look;  // look: "scene colour colour colour knob"
     std::string genre;                      // FruityLang's genre id, when it has one
-    enum Role : uint8_t { SYNTH, HALO, BOOMERANG, JUICER, PULP, BREATHER, DRIFT, TIMEPEEL, TAKEONE } role = SYNTH;
+    enum Role : uint8_t { SYNTH, HALO, BOOMERANG, JUICER, PULP, BREATHER, DRIFT, TIMEPEEL, TAKEONE, BEATMAKER } role = SYNTH;
     std::vector<Param>* params = nullptr;
     std::vector<Macro> macros;
     std::vector<Preset> presets;
     int find(const std::string& id) const;
-    bool effect() const { return role != SYNTH; }
+    bool effect() const { return role != SYNTH && role != BEATMAKER; }
 };
 
 std::vector<Def>& plugins();   // parsed once from the plugins.txt inside the DLL
@@ -93,6 +93,32 @@ namespace K {
 enum {
 #define X(id, ...) id,
     SYNTH_KNOBS
+#undef X
+    COUNT
+};
+}
+
+// ── Beatmaker's knobs: the eight on its front, the kit, the bass, then three for each pad ──
+// Songs save them by position: only ever add at the end.
+#define BEAT_KITS "Analog,Club,Trap,Drill,Phonk,Boom bap,Lo-fi,House,Techno,Afrobeats,Amapiano,Jungle,Garage,Reggaeton"
+#define BEAT_PADS(P) P(kick, "Kick", .8f) P(rim, "Rim", .7f) P(snare, "Snare", .8f) P(clap, "Clap", .8f) P(snap, "Snap", .7f) P(lotom, "Low Tom", .7f) \
+    P(hat, "Hat", .7f) P(perc, "Perc", .7f) P(shaker, "Shaker", .6f) P(tom, "Tom", .7f) P(open, "Open Hat", .65f) P(cymbal, "Cymbal", .6f)
+#define BEAT_PAD(v, V, lvl) KNOB(v##_tune, V " Tune", "st", LIN, -12, 12, 0) PCT(v##_decay, V " Decay", .5f) PCT(v##_level, V " Level", lvl)
+#define BEAT_KNOBS \
+    PICKS(preset, "Preset", 0, "") PCT(punch, "Punch", .5f) PCT(snap_amt, "Snap", .5f) PCT(body, "Body", .5f) PCT(air, "Air", .5f) \
+    PCT(drive, "Drive", .15f) KNOB(glide, "Bass Glide", "s", CUBE, 0, .6f, .06f) PCT(tone, "Bass Tone", .5f) PCT(room, "Room", .12f) \
+    PICKS(layout, "Layout", 0, "Kit and bass,Kit only,Bass only") PICKS(kit, "Kit", 0, BEAT_KITS) KNOB(d_level, "Drum Level", "dB", DB, -24, 6, 0) \
+    PCT(width, "Width", .5f) KNOB(volume, "Volume", "dB", DB, -36, 12, 0) \
+    PICKS(b_type, "Bass", 0, "808,Sub,Reese,Acid,Donk,Log drum") PICKS(b_oct, "Bass Octave", 1, "-3,-2,-1,0,+1") PICKS(b_slide, "Slide", 0, "When held,Always") \
+    KNOB(b_level, "Bass Level", "dB", DB, -24, 6, 0) PCT(duck, "Kick Duck", .3f) \
+    KNOB(b_decay, "Bass Decay", "s", CUBE, .05f, 8, 1.6f) PCT(b_sus, "Bass Sustain", 0) KNOB(b_punch, "Bass Punch", "st", LIN, 0, 36, 12) \
+    PCT(b_res, "Bass Resonance", .2f) PCT(b_env, "Bass Filter Env", .35f) \
+    BEAT_PADS(BEAT_PAD)
+
+namespace BK {
+enum {
+#define X(id, ...) id,
+    BEAT_KNOBS
 #undef X
     COUNT
 };
