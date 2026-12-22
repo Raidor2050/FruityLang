@@ -9,8 +9,10 @@ from __future__ import annotations
 import struct
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
+from fruitylang.studio import catalog, kits, suite
 from fruitylang.studio.edits import COLORS, new_id
 from fruitylang.studio.model import (
     MAX_BARS,
@@ -50,6 +52,7 @@ class Part:
     name: str
     channel: int
     notes: list[Note] = field(default_factory=list[Note])
+    program: int = 0  # General MIDI's instrument, from 0
 
 
 @dataclass
@@ -58,6 +61,7 @@ class Song:
     tempo: float | None
     parts: list[Part]
     remarks: list[str] = field(default_factory=list[str])  # what the Studio can't keep
+    tempos: list[tuple[int, float]] = field(default_factory=list[tuple[int, float]])  # tick, BPM
 
 
 def parse(data: bytes) -> Song:
@@ -72,6 +76,7 @@ def parse(data: bytes) -> Song:
     pos, tempo, track = 8 + head, None, 0
     parts: dict[tuple[int, int], Part] = {}
     odd: set[str] = set()
+    tempos: list[tuple[int, float]] = []
     while pos + 8 <= len(data):
         kind, size = data[pos : pos + 4], struct.unpack(">I", data[pos + 4 : pos + 8])[0]
         body = data[pos + 8 : pos + 8 + size]
@@ -79,12 +84,13 @@ def parse(data: bytes) -> Song:
         if kind != b"MTrk":
             continue
         try:
-            found = _track(body, track, parts, odd)
+            found = _track(body, track, parts, odd, tempos)
         except IndexError:
             raise ValueError("this MIDI file is damaged") from None
         tempo = tempo or found
         track += 1
-    return Song(division, tempo, [p for p in parts.values() if p.notes], sorted(odd))
+    kept = [p for p in parts.values() if p.notes]
+    return Song(division, tempo, kept, sorted(odd), sorted(tempos))
 
 
 def _varlen(b: bytes, i: int) -> tuple[int, int]:
@@ -96,11 +102,18 @@ def _varlen(b: bytes, i: int) -> tuple[int, int]:
             return n, i
 
 
-def _track(b: bytes, track: int, parts: dict[tuple[int, int], Part], odd: set[str]) -> float | None:
+def _track(
+    b: bytes,
+    track: int,
+    parts: dict[tuple[int, int], Part],
+    odd: set[str],
+    tempos: list[tuple[int, float]],
+) -> float | None:
     i = tick = status = 0
     name = ""
     tempo: float | None = None
     held: dict[tuple[int, int], Note] = {}
+    programs: dict[int, int] = {}
     while i < len(b):
         delta, i = _varlen(b, i)
         tick += delta
@@ -119,6 +132,7 @@ def _track(b: bytes, track: int, parts: dict[tuple[int, int], Part], odd: set[st
                 if tempo is not None and abs(bpm - tempo) > 0.5:
                     odd.add("It changes tempo along the way; the first one is used throughout")
                 tempo = bpm if tempo is None else tempo
+                tempos.append((tick, 60_000_000 / max(1, int.from_bytes(text, "big"))))
             elif kind == 0x58 and size >= 2 and text[0] / (1 << min(text[1], 6)) != 1:
                 odd.add(f"It's in {text[0]}/{1 << min(text[1], 6)}; bars here are 4/4")
             elif kind == 0x2F:
@@ -129,12 +143,14 @@ def _track(b: bytes, track: int, parts: dict[tuple[int, int], Part], odd: set[st
         elif status >= 0x80:
             kind, ch = status & 0xF0, status & 0x0F
             if kind == 0x90 and b[i + 1]:
-                part = parts.setdefault((track, ch), Part(name, ch))
+                part = parts.setdefault((track, ch), Part(name, ch, program=programs.get(ch, 0)))
                 note = Note(tick, b[i] & 0x7F, b[i + 1] & 0x7F)
                 part.notes.append(note)
                 held[ch, note.pitch] = note
             elif kind in (0x80, 0x90) and (note := held.pop((ch, b[i] & 0x7F), None)):
                 note.length = max(1, tick - note.tick)
+            elif kind == 0xC0:
+                programs[ch] = b[i] & 0x7F
             i += 1 if kind in (0xC0, 0xD0) else 2
         else:
             raise ValueError("this MIDI file is damaged")
@@ -164,8 +180,32 @@ def _pick(part: Part, channels: list[dict[str, Any]], taken: set[int]) -> int | 
     return int(pitched[0]["index"]) if pitched else None
 
 
-# a sound for a part nothing in the rack can play: FL's own instruments
-SOUNDS = {"bass": "Fruity DX10: E.Bass", "melody": "FL Keys", "other": "FL Keys"}
+# a sound for a part nothing in the rack can play: The LangLibrary's, by General MIDI's families
+# of eight instruments (pianos, bells, organs, guitars, basses, ...)
+FAMILIES = ("Studio Grand", "Music Box", "Sunday Organ", "Nylon Guitar", "Slap Bass",
+            "Dusk Strings", "Silk Choir", "Big Horns", "Reed Solo", "Flute Dreams",
+            "Stadium Saw", "Warm Analog", "Northern Lights", "Island Kalimba", "Warm Marimba",
+            "Breath of Glass")  # fmt: skip
+SPECIAL = {4: "Velvet Rhodes", 5: "Dream Electric", 11: "Glass Bells", 12: "Warm Marimba",
+           25: "Steel Strum", 26: "Muted Pluck", 32: "Upright", 38: "Neon Bass", 39: "Warm Sub",
+           45: "Muted Pluck", 46: "Concert Harp", 62: "Synth Brass", 63: "Synth Brass",
+           80: "Lonely Square", 108: "Thumb Piano"}  # fmt: skip
+FL_SOUNDS = {"bass": "Fruity DX10: E.Bass"}  # where FruityLang's plugins aren't installed
+KIT = {"kick": "kick", "snare": "snare", "clap": "clap", "hat": "hat", "openhat": "open",
+       "tom": "tom", "cymbal": "ride", "perc": "perc"}  # fmt: skip
+
+
+def instrument(part: Part) -> str:
+    return SPECIAL.get(part.program) or FAMILIES[part.program // 8]
+
+
+def _sound(part: Part, kind: str) -> Path:
+    name = instrument(part)
+    if kind == "bass" and not 32 <= part.program <= 39:
+        name = "Upright"
+    if suite.plugins():
+        return catalog.sound(f"The LangLibrary: {name}")
+    return catalog.sound(FL_SOUNDS.get(kind, "FL Keys"))
 
 
 def add_to(
@@ -177,11 +217,16 @@ def add_to(
     start: int = 0,
     lane: int = 0,
     grow: bool = False,
+    own: bool = False,
+    up: int = 0,
+    tracks: list[str] | None = None,
 ) -> tuple[Project, dict[str, Any]]:
     """The project with this MIDI file added as clips from bar `start`, and what happened.
 
     Melodic parts keep every note (chords, lengths, timing); drums snap to 16th steps. With
-    `grow`, a part no channel can play gets an instrument of its own.
+    `grow`, a part no channel can play gets an instrument of its own; with `own` every
+    part does. `up` moves all but the drums that many semitones.
+    `tracks` names a playlist track for each part of the file; parts of one name share it.
     """
     song = parse(data)
     if not song.parts:
@@ -192,14 +237,21 @@ def add_to(
     unplaced = 0
     clips: list[str] = []
     used: list[str] = []
-    for part in song.parts:
+    rows: dict[str, tuple[str, dict[int, Cells], dict[int, list[RollNote]]]] = {}
+    names = [p.name for p in song.parts]
+    by_role: dict[str, int] = {}
+    if not own:
+        for c in rack:
+            by_role.setdefault(role(str(c["name"])), int(c["index"]))
+    for i, part in enumerate(song.parts):
+        if part.channel != DRUM_CH and names.count(part.name) > 1:  # all of them the song's name
+            part.name = instrument(part)
         drums = part.channel == DRUM_CH
         cells: dict[int, Cells] = {}
         roll: dict[int, list[RollNote]] = {}
         if drums:
-            by_role: dict[str, int] = {}
-            for c in rack:
-                by_role.setdefault(role(str(c["name"])), int(c["index"]))
+            if grow:
+                _add_drums(out, rack, by_role, {GM_DRUMS.get(n.pitch, "perc") for n in part.notes})
             for n in part.notes:
                 r = GM_DRUMS.get(n.pitch, "perc")
                 while r not in by_role and r in FALLBACK:
@@ -211,7 +263,8 @@ def add_to(
                 row, at = cells.setdefault(target, {}), round(n.tick * 4 / song.ppq)
                 row[at] = (max(n.vel, row.get(at, (0, 0))[0]), 0)
         else:
-            target = _pick(part, [c for c in rack if int(c["index"]) not in taken], taken)
+            free = [] if own else [c for c in rack if int(c["index"]) not in taken]
+            target = _pick(part, free, taken)
             if target is None and grow:
                 target = _add_channel(out, rack, part, name)
             if target is None:
@@ -222,13 +275,22 @@ def add_to(
             taken.add(target)
             k = 4 / song.ppq
             roll[target] = [
-                (round(n.tick * k, 3), max(0.2, round(n.length * k, 3)), n.pitch, n.vel)
+                (round(n.tick * k, 3), max(0.2, round(n.length * k, 3)), _moved(n.pitch, up), n.vel)
                 for n in part.notes
             ]
         if not cells and not roll:
             continue
         label = part.name or ("Drums" if drums else name)
         used.append(label)
+        if tracks:
+            label = tracks[i]
+        _, all_cells, all_roll = rows.setdefault(label if tracks else str(i), (label, {}, {}))
+        for ch, row in cells.items():
+            all_cells.setdefault(ch, {}).update(row)
+        for ch, notes in roll.items():
+            all_roll.setdefault(ch, []).extend(notes)
+    order = [t for t in ("Drums", "Bass", "Chords", "Melody") if t in rows] if tracks else rows
+    for label, cells, roll in (rows[k] for k in order):
         while len(out.lanes) <= lane:
             out.lanes.append(Lane(name=f"Track {len(out.lanes) + 1}"))
         if out.lanes[lane].name == f"Track {lane + 1}":
@@ -243,9 +305,30 @@ def add_to(
                  "remarks": song.remarks}  # fmt: skip
 
 
-def _add_channel(out: Project, rack: list[dict[str, Any]], part: Part, name: str) -> int | None:
-    from fruitylang.studio import catalog
+def _moved(pitch: int, up: int) -> int:
+    return pitch + up if 0 <= pitch + up <= 127 else pitch
 
+
+def _add_drums(
+    out: Project, rack: list[dict[str, Any]], have: dict[str, int], want: set[str]
+) -> None:
+    """A channel of our own kit for every drum nothing in the rack can play."""
+    genre = out.genre if out.genre in kits.GENRES else "house"
+    for r in (x for x in KIT if x in want and x not in have):
+        index = len(out.rack)
+        if index != len(rack):
+            return
+        try:
+            sound = kits.piece(genre, KIT[r])
+        except OSError:
+            return
+        name = {"openhat": "Open hat"}.get(r, r.title())
+        out.rack.append(Instrument(name=name, sound=str(sound), insert=min(126, index + 1)))
+        rack.append({"index": index, "name": name})
+        have[r] = index
+
+
+def _add_channel(out: Project, rack: list[dict[str, Any]], part: Part, name: str) -> int | None:
     index = len(out.rack)
     if index != len(rack):  # the rack belongs to a project we didn't build
         return None
@@ -253,11 +336,11 @@ def _add_channel(out: Project, rack: list[dict[str, Any]], part: Part, name: str
     if sum(n.pitch for n in part.notes) / len(part.notes) < 48:
         kind = "bass"
     try:
-        sound = catalog.sound(SOUNDS.get(kind, "FL Keys"))
+        sound = _sound(part, kind)
     except ValueError:
         return None
     label = (part.name or name)[:40]
-    out.rack.append(Instrument(name=label, sound=str(sound), insert=index + 1))
+    out.rack.append(Instrument(name=label, sound=str(sound), insert=min(126, index + 1)))
     rack.append({"index": index, "name": label})
     return index
 

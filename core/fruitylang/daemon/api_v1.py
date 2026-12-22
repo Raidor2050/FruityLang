@@ -197,6 +197,9 @@ def build(
         """FL's project as FL sees it: channels, patterns, mixer and playlist counts."""
 
         def read() -> dict[str, Any]:
+            if engine.apart:  # FruityLang's own, then
+                s = engine.studio
+                return {"channels": s.channels(), "state": {"tempo": s.project.tempo or 130.0}}
             return {
                 "channels": engine.raw("channels.list", {}),
                 "state": engine.raw("transport.get_state", {}),
@@ -506,6 +509,12 @@ def build(
 
         return wrap(lambda: blend.blend(engine.studio, str(body["genre"]), body.get("seed")))
 
+    @api.post("/studio/mix")
+    def studio_mix() -> Any:
+        """Finish the mix: every part is measured and set where it sits on a record, gets an EQ,
+        and the master is finished. One undo takes it back. Progress comes as ``job`` events."""
+        return wrap(engine.studio.mixing.start)
+
     @api.get("/studio/tryouts")
     def tryouts() -> Any:
         return wrap(engine.studio.tryouts.state)
@@ -638,6 +647,69 @@ def build(
         from fruitylang.studio import facts
 
         return wrap(lambda: {"results": facts.upnext(video)})
+
+    @api.get("/songs/midi")
+    def songs_midi(title: str, artist: str = "") -> Any:
+        """MIDI files of a song: the user's own, then BitMidi's. Only a list: nothing is fetched."""
+        from fruitylang.studio import tunes
+
+        return wrap(lambda: tunes.search(engine.studio, title, artist))
+
+    @api.post("/songs/midi/read")
+    def songs_midi_read(body: JsonBody) -> Any:
+        """A row of GET /songs/midi with the song's "title" and "artist": fetches that one file (it
+        is kept in the MIDI library) and gives its tempo, key, length and notes."""
+        from fruitylang.studio import tunes
+
+        return wrap(lambda: tunes.read(body))
+
+    @api.post("/songs/midi/hear")
+    def songs_midi_hear(body: OptBody = None) -> Any:
+        """{"seconds"?: 10}: listens to what this computer is playing and keeps only which notes
+        and strikes it had, to match with. Answers when it's done."""
+        from fruitylang.studio import match
+
+        return wrap(lambda: match.hear(float((body or {}).get("seconds") or 10)))
+
+    @api.post("/songs/midi/match")
+    def songs_midi_match(body: JsonBody) -> Any:
+        """{"id", "spots": [{"heard", "t"}], "tempo"?}: where a MIDI file lies on what was heard;
+        "t" is the video's second a spot began at."""
+        from fruitylang.studio import match
+
+        return wrap(lambda: match.match(body))
+
+    @api.post("/songs/midi/send")
+    def songs_midi_send(body: JsonBody) -> Any:
+        """{"id", "title", "artist"?, "video"?, "at"?: [[video s, MIDI s], ...], "use_tempo"?}:
+        every part of the file on free tracks of the open song."""
+        from fruitylang.studio import tunes
+
+        return wrap(lambda: tunes.send(engine.studio, body))
+
+    @api.get("/songs/stems")
+    def songs_stems_state() -> Any:
+        """The splitter: "phase" ("", "model", "working", "done", "error"), "done" 0 to 1, whether
+        its "model" is here and how big it is ("size", bytes)."""
+        return wrap(engine.studio.splitter.state)
+
+    @api.post("/songs/stems")
+    def songs_stems(body: JsonBody) -> Any:
+        """{"path", "title", "artist"?, "fetch"?}: takes the user's own recording of a song apart
+        into drums, bass, vocals and the rest. "fetch": true lets it download its model first."""
+        return wrap(lambda: engine.studio.splitter.start(body))
+
+    @api.delete("/songs/stems")
+    def songs_stems_stop() -> Any:
+        """Stops taking the song apart."""
+        return wrap(engine.studio.splitter.stop)
+
+    @api.post("/songs/stems/file")
+    def songs_stems_file(data: Upload, name: str) -> Any:
+        """The body is a recording from the user's PC: kept beside the stems, gives its "path"."""
+        from fruitylang.studio import stems
+
+        return wrap(lambda: stems.bring(data, name))
 
     @api.post("/songs/sketch")
     def songs_sketch(body: JsonBody) -> Any:
@@ -956,13 +1028,22 @@ def build(
 
     @api.post("/project/export")
     def project_export(body: JsonBody) -> Any:
-        """{"formats": ["mp3", "wav", "flac", "ogg", "mid", "flp"], "stems"?: true}: made by
+        """{"formats": ["mp3", "wav", "flac", "ogg", "mid", "flp"], "stems"?: true,
+        "pattern"?: "id of one pattern instead of the song", "quality"?: "cd" (44.1 kHz, 24 bit),
+        "video" (48 kHz) or "studio" (96 kHz, 32-bit float WAV), "loud"?: "mix" (as you hear it),
+        "stream" (-14 LUFS) or "loud" (-9 LUFS), peaks under -1 dBTP}: made by
         FruityLang, in ~/FruityLang/Exports. {"by": "fl", "close": true} has FL Studio render the
         sound instead, which has to be closed for it. Progress comes as ``job`` events."""
         fmts = [str(f) for f in body.get("formats") or ["mp3"]]
         s = engine.studio
         if str(body.get("by") or "here") != "fl" and s.here.able:
-            return wrap(lambda: s.exporter.start(fmts, parts=bool(body.get("stems"))))
+            only = str(body.get("pattern") or "")
+            quality, loud = str(body.get("quality") or "cd"), str(body.get("loud") or "mix")
+            return wrap(
+                lambda: s.exporter.start(
+                    fmts, parts=bool(body.get("stems")), pattern=only, quality=quality, loud=loud
+                )
+            )
         return wrap(lambda: s.files.export(fmts, close=bool(body.get("close"))))
 
     @api.post("/project/show")

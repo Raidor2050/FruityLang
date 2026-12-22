@@ -258,6 +258,7 @@ function rollKey(e) {
   const p = pat(sel); if (view !== "roll" || !p || R.ch === null) return false;
   const k = e.key, ctrl = e.ctrlKey;
   if (ctrl && k.toLowerCase() === "a") { R.sel = new Set(rollReady(p)); drawRoll(); return true; }
+  const there = (p.roll || {})[R.ch] || []; for (const n of [...R.sel]) if (!there.includes(n)) R.sel.delete(n); // gone since: undone, or changed elsewhere
   if (!R.sel.size) return false;
   const change = (fn) => { snapshot(); fn(p.roll[R.ch]); queueSave(); drawRoll(); return true; };
   if (k === "Delete" || k === "Backspace") return change(ns => { rollGone([...R.sel]); p.roll[R.ch] = ns.filter(n => !R.sel.has(n)); if (!p.roll[R.ch].length) delete p.roll[R.ch]; R.sel.clear(); });
@@ -275,10 +276,17 @@ function rollKey(e) {
 let MX = [], fxAt = null;
 /** FL may be busy for a moment: what was shown stays, and it's asked again. */
 let mxT = 0;
+let MIXING = false;
 async function loadMixer(tries = 3) { clearTimeout(mxT); try { const got = await api("GET", "/mixer", undefined, { quiet: true }); if (got.length) { MX = got; mixColours(); } } catch { if (tries) mxT = setTimeout(() => loadMixer(tries - 1), 900); } renderMixer(); renderRecMix(); refreshBoxes(); renderDeck(); }
 const strip = (i) => (P.mixer[i] = P.mixer[i] || { name: null, color: "", volume: null, pan: null, effects: {} });
 // FL's fader: 0.8 is 0 dB, the top is +5.6 dB
 const dB = (v) => (v < .005 ? "-inf" : (v >= .8 ? (v - .8) * 28 : 50 * Math.log10(v / .8)).toFixed(1));
+async function finishMix() {
+  if (MIXING) return; MIXING = true; $("#mix-finish").classList.add("mixing"); await save();
+  try { await api("POST", "/studio/mix", {}, { quiet: true }); } catch (e) { mixEnds(); toast(e.message, true); }
+}
+function mixEnds() { MIXING = false; $("#mix-finish").classList.remove("mixing"); }
+$("#mix-finish").onclick = finishMix;
 function renderMixer() {
   if (!shows("mixer")) return;
   const box = $("#strips"), x = box.scrollLeft; box.replaceChildren();
@@ -489,20 +497,25 @@ function job(phase, text, files = []) {
   if (phase !== "working") { squash($("span", j)); jobT = setTimeout(() => (j.className = ""), files.length ? 15000 : phase === "error" ? 8000 : 3600); loadProject(); }
 }
 const KINDS = [["mp3", "MP3", "320 kbit/s, to share"], ["wav", "WAV", "24-bit, for a studio"], ["flac", "FLAC", "Full quality, half the size"], ["ogg", "OGG", "For games and the web"], ["mid", "MIDI", "The notes, a track for each channel"], ["flp", "FL Studio", "A project of its own to go on with in FL Studio"]];
-function openExport() {
+const hasNotes = (p) => Object.values(p.rows || {}).some(r => r.some(Boolean)) || Object.values(p.roll || {}).some(r => r.length) || Object.values(p.notes || {}).some(r => r.length);
+function openExport(p) {
+  const pat = p && p.rows ? p : P.clips.length || (P.outside || []).length ? null : P.patterns.find(x => x.id === sel && hasNotes(x)) || P.patterns.find(hasNotes); // an empty playlist: the beat that's there
   const picks = new Set((localStorage.exports || "mp3,wav").split(",")), row = el("div", "formats"), act = btn("Export", "btn hot big"), note = el("p", "", ""), audio = () => ["mp3", "wav", "flac", "ogg"].some(f => picks.has(f)); let parts = false, by = "here";
   if (!PROJ.fl) picks.delete("flp");
   for (const [f, name, why] of KINDS) { if (f === "flp" && !PROJ.fl) continue; const b = btn(name, "fmt" + (picks.has(f) ? " on" : ""), () => { picks.has(f) ? picks.delete(f) : picks.add(f); b.ariaPressed = picks.has(f); b.classList.toggle("on", picks.has(f)); squash(b); says(); }, why); b.ariaPressed = picks.has(f); row.append(b); }
   const stems = toggle("Each channel as a file too", false, (v) => { parts = v; }), own = toggle("Sound made by FL Studio", false, (v) => { by = v ? "fl" : "here"; act.textContent = "Export"; act.onclick = () => run(false); says(); });
-  const says = () => { stems.hidden = !audio() || by === "fl"; own.hidden = !audio() || !PROJ.fl; note.textContent = by === "fl" ? "FL Studio renders the audio, with its own plugins. It closes for that." : "FruityLang makes it. Go on working meanwhile."; };
+  const choose = (k, all, was) => { const seg = el("div", "ex-seg"), one = all.some(([v]) => v === localStorage[k]) ? localStorage[k] : was; seg.dataset.v = one; for (const [v, t, why] of all) { const b = btn(t, v === one ? "on" : "", () => { seg.dataset.v = localStorage[k] = v; for (const x of seg.children) x.classList.toggle("on", x === b); squash(b); }, why); seg.append(b); } return seg; };
+  const how = el("div", "ex-how"), loud = choose("exLoud", [["mix", "As mixed", "Exactly as you hear it"], ["stream", "Streaming", "Mastered to -14 LUFS, what Spotify and YouTube play at"], ["loud", "Loud", "Mastered to -9 LUFS, as loud as a finished record"]], "loud"), fine = choose("exFine", [["cd", "44.1 kHz", "24 bit: what music is released in"], ["video", "48 kHz", "24 bit, for video"], ["studio", "96 kHz", "The highest: WAV in 32-bit float, FLAC in 24 bit"]], "cd");
+  how.append(el("span", "", "Loudness"), loud, el("span", "", "Quality"), fine);
+  const says = () => { how.hidden = !audio() || by === "fl"; stems.hidden = !audio() || by === "fl"; own.hidden = !audio() || !PROJ.fl || !!pat; note.textContent = by === "fl" ? "FL Studio renders the audio, with its own plugins. It closes for that." : "FruityLang makes it. Go on working meanwhile."; };
   const run = async (close) => {
     if (!picks.size) return toast("Pick a format first", true); localStorage.exports = [...picks].join();
-    await save(); let r; try { r = await api("POST", "/project/export", { formats: [...picks].filter(f => by !== "fl" || !["mid", "flp"].includes(f)), close, by, stems: parts && !stems.hidden }); } catch { return; }
+    await save(); let r; try { r = await api("POST", "/project/export", { formats: [...picks].filter(f => by !== "fl" || !["mid", "flp"].includes(f)), close, by, ...(pat ? { pattern: pat.id } : {}), stems: parts && !stems.hidden, loud: loud.dataset.v, quality: fine.dataset.v }); } catch { return; }
     if (r.confirm) { note.textContent = r.text; act.textContent = "Close FL and export"; act.onclick = () => run(true); squash(act); } else { closePop(); job("working", "Getting ready"); }
   };
   act.onclick = () => run(false); says();
-  const fl = btn("Open it in FL Studio", "btn big", () => { closePop(); openInFL(); }, "Writes the song as a new FL Studio project and opens it. The song here stays as it is"); fl.hidden = !APART || !PROJ.fl;
-  openPop($("#export"), [el("h3", "", "Export the song"), row, stems, own, note, act, fl], "export-pop");
+  const fl = btn("Open it in FL Studio", "btn big", () => { closePop(); openInFL(); }, "Writes the song as a new FL Studio project and opens it. The song here stays as it is"); fl.hidden = !APART || !PROJ.fl || !!pat;
+  openPop($("#export"), [el("h3", "", pat ? `Export "${pat.name}"` : "Export the song"), row, how, stems, own, note, act, fl], "export-pop");
 }
 async function openSongs() {
   const name = el("input", "rename"); name.value = P.name; name.spellcheck = false; name.ariaLabel = "Song name";

@@ -276,6 +276,7 @@ function renderStrip() {
       ["Rename", () => rename(c, p)],
       ["Next colour", () => edit(() => (p.color = COLORS[(COLORS.indexOf(p.color) + 1) % COLORS.length]))],
       ["Duplicate", () => newPattern(p)],
+      ["Export", () => openExport(p)],
       ["Delete", () => edit(() => { P.patterns = P.patterns.filter(x => x !== p); P.clips = P.clips.filter(x => x.pattern !== p.id); if (sel === p.id) sel = P.patterns[0] ? P.patterns[0].id : null; }), "danger"],
     ]);
     box.append(c);
@@ -477,6 +478,7 @@ function connect() {
     else if (e.event === "meter") { LY.levels = e.levels; meters(e.levels); crMeter(e); }
     else if (e.event === "speech") crHeard(e);
     else if (e.event === "ears") crEars(e);
+    else if (e.event === "stems") tnStems(e);
     else if (e.event === "tryout" || (e.event === "player" && e.mode === "tryout")) tryEvent(e);
     else if (e.event === "player") { playing = e.playing; CR.staged = playing && !!e.staged; bar = e.bar; frac = 0; BY = playing ? e.by : null; WHY = playing && e.why || ""; leftOut(e.without); if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } else if (e.rest !== undefined && e.mode === "song") restAt(e.rest); setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
     else if (e.event === "system") { showSystem(e); if (e.ready && !CH.length) loadChannels(); }
@@ -492,7 +494,7 @@ function connect() {
     else if (e.event === "faces") skNews(e);
     else if (e.event === "midi") heardKeys(e);
     else if (e.event === "keyboards") keyboardsAre(e);
-    else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); }
+    else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); if (MIXING && e.phase !== "working") { mixEnds(); if (e.phase === "done") pullSong().then(loadMixer).catch(quietly); } }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); showMetro(e.data.metronome); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
     else if (e.event === "project") setTimeout(() => { if (!myRevs.has(e.rev)) followSong(); }, 80);  // let our own save's answer land first
     else if (e.event === "linked" || e.event === "fl_stopped") loadChannels();

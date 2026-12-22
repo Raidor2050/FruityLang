@@ -41,7 +41,7 @@
     <div class="bar-head"><b class="pat-name"></b><div id="roll-ch"></div><span class="grow"></span><div class="seg" id="snap" title="Snap"><button data-snap="4">1/4</button><button data-snap="2">1/8</button><button data-snap="1">1/16</button><button data-snap="0.5">1/32</button></div><button id="chord" class="text" title="Draw whole chords from the key">Chords</button><button id="scale" class="text" title="Keep notes in the key">In key</button><button class="text" data-hear>Play pattern</button></div>
     <canvas id="piano" tabindex="0" aria-label="Notes"></canvas>
   </section>
-  <section id="mixer" class="view" aria-label="Mixer"><div class="mix-head"><b>Mixer</b><span class="grow"></span><button id="mix-split" title="The playlist above the mixer, its clips in their mixer colours" aria-label="Show the playlist above the mixer" aria-pressed="false"><svg viewBox="0 0 18 16"><rect class="top" x="2.5" y="2.5" width="13" height="4.6" rx="1.3"/><rect x="1.2" y="1.2" width="15.6" height="13.6" rx="3"/><path d="M1.2 8.4h15.6"/></svg></button></div><div id="strips"></div></section>
+  <section id="mixer" class="view" aria-label="Mixer"><div class="mix-head"><b>Mixer</b><span class="grow"></span><button id="mix-finish" class="pill" title="Listens to every part, sets its volume, gives it an EQ and finishes the master. Undo takes it back">Finish the mix</button><button id="mix-split" title="The playlist above the mixer, its clips in their mixer colours" aria-label="Show the playlist above the mixer" aria-pressed="false"><svg viewBox="0 0 18 16"><rect class="top" x="2.5" y="2.5" width="13" height="4.6" rx="1.3"/><rect x="1.2" y="1.2" width="15.6" height="13.6" rx="3"/><path d="M1.2 8.4h15.6"/></svg></button></div><div id="strips"></div></section>
   <section id="plugins" class="view" aria-label="Plugins and VSTs">
     <div id="plug-stage"><div id="stage-glow"></div><div id="stage-pic"><img alt=""></div><div id="stage-info"></div></div>
     <div id="plug-bar"><div class="seg" id="plug-kind"><button data-plug="all">All</button><button data-plug="instrument">Instruments</button><button data-plug="effect">Effects</button></div><div class="seg" id="plug-from"><button data-from="all">Any maker</button><button data-from="fl">FL Studio's</button><button data-from="vst">VSTs</button></div><span class="grow"></span><input id="plug-find" class="find" placeholder="Search plugins" spellcheck="false" aria-label="Search plugins"><button id="plug-refresh" class="text" title="Look again after scanning in FL">Refresh</button><button id="plug-add" class="btn hot">Add plugin</button></div>
@@ -158,7 +158,7 @@
 <script src="/studio/loops.js"></script>
 <script src="/studio/tempo.js"></script>
 <script src="/studio/collage.js"></script>
-<script src="/studio/reference.js"></script><script src="/studio/glow.js"></script>
+<script src="/studio/reference.js"></script><script src="/studio/tunes.js"></script><script src="/studio/glow.js"></script>
 <script src="/studio/views.js"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@ import os
 import signal
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,6 +15,7 @@ from fruitylang.bridge.fakefl import FakeFL, demo_project
 from fruitylang.cli import remote
 from fruitylang.cli.theme import choose_glyphs
 from fruitylang.daemon.engine import Engine, local_rpc
+from fruitylang.flproc import FlProcess
 from fruitylang.journal.store import Journal
 
 LEFT: list[str] = []
@@ -90,6 +92,20 @@ def engine(demo_fl: FakeFL, tmp_path: Path) -> Iterator[Engine]:
     yield eng
     remote.set_rpc(None, fake=True)
     eng.close()
+
+
+@pytest.fixture
+def alone() -> Any:
+    def never() -> Any:
+        raise AssertionError("nothing may talk to FL")
+
+    engine = Engine(never)
+    engine.look_for_fl = lambda: [
+        FlProcess(4321, "FL64.exe", "C:/FL64.exe")
+    ]  # FL runs beside it, with something else open
+    yield engine
+    engine.studio.close()
+    engine.close()
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:

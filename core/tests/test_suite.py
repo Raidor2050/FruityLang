@@ -240,7 +240,7 @@ def test_beatmaker_plays_a_kick_and_a_bass() -> None:
 @needs_dll
 def test_beatmaker_is_installed_like_the_others(home: Path) -> None:
     i = next(n for n, p in enumerate(suite.plugins()) if p["id"] == "beatmaker")
-    assert suite.class_id(i)[-1] == i + 1 and i == len(suite.plugins()) - 1
+    assert suite.class_id(i)[-1] == i + 1
     card = suite.card(i)
     assert "ps_name=Beatmaker" in card and "ps_file_category_0=Instrument|Drum" in card
     assert suite.what(str(suite.preset_file(suite.plugins()[i], 3))) == (i, 3)
@@ -253,3 +253,81 @@ def test_a_sound_inside_the_langlibrary_reads_as_that_sound() -> None:
     i = next(n for n, p in enumerate(suite.plugins()) if p["id"] == "beatmaker")
     saved = b"LANG1 beatmaker\npreset=3\nkick_level=0.25\ninside=langlibrary\n"
     assert suite.read_state(saved) == (i, 3, {"kick_level": 0.25})
+
+
+@needs_dll
+def test_loudness_reads_what_the_standard_says() -> None:
+    t = np.arange(48000 * 6) / 48000
+    tone = np.sin(2 * np.pi * 997 * t) * 10 ** (-23 / 20)  # EBU Tech 3341, case 1
+    loud, peak, _ = suite.measure(tone, tone, 48000)
+    assert abs(loud + 23) < 0.1 and abs(peak + 23) < 0.2
+    edge = np.sin(np.pi / 2 * np.arange(48000 * 2) + np.pi / 4) * 0.5  # peaks between samples
+    assert abs(edge).max() < 0.36 and abs(suite.measure(edge, edge, 48000)[1] + 6) < 0.3
+
+
+@needs_dll
+@pytest.mark.parametrize("goal", [-14.0, -9.0])
+def test_a_finished_song_is_as_loud_as_asked_and_never_clips(goal: float) -> None:
+    rate, rng = 44100, np.random.default_rng(1)
+    t = np.arange(rate * 8) / rate
+    beat = np.sin(2 * np.pi * 55 * t) * np.exp(-(t % 0.5) * 9) * 0.6
+    chord = sum(np.sin(2 * np.pi * f * t) for f in (220, 277, 330)) * 0.06
+    hiss = rng.normal(size=(len(t), 2)) * 0.03 * np.exp(-(t % 0.25) * 30)[:, None]
+    song = ((beat + chord)[:, None] + hiss).astype(np.float32)
+    out, met = suite.finish(song, rate, goal, -1.0)
+    assert out.shape == song.shape and abs(met[0] - goal) < 0.4
+    loud, peak, _ = suite.measure(out[:, 0], out[:, 1], rate)
+    assert abs(loud - met[0]) < 0.05 and peak <= -0.9 and abs(out.mean()) < 0.002
+    # nothing came early or late
+    a, b = song[:, 0] - song[:, 0].mean(), out[:, 0]
+    at = np.fft.irfft(np.fft.rfft(b, 2 * len(b)) * np.conj(np.fft.rfft(a, 2 * len(a))))
+    assert min(int(at.argmax()), 2 * len(a) - int(at.argmax())) <= 2
+
+
+@needs_dll
+def test_every_genre_is_mixed_and_finished_with_our_own(home: Path) -> None:
+    from fruitylang.studio import edits, genres, model
+
+    suite.install(None)
+    for g in genres.BY_ID:
+        p = edits.apply(model.Project(), genres.compose(g, seed=1))
+        names = {k: [x.name for x in s.effects.values() if x] for k, s in p.mixer.items()}
+        assert names["0"][-1].startswith("Cold Press"), g
+        for i in range(1, 9):  # every part has an EQ of its own
+            assert any(n.startswith("Paring") for n in names[str(i)]), (g, i, names)
+
+
+def test_finish_the_mix_levels_cleans_and_masters(home: Path) -> None:
+    from fruitylang.studio import mixing
+
+    p = song("Kick", "Bass", "Pad")
+    for r, name in zip(p.rack, ("Kick", "Sub bass", "Big pad"), strict=True):
+        r.name, r.volume, r.insert = name, 0.78, None
+    p.patterns[0].roll = {str(i): [(0, 4, 36 if i == 1 else 60, 100)] for i in range(3)}
+    todo = mixing.plan(p, {0: -24.0, 1: -21.0, 2: -12.0})
+    vol = {e["index"]: e["volume"] for e in todo if e["do"] == "instrument"}
+    quiet = mixing.plan(p, {0: -29.0, 1: -21.0, 2: -24.0})  # past the end of its fader
+    knobs = next(e["knobs"] for e in quiet if e.get("insert") == 1 and e["do"] == "effect")
+    assert 24 / 36 < knobs["out"] < 0.84
+    assert vol[0] > 0.78 and vol[2] < vol[1] < 0.79  # the pad was far too loud
+    fx = [(e["insert"], e["effect"]) for e in todo if e["do"] == "effect"]
+    assert (1, "Paring: Kick, Tight") in fx and (2, "Grip: Bass, Steady") in fx
+    assert fx[-1] == (0, "Cold Press: Finished") and todo[-1]["knobs"]["push"] >= 4 / 18 - 0.01
+    if suite.dll() is None:
+        return
+    suite.install(None)
+    done = edits.apply(p, todo)
+    again = mixing.plan(done, {0: -18.0, 1: -21.0, 2: -24.0})
+    assert not [e for e in again if e["do"] in ("effect", "strip")]  # nothing twice
+
+
+def test_a_part_is_heard_where_it_plays_strongest(home: Path) -> None:
+    from fruitylang.studio import mixing
+
+    p = song("Kick")
+    soft = p.patterns[0].model_copy(deep=True, update={"id": "soft", "roll": {}})
+    hard = soft.model_copy(deep=True, update={"id": "hard"})
+    soft.rows, hard.rows = {"0": [30] * 16}, {"0": [100, 0, 0, 0] * 4}
+    p.patterns = [soft, hard]
+    one = mixing._alone(p, 0)
+    assert one is not None and one.clips[0].pattern == "hard"

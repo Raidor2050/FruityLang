@@ -10,7 +10,7 @@ body.collage .pane .bar-head { overflow-x: auto; scrollbar-width: none; } body.c
 body.collage #mixer { grid-area: mx; display: flex; }
 body:is(.collage, .mixsplit) #strips { min-height: 0; padding-bottom: calc(var(--float) + 24px); overflow-y: auto; }
 body.collage[data-view=playlist] #stage, body.collage[data-view=rack] #rack, body.collage[data-view=roll] #roll, body.collage[data-view=mixer] #mixer { outline-color: #ff8a3d80; box-shadow: 0 0 0 4px #ff8a3d0d, 0 0 28px #ff8a3d17; }
-body.collage[data-view=mixer] .mix-head b { color: var(--peel); } body.collage #mix-split { display: none; }
+#mix-finish { font-size: 12.5px; padding: 6px 13px; } #mix-finish.mixing { opacity: .55; pointer-events: none; } body.collage[data-view=mixer] .mix-head b { color: var(--peel); } body.collage #mix-split { display: none; }
 body.collage #views button:is([data-view=playlist], [data-view=rack], [data-view=roll], [data-view=mixer]) { color: var(--ink); }
 body.collage #main > .gutter { display: block; position: relative; cursor: row-resize; touch-action: none; } .gutter[data-g=top] { grid-area: gt; } .gutter[data-g=rack] { grid-area: g1; cursor: col-resize !important; } .gutter[data-g=mixer] { grid-area: g2; cursor: col-resize !important; }
 .gutter::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 4px; translate: -50% -50%; border-radius: 2px; background: #2d2821; transition: background .15s, scale .45s var(--spring); } .gutter:is([data-g=rack], [data-g=mixer])::after { width: 4px; height: 38px; }

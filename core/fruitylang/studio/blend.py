@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from fruitylang.studio import analysis, catalog, drums, genres, model
 from fruitylang.studio.arrange import channel_kind, digest
@@ -386,7 +386,12 @@ def _tune(w: _Work, part: str, spans: list[Span], rnd: random.Random) -> None:
         else genres.play_chords(g, prog) if part == "chords"
         else genres.play_lead(g, scale, root, prog, rnd)
     )  # fmt: skip
-    p = w.pattern(f"{g.name} {part}", genres.COLOR[part], n, roll={str(w.channel[part]): notes})
+    each = [  # a chord is one hit with several notes
+        [at, length, one, vel]
+        for at, length, note, vel in notes
+        for one in (cast("list[int]", note) if isinstance(note, list) else [note])
+    ]
+    p = w.pattern(f"{g.name} {part}", genres.COLOR[part], n, roll={str(w.channel[part]): each})
     w.put(p, w.track(f"{g.name} {part}"), _merge(spans), h.start)
 
 

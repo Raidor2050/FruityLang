@@ -11,6 +11,16 @@ The live ears of the Create tab use:
 
 The Apache License 2.0 is at https://www.apache.org/licenses/LICENSE-2.0
 
+Splitting a song into stems uses:
+
+- **HT-Demucs**, the model, by Alexandre Defossez and others at Meta (https://github.com/facebookresearch/demucs). MIT
+  License. Converted to ONNX by StemSplitio (https://huggingface.co/StemSplitio/htdemucs-onnx), MIT License.
+  It is not inside FruityLang: it is fetched once from Hugging Face, when you ask for stems, and checked before use.
+  It runs in the ONNX Runtime above.
+
+MIDI files are looked up on **BitMidi** (https://bitmidi.com) when you press Look up MIDI, one file at a time. They are
+made by fans; the songs belong to their writers. FruityLang includes none of them.
+
 ## The MIT License (ONNX Runtime)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated

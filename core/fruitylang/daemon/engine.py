@@ -717,6 +717,8 @@ class Engine:
                 from fruitylang.studio.blend import blend
 
                 return blend(self.studio, str(p.get("genre", "")), p.get("seed"))
+            case "studio.mix":
+                return self.studio.mixing.start()
             case "studio.arrange":
                 return self.studio.arrange(p)
             case "song.key":
@@ -732,7 +734,11 @@ class Engine:
             case "project.export":
                 fmts = [str(f) for f in p.get("formats") or ["mp3"]]
                 if self.studio.here.able and not self.fake and p.get("by") != "fl":
-                    return self.studio.exporter.start(fmts, parts=bool(p.get("stems")))
+                    only = str(p.get("pattern") or "")
+                    return self.studio.exporter.start(
+                        fmts, parts=bool(p.get("stems")), pattern=only,
+                        quality=str(p.get("quality") or "cd"), loud=str(p.get("loud") or "mix"),
+                    )  # fmt: skip
                 return self.studio.files.export(fmts, close=bool(p.get("close")))
             case "assistant.ask":
                 how = {"model": str(p.get("model", "fast"))}

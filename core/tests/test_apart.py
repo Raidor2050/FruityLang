@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -14,24 +15,9 @@ import soundfile  # pyright: ignore[reportMissingTypeStubs]
 from fruitylang.daemon.engine import Engine, EngineError
 from fruitylang.flp import build as B
 from fruitylang.flp import events as E
-from fruitylang.flproc import FlProcess
-from fruitylang.studio import files, midi, mirror, model, suite
+from fruitylang.studio import catalog, export, files, midi, mirror, model, suite
 
 pytestmark = pytest.mark.skipif(suite.dll() is None, reason="the sound engine isn't built")
-
-
-@pytest.fixture
-def alone() -> Any:
-    def never() -> Any:
-        raise AssertionError("nothing may talk to FL")
-
-    engine = Engine(never)
-    engine.look_for_fl = lambda: [
-        FlProcess(4321, "FL64.exe", "C:/FL64.exe")
-    ]  # FL runs beside it, with something else open
-    yield engine
-    engine.studio.close()
-    engine.close()
 
 
 def tone(folder: Path, seconds: float = 1.0) -> str:
@@ -156,7 +142,7 @@ def test_an_emptied_playlist_in_fl_never_empties_the_song(
 
 
 @pytest.fixture
-def no_fl(monkeypatch: pytest.MonkeyPatch) -> None:
+def no_fl(monkeypatch: pytest.MonkeyPatch) -> Any:
     """A PC that never had FL Studio."""
     from fruitylang.setup import install, locate
     from fruitylang.studio import assets, catalog, drums
@@ -227,3 +213,45 @@ def test_an_old_song_finds_its_sounds_in_its_project(alone: Engine, tmp_path: Pa
         r.sound = ""
     assert files.fill(old) and [r.sound.lower() for r in old.rack] == [w.lower() for w in want]
     assert not files.fill(old)
+
+
+def test_the_preset_arrows_work_without_fl(alone: Engine, tmp_path: Path) -> None:
+    s = alone.studio
+    doc = song(tmp_path)
+    tone(tmp_path)
+    soundfile.write(tmp_path / "up.wav", np.zeros(100), 44100)
+    trap = next(p for p in suite.plugins() if p["id"] == "trapdoor")
+    suite.install(None)
+    catalog.items(refresh=True)
+    doc.rack[1].sound = str(suite.preset_file(trap, 0))
+    s.put(doc.model_dump())
+    assert s.natives.preset(1, -1, 1)["name"].endswith(trap["presets"][1]["name"])
+    assert suite.what(s.project.rack[1].sound) == (suite.plugins().index(trap), 1)
+    assert s.natives.preset(1, -1, -1)["name"].endswith(trap["presets"][0]["name"])
+    assert s.natives.preset(0, -1, 1)["name"] == "up"  # a sample: the next in its folder
+    assert s.natives.preset(0, -1, 1)["name"] == "tone"
+
+
+def test_midi_lets_a_key_go_before_it_is_hit_again(alone: Engine, tmp_path: Path) -> None:
+    p = song(tmp_path)
+    p.patterns = [
+        model.Pattern(id="a", name="A", bars=1, roll={"1": [(0, 8, 60, 90), (4, 8, 60, 80)]})
+    ]
+    p.clips = [model.Clip(id="c", pattern="a", lane=0, start=0, bars=1)]
+    notes = midi.parse(export.midi(p, 120)).parts[0].notes
+    assert [(n.tick, n.length) for n in notes] == [(0, 480), (480, 960)]
+    p.rack[1].mute = True
+    assert not midi.parse(export.midi(p, 120)).parts
+
+
+def test_one_pattern_can_be_exported(alone: Engine, tmp_path: Path) -> None:
+    s, asked = alone.studio, list[model.Project]()
+    s.put(song(tmp_path).model_dump())
+    s.exporter.make = lambda p, *a, **k: asked.append(p) or []  # pyright: ignore
+    s.exporter.start(["mid"], pattern=s.project.patterns[0].id)
+    end = time.monotonic() + 5
+    while not asked and time.monotonic() < end:
+        time.sleep(0.02)
+    assert len(asked[0].clips) == 1 and asked[0].name.endswith(s.project.patterns[0].name)
+    with pytest.raises(ValueError):
+        s.exporter.start(["mid"], pattern="nothing")

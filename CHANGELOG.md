@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### 0.16.0 · Finished songs (23 December 2026)
+
+- **Songs come out finished.** Every genre now has a real mix: an EQ on each part, a bass that holds steady, room for
+  the kick and a mastered end. Chords and leads used to sit 12 to 20 dB under the drums; now you hear them.
+- **Finish the mix**, a button in the mixer, does the same for any song. It listens to every part, sets its volume,
+  gives it an EQ and masters the whole. It is all ordinary knobs, and Undo takes it back.
+- **Three new plugins.** Paring is an EQ, Grip a compressor, and Cold Press a mastering limiter that catches the peaks
+  between the samples too.
+- **Export at the highest quality.** Pick 44.1, 48 or 96 kHz (WAV in 32-bit float), and how loud: as mixed, for
+  streaming (-14 LUFS) or loud (-9 LUFS), with peaks under -1 dB. It tells you what it came to.
+- **Look up MIDI** on a song's page finds MIDI files of it, on BitMidi and on your PC, and shows their parts in the
+  small playlist. Hear one with the YouTube video, and send it to the same four tracks: drums, bass, chords, melody.
+- **Match to the video** listens to two places in the YouTube video and lines the MIDI up with it: where it starts,
+  how fast it runs and in which key. "Song with the video" plays your playlist and the video together.
+- **Real stems with AI.** Split your own copy of a song into drums, bass, vocals and the rest, on your PC. The splitter
+  (HT-Demucs, 166 MB) is downloaded once, when you ask for it. YouTube doesn't let programs take or split a video's
+  sound, so stems come from a file you have.
+- **MIDI export is right in other programs too**: drums are on the drum channel, notes no longer cut each other off,
+  muted channels stay out, and you can export a single pattern. Bringing a MIDI file into an empty song gives it
+  drums and fitting sounds.
+- Fixed: the preset arrows on a device in the mixer did nothing without FL.
+
 ### 0.15.0 · Its own studio (23 December 2026)
 
 - **FruityLang no longer needs FL Studio.** Playlist, channel rack, piano roll, mixer, plugins, recording and export

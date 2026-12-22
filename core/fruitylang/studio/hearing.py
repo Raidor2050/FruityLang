@@ -60,6 +60,24 @@ def able() -> bool:
     return True
 
 
+def grab(source: str, size: int, sum_: str, into: Path, tell: Callable[[float], None]) -> None:
+    """One known file from the web: refused unless it is exactly the file it should be."""
+    seen, told, got = hashlib.sha256(), 0.0, 0
+    ask = urllib.request.Request(source, headers={"User-Agent": "FruityLang"})
+    with urllib.request.urlopen(ask, timeout=20) as r, into.open("wb") as f:
+        while block := r.read(1 << 17):
+            got += len(block)
+            if got > size:
+                raise ValueError("bigger than it should be")
+            seen.update(block)
+            f.write(block)
+            if got / size - told >= 0.02:
+                told = got / size
+                tell(told)
+    if seen.hexdigest() != sum_:
+        raise ValueError("not the file it should be")
+
+
 class Fetch:
     """The one download, in the background: `part` from 0 to 1."""
 
@@ -94,23 +112,13 @@ class Fetch:
         into = folder()
         into.parent.mkdir(parents=True, exist_ok=True)
         part = into.with_suffix(".part")
-        seen, told = hashlib.sha256(), 0.0
+
+        def far(done: float) -> None:
+            self.part = done
+            tell(done)
+
         try:
-            ask = urllib.request.Request(SOURCE, headers={"User-Agent": "FruityLang"})
-            with urllib.request.urlopen(ask, timeout=20) as r, part.open("wb") as f:
-                got = 0
-                while block := r.read(1 << 17):
-                    got += len(block)
-                    if got > SIZE:
-                        raise ValueError("bigger than it should be")
-                    seen.update(block)
-                    f.write(block)
-                    self.part = got / SIZE
-                    if self.part - told >= 0.02:
-                        told = self.part
-                        tell(told)
-            if seen.hexdigest() != SUM:
-                raise ValueError("not the file it should be")
+            grab(SOURCE, SIZE, SUM, part, far)
             fresh = into.with_suffix(".new")
             shutil.rmtree(fresh, ignore_errors=True)
             fresh.mkdir()

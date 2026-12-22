@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from fruitylang.daemon.engine import Engine, fake_client_factory
-from fruitylang.studio import blend, genres, model
+from fruitylang.studio import blend, edits, genres, model
 from fruitylang.studio.service import Studio
 
 
@@ -152,3 +152,13 @@ def test_an_empty_playlist_says_so(studio: Studio) -> None:
     studio.new()
     with pytest.raises(ValueError, match="nothing on the playlist"):
         blend.blend(studio, "house")
+
+
+@pytest.mark.parametrize("genre", [g.id for g in genres.GENRES])
+def test_every_genre_brings_its_chords_to_a_bare_beat(studio: Studio, genre: str) -> None:
+    """Stabs are written as whole chords: they have to become notes."""
+    song = edits.apply(model.Project(), genres.compose("house", seed=3))
+    song.clips = [c for c in song.clips if c.pattern in ("beat", "light")]
+    studio.put(song.model_dump())
+    blend.blend(studio, genre, seed=1)
+    assert any("chords" in p.name for p in studio.project.patterns)

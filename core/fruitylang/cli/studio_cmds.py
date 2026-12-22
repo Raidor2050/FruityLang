@@ -99,11 +99,16 @@ def sync(
 
 def export(
     ctx: typer.Context,
-    formats: Annotated[list[str] | None, typer.Argument(help="mp3, wav, ogg, flac")] = None,
+    formats: Annotated[
+        list[str] | None, typer.Argument(help="mp3, wav, ogg, flac, mid, flp")
+    ] = None,
     close: Annotated[bool, typer.Option("--close", help="Let FL close while it renders.")] = False,
+    loud: Annotated[str, typer.Option(help="mix, stream (-14 LUFS) or loud (-9 LUFS)")] = "mix",
+    quality: Annotated[str, typer.Option(help="cd, video (48 kHz) or studio (96 kHz)")] = "cd",
 ) -> None:
-    """Render the song: `fruity export mp3 wav --close`."""
-    r = _run(ctx, "project.export", {"formats": formats or ["mp3"], "close": close})
+    """Render the song: `fruity export mp3 wav --loud stream --quality studio`."""
+    job = {"formats": formats or ["mp3"], "close": close, "loud": loud, "quality": quality}
+    r = _run(ctx, "project.export", job)
     if r.get("confirm"):
         fast.Out().result("warn", f"{r['text']} Add --close")
         raise typer.Exit(1)

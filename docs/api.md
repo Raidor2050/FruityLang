@@ -117,7 +117,7 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 | `GET /project`, `/project/list` | Is this song open and current in FL; songs you can open. |
 | `POST /project/load` | `{"path"}`: a kept song or an `.flp`, which is read and never changed. |
 | `POST /project/open` | Writes a new `.flp` and opens it in FL. |
-| `POST /project/export` | `{"formats": ["mp3", "wav", "ogg", "flac", "mid", "flp"], "stems": false}`: files in `~/FruityLang/Exports`, made by FruityLang. `"by": "fl"` has FL render the audio instead: it closes for that, and without `"close": true` it refuses while FL is open. |
+| `POST /project/export` | `{"formats": ["mp3", "wav", "ogg", "flac", "mid", "flp"], "stems": false}`: files in `~/FruityLang/Exports`, made by FruityLang. `"pattern"`: the id of one pattern instead of the song. `"quality"`: `cd` (44.1 kHz, 24 bit), `video` (48 kHz) or `studio` (96 kHz, WAV in 32-bit float). `"loud"`: `mix` (as you hear it), `stream` (-14 LUFS) or `loud` (-9 LUFS), true peaks under -1 dB. `"by": "fl"` has FL render the audio instead: it closes for that, and without `"close": true` it refuses while FL is open. |
 | `GET /keyboards` | `{"native", "names"}`: MIDI keyboards the sound engine listens to. Over the live socket, `{"do": "midi", "to": <channel>, "away": false}` says what they play, and `{"event": "midi", "to", "rows": [[ms ago, status, note, velocity]]}` tells what was played. |
 | `PATCH /settings` | Also takes `"live"` (the live link with FL Studio, off by default) and `"speaker"` (an `id` from `speakers`, or `""` for Windows' choice). |
 | `GET /rack`, `GET /mixer` | Instruments; inserts with levels and effects. |
@@ -130,6 +130,13 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 | `POST /studio/key` | `{"to": "F# minor", "+2", "relative" or "original"}`. |
 | `POST /rack/{index}/pitch` | `{"semitones"}`: same length, new pitch. |
 | `GET /songs/find?query=` | Your own MIDI and audio files for a song. |
+| `GET /songs/midi?title=&artist=` | MIDI files of a song: `results` (from BitMidi and this PC) and `audio`, the user's own recordings of it. |
+| `POST /songs/midi/read` | `{"id", "name", "path"?, "title", "artist"}` from a result: its parts, notes, tempo and key. A file from BitMidi is fetched here and kept. |
+| `POST /songs/midi/hear` | `{"seconds"}`: listens to what the PC plays (not the microphone) and keeps numbers to match with, no sound. |
+| `POST /songs/midi/match` | `{"id", "spots": [{"heard", "t"}]}`: where the file fits the video: `at`, `shift` (semitones) and `sure` (0 to 1). |
+| `POST /songs/midi/send` | `{"id", "title", "artist", "at", "shift", "use_tempo"}`: the file on four tracks of the open song. Also puts stems there. |
+| `GET /songs/stems` | How far the splitter is. `POST {"path", "title", "artist", "fetch"?}` splits a recording (`fetch` allows the 166 MB download), `DELETE` stops it. Progress: `stems` events. |
+| `POST /songs/stems/file?name=` | A recording from the user's PC as the body, kept for splitting. |
 | `GET /songs/lookup?q=` | YouTube's results for words or a link: `results` (title, artist, video, length, views, and the key, tempo and chords that are known). |
 | `GET /songs/next?video=` | What YouTube plays after a video. |
 | `GET /songs/facts?title=&artist=` | Key, tempo, time, year, genres and chords from what was kept or listed. Never asks Claude. `POST` with `key` or `tempo` keeps the user's own. |
@@ -180,6 +187,7 @@ what was done to FL (tempo, levels, scripts). Edits to the song are undone in th
 
 | Route | What it does |
 | --- | --- |
+| `POST /studio/mix` | Finish the mix: measures every part, sets its volume, gives it an EQ, holds the bass and masters the song. Progress: `job` events. One undo. MCP: `song_mix`. |
 | `POST /studio/genre` | `{"genre", "seed"?}`: listens to the open song (key, a chord a bar, tempo, which parts there are) and adds what the genre has and it doesn't, on new tracks. Nothing is replaced; another genre's beat and bass that nobody changed are muted. Answers with `added`, `found` (`key`, `chords`, `bars`), `clips`, `lanes`, `muted` and `tempo` as `[before, after]`. MCP: `song_genre`. |
 | `GET /suite` | FruityLang's own plugins: `id`, `name`, `kind`, `params`, `presets`, `look`. They play in the app without FL. |
 | `POST /suite/try`, `DELETE /suite/try` | `{"plugin", "preset", "knobs"?}`: hear one without putting it in the song, and stop. |

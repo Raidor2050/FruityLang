@@ -120,7 +120,7 @@ function lyPage(f, first) {
   else if (f.page === "sound") {
     const all = el("div", "ly-deep"); for (const [t, a, b] of p.id === "beatmaker" ? BM_PARTS : LY_PARTS) { const box = el("section"), row = el("div"); for (let i = p.at.get(a); i <= p.at.get(b); i++) row.append(lyMade(f, p.params[i].id)); box.append(el("h4", "", t), row); all.append(box); } nodes = [all];
   } else if (p.id === "beatmaker") nodes = bmPlay(f);
-  else { const row = el("div", "ly-row"), ids = p.params.slice(1, synth ? p.macros + 1 : 1 + Math.min(14, p.params.length - 1)).map(k => k.id).filter(id => p.id !== "timepeel" || !/^[trv]\d+$/.test(id)); row.style.setProperty("--n", ids.length); row.append(...ids.map(id => lyMade(f, id))); nodes = p.id === "timepeel" ? [lySteps(f), row] : [row]; }
+  else { const row = el("div", "ly-row"), ids = p.params.slice(1, synth ? p.macros + 1 : 1 + Math.min(p.id === "timepeel" ? 14 : 16, p.params.length - 1)).map(k => k.id).filter(id => p.id !== "timepeel" || !/^[trv]\d+$/.test(id)); row.style.setProperty("--n", ids.length > 14 ? ids.length / 2 : ids.length); row.classList.toggle("two", ids.length > 14); row.append(...ids.map(id => lyMade(f, id))); nodes = p.id === "timepeel" ? [lySteps(f), row] : [row]; }
   f.main.replaceChildren(...nodes); if (f.page === "home") return lyHomeIn(f); if (first) return; [...f.main.querySelectorAll(f.page === "sound" ? "section" : ".ly-knob")].slice(0, 20).forEach((n, i) => spring(n, [{ opacity: 0, transform: "translateY(18px) scale(.9)" }, { opacity: 1, transform: "none" }], { ms: 480, delay: i * 18 }));
 }
 /** The LangLibrary's first page: every plugin FruityLang makes, each a moving picture. None needs FL. */

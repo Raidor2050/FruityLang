@@ -90,7 +90,7 @@ function showMetro(on) { if (on === undefined) return; METRO = !!on; const m = $
 async function setMetro(on) { const was = METRO; showMetro(on); squash($("#metro")); try { await api("POST", "/transport/metronome", { on }); } catch { showMetro(was); } }
 /** The top bar tightens a step at a time until everything on it fits, whatever the key or status says. */
 function fitTop() {
-  const t = $("#top"), last = $("#full"); for (let i = 0; i < 4; i++) { t.dataset.fit = i; if (last.getBoundingClientRect().right <= innerWidth - 6) break; }
+  const t = $("#top"), last = $("#full"), say = $("#sys span"); for (let i = 0; i < 4; i++) { t.dataset.fit = i; if (last.getBoundingClientRect().right <= innerWidth - 6 && (i || say.scrollWidth <= say.clientWidth + 1)) break; }
   movePuck();
 }
 function wireCue() {

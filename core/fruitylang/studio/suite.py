@@ -93,7 +93,8 @@ def dll() -> Any:
         "render": (None, [floats, floats, i]), "rate": (None, [dbl]),
         "scene": (ctypes.c_void_p, [ctypes.POINTER(ctypes.c_size_t)]),
         "curves": (None, [ctypes.POINTER(CurveIn), i]),
-        "cut": (None, []),
+        "cut": (None, []), "measure": (None, [floats, floats, i, dbl, floats]),
+        "finish": (None, [floats, floats, i, dbl, f, f, floats]),
         "stands": (ctypes.c_char_p, []), "stand": (ptr, [dbl]),
         "speakers": (i, [ctypes.c_char_p, i]), "speaker": (None, [ctypes.c_wchar_p]),
         "health": (None, [floats]), "metro": (None, [i]), "crew": (None, [i]), "lag": (i, []),
@@ -104,6 +105,33 @@ def dll() -> Any:
         fn = getattr(d, f"lang_{name}")
         fn.restype, fn.argtypes = result, args
     return d
+
+
+def _floats(x: Any) -> Any:
+    return x.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+
+
+def measure(left: Any, right: Any, rate: float) -> tuple[float, float, float]:
+    """How loud a sound is (LUFS, ITU-R BS.1770), its true peak (dBTP) and its range (LU)."""
+    import numpy as np
+
+    d, to = dll(), (ctypes.c_float * 4)()
+    if d is None:
+        return (-70.0, 0.0, 0.0)
+    a, b = (np.ascontiguousarray(x, np.float32) for x in (left, right))
+    d.lang_measure(_floats(a), _floats(b), len(a), float(rate), to)
+    return (to[0], to[1], to[2])
+
+
+def finish(sound: Any, rate: float, target: float, top: float) -> tuple[Any, list[float]]:
+    """A finished song at `target` LUFS with its true peaks under `top` dB, and what it came to:
+    loudness, true peak, range and the most it had to be held down."""
+    import numpy as np
+
+    d, to = dll(), (ctypes.c_float * 4)()
+    a, b = (np.array(sound[:, c], np.float32) for c in (0, 1))
+    d.lang_finish(_floats(a), _floats(b), len(a), float(rate), target, top, to)
+    return np.stack([a, b], axis=1), list(to)
 
 
 @cache

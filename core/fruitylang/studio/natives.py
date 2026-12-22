@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import logging
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from fruitylang.studio import catalog, model, stock, suite
+from fruitylang.studio import assets, catalog, model, stock, suite
 
 if TYPE_CHECKING:
     from fruitylang.studio.service import Studio
@@ -33,6 +34,15 @@ def at_of(index: int, slot: int) -> str:
 def place(at: str) -> tuple[int, int]:
     kind, *where = at.split(":")
     return int(where[0]), int(where[1]) if kind == "fx" else -1
+
+
+def _beside(sound: str) -> list[catalog.Item]:
+    """The samples in the same folder: the "presets" of a channel that plays one."""
+    p = Path(sound)
+    if p.suffix.lower() not in assets.SAMPLE_EXT or not p.is_file():
+        return []
+    some = sorted(x for x in p.parent.iterdir() if x.suffix.lower() in assets.SAMPLE_EXT)
+    return [catalog.Item("instrument", x.stem, x.stem, "", str(x)) for x in some]
 
 
 def item(p: model.Project, at: str) -> Item | None:
@@ -243,14 +253,20 @@ class Natives:
         it = item(s.project, at)
         w = what(it)
         kind = "instrument" if slot < 0 else "effect"
+        now = (it.sound if isinstance(it, model.Instrument) else it.preset) if it else ""
+        ours = suite.what(now) if now else None
+        name = suite.plugins()[ours[0]]["name"].lower() if ours else w[0] if w else ""
         some = [
             i for i in catalog.items()
-            if w and i.kind == kind and i.plugin.lower() == w[0] and i.preset
+            if name and i.kind == kind and i.plugin.lower() == name and i.preset
         ]  # fmt: skip
-        if w is None or it is None or not some:
+        if not some and s.engine.apart:
+            some = _beside(now)
+        if it is None or not some:
+            if s.engine.apart:
+                raise ValueError("It has no presets here. Its own window may have some")
             args = {"index": index, "slot": slot, "by": by}
             return s.engine.raw("plugin.preset", args) or {}
-        now = it.sound if isinstance(it, model.Instrument) else it.preset
         paths = [i.path.lower() for i in some]
         n = paths.index(now.lower()) + by if now.lower() in paths else 0 if by > 0 else -1
         new = some[n % len(some)]
@@ -258,9 +274,11 @@ class Natives:
             song = s.project.model_copy(deep=True)
             mine = item(song, at)
             if isinstance(mine, model.Instrument):
-                mine.sound, mine.knobs = new.path, {}
+                mine.sound, mine.knobs, mine.state = new.path, {}, ""
+                mine.source, mine.pitch = "", 0
             elif mine is not None:
-                mine.name, mine.preset, mine.knobs = f"{new.plugin}: {new.preset}", new.path, {}
+                title = new.plugin if ours else f"{new.plugin}: {new.preset}"
+                mine.name, mine.preset, mine.knobs, mine.state = title, new.path, {}, ""
             s.put(song.model_dump())
         return {"name": new.preset, "path": new.path}
 

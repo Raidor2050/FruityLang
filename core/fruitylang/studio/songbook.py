@@ -26,7 +26,7 @@ def folder() -> Path:
     return fruity_home() / "MIDI"
 
 
-def _place(title: str, artist: str) -> Path:
+def place(title: str, artist: str) -> Path:
     name = " - ".join(x for x in (artist.strip(), title.strip()) if x)
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", name)
     return folder() / (re.sub(r"\s+", " ", name).strip(" .")[:90] or "Song")
@@ -47,7 +47,7 @@ def save(song: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("which song?")
     body = {**song, "to": song.get("key") or "", "parts": None}
     made = reference.preview(body)
-    path = _place(title, artist)
+    path = place(title, artist)
     path.mkdir(parents=True, exist_ok=True)
     tracks = [(p["name"], p["part"] == "drums", [tuple(n) for n in p["notes"]])
               for p in made["parts"] if p["notes"]]  # fmt: skip

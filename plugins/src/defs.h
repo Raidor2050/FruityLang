@@ -36,7 +36,7 @@ struct Def {
     int index = 0;
     std::string id, name, tag, line, look;  // look: "scene colour colour colour knob"
     std::string genre;                      // FruityLang's genre id, when it has one
-    enum Role : uint8_t { SYNTH, HALO, BOOMERANG, JUICER, PULP, BREATHER, DRIFT, TIMEPEEL, TAKEONE, BEATMAKER } role = SYNTH;
+    enum Role : uint8_t { SYNTH, HALO, BOOMERANG, JUICER, PULP, BREATHER, DRIFT, TIMEPEEL, TAKEONE, BEATMAKER, PARING, GRIP, COLDPRESS } role = SYNTH;
     std::vector<Param>* params = nullptr;
     std::vector<Macro> macros;
     std::vector<Preset> presets;

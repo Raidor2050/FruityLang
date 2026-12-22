@@ -40,9 +40,11 @@ from fruitylang.studio.files import Files, fill
 from fruitylang.studio.here import Here
 from fruitylang.studio.keyboard import Keyboard
 from fruitylang.studio.mirror import Mirror
+from fruitylang.studio.mixing import Mixing
 from fruitylang.studio.natives import Natives
 from fruitylang.studio.player import Player
 from fruitylang.studio.record import Recorder
+from fruitylang.studio.stems import Splitter
 from fruitylang.studio.system import System
 from fruitylang.studio.tryouts import Tryouts
 from fruitylang.studio.turns import HERE_TOO, Turns
@@ -125,6 +127,8 @@ class Studio:
         self._fill()
         self.keyboard = Keyboard(self)
         self.exporter = Exporter(self)
+        self.splitter = Splitter(self)
+        self.mixing = Mixing(self)
         self.use_speaker()
         self.tryouts = Tryouts(self)
         self._strips: tuple[str, list[dict[str, Any]]] = ("", [])  # the mixer when last seen
@@ -141,6 +145,8 @@ class Studio:
     def close(self) -> None:
         self.ears.stop()
         self.exporter.close()
+        self.splitter.close()
+        self.mixing.close()
         self.keyboard.close()
         self.mirror.close()
         self.hand.close()

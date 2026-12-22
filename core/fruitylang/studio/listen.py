@@ -38,6 +38,15 @@ class Heard:
     bass: Notes = field(default_factory=list)
     lead: Notes = field(default_factory=list)
     drums: dict[str, list[int]] = field(default_factory=dict)
+    first: float = 0.0  # the second the first bar starts at
+
+    def lines(self) -> dict[str, Notes]:
+        """The notes by stem, the drums on General MIDI's keys."""
+        kit = {"kick": 36, "snare": 38, "hat": 42}
+        hits = [(float(s), 1.0, kit[k], v) for k, row in self.drums.items()
+                for s, v in enumerate(row) if v]  # fmt: skip
+        return {"drums": sorted(hits), "bass": self.bass, "other": self.chord_notes,
+                "vocals": self.lead}  # fmt: skip
 
 
 def decode(data: bytes) -> Array:
@@ -48,7 +57,15 @@ def decode(data: bytes) -> Array:
         raw, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=True)  # pyright: ignore[reportUnknownMemberType]
     except Exception:
         raise ValueError("that audio file can't be read: try WAV, MP3, FLAC or OGG") from None
-    x: Array = np.asarray(raw, dtype=np.float32).mean(axis=1)[: int(rate * MAX_SECONDS)]
+    x = mono(np.asarray(raw, dtype=np.float32).T[:, : int(rate * MAX_SECONDS)], rate)
+    if len(x) < RATE * 4 or float(np.abs(x).max()) < 1e-3:
+        raise ValueError("that's too short or too quiet to work from: use at least 4 seconds")
+    return x / float(np.abs(x).max())
+
+
+def mono(sound: Array, rate: int) -> Array:
+    """(channels, samples) as one at 22 kHz."""
+    x: Array = sound.mean(axis=0)
     if rate != RATE and len(x):
         step = rate / RATE
         if step > 1:  # a short average keeps the top end from folding back
@@ -56,9 +73,7 @@ def decode(data: bytes) -> Array:
             x = np.convolve(x, np.ones(n, np.float32) / n, "same").astype(np.float32)
         at = np.arange(0, len(x) - 1, step)
         x = np.interp(at, np.arange(len(x)), x).astype(np.float32)
-    if len(x) < RATE * 4 or float(np.abs(x).max()) < 1e-3:
-        raise ValueError("that's too short or too quiet to work from: use at least 4 seconds")
-    return x / float(np.abs(x).max())
+    return x
 
 
 def _spectrum(x: Array, size: int = SIZE, top: int = SIZE // 2 + 1) -> Array:
@@ -220,9 +235,18 @@ def _chord(chroma: Array, bass: Array, scale: set[int]) -> tuple[str, int, tuple
 
 
 def listen(data: bytes, tempo: float | None = None) -> Heard:
-    x = decode(data)
-    mag = _spectrum(x)
-    low, mid, high = _flux(mag, 35, 130), _flux(mag, 1500, 5000), _flux(mag, 7000, 10500)
+    return hear(decode(data), tempo)
+
+
+def hear(x: Array, tempo: float | None = None, apart: dict[str, Array] | None = None) -> Heard:
+    """`apart`: the same sound as its drums, bass, other and vocals (stems.py), so that each part
+    is read from its own stem."""
+    beats = mag = _spectrum(x)
+    if apart:
+        mag, beats = _spectrum(apart["bass"] + apart["other"]), _spectrum(apart["drums"])
+        if float(np.sqrt(np.mean(apart["drums"] ** 2))) < 0.05 * float(np.sqrt(np.mean(x**2))):
+            beats = _spectrum(x)  # nothing is drumming
+    low, mid, high = _flux(beats, 35, 130), _flux(beats, 1500, 5000), _flux(beats, 7000, 10500)
     onset: Any = low / (low.max() or 1) + mid / (mid.max() or 1) + 0.6 * high / (high.max() or 1)
     bpm, beat0 = _refine(onset, tempo or _tempo(onset))
     beat = 60 / bpm
@@ -230,7 +254,7 @@ def listen(data: bytes, tempo: float | None = None) -> Heard:
     # the bar starts on the beat where the low end and the harmony move most
     sal = _salience(mag)
     long = 16384  # bass notes are a few Hz apart: they need a longer look
-    deep = _salience(_spectrum(x, long, long // 4), long)
+    deep = _salience(_spectrum(apart["bass"] if apart else x, long, long // 4), long)
     # a kick drum hums one pitch from start to end; a bassline moves, so take the constant part off
     hum = np.percentile(deep[:, : 50 - LOW], 40, axis=0)
     deep[:, : 50 - LOW] = np.maximum(0, deep[:, : 50 - LOW] - hum)
@@ -269,7 +293,7 @@ def listen(data: bytes, tempo: float | None = None) -> Heard:
     scale = {(tonic + i) % 12 for i in
              ([0, 2, 4, 5, 7, 9, 11] if mode == "major" else [0, 2, 3, 5, 7, 8, 10])}  # fmt: skip
 
-    heard = Heard(round(bpm, 2), f"{NAMES[tonic]} {mode}", bars, [])
+    heard = Heard(round(bpm, 2), f"{NAMES[tonic]} {mode}", bars, [], first=float(first))
     for b in range(bars):
         at = slice(b * 16, b * 16 + 16)
         name, root, shape = _chord(chroma[at].sum(axis=0), bassy[at].sum(axis=0), scale)
@@ -281,11 +305,19 @@ def listen(data: bytes, tempo: float | None = None) -> Heard:
         "snare": _hits(mid, step, first, steps, 0.6),
         "hat": _hits(high, step, first, steps, 0.35),
     }
+    struck = heard.drums["kick"]
+    if apart:
+        struck = _hits(_flux(_spectrum(apart["bass"]), 35, 1200), step, first, steps, 0.35)
+        sung = apart["vocals"] if float(np.abs(apart["vocals"]).max()) > 0.03 else apart["other"]
+        mag = _spectrum(sung)
     attacks = _hits(_flux(mag, 200, 4000), step, first, steps, 0.3)
-    heard.bass = _join(_track(per, 28, 50, 0.12, 0.45), heard.drums["kick"], 104)
+    heard.bass = _join(_track(per, 28, 50, 0.12, 0.45), struck, 104)
+    if apart:
+        per = _per_step(_salience(mag), step, first, steps)
     # the bass and the chord underneath would win: look above them
     top = per.copy()
     top[:, 1:] -= 0.25 * per[:, :-1]
-    line = _track(np.maximum(0, top).astype(np.float32), 62, 88, 0.16, 0.6)
+    lowest = 50 if apart else 62
+    line = _track(np.maximum(0, top).astype(np.float32), lowest, 88, 0.16, 0.6)
     heard.lead = [n for n in _join(line, attacks, 96) if n[1] >= 1]
     return heard

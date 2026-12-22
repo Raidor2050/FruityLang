@@ -208,6 +208,14 @@ def main(argv: list[str] | None = None) -> None:
         from fruitylang.studio.export import work
 
         raise SystemExit(work(Path(args[1])))
+    if args[:1] == ["--stems"]:  # a song taken apart, the same way
+        from fruitylang.studio.stems import work as take_apart
+
+        raise SystemExit(take_apart(Path(args[1])))
+    if args[:1] == ["--mix"]:  # how loud each part of a song is
+        from fruitylang.studio.mixing import work as listen_to_each
+
+        raise SystemExit(listen_to_each(Path(args[1])))
     if args[:1] == ["--daemon"]:
         from fruitylang.daemon.__main__ import main as daemon_main
 

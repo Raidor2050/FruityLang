@@ -723,3 +723,49 @@ Kits | Trap Pads | layout=Kit_only kit=Trap volume=-2.2
 Kits | Drill Pads | layout=Kit_only kit=Drill volume=1.3
 Kits | House Pads | layout=Kit_only kit=House volume=3.4
 Kits | Boom Bap Pads | layout=Kit_only kit=Boom_bap volume=0.4
+
+@ paring | Paring | paring | | Effect/EQ | Takes off the skin, keeps the fruit | b6f36a f4ffe0 ff8a3d
+Everyday | Flat |
+Everyday | Make Room | locut=130 body=-2.5 body_f=320 air=1
+Everyday | Presence | locut=60 bite=2 bite_f=3k air=2
+Everyday | Less Boxy | body=-4 body_f=420 body_q=1.4
+Everyday | Less Harsh | bite=-3.5 bite_f=3400 bite_q=1.6 air=-1
+Drums | Kick, Tight | locut=28 low=2 low_f=62 body=-4 body_f=330 bite=2.5 bite_f=3600
+Drums | Snare, Crisp | locut=110 body=1.5 body_f=210 mid=-2 mid_f=700 bite=2.5 bite_f=4500 air=2
+Drums | Hats, Clean | locut=350 air=1.5 air_f=11k
+Drums | Percussion, Clean | locut=180 body=-1.5 bite=1.5
+Bass | Bass, Clear | locut=26 body=-2.5 body_f=280 mid=2 mid_f=900 hicut=12k
+Bass | 808, Clear | locut=24 body=-2 body_f=240 mid=3 mid_f=1100 mid_q=.6
+Keys and synths | Chords, Behind | locut=140 body=-2.5 body_f=300 bite=1 bite_f=3k air=1.5
+Keys and synths | Chords, Warm | locut=110 body=-1.5 body_f=280 air=-1.5 air_f=7k
+Keys and synths | Lead, In Front | locut=180 body=-1.5 bite=2 bite_f=2800 air=2
+Vocals | Vocal, Clear | locut=95 body=-3 body_f=280 bite=2 bite_f=4k air=3
+Effects | Telephone | locut=450 hicut=3200 mid=5 mid_f=1500
+Effects | Next Door | hicut=1000 low=3
+Master | Smile | low=1.5 mid=-1 mid_f=900 air=2
+Master | Warm Tilt | low=1 air=-1.5 air_f=6k
+
+@ grip | Grip | grip | | Effect/Dynamics | Holds on, evenly | 5ad1ff e6f7ff ff5f8f
+Everyday | Even | at=-20 ratio=2.5 attack=.015 release=.15
+Everyday | Firm | at=-24 ratio=4 attack=.006 release=.12
+Drums | Punch | at=-18 ratio=4 attack=.03 release=.09 knee=4 makeup=.35
+Drums | Drum Bus | at=-16 ratio=2.5 attack=.025 release=.12 hear=80 mix=.8
+Drums | Parallel Smash | at=-34 ratio=12 attack=.001 release=.08 mix=.35
+Bass | Bass, Steady | at=-22 ratio=5 attack=.012 release=.14
+Bass | 808, Steady | at=-18 ratio=3 attack=.02 release=.22
+Vocals | Vocal, Up Front | at=-26 ratio=4 attack=.004 release=.11 knee=10
+Vocals | Vocal, Gentle | at=-22 ratio=2 attack=.01 release=.2 knee=14
+Keys and synths | Keys, Smooth | at=-22 ratio=2 attack=.02 release=.3 knee=14
+Master | Bus Glue | at=-14 ratio=2 attack=.03 release=.2 hear=90 knee=12 makeup=.3
+
+@ coldpress | Cold Press | coldpress | | Effect/Mastering | The last squeeze, nothing spilled | 8f7bff f3efff b6f36a
+Finish | Finished | push=4 glue=.25 warm=.2
+Finish | Open | push=2 glue=.15 warm=.1 speed=.4
+Finish | Loud | push=6 glue=.3 warm=.35 speed=.6
+Finish | Club | push=7 glue=.35 warm=.4 low=.5 high=1 mono=.8 speed=.6
+Finish | Very Loud | push=9 glue=.4 warm=.5 speed=.7
+Finish | Streaming | push=2.5 glue=.2 warm=.15 speed=.45
+Tone | Warm and Soft | push=3 glue=.3 warm=.35 low=1 high=-1.5
+Tone | Bright and Wide | push=4.5 glue=.2 warm=.2 high=1.5 width=.6
+Tone | Heavy Low End | push=5 glue=.3 warm=.3 low=1.5 mono=1
+Just the lid | Only the Ceiling | push=0 glue=0 warm=0 mono=0

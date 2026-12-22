@@ -118,7 +118,7 @@ static std::vector<Def> read() {
     std::vector<std::string> lines = cut(std::string(text, size), '\n');
     std::map<std::string, std::string> kits;
     std::string shared;
-    static const char* roles[] = {"synth", "halo", "boomerang", "juicer", "pulp", "breather", "drift", "timepeel", "takeone", "beatmaker"};
+    static const char* roles[] = {"synth", "halo", "boomerang", "juicer", "pulp", "breather", "drift", "timepeel", "takeone", "beatmaker", "paring", "grip", "coldpress"};
     for (const std::string& l : lines) {
         if (l.empty() || l[0] == '#') continue;
         auto w = cut(l.substr(1), '|');
@@ -126,7 +126,7 @@ static std::vector<Def> read() {
             Def d;
             d.index = (int)out.size(), d.id = w[0], d.name = w[1], d.genre = w[3], d.tag = w[4], d.line = w[5], d.look = w[6];
             for (char& c : d.tag) if (c == '/') c = '|';
-            for (int r = 0; r < 10; r++) if (w[2] == roles[r]) d.role = (Def::Role)r;
+            for (int r = 0; r < (int)std::size(roles); r++) if (w[2] == roles[r]) d.role = (Def::Role)r;
             d.params = d.role == Def::SYNTH ? &synth_knobs() : d.role == Def::BEATMAKER ? &beat_knobs() : &effect_knobs(d.role);
             finish(*d.params);
             out.push_back(d), shared.clear();
@@ -181,6 +181,17 @@ static std::vector<Param>& effect_knobs(Def::Role role) {
     static std::vector<Param> juicer{
         PRE PCT(juice, "Juice", .4f) PCT(low, "Low", .5f) PCT(mid, "Mid", .5f) PCT(high, "High", .5f) PCT(speed, "Speed", .5f)
         PCT(clip, "Clip", .2f) PCT(width, "Width", .5f) PCT(mono, "Mono Bass", 0) PCT(mix, "Mix", 1) KNOB(out, "Output", "dB", DB, -24, 12, 0)};
+    static std::vector<Param> paring{
+        PRE KNOB(locut, "Low Cut", "Hz", EXP, 10, 1000, 10) KNOB(low, "Low", "dB", DB, -15, 15, 0) KNOB(body, "Body", "dB", DB, -15, 15, 0) KNOB(mid, "Middle", "dB", DB, -15, 15, 0)
+        KNOB(bite, "Bite", "dB", DB, -15, 15, 0) KNOB(air, "Air", "dB", DB, -15, 15, 0) KNOB(hicut, "High Cut", "Hz", EXP, 1000, 22000, 22000) KNOB(out, "Output", "dB", DB, -24, 12, 0)
+        KNOB(low_f, "Low At", "Hz", EXP, 30, 400, 90) KNOB(body_f, "Body At", "Hz", EXP, 80, 1200, 300) KNOB(mid_f, "Middle At", "Hz", EXP, 250, 5000, 1000) KNOB(bite_f, "Bite At", "Hz", EXP, 1000, 12000, 3500)
+        KNOB(air_f, "Air At", "Hz", EXP, 3000, 18000, 10000) KNOB(body_q, "Body Focus", "", EXP, .3f, 10, 1) KNOB(mid_q, "Middle Focus", "", EXP, .3f, 10, 1) KNOB(bite_q, "Bite Focus", "", EXP, .3f, 10, 1)};
+    static std::vector<Param> grip{
+        PRE KNOB(at, "Threshold", "dB", DB, -50, 0, -18) KNOB(ratio, "Ratio", ":1", EXP, 1, 20, 3) KNOB(attack, "Attack", "s", EXP, .0002f, .1f, .01f) KNOB(release, "Release", "s", EXP, .02f, 1.5f, .15f)
+        KNOB(knee, "Knee", "dB", LIN, 0, 24, 8) PCT(makeup, "Make-up", .5f) KNOB(hear, "Ignore Below", "Hz", EXP, 20, 500, 20) PCT(mix, "Mix", 1) KNOB(out, "Output", "dB", DB, -24, 12, 0)};
+    static std::vector<Param> coldpress{
+        PRE KNOB(push, "Push", "dB", DB, 0, 18, 4) KNOB(top, "Ceiling", "dB", DB, -6, 0, -1) PCT(glue, "Glue", .25f) PCT(warm, "Warmth", .2f) KNOB(low, "Low", "dB", DB, -6, 6, 0)
+        KNOB(high, "High", "dB", DB, -6, 6, 0) PCT(width, "Width", .5f) PCT(mono, "Mono Bass", .5f) PCT(speed, "Speed", .5f)};
     static std::vector<Param> pulp{
         PRE PICKS(type, "Type", 0, "Warm,Tube,Hard,Fold,Fuzz,Rectify") PCT(drive, "Drive", .4f) PCT(bias, "Bias", 0) PCT(bits, "Crush", 0) PCT(rate, "Downsample", 0)
         KNOB(locut, "Low Cut", "Hz", EXP, 20, 1000, 20) KNOB(hicut, "High Cut", "Hz", EXP, 500, 20000, 20000) PCT(mix, "Mix", 1) KNOB(out, "Output", "dB", DB, -24, 12, 0)};
@@ -208,6 +219,9 @@ static std::vector<Param>& effect_knobs(Def::Role role) {
         case Def::HALO: return halo;
         case Def::BOOMERANG: return boom;
         case Def::JUICER: return juicer;
+        case Def::PARING: return paring;
+        case Def::GRIP: return grip;
+        case Def::COLDPRESS: return coldpress;
         case Def::PULP: return pulp;
         case Def::BREATHER: return breather;
         case Def::DRIFT: return drift;

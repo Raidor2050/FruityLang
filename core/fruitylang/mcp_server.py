@@ -161,6 +161,13 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
         lambda a: _rpc("studio.genre", a),
     ),
     (
+        "song_mix",
+        "Finish the mix of the open song: measures every part, sets its volume, adds an EQ, "
+        "holds the bass steady and masters it. Takes a few seconds per part; one undo.",
+        _schema({}),
+        lambda _: _rpc("studio.mix"),
+    ),
+    (
         "song_new",
         "Start a new song (the old one is kept). genre: trap, drill, house, trance, techno, dnb, "
         "lofi, boombap, futurebass, synthwave, reggaeton, afrobeats, amapiano: gives sounds, "
@@ -218,10 +225,21 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
     (
         "project_export",
         "Make files of the song: formats from mp3, wav, ogg, flac, mid, flp (FL Studio's). "
-        "stems=true adds an audio file for every channel. by='fl' has FL Studio render the audio: "
+        "stems=true adds an audio file for every channel; pattern is the id of one pattern to "
+        "export instead of the song. loud masters it: stream (-14 LUFS) or loud (-9 LUFS), peaks "
+        "under -1 dBTP; quality is cd (44.1 kHz), video (48 kHz) or studio (96 kHz float). "
+        "by='fl' has FL Studio render the audio: "
         "it closes for that, so set close=true only when the user asked for it.",
         _schema(
-            {"formats": {"type": "array", "items": STR}, "stems": BOOL, "by": STR, "close": BOOL},
+            {
+                "formats": {"type": "array", "items": STR},
+                "stems": BOOL,
+                "pattern": STR,
+                "loud": STR,
+                "quality": STR,
+                "by": STR,
+                "close": BOOL,
+            },
             ["formats"],
         ),
         lambda a: _rpc("project.export", a),

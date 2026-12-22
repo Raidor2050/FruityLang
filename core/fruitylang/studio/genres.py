@@ -7,12 +7,16 @@ installs, found by name on the user's PC; nothing of FL's is copied into FruityL
 
 from __future__ import annotations
 
+import math
 import random
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+import numpy as np
 
 from fruitylang.studio import assets, catalog, kits, suite
 
@@ -269,12 +273,17 @@ def drum(part: str, genre: str, samples: dict[str, Path]) -> Path:
 def tune(genre: str, part: str) -> str:
     """What plays a genre's bass, chords or lead: FruityLang's own plugin for that genre. FL's own
     synths only play in FL, so they are for songs that FL follows live."""
-    from fruitylang.setup import locate
-
     g = BY_ID[genre]
-    if suite.plugins() and (locate.load_config().get("fl") != "live" or not has_fl()):
+    if ours():
         return kits.tune(genre, part)
     return {"bass": g.bass_sound, "chords": g.chord_sound, "lead": g.lead_sound}[part]
+
+
+def ours() -> bool:
+    """Whether songs are made of FruityLang's own plugins: always, unless FL follows live."""
+    from fruitylang.setup import locate
+
+    return bool(suite.plugins()) and (locate.load_config().get("fl") != "live" or not has_fl())
 
 
 def has_fl() -> bool:
@@ -298,9 +307,111 @@ INSTEAD: dict[str, dict[str, Any]] = {
 
 def effects(edits: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """These edits with effects this PC has."""
-    if has_fl():
+    if has_fl() and not ours():
         return edits
     return [{**e, **INSTEAD.get(e["effect"], {})} if e.get("do") == "effect" else e for e in edits]
+
+
+# How each genre is mixed with our own: what cleans the bass, chords and lead, how far they step
+# back for a kick on every beat (0: they don't), and how the song is finished.
+MIXED: dict[str, tuple[str, str, str, float, str]] = {
+    "trap": ("808, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Loud"),
+    "drill": ("808, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Loud"),
+    "house": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.55, "Club"),
+    "trance": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.7, "Club"),
+    "techno": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.6, "Club"),
+    "dnb": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Club"),
+    "lofi": ("Bass, Clear", "Chords, Warm", "Chords, Warm", 0.0, "Warm and Soft"),
+    "boombap": ("Bass, Clear", "Chords, Warm", "Lead, In Front", 0.0, "Finished"),
+    "futurebass": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Loud"),
+    "synthwave": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.4, "Finished"),
+    "reggaeton": ("808, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Loud"),
+    "afrobeats": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Finished"),
+    "amapiano": ("808, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Finished"),
+}
+CLEANS = {"kick": "Kick, Tight", "snare": "Snare, Crisp", "hat": "Hats, Clean",
+          "open": "Hats, Clean", "perc": "Percussion, Clean"}  # fmt: skip
+
+
+# how far up our own bass, chords and lead go, measured so that each sits where it does on a record
+UP: dict[str, tuple[float, float, float]] = {
+    "trap": (0.7, 0.92, 0.86),
+    "drill": (0.65, 0.77, 0.97),
+    "house": (0.84, 0.72, 0.97),
+    "trance": (0.83, 0.77, 1),
+    "techno": (0.65, 0.66, 0.85),
+    "dnb": (0.71, 0.75, 0.92),
+    "lofi": (0.65, 0.88, 0.88),
+    "boombap": (0.75, 0.82, 0.86),
+    "futurebass": (0.55, 0.7, 0.9),
+    "synthwave": (0.75, 0.82, 0.93),
+    "reggaeton": (0.65, 0.72, 0.94),
+    "afrobeats": (0.66, 0.87, 0.91),
+    "amapiano": (0.67, 0.9, 0.99),
+}
+# how loud one hit of each drum should be, in LUFS over 400 ms. Kits differ by 20 dB
+HITS = {"kick": -18.0, "snare": -19.0, "hat": -33.0, "open": -29.0, "perc": -31.0}
+
+
+@cache
+def shot(path: str) -> float | None:
+    """How loud one hit of a sample is, or None if it can't be read."""
+    import soundfile  # pyright: ignore[reportMissingTypeStubs]
+
+    try:
+        x, rate = cast(Any, soundfile).read(path, dtype="float32", always_2d=True, frames=1 << 17)
+    except (OSError, RuntimeError):
+        return None
+    n = int(rate * 0.4) + 10
+    x = np.concatenate([x, np.zeros((n, x.shape[1]), np.float32)])[:n]
+    loud = suite.measure(x[:, 0], x[:, -1], rate)[0]
+    return loud if loud > -60 else None
+
+
+def fader(part: str, sound: str, else_: float) -> float:
+    """Where a drum's volume goes for its hits to be as loud as they should."""
+    loud = shot(sound) if ours() else None
+    if loud is None:
+        return else_
+    gain = 10 ** ((HITS[part] - loud) / 20) / 0.776
+    return round(max(0.12, min(1.0, math.log1p(5.501 * gain) / 2.4)), 3)  # FL's curve, backwards
+
+
+# dB into the master's limiter: measured, so that each comes out between -10 and -14 LUFS
+PUSH = {"trap": 8.0, "drill": 6.0, "house": 9.5, "trance": 9.0, "techno": 8.5, "dnb": 7.0,
+        "lofi": 5.5, "boombap": 8.0, "futurebass": 6.5, "synthwave": 7.5, "reggaeton": 8.5,
+        "afrobeats": 6.0, "amapiano": 8.0}  # fmt: skip
+
+
+def mixed(genre: str, ch: dict[str, str], used: dict[int, int]) -> list[dict[str, Any]]:
+    """The mix of a song made of our own plugins: an EQ on every track, the bass held steady,
+    room for the kick, and a master that finishes it. `used`: the first free slot of an insert."""
+    bass, chords, lead, back, last = MIXED[genre]
+    chain = {p: [("Paring: " + x, 1.0)] for p, x in CLEANS.items()}
+    chain["bass"] = [
+        ("Paring: " + bass, 1.0),
+        ("Grip: " + ("808" if bass.startswith("808") else "Bass") + ", Steady", 1.0),
+    ]
+    chain |= {"chords": [("Paring: " + chords, 1.0)], "lead": [("Paring: " + lead, 1.0)]}
+    if back:
+        chain["bass"].append(("Breather: Classic Pump", back))
+        chain["chords"].append(("Breather: Classic Pump", back * 0.8))
+    out: list[dict[str, Any]] = []
+    for part, some in chain.items():
+        insert = int(ch[part]) + 1
+        for slot, (fx, mix) in enumerate(some, used.get(insert, 0)):
+            out.append({"do": "effect", "insert": insert, "slot": slot, "effect": fx, "mix": mix})
+    return [
+        *out,
+        {"do": "effect", "insert": 0, "slot": 0, "effect": "Grip: Bus Glue"},
+        {
+            "do": "effect",
+            "insert": 0,
+            "slot": 1,
+            "effect": "Cold Press: " + last,
+            "knobs": {"push": round(PUSH[genre] / 18, 3)},
+        },
+    ]
 
 
 # ── harmony ────────────────────────────────────────────────────────────────
@@ -526,12 +637,15 @@ def compose(
     levels = {**LEVELS, **loud}
     if tune(genre, "lead") != g.lead_sound:  # our plugins' leads are softer than FL's
         levels["lead"] = min(1.0, levels["lead"] * 1.4)
+    if ours():
+        levels |= dict(zip(("bass", "chords", "lead"), UP[genre], strict=True))
     parts = list(DRUMS)
     for i, part in enumerate(parts):
+        hit = str(drum(part, genre, found))
         edits.append(
             {"do": "instrument", "index": i, "name": part.title() if part != "open" else "Open hat",
-             "sound": str(drum(part, genre, found)), "color": COLOR[part],
-             "insert": i + 1, "volume": levels[part], "pan": PANS.get(part, 0.0),
+             "sound": hit, "color": COLOR[part],
+             "insert": i + 1, "volume": fader(part, hit, levels[part]), "pan": PANS.get(part, 0.0),
              "cut": part in ("open",)}
         )  # fmt: skip
     tonal = [(x, x.title(), tune(genre, x)) for x in ("bass", "chords", "lead")]
@@ -561,9 +675,15 @@ def compose(
         {"do": "effect", "insert": lead, "slot": 1, "effect": "reverb", "mix": hall},
         {"do": "effect", "insert": int(ch["snare"]) + 1, "slot": 0,
          "effect": "Fruity Reeverb 2: Drum Room", "mix": room},
-        {"do": "effect", "insert": 0, "slot": 0, "effect": "Fruity Soft Clipper"},
-        {"do": "effect", "insert": 0, "slot": 1, "effect": "limiter"},
     ]  # fmt: skip
+    if ours():
+        free = {chords_insert: 1 + len(g.chord_fx), lead: 2, int(ch["snare"]) + 1: 1}
+        edits += mixed(genre, ch, free)
+    else:
+        edits += [
+            {"do": "effect", "insert": 0, "slot": 0, "effect": "Fruity Soft Clipper"},
+            {"do": "effect", "insert": 0, "slot": 1, "effect": "limiter"},
+        ]
 
     # patterns
     def drums(pid: str, label: str, beat: dict[str, str], color: str, bars: int = 2) -> None:
