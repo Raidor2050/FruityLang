@@ -22,9 +22,9 @@ function landClips(ids) {
 }
 
 // ── views ────────────────────────────────────────────────────────────────
-const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins", "record", "create"];
-const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs", record: "Record", create: "Create" };
-const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer", record: "playlist", create: "playlist" };
+const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins", "record", "create", "space"];
+const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs", record: "Record", create: "Create", space: "3D" };
+const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer", record: "playlist", create: "playlist", space: "playlist" };
 const ASK = {
   playlist: "Ask for anything: a beat, a remix, a whole song",
   rack: "Ask for drums, sounds or a groove",
@@ -33,6 +33,7 @@ const ASK = {
   plugins: "Ask for a synth, an effect or a sound",
   record: "Ask for something to record over",
   create: "Say what to make",
+  space: "Ask for anything, and watch it land",
 };
 const IDEAS = {
   playlist: [],
@@ -42,6 +43,7 @@ const IDEAS = {
   record: ["Make a simple beat to sing over", "Write four bars of soft chords", "Add reverb to my last recording"],
   plugins: ["Add a warm pad for the chords", "Find a good vocal reverb", "Swap the bass for a growling synth"],
   create: [],
+  space: [],
 };
 const drafts = {}, answers = {};
 let lastView = "rack";
@@ -53,7 +55,7 @@ function goView(v) {
   lastView = view; view = v; document.body.dataset.view = v; localStorage.view = v;
   input.value = drafts[v] || ""; grow();
   const old = answers[v]; box.hidden = !old; if (old) { box.className = old.cls; box.replaceChildren(...old.nodes); } showPanel(); syncCollage(true);
-  movePuck(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord(); if (left === "create") leaveCreate(); if (v === "create") enterCreate();
+  movePuck(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord(); if (left === "create") leaveCreate(); if (v === "create") enterCreate(); if (left === "space") { document.body.classList.remove("asking"); leaveSpace(); } if (v === "space") enterSpace();
   if (!inCollage(v)) spring(viewBox(v), [{ opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)` }, { opacity: 1, transform: "none" }], { ms: 640 });
   if (!calm) spring($("#ask"), [{ transform: "scale(.94, .84)" }, { transform: "none" }]);
 }
@@ -74,8 +76,9 @@ function switchStep(back) {
   squash(box.children[at_]);
 }
 function switchEnd() { if (!order) return; const v = order[at_]; order = null; $("#switcher").hidden = true; goView(v); }
-function togglePill(on = view === "record" ? !document.body.classList.contains("asking") : document.body.classList.contains("nopill")) {
-  if (view === "record") document.body.classList.toggle("asking", on);  // it covers the tracks there, so only when asked for
+const pillAsked = () => view === "record" || view === "space";  // tabs where the prompt would cover what matters
+function togglePill(on = pillAsked() ? !document.body.classList.contains("asking") : document.body.classList.contains("nopill")) {
+  if (pillAsked()) document.body.classList.toggle("asking", on);  // it covers the tracks there, so only when asked for
   document.body.classList.toggle("nopill", !on); if (inCollage(view)) localStorage.pillCollage = on ? "on" : ""; else localStorage.pill = on ? "" : "off"; drawRoll();
   if (!on) { $("#say").blur(); return; }
   $("#say").focus(); spring($("#prompt"), [{ opacity: 0, transform: "translateX(-50%) translateY(90px) scale(.8, .6)" }, { opacity: 1, transform: "translateX(-50%)" }]);
@@ -620,4 +623,4 @@ function wireViews() {
   addEventListener("blur", switchEnd);
 }
 
-boot().then(() => { movePuck(); if (view === "plugins") loadPlugins(); if (view === "record") enterRecord(); if (view === "create") enterCreate(); });
+boot().then(() => { movePuck(); if (view === "plugins") loadPlugins(); if (view === "record") enterRecord(); if (view === "create") enterCreate(); if (view === "space") enterSpace(); });

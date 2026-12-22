@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/studio/cue.css">
 <link rel="stylesheet" href="/studio/collage.css">
 <link rel="stylesheet" href="/studio/reference.css"><link rel="stylesheet" href="/studio/hum.css">
-<link rel="stylesheet" href="/studio/suite.css"><link rel="stylesheet" href="/studio/hosted.css"><link rel="stylesheet" href="/studio/crt.css"><link rel="stylesheet" href="/studio/kb.css"><link rel="stylesheet" href="/studio/create.css">
+<link rel="stylesheet" href="/studio/suite.css"><link rel="stylesheet" href="/studio/hosted.css"><link rel="stylesheet" href="/studio/crt.css"><link rel="stylesheet" href="/studio/kb.css"><link rel="stylesheet" href="/studio/head.css"><link rel="stylesheet" href="/studio/create.css"><link rel="stylesheet" href="/studio/space.css">
 </head>
 <body data-view="playlist">
 <header id="top">
@@ -20,7 +20,7 @@
   <div id="pos" title="Bar and beat">1.1</div>
   <label id="tempo" title="Click for the dial, or drag or scroll here (T)"><input id="bpm" value="130" inputmode="decimal" aria-label="Tempo"><span>BPM</span></label>
   <button id="key" title="Change the key (Y)">Key</button>
-  <nav id="views" aria-label="Views" title="Ctrl+Tab, or 1 to 7"><i id="puck"></i><button data-view="playlist">Playlist</button><button data-view="rack">Channel rack</button><button data-view="roll">Piano roll</button><button data-view="mixer">Mixer</button><button data-view="plugins">Plugins/VSTs</button><button data-view="record">Record</button><button data-view="create">Create</button></nav>
+  <nav id="views" aria-label="Views" title="Ctrl+Tab, or 1 to 8"><i id="puck"></i><button data-view="playlist">Playlist</button><button data-view="rack">Channel rack</button><button data-view="roll">Piano roll</button><button data-view="mixer">Mixer</button><button data-view="plugins">Plugins/VSTs</button><button data-view="record">Record</button><button data-view="create">Create</button><button data-view="space">3D</button></nav>
   <span class="grow"></span>
   <div id="sys"><i></i><span>Connecting</span><button hidden></button></div>
   <button id="open-fl" class="btn">Open in FL</button>
@@ -67,6 +67,7 @@
     </div>
   </section>
   <section id="create" class="view" aria-label="Create"></section>
+  <section id="space" class="view" aria-label="3D playlist"></section>
 </main>
 
 <button id="ref-tab" aria-label="Look up a song" aria-expanded="false" title="Look up a song: watch it, see its key and tempo, start a pattern from it"><svg viewBox="0 0 14 14"><path d="M5 3.5 9 7l-4 3.5"/></svg></button>
@@ -150,7 +151,7 @@
 <script src="/studio/crt.js"></script>
 <script src="/studio/settings.js"></script>
 <script src="/studio/motion.js"></script><script src="/studio/plugins.js"></script><script src="/studio/suite.js"></script><script src="/studio/hosted.js"></script>
-<script src="/studio/record.js"></script><script src="/studio/hum.js"></script><script src="/studio/create.js"></script>
+<script src="/studio/record.js"></script><script src="/studio/hum.js"></script><script src="/studio/head.js"></script><script src="/studio/create.js"></script><script src="/studio/space.js"></script>
 <script src="/studio/box.js"></script>
 <script src="/studio/deck.js"></script>
 <script src="/studio/arrange.js"></script><script src="/studio/drums.js"></script><script src="/studio/tap.js"></script><script src="/studio/chords.js"></script><script src="/studio/harmony.js"></script><script src="/studio/kb.js"></script><script src="/studio/cue.js"></script>

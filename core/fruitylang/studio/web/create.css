@@ -9,22 +9,6 @@ body[data-view=create] #prompt { display: none !important; }
 #cr-name { font-size: 19px; font-weight: 600; letter-spacing: .02em; }
 #cr-facts { color: var(--faint); font-size: 12.5px; letter-spacing: .04em; white-space: pre; }
 
-/* 3D: head tracking and stereo, top right */
-#cr-3d { position: absolute; right: 18px; top: 14px; display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 20px; background: #0f0d0bcc; box-shadow: inset 0 0 0 1px #ffffff12; }
-#cr-3d button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 15px; color: var(--dim); transition: color .2s, background .2s, box-shadow .3s; }
-#cr-3d button:hover { color: var(--ink); background: #ffffff0d; }
-#cr-3d svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-#cr-3d-more { padding: 0 8px !important; } #cr-3d-more svg { width: 11px; height: 11px; }
-#cr-3d-btn span { font-weight: 600; letter-spacing: .08em; font-size: 12px; }
-#cr-3d-btn.on { color: #1d0d00; background: var(--peel); box-shadow: 0 0 22px #ff8a3d66; }
-#create[data-stereo=anaglyph] #cr-3d-btn.on { background: linear-gradient(90deg, #ff3b3b 0 50%, #2ee6e6 50%); }
-/* the camera, clearly on: your own picture, a red light and the words */
-#cr-cam { display: flex; align-items: center; gap: 7px; padding: 0 8px 0 3px; }
-#cr-cam video { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; transform: scaleX(-1); box-shadow: 0 0 0 2px #ea0d1c; }
-#cr-cam i { width: 7px; height: 7px; border-radius: 50%; background: #ea0d1c; box-shadow: 0 0 10px #ea0d1c; animation: cr-rec 1.6s ease-in-out infinite; }
-#cr-cam small { color: #ffb3b8; font-size: 11.5px; letter-spacing: .03em; }
-@keyframes cr-rec { 50% { opacity: .35; } }
-
 /* the parts in the loop, bottom left */
 #cr-parts { position: absolute; left: 18px; bottom: 86px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-height: calc(100% - 180px); overflow: auto; }
 .cr-part { display: flex; align-items: center; gap: 8px; padding: 4px 11px 4px 8px; border-radius: 13px; color: var(--dim); font-size: 13px; background: #0d0b0999; transition: color .2s, background .2s; }
@@ -55,4 +39,4 @@ body[data-view=create] #prompt { display: none !important; }
 #create[data-phase=reading] #cr-mic i { opacity: .6; animation: cr-breathe .7s ease-in-out infinite; }
 @keyframes cr-breathe { 50% { transform: scale(1.12); box-shadow: 0 0 26px #ff8a3d88; } }
 #cr-done { flex: none; }
-@media (prefers-reduced-motion: reduce) { #cr-mic i, #cr-cam i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #cr-mic i { animation: none !important; } }

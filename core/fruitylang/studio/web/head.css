@@ -1,0 +1,18 @@
+/* The 3D switch, on the Create and 3D tabs: head tracking and stereo, at the top right. */
+.h3d { position: absolute; right: 18px; top: 14px; display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 20px; background: #0f0d0bcc; box-shadow: inset 0 0 0 1px #ffffff12; }
+.h3d button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 15px; color: var(--dim); transition: color .2s, background .2s, box-shadow .3s; }
+.h3d button:hover { color: var(--ink); background: #ffffff0d; }
+.h3d svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.h3d-more { padding: 0 8px !important; } .h3d-more svg { width: 11px; height: 11px; }
+.h3d-go span { font-weight: 600; letter-spacing: .08em; font-size: 12px; }
+.h3d-go.on { color: #1d0d00; background: var(--peel); box-shadow: 0 0 22px #ff8a3d66; }
+.h3d[data-stereo=anaglyph] .h3d-go.on { background: linear-gradient(90deg, #ff3b3b 0 50%, #2ee6e6 50%); }
+/* the camera, clearly on: your own picture, a red light and the words */
+.h3d-cam { display: flex; align-items: center; gap: 7px; padding: 0 8px 0 3px; }
+.h3d-cam video { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; transform: scaleX(-1); box-shadow: 0 0 0 2px #ea0d1c; }
+.h3d-cam i { width: 7px; height: 7px; border-radius: 50%; background: #ea0d1c; box-shadow: 0 0 10px #ea0d1c; animation: h3d-rec 1.6s ease-in-out infinite; }
+.h3d-cam small { color: #ffb3b8; font-size: 11.5px; letter-spacing: .03em; }
+@keyframes h3d-rec { 50% { opacity: .35; } }
+
+.h3d-cam.lost small { color: var(--faint); } .h3d-cam.lost i { animation: none; opacity: .4; }
+@media (prefers-reduced-motion: reduce) { .h3d-cam i { animation: none !important; } }

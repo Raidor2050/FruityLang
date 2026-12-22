@@ -19,30 +19,16 @@ const CR = {
   anchor: null, seen: [], nowStep: 0, prevStep: 0, playingMine: false, ticks: 0, beats: 0,
   ears: { able: false, on: false, why: "" }, wantEars: false, mic: false, heard: "", said: "", sayT: 0,
   flash: {}, born: {}, lv: {}, launch: 0, eye: { x: 0, y: 0, z: 2 }, mouse: { x: .5, y: .5 },
-  stereo: ["off", "anaglyph", "sbs"].includes(localStorage.crStereo) ? localStorage.crStereo : "off",
 };
 const CR_D = 2.1, CR_NOW = -.55, CR_DZ = .44, CR_AHEAD = 70, CR_R = 1, CR_IPD = .34;
+const CR_HOST = { what: "the tunnel", say: (...a) => crSay(...a), alive: () => CR.on };
 try { CR.kinds = JSON.parse(localStorage.crKinds || "{}"); } catch { CR.kinds = {}; }
-
-/** One Euro filter (Casiez, Roussel and Vogel, 2012): steady when still, quick when it moves. */
-class CrEuro {
-  constructor(min = 1, beta = .4, d = 1) { this.min = min; this.beta = beta; this.d = d; this.t = null; }
-  at(x, t) {
-    if (this.t === null) { this.t = t; this.x = x; this.dx = 0; return x; }
-    const dt = Math.max(1e-3, t - this.t), a = (fc) => 1 / (1 + 1 / (2 * Math.PI * fc * dt)); this.t = t;
-    this.dx += a(this.d) * ((x - this.x) / dt - this.dx); this.x += a(this.min + this.beta * Math.abs(this.dx)) * (x - this.x); return this.x;
-  }
-}
-const CRF = [new CrEuro(.9, .6), new CrEuro(.9, .6), new CrEuro(.6, .3)];
 
 // ── the page ─────────────────────────────────────────────────────────────
 function crBuild() {
   const box = $("#create"); if (CR.built) return; CR.built = true;
   box.innerHTML = `<canvas id="cr-tunnel" aria-hidden="true"></canvas>
     <div id="cr-top"><b id="cr-name">Create</b><span id="cr-facts"></span></div>
-    <div id="cr-3d"><span id="cr-cam" hidden><video muted playsinline aria-hidden="true"></video><i></i><small>Camera on</small></span>
-      <button id="cr-3d-btn" aria-pressed="false" title="3D: the tunnel follows your head, through the camera. The camera starts only when you switch this on"><svg viewBox="0 0 24 24"><path d="M3 8.5 12 4l9 4.5v7L12 20l-9-4.5z"/><path d="M3 8.5 12 13l9-4.5M12 13v7"/></svg><span>3D</span></button>
-      <button id="cr-3d-more" aria-label="3D settings" title="Head tracking and stereo"><svg viewBox="0 0 12 12"><path d="m3 4.5 3 3 3-3"/></svg></button></div>
     <div id="cr-parts" aria-label="What's in the loop"></div>
     <div id="cr-say" aria-live="polite"><small></small><b></b><div class="cr-acts"></div></div>
     <form id="cr-line" autocomplete="off">
@@ -54,8 +40,7 @@ function crBuild() {
   $("#cr-mic").onclick = () => (CR.phase === "humming" ? crHumDone() : crListen(!CR.ears.on));
   $("#cr-loop").onclick = () => crLoop(!crLooping());
   $("#cr-done").onclick = () => crDo({ do: "done" });
-  $("#cr-3d-btn").onclick = () => crHead(!CRH.on);
-  $("#cr-3d-more").onclick = (e) => crMenu3d(e);
+  box.append(headUi(CR_HOST));
   $("#cr-line").onsubmit = (e) => { e.preventDefault(); const t = $("#cr-text"), v = t.value.trim(); if (!v) return; t.value = ""; crTyped(v); };
   $("#cr-text").onkeydown = (e) => { e.stopPropagation(); if (e.key === "Escape") e.target.blur(); };
   const cv = $("#cr-tunnel");
@@ -102,9 +87,8 @@ function crGuess(ch) {
 }
 function crMark() {
   const mic = $("#cr-mic"); if (!mic) return; const box = $("#create");
-  box.dataset.ears = CR.ears.on ? "on" : CR.ears.able ? "off" : "none"; box.dataset.phase = CR.phase; box.dataset.stereo = CR.stereo;
+  box.dataset.ears = CR.ears.on ? "on" : CR.ears.able ? "off" : "none"; box.dataset.phase = CR.phase;
   mic.ariaPressed = !!CR.ears.on; mic.title = CR.phase === "humming" ? "Done humming (Space)" : CR.ears.on ? "Listening. Click to stop" : CR.ears.able ? "Listen (Windows speech, on this computer)" : CR.ears.why || "Type what to make";
-  $("#cr-3d-btn").ariaPressed = CRH.on; $("#cr-3d-btn").classList.toggle("on", CRH.on || CR.stereo !== "off"); $("#cr-cam").hidden = !CRH.on;
 }
 
 // ── what is said ─────────────────────────────────────────────────────────
@@ -302,20 +286,13 @@ function crFrame(ms) {
   if (CR.nowStep < CR.prevStep - L / 2) CR.prevStep = CR.nowStep;
   for (const k in CR.flash) CR.flash[k] *= Math.exp(-dt * 7); for (const k in CR.lv) CR.lv[k] *= Math.exp(-dt * 3);
   if (m && crLooping()) for (const pt of m.parts) for (const e of pt.ev) { const k = Math.floor((CR.nowStep - e.s) / L) * L + e.s; if (k > CR.prevStep && k <= CR.nowStep) CR.flash[pt.ch] = Math.min(1.4, (CR.flash[pt.ch] || 0) * .5 + e.v / 100); }
-  crEye(ms, W, H); if (m !== CR.drawn) { CR.drawn = m; crParts(); crFacts(); }
+  CR.eye = headEye(ms, CR_D, W / H, CR.mouse); if (m !== CR.drawn) { CR.drawn = m; crParts(); crFacts(); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = "source-over"; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "lighter"; g.lineCap = "round";
   const eye = CR.eye, launch = CR.launch ? Math.min(1, (ms - CR.launch) / 520) : 0, scene = { m, L, ms, launch, p };
-  if (CR.stereo === "off") crScene(g, 0, W, H, eye, scene, null);
-  else if (CR.stereo === "anaglyph") { crScene(g, 0, W, H, { ...eye, x: eye.x - CR_IPD / 2 }, scene, "L"); crScene(g, 0, W, H, { ...eye, x: eye.x + CR_IPD / 2 }, scene, "R"); }
+  if (CRH.stereo === "off") crScene(g, 0, W, H, eye, scene, null);
+  else if (CRH.stereo === "anaglyph") { crScene(g, 0, W, H, { ...eye, x: eye.x - CR_IPD / 2 }, scene, "L"); crScene(g, 0, W, H, { ...eye, x: eye.x + CR_IPD / 2 }, scene, "R"); }
   else { for (const [side, x0] of [[-1, 0], [1, W / 2]]) { g.save(); g.beginPath(); g.rect(x0, 0, W / 2, H); g.clip(); crScene(g, x0, W / 2, H, { ...eye, x: eye.x + side * CR_IPD / 2 }, scene, null); g.restore(); } }
   if (CR.phase === "humming" || CR.phase === "waiting") { const r = $("#cr-mic i"); if (r) r.style.transform = `scale(${(1 + CR.level * 1.4).toFixed(3)})`; }
-}
-/** Where the eyes are: the head, through the camera; else the mouse leans the view a little. */
-function crEye(ms, W, H) {
-  const t = ms / 1000, a = W / H; let x, y, z;
-  if (CRH.on && CRH.lock && CRH.n0) { x = CRH.x; y = CRH.y; z = CRH.z; }
-  else { const k = still.matches ? .12 : .5; x = (CR.mouse.x - .5) * k * a; y = -(CR.mouse.y - .5) * k * .7; z = CR_D; }
-  CR.eye = { x: CRF[0].at(x, t), y: CRF[1].at(y, t), z: Math.max(.9, CRF[2].at(z, t)) };
 }
 /** One eye's picture. `tint`: null for colour, "L"/"R" for the red and cyan of 3D glasses. */
 function crScene(g, x0, W, H, eye, s, tint) {
@@ -371,68 +348,6 @@ function crTrace(g, s, ink, P3, zOf, a, eye) {
 }
 function crEmpty(g, cx, cy, S, ms, ink, P3) {
   if (still.matches) return; for (let i = 0; i < 3; i++) { const k = ((ms / 2600 + i / 3) % 1), [x, y, t] = P3(0, 0, CR_NOW - k * 18); g.beginPath(); g.arc(x, y, Math.max(1, S * .9 * t), 0, Math.PI * 2); g.strokeStyle = ink("#ff8a3d", .18 * (1 - k)); g.lineWidth = 2 * t + .5; g.stroke(); }
-}
-
-// ── 3D: head tracking through the camera, and stereo ─────────────────────
-// A small tracker of its own, nothing fetched: the face is found by the colour of skin (YCbCr),
-// then followed with mean shift over a colour model learned from that face (as CAMShift does).
-// Its size says how near the head is. 64 by 48 pixels, so it costs next to nothing.
-const CRH = { on: false, stream: null, video: null, cv: null, g: null, lock: false, cx: 0, cy: 0, w: 0, hist: new Float32Array(256), prob: new Float32Array(64 * 48), n0: null, cal: [], lost: 0, x: 0, y: 0, z: CR_D, raf: 0, frames: 0 };
-async function crHead(on) {
-  if (!on) {
-    CRH.on = false; if (CRH.stream) CRH.stream.getTracks().forEach(t => t.stop()); CRH.stream = null; CRH.lock = false; CRH.n0 = null; if (CRH.video) CRH.video.srcObject = null; crMark(); return;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30 }, facingMode: "user" }, audio: false });
-    if (!CR.on) { stream.getTracks().forEach(t => t.stop()); return; }
-    CRH.stream = stream; CRH.video = $("#cr-cam video"); CRH.video.srcObject = stream; await CRH.video.play().catch(quietly);
-    if (!CRH.cv) { CRH.cv = document.createElement("canvas"); CRH.cv.width = 64; CRH.cv.height = 48; CRH.g = CRH.cv.getContext("2d", { willReadFrequently: true }); }
-    CRH.on = true; CRH.lock = false; CRH.n0 = null; CRH.cal = []; stream.getVideoTracks()[0].onended = () => crHead(false); crMark(); crHeadLoop();
-    crSay("Move your head: the tunnel moves like a window", "Camera on. Only this page sees it, and nothing is kept");
-  } catch (e) {
-    crMark(); crSay(e.name === "NotAllowedError" ? "Windows is keeping the camera from FruityLang" : e.name === "NotFoundError" ? "No camera found. The mouse leans the view instead" : "The camera didn't start. The mouse leans the view instead", "", e.name === "NotAllowedError" ? [["Open Windows settings", () => api("POST", "/system/camera_settings").catch(quietly)]] : [], true);
-  }
-}
-function crHeadLoop() {
-  if (!CRH.on) return; const v = CRH.video, next = () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(crHeadLoop) : setTimeout(crHeadLoop, 33));
-  if (v.readyState >= 2) { try { crHeadFrame(); } catch { /* a frame that wasn't ready */ } } next();
-}
-function crHeadFrame() {
-  const g = CRH.g, Wd = 64, Hd = 48, prob = CRH.prob, hist = CRH.hist; g.drawImage(CRH.video, 0, 0, Wd, Hd); const d = g.getImageData(0, 0, Wd, Hd).data;
-  const cbcr = new Uint8Array(Wd * Hd); let seeds = 0, sx = 0, sy = 0;
-  for (let i = 0, j = 0; i < Wd * Hd; i++, j += 4) {
-    const r = d[j], gg = d[j + 1], b = d[j + 2], Y = .299 * r + .587 * gg + .114 * b, cb = 128 - .168736 * r - .331264 * gg + .5 * b, cr = 128 + .5 * r - .418688 * gg - .081312 * b;
-    cbcr[i] = Y > 30 ? ((cb >> 4) << 4) | (cr >> 4) : 0;
-    if (!CRH.lock) { const skin = Y > 45 && cr > 135 && cr < 175 && cb > 78 && cb < 130 ? 1 - (i / Wd | 0) / Hd * .5 : 0; prob[i] = skin; if (skin) { seeds += skin; sx += (i % Wd) * skin; sy += (i / Wd | 0) * skin; } }
-    else prob[i] = Y > 30 ? hist[cbcr[i]] : 0;
-  }
-  if (!CRH.lock) {
-    if (seeds < 40) return; CRH.cx = sx / seeds; CRH.cy = sy / seeds; CRH.w = Math.max(8, Math.min(34, Math.sqrt(seeds) * 1.1)); crHeadLearn(cbcr, 1, true); CRH.lock = true; CRH.lost = 0; CRH.cal = []; CRH.n0 = null;
-  }
-  let m00 = 0;
-  for (let it = 0; it < 5; it++) {  // mean shift: the window moves to the middle of what looks like the face
-    const hw = CRH.w * .6, hh = CRH.w * .75, x0 = Math.max(0, CRH.cx - hw | 0), x1 = Math.min(Wd - 1, CRH.cx + hw | 0), y0 = Math.max(0, CRH.cy - hh | 0), y1 = Math.min(Hd - 1, CRH.cy + hh | 0); let m10 = 0, m01 = 0; m00 = 0;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const p = prob[y * Wd + x]; m00 += p; m10 += x * p; m01 += y * p; }
-    if (m00 < 1) break; const nx = m10 / m00, ny = m01 / m00, moved = Math.abs(nx - CRH.cx) + Math.abs(ny - CRH.cy); CRH.cx = nx; CRH.cy = ny; if (moved < .2) break;
-  }
-  if (m00 < 10) { if (++CRH.lost > 12) CRH.lock = false; return; } CRH.lost = 0;
-  CRH.w += (Math.max(6, Math.min(40, Math.sqrt(m00 / .55))) - CRH.w) * .25; if (++CRH.frames % 6 === 0) crHeadLearn(cbcr, .08, false);
-  const nx = CRH.cx / Wd * 2 - 1, ny = CRH.cy / Hd * 2 - 1, size = CRH.w / Wd;
-  if (!CRH.n0) { CRH.cal.push([nx, ny, size]); if (CRH.cal.length >= 15) CRH.n0 = CRH.cal.reduce((s, c) => s.map((v, k) => v + c[k] / CRH.cal.length), [0, 0, 0]); return; }
-  const k = still.matches ? .5 : 1.5; CRH.x = Math.max(-2, Math.min(2, -(nx - CRH.n0[0]) * k * 1.3)); CRH.y = Math.max(-1.4, Math.min(1.4, -(ny - CRH.n0[1]) * k)); CRH.z = CR_D * Math.max(.55, Math.min(1.8, CRH.n0[2] / size));
-}
-/** The face's colours, from the middle of the window: what the tracker looks for next. */
-function crHeadLearn(cbcr, rate, fresh) {
-  const Wd = 64, h = new Float32Array(256), hw = CRH.w * .35, hh = CRH.w * .45; let top = 0;
-  for (let y = Math.max(0, CRH.cy - hh | 0); y <= Math.min(47, CRH.cy + hh | 0); y++) for (let x = Math.max(0, CRH.cx - hw | 0); x <= Math.min(63, CRH.cx + hw | 0); x++) { const c = cbcr[y * Wd + x]; if (c) h[c]++; }
-  for (const v of h) top = Math.max(top, v); if (!top) return;
-  for (let i = 0; i < 256; i++) CRH.hist[i] = fresh ? h[i] / top : CRH.hist[i] * (1 - rate) + h[i] / top * rate;
-  let m = 0; for (const v of CRH.hist) m = Math.max(m, v); if (m) for (let i = 0; i < 256; i++) CRH.hist[i] /= m;
-}
-function crMenu3d(e) {
-  const pick = (to) => { CR.stereo = to; localStorage.crStereo = to; crMark(); if (to !== "off") crSay(to === "anaglyph" ? "Red and cyan: put on 3D glasses, red on the left eye" : "Side by side: for 3D screens and viewers", ""); };
-  const tick = (on, t) => (on ? "✓  " : "     ") + t;
-  openMenu(e, [[tick(CRH.on, CRH.on ? "Head tracking (camera on)" : "Head tracking (camera)"), () => crHead(!CRH.on)], ...(CRH.on ? [["Centre on where I am now", () => { CRH.n0 = null; CRH.cal = []; }]] : []), [tick(CR.stereo === "off", "No stereo"), () => pick("off")], [tick(CR.stereo === "anaglyph", "Red and cyan glasses"), () => pick("anaglyph")], [tick(CR.stereo === "sbs", "Side by side"), () => pick("sbs")]]);
 }
 
 // Space plays the loop or ends a hum, Escape throws a hum away: only on this tab, not while typing.

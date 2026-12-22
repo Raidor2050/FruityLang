@@ -1,0 +1,17 @@
+/* The 3D tab: the song as a wheel of light on true black. The page keeps out of its way. */
+body[data-view=space] #space { display: block; background: #000; }
+body[data-view=space]:not(.asking) #prompt { display: none; } body[data-view=space].asking #prompt { display: block; }
+#sp-view, #sp-names { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#sp-view { outline: none; touch-action: none; } #sp-view:focus-visible { box-shadow: inset 0 0 0 2px #ff8a3d55; }
+#sp-names { pointer-events: none; }
+#sp-top { position: absolute; left: 22px; top: 16px; display: flex; align-items: baseline; gap: 14px; pointer-events: none; text-shadow: 0 0 18px #000, 0 0 4px #000; }
+#sp-title { font-size: 19px; font-weight: 600; letter-spacing: .02em; }
+#sp-facts { color: var(--dim); font-size: 12.5px; letter-spacing: .04em; white-space: pre; }
+#sp-say { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: min(720px, calc(100% - 60px)); text-align: center; pointer-events: none; text-shadow: 0 0 20px #000, 0 0 6px #000; opacity: 0; transition: opacity .5s; }
+#sp-say.show { opacity: 1; } #sp-say:not(.show) .sp-acts { visibility: hidden; }
+#sp-say small { display: block; min-height: 18px; color: var(--dim); font-size: 13px; }
+#sp-say b { display: block; margin-top: 2px; font-size: 21px; font-weight: 500; } #sp-say.bad b { color: #ffb3b8; }
+#sp-say .sp-acts { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; pointer-events: auto; }
+#sp-say .sp-acts button { padding: 5px 12px; border-radius: 13px; color: var(--dim); font-size: 12.5px; background: #15120fcc; box-shadow: inset 0 0 0 1px #ffffff14; }
+#sp-say .sp-acts button:hover { color: var(--ink); background: #221e19; }
+.mini.space { background-image: radial-gradient(circle at 50% 34%, #ff8a3d 0 11px, transparent 12px), radial-gradient(ellipse 62% 30% at 50% 78%, transparent 62%, #4fd8ff 63% 70%, transparent 71% 80%, #ff7ad9 81% 90%, transparent 91%); }

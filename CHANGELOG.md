@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### 0.12.0 · The playlist in 3D, behind the glass (22 December 2026)
+
+- **New 3D tab: the song as a great wheel of light.** Each track is a ring with your clips on it, and
+  their notes are blocks. The wheel turns as the song plays, and notes jump out towards you as they
+  sound. A skyline along the top shows how full each bar is, so you see the drop coming.
+- **It follows your head.** Switch on 3D at the top right and the camera moves the picture as you
+  move, like looking through a window: lean to look around things, come closer to look in. It uses
+  Windows' own face finder, on this computer; no picture is kept or sent. Without the camera the view
+  leans with the mouse. Red/cyan glasses and side-by-side stereo are in the menu.
+- **The background moves to the music.** Curtains of light follow what the speakers play, in the
+  colours of the clips sounding now; kicks send waves over the ground and swell the orange behind
+  it. Light pulses stay slow enough to be easy on the eyes, and Windows' reduced motion is respected.
+- **It is still your playlist.** Drag clips along the song or onto another track, double-click to
+  open one, right-click to mute, click a bar to start there. Scroll travels, Ctrl+scroll zooms, F
+  fits the whole song. In PAT mode the pattern goes round, one ring for each sound.
+- **Steadier head tracking in Create**, which now shares the 3D tab's.
+- **Fixed: the bar counter stood still** if you pressed play before ever opening the Playlist tab.
+
 ### 0.11.0 · Create by talking, Beatmaker, and every plugin in FruityLang (22 December 2026)
 
 - **New Create tab: a loop you build by talking.** Say "a sub bass that goes…" and hum it: it plays at

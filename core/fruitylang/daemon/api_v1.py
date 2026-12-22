@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from fruitylang import __version__
 from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
-from fruitylang.studio import assets, create
+from fruitylang.studio import assets, create, face
 from fruitylang.studio.model import MAX_BARS
 
 JsonBody = Annotated[dict[str, Any], Body()]
@@ -674,6 +674,13 @@ def build(
             return ears.state()
 
         return wrap(go)
+
+    @api.post("/head/face")
+    def head_face(data: Upload, wide: int) -> Any:
+        """The body is a small grey picture from the camera, one byte a dot, `wide` dots a row.
+        Says where faces are, by Windows' own finder here: {able, faces: [[x, y, w, h]]}, as parts
+        of the picture. For the Create and 3D tabs' head tracking. The picture isn't kept."""
+        return wrap(lambda: face.find(data, wide))
 
     @api.post("/create/drums")
     def create_drums(body: JsonBody) -> Any:
