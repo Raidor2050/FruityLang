@@ -488,6 +488,7 @@ function connect() {
     else if (e.event === "fl_project") offerProject(e);
     else if (e.event === "head") { if (!playing && mode === "song") { restAt(e.at); movePlayhead(); } }
     else if (e.event === "yield") { drumHush(); toast(e.text); }
+    else if (e.event === "faces") skNews(e);
     else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); showMetro(e.data.metronome); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
     else if (e.event === "project") setTimeout(() => { if (!myRevs.has(e.rev)) followSong(); }, 80);  // let our own save's answer land first

@@ -80,6 +80,9 @@ def main(argv: list[str] | None = None) -> None:
 
     import uvicorn
 
+    from fruitylang import keeping
+
+    keeping.begin()
     from fruitylang.cli.remote import daemon_info
     from fruitylang.daemon.engine import Engine, fake_client_factory, real_client_factory
     from fruitylang.daemon.server import create_app

@@ -74,9 +74,13 @@ class Natives:
 
     # ── what a panel shows ────────────────────────────────────────────────
 
-    def params(self, index: int, slot: int, start: int = 0, find: str = "") -> dict[str, Any]:
+    def params(
+        self, index: int, slot: int, start: int = 0, find: str = "",
+        whole: bool = False, light: bool = False,
+    ) -> dict[str, Any]:  # fmt: skip
         """A plugin's knobs. One of FL's in the song: as the song has them, with FL's own answer
-        when it's there. Anything else only FL knows."""
+        when it's there. Anything else only FL knows. `whole`: every knob at once, as the song has
+        them, without asking FL. `light`: only where they stand."""
         ask = {"index": index, "slot": slot, "find": find, "start": start}
         at = at_of(index, slot)
         it = item(self.studio.project, at)
@@ -84,6 +88,10 @@ class Natives:
         if w is None or it is None:
             return self.studio.engine.raw("plugin.params", ask)
         fl = self._fl()
+        if light:
+            return {"values": stock.values(*w, it.knobs)}
+        if whole and (out := stock.params(*w, it.knobs, start, find, 4096)):
+            return {**out, "fl": fl, **self.sounds(it, w)}
         if fl and w[0] not in self._mute:
             try:
                 got = self.studio.engine.raw("plugin.params", ask)
@@ -175,7 +183,7 @@ class Natives:
             it.name.split(":")[0]
             for _, it, _ in every(self.studio.project)
             if isinstance(it, model.Effect) and it.on and it.mix > 0
-            and not self.sounds(it, ("", ""))["here"]
+            and not self.sounds(it, what(it) or ("", ""))["here"]
         })  # fmt: skip
 
     @staticmethod
@@ -192,7 +200,10 @@ class Natives:
         if near is None:
             return {"here": "", "same": False}
         name = "" if near[0] == "stand" else (suite.by_name(near[0]) or {"name": ""})["name"]
-        return {"here": name or "FruityLang", "same": near[0] == "stand"}
+        return {
+            "here": name or "FruityLang",
+            "same": near[0] == "stand" and w[0] not in stock.LOOSE,
+        }
 
     # ── a knob ────────────────────────────────────────────────────────────
 

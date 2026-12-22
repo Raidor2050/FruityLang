@@ -158,6 +158,8 @@ class Here:
         self._waves: dict[str, Any] = {}
         # where one of FL's effects is -> its preset, its name, its knobs as FL numbers them
         self._native: dict[str, tuple[str, str, suite.Knobs]] = {}
+        # where one of FL's synths is -> it, its preset, its knobs, and where ours start
+        self._likes: dict[str, tuple[str, str, suite.Knobs, suite.Knobs]] = {}
         self._drums: dict[int, int] = {}
         self._tracks = self._buses = 0
         self.curved = True  # automation goes with the song, not with one pattern of it
@@ -329,6 +331,7 @@ class Here:
             keep: set[str] = set()
             natives: dict[str, tuple[str, str, suite.Knobs]] = {}
             moving: dict[tuple[int, int], Any] = {}  # (mixer track, slot) -> its unit, its place
+            likes: dict[str, tuple[str, str, suite.Knobs, suite.Knobs]] = {}
             drums: dict[int, int] = {}  # channel -> the one key it plays
             rows = (suite.TrackIn * max(1, len(p.rack)))()
             top = max([0, *(int(r.insert or 0) for r in p.rack), *(int(k) for k in p.mixer)])
@@ -347,8 +350,12 @@ class Here:
                     if near is not None and near[2] is not None:
                         drums[i] = 60 + near[2]
                     n, preset = ours or (near[:2] if near else (-1, 0))
+                    turned = ins.knobs if ours else {}
+                    if near is not None and (w := stock.what(ins.sound)):
+                        likes[at] = (*w, dict(ins.knobs), self.at_rest(n, preset))
+                        turned = stock.synth(*likes[at])
                     if n >= 0 and suite.plugins()[n]["kind"] == "instrument":
-                        r.play = self._unit(at, n, preset, ins.knobs if ours else {})
+                        r.play = self._unit(at, n, preset, turned)
                         keep.add(at)
                 r.vol = 0.78 if ins.volume is None else ins.volume
                 r.pan, r.bus, r.cut = ins.pan or 0.0, int(ins.insert or 0), int(ins.cut)
@@ -394,7 +401,7 @@ class Here:
                 buses[b].pan = (s.pan if s else None) or 0.0
                 buses[b].mute = int(bool(p.silent(str(b))))
             d.lang_rack(rows, len(p.rack), buses, top + 1)
-            self._native, self._drums = natives, drums
+            self._native, self._likes, self._drums = natives, likes, drums
             self._tracks, self._buses = len(p.rack), top + 1
             self._curves(p, moving)
             for at in [k for k in self._units if k not in keep and k[:3] in ("ch:", "fx:")]:
@@ -403,12 +410,12 @@ class Here:
                 d.lang_free(self._others.pop(at)[2])
 
     @staticmethod
-    def at_rest(i: int) -> suite.Knobs:
+    def at_rest(i: int, preset: int = 0) -> suite.Knobs:
         """Where a unit has its knobs before any is turned."""
         if i == STAND:
             return {str(r[0]): float(r[4]) for r in suite.stands()}
         p = suite.plugins()[i]
-        return {**{k["id"]: float(k["def"]) for k in p["params"]}, **p["presets"][0]["v"]}
+        return {**{k["id"]: float(k["def"]) for k in p["params"]}, **p["presets"][preset]["v"]}
 
     @staticmethod
     def number(plugin: str) -> int:
@@ -551,6 +558,14 @@ class Here:
             had = self._units.get(at)
             if had is not None and at in self._native:
                 return self._turn_native(at, had, knob, value)
+            if had is not None and at in self._likes:
+                key, preset, knobs, start = self._likes[at]
+                knobs[knob] = value
+                for k, v in stock.synth(key, preset, knobs, start).items():
+                    if had[2].get(k) != v:
+                        had[2][k] = v
+                        suite.dll().lang_turn(had[3], self.ids(had[0])[k], v)
+                return True
             n = self.ids(had[0]).get(knob) if had else None
             if had is None or n is None:
                 return False

@@ -28,9 +28,11 @@ from fruitylang.studio import (
     model,
     natives,
     pools,
+    skins,
     suite,
 )
 from fruitylang.studio.assistant import Assistant
+from fruitylang.studio.dock import Dock
 from fruitylang.studio.ears import Ears
 from fruitylang.studio.faces import Faces
 from fruitylang.studio.files import Files
@@ -92,6 +94,8 @@ class Studio:
         self._last_form: dict[str, str] = {}  # so a genre's next song is laid out differently
         self.files = Files(self)
         self.faces = Faces(self)
+        self.dock = Dock()
+        self.skins = skins.Learner(self)
         self._quieted: set[int] = set()  # the tracks FL was told to silence
         self.player = Player(
             engine.raw, lambda: self.project, self.emit, self._native, self._fl_pattern
@@ -515,7 +519,7 @@ class Studio:
 
     # ── other makers' VST3s, played here (studio/foreign.py) ──────────────
 
-    def _hosted_unit(self, at: str) -> Any:
+    def hosted_unit(self, at: str) -> Any:
         unit = self.here.other(at, self.project)
         if unit is None:
             sound = self.here.item(at, self.project)[0]
@@ -527,7 +531,7 @@ class Studio:
 
     def hosted(self, at: str) -> dict[str, Any]:
         """A VST3 of another maker in the song, loaded here: what it is, every knob, its window."""
-        unit = self._hosted_unit(at)
+        unit = self.hosted_unit(at)
         knobs = [
             p
             for p in foreign.params(unit)
@@ -542,21 +546,22 @@ class Studio:
     def hosted_turn(self, at: str, param: int, value: float) -> dict[str, Any]:
         """A knob: heard at once, here and in FL. Its words come back."""
         self.turn(at, str(param), value)
-        unit = self._hosted_unit(at)
+        unit = self.hosted_unit(at)
         self._hosted_now.setdefault(at, {})[param] = value
         return {"text": foreign.text(unit, param, value)}
 
     def hosted_window(self, at: str, on: bool) -> dict[str, Any]:
-        return {"window": foreign.edit(self._hosted_unit(at), on)}
+        self.dock.drop(at)
+        return {"window": foreign.edit(self.hosted_unit(at), on)}
 
     def hosted_seen(self, at: str) -> dict[str, Any]:
-        rev, shows, dead = foreign.seen(self._hosted_unit(at))
-        return {"rev": rev, "window": shows, "dead": dead}
+        rev, shows, dead = foreign.seen(self.hosted_unit(at))
+        return {"rev": rev, "window": shows, "dead": dead, "size": self.dock.size(at)}
 
     def hosted_take(self, at: str) -> dict[str, Any]:
         """Its state as its own window left it, for the song to keep. FL, when it has the song,
         gets the knobs that moved at once, so it needn't open the song again."""
-        unit = self._hosted_unit(at)
+        unit = self.hosted_unit(at)
         state = foreign.save(unit)
         if not state:
             raise ValueError("it won't say what it is set to")

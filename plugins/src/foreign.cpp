@@ -679,7 +679,8 @@ struct Foreign final : Engine {
     }
 
     // ── its own window ──
-    bool edit();
+    bool docked = false;  // without a frame, kept over a box of the page
+    bool edit(bool inside = false);
     void shut() {
         if (view) guard([&] { view->removed(), view->setFrame(nullptr), view->release(); });
         view = nullptr;
@@ -725,12 +726,15 @@ LRESULT CALLBACK holder(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_ERASEBKGND) return 1;
     return DefWindowProcW(h, m, w, l);
 }
-bool Foreign::edit() {
+bool Foreign::edit(bool inside) {
+    if (win && inside != docked) shut();
     if (win) {
+        if (inside) return true;
         ShowWindow(win, IsIconic(win) ? SW_RESTORE : SW_SHOW), SetForegroundWindow(win);
         return true;
     }
     if (!ctrl || dead) return false;
+    docked = inside;
     static bool made = [] {
         WNDCLASSW wc{};
         wc.lpfnWndProc = holder, wc.hInstance = GetModuleHandleW(nullptr), wc.lpszClassName = L"FruityLangPluginWindow";
@@ -748,13 +752,14 @@ bool Foreign::edit() {
     bool big = false;
     guard([&] { view->setFrame(&edge), view->getSize(&r), big = view->canResize() == OK; });
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN | (big ? WS_THICKFRAME | WS_MAXIMIZEBOX : 0);
+    if (inside) style = WS_POPUP | WS_CLIPCHILDREN;  // no frame: the page's box is around it
     RECT w{0, 0, std::max(80, r.right - r.left), std::max(40, r.bottom - r.top)};
     AdjustWindowRectEx(&w, style, FALSE, 0);
     int wide = MultiByteToWideChar(CP_UTF8, 0, name.c_str(), -1, nullptr, 0);
     std::wstring title(std::max(1, wide), 0);
     MultiByteToWideChar(CP_UTF8, 0, name.c_str(), -1, title.data(), wide);
     title.resize(wcslen(title.c_str())), title += L"  \u00b7  FruityLang";
-    win = CreateWindowExW(0, L"FruityLangPluginWindow", title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT, w.right - w.left, w.bottom - w.top, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    win = CreateWindowExW(inside ? WS_EX_TOOLWINDOW : 0, L"FruityLangPluginWindow", title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT, w.right - w.left, w.bottom - w.top, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!win) return shut(), false;
     SetWindowLongPtrW(win, GWLP_USERDATA, (LONG_PTR)this);
     if (HMODULE dwm = LoadLibraryW(L"dwmapi.dll")) {  // a dark title bar, like the app
@@ -768,7 +773,7 @@ bool Foreign::edit() {
         view = nullptr;
         return shut(), false;
     }
-    ShowWindow(win, SW_SHOW), SetForegroundWindow(win);
+    if (!inside) ShowWindow(win, SW_SHOW), SetForegroundWindow(win);
     return true;
 }
 
@@ -867,6 +872,20 @@ API int lang_fedit(void* unit, int on) {
         else f->shut();
     });
     return shows;
+}
+// Its window without a frame at a place on the screen, or hidden; 0 when it has none
+API void* lang_fdock(void* unit, int x, int y, int show, int* w, int* h) {
+    Foreign* f = of(unit);
+    if (!f) return nullptr;
+    void* out = nullptr;
+    on_ui([&] {
+        if (!f->edit(true)) return;
+        RECT at{};
+        GetWindowRect(f->win, &at);
+        *w = at.right - at.left, *h = at.bottom - at.top, out = f->win;
+        SetWindowPos(f->win, show ? HWND_TOPMOST : HWND_NOTOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+    });
+    return out;
 }
 // How often something moved since it was made; `open`: whether its window shows
 API int lang_fseen(void* unit, int* open) {

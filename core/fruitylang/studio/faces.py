@@ -139,12 +139,14 @@ class _Windows:
             self.u.EnumChildWindows(ctypes.c_void_p(parent), each, 0)
         return found
 
-    def snap(self, hwnd: int, *, ask: bool = False) -> Picture | None:
+    def snap(self, hwnd: int, *, ask: bool = False, bare: bool = False) -> Picture | None:
         """The window's picture without its border. None when it won't give one.
 
-        `ask`: have the window draw itself, instead of copying what's there.
+        `ask`: have the window draw itself, instead of copying what's there. `bare`: it has no
+        border at all.
         """
         u, g = self.u, self.g
+        EDGE, TITLE = (0, 0) if bare else (globals()["EDGE"], globals()["TITLE"])
         _x, _y, w, h = self.rect(hwnd)
         if not (2 * EDGE < w <= MAX_SIDE and TITLE + EDGE < h <= MAX_SIDE):
             return None
@@ -230,8 +232,12 @@ class Faces:
         raise ValueError("FL Studio isn't open")
 
     def _forms(self, main: int) -> list[int]:
-        win = self.win
-        return [h for h in win.all(main) if win.kind(h) == FORM and win.u.IsWindowVisible(h)]
+        """FL's open plugin windows, the front one first: in its main window, or loose on the
+        desktop, where FL opens a good third of them."""
+        win, pid = self.win, self.win.owner(main)
+        loose = [h for h in win.all() if win.kind(h) == FORM and win.owner(h) == pid]
+        inside = [h for h in win.all(main) if win.kind(h) == FORM]
+        return [h for h in (*loose, *inside) if win.u.IsWindowVisible(h)]
 
     def open(
         self, channel: int | None = None, insert: int = 0, slot: int = 0, name: str = ""
@@ -264,8 +270,10 @@ class Faces:
             front = self._wait(main, name)
             if not front:
                 raise ValueError("FL has no window for that")
-            x, y, w, h = win.rect(front)
-            del x, y
+            _x, _y, w, h = win.rect(front)
+            if h < TITLE + EDGE + 20:
+                self.fit(front)
+                _x, _y, w, h = win.rect(front)
             return {
                 "id": front,
                 "title": self._plain(front),
@@ -279,15 +287,66 @@ class Faces:
 
     def _wait(self, main: int, name: str) -> int:
         """The window in front once it's the one that was asked for."""
+        win = self.win
         end = time.monotonic() + 2.5
         while True:
             forms = self._forms(main)
-            if forms and name.lower() in self._plain(forms[0]).lower():
-                return forms[0]
+            fits = [h for h in forms if self._is(self._plain(h), name)]
+            fronts = {next((h for h in forms if self._loose(h) is k), 0) for k in (True, False)}
+            if got := next((h for h in fits if h in fronts), 0):
+                if self._loose(got):  # it opens over everything the user has on screen
+                    win.u.SetWindowPos(got, BOTTOM, 0, 0, 0, 0, NOSIZE_NOMOVE_NOACTIVATE_ASYNC)
+                return got
             if time.monotonic() > end:
                 break
             time.sleep(0.03)
-        return next((h for h in forms if name.lower() in self._plain(h).lower()), 0)
+        return next(iter(fits), 0)
+
+    @staticmethod
+    def _is(title: str, name: str) -> bool:
+        """`name`: a channel's, or "plugin (insert". A window may spell its plugin out: Fruity 7
+        Band EQ says Fruity 7 Band Equalizer."""
+        title, name = title.lower(), name.lower()
+        plugin, mark, where = name.rpartition(" (")
+        return name in title or (
+            bool(mark and plugin) and title.startswith(plugin) and f"({where}" in title
+        )
+
+    def _loose(self, hwnd: int) -> bool:
+        return self.win.u.GetAncestor(hwnd, 2) == hwnd
+
+    # for learning a window's face (skins.py)
+    def loose(self, hwnd: int) -> bool:
+        return self._loose(self._form(hwnd))
+
+    def raise_(self, hwnd: int) -> None:
+        """In front of FL's other windows, FL itself staying where it is."""
+        self.win.u.SetWindowPos(hwnd, None, 0, 0, 0, 0, NOSIZE_NOMOVE_NOACTIVATE_ASYNC)
+        time.sleep(0.1)
+
+    def fit(self, hwnd: int) -> None:
+        """Small enough, and far enough in, to be painted all of it."""
+        win = self.win
+        x, y, w, h = win.rect(hwnd)
+        if self._loose(hwnd):
+            left = top = 0
+            wide, high = win.u.GetSystemMetrics(0), win.u.GetSystemMetrics(1) - 40
+        else:
+            left, top, wide, high = win.rect(win.u.GetAncestor(hwnd, 1))
+        inside = x >= left and y >= top and x + w <= left + wide and y + h <= top + high
+        if h < TITLE + EDGE + 20:  # rolled up: the Parametric EQ 2 comes like that at times
+            w, h, inside = max(w, 760), 430, False
+        if not inside:  # 0x4014: not in front, not active, don't wait
+            w, h = (w, h) if w <= wide and h <= high else (min(w, 1000, wide), min(h, 640, high))
+            win.u.SetWindowPos(hwnd, None, 0, 0, w, h, 0x4014)
+            time.sleep(0.4)
+
+    def now(self, hwnd: int) -> Picture:
+        """What it looks like this very moment, whatever was seen before."""
+        pic = self.win.snap(hwnd, ask=bool(self._asks.get(hwnd))) if self._form(hwnd) else None
+        if pic is None:
+            raise Closed("that window gives no picture")
+        return pic
 
     def _pids(self) -> set[int]:
         """FL's process, looked up at most every two seconds: pictures are asked for often."""
@@ -405,6 +464,20 @@ class Faces:
             win.u.PostMessageW(target, EVENTS[what], button, at)
             if what in ("up", "rup"):
                 self._held = None
+
+    def click(self, hwnd: int, x: int, y: int) -> None:
+        """A click on a tab. FL's synths look where the mouse really is, so it goes there for a
+        moment, and back."""
+        user, was = self.win.u, wintypes.POINT()
+        left, top, _w, _h = self.win.rect(self._form(hwnd))
+        user.GetCursorPos(ctypes.byref(was))
+        user.SetCursorPos(left + x + EDGE, top + y + TITLE)
+        try:
+            for what, rest in (("move", 0.05), ("down", 0.06), ("up", 0.05)):
+                self.mouse(hwnd, what, x, y)
+                time.sleep(rest)
+        finally:
+            user.SetCursorPos(was.x, was.y)
 
     def _under(self, hwnd: int, x: int, y: int) -> int:
         """The innermost control at a point of the screen."""

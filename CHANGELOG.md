@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### 0.13.1 · Your plugins' real faces (22 December 2026)
+
+- **FL's own plugins look like themselves.** Open one, press "Get its real face", and FruityLang learns it from
+  the FL Studio on your PC: its real window, with every knob it can find working in place. From then on it opens
+  like that without FL. It takes a few seconds to a minute per plugin, or about half an hour for all of them, and
+  FL gets your song back at the end. The pictures stay on your PC. Until a face is learned you see a drawn one.
+- **VST3 plugins show their own window inside FruityLang's box**, and it moves with the box.
+- **Tuned FL effects.** More of FL's knobs now change the sound here too. Fixed: pitch and frequency shifters
+  that could go the wrong way, crossed left and right channels, and gates that ignored the tempo.
+- **The 3D tab is a room behind your screen.** Frames and rails run back from the edge of the picture. With head
+  tracking on, moving closer opens the view up and moving back narrows it, over a wider range and sooner.
+- **Everything in one folder, on any drive.** Temporary files, the unpacked program and the window's data now live
+  in the FruityLang folder. Settings shows its size and can move it to another drive: songs and recordings keep
+  working where they are. Leftovers of earlier versions in Windows' own temporary folder are cleared.
+- **Fixed:** FL's "Save changes?" box could hold up a project FruityLang was opening for itself, and a request with
+  something missing could end in an error instead of an answer.
+
 ### 0.13.0 · FruityLang first, FL in step (22 December 2026)
 
 - **Make beats at full speed and FL follows live.** Steps, levels, mutes, names, colours, tempo, knobs, and

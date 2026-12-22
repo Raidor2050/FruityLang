@@ -1,0 +1,12 @@
+/* FL's own plugins with their own face (skin.js): the picture is all there is, FruityLang adds the tabs */
+.ly.hz.skinned { aspect-ratio: auto; display: flex; flex-direction: column; background: #101214; overflow: visible; }
+.ly.hz.skinned::after, .ly.hz.skinned .hz-scope, .ly.hz.skinned .hz-foot { display: none; }
+.ly.hz.skinned header { position: static; height: auto; min-height: 30px; padding: 4px 10px; } .ly.hz.skinned .ly-name b { display: none; } .ly.hz.skinned .ly-name small { font-size: 11px; margin: 0; }
+.ly.hz.skinned .hz-badge { font-size: 10px; padding: 2px 8px; } .ly.hz.skinned .hz-main { position: static; inset: auto; padding: 0; display: block; overflow: visible; }
+.sk { position: relative; } .sk-view { position: relative; width: var(--sw, 100%); max-width: 100%; margin: 0 auto; line-height: 0; } .sk-pic { width: var(--sw, 100%); max-width: 100%; margin: 0 auto; height: auto; touch-action: none; display: block; }
+.sk .cl-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; } .sk .cl-tabs button { font-size: 11px; padding: 3px 10px; border-radius: 6px; }
+.sk .cl { height: min(52vh, 62cqw); border-radius: 0; }
+.sk-tip { position: absolute; z-index: 5; translate: -50% -100%; padding: 3px 9px; border-radius: 6px; line-height: 1.35; font-size: 12px; white-space: nowrap; color: #fff; background: #000d; box-shadow: 0 0 0 1px #ffffff26; pointer-events: none; }
+.ly.hz.skinned .ly-keys, .ly.hz.skinned .hz-fx { position: relative; inset: auto; width: 100%; } .ly.hz.skinned .ly-keys { height: 58px; }
+/* a VST3's own window lies exactly over .dk */
+.ly.hz.docked .hz-tools { display: flex; } .dk { background: #000; flex: none; } .dk .sk-pic { width: 100%; height: 100%; }

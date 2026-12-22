@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from fruitylang import __version__
 from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
-from fruitylang.studio import assets, create, face
+from fruitylang.studio import assets, create, face, skins
 from fruitylang.studio.model import MAX_BARS
 
 JsonBody = Annotated[dict[str, Any], Body()]
@@ -83,6 +83,10 @@ async def _play_notes(socket: WebSocket, engine: Engine) -> None:
                         int(m["y"]),
                         int(m.get("by", 0)),
                     )
+                continue
+            if m.get("do") == "dock":
+                with contextlib.suppress(Exception):
+                    await asyncio.to_thread(engine.studio.dock.move, str(m["at"]), m["box"])
                 continue
             if m.get("do") == "notes":  # a loop session: what falls on the same moment
                 some = [[int(i), int(n), int(v)] for i, n, v in m["notes"]][:64]
@@ -358,6 +362,37 @@ def build(
     def face_front(window: int) -> Any:
         """Show that window in FL itself."""
         return wrap(lambda: engine.studio.faces.front(window))
+
+    # ── what those windows look like, learned from the FL on this computer ──
+
+    @api.get("/skins")
+    def skin_state() -> Any:
+        """Whose faces are known, and how the learning goes."""
+        return wrap(lambda: {"known": skins.known(), **engine.studio.skins.state})
+
+    @api.get("/skins/one")
+    def skin_one(key: str) -> Any:
+        """A plugin's own face: its pages, each with its picture's size and its knobs. None when
+        it hasn't been learned."""
+        return wrap(lambda: skins.get(key))
+
+    @api.get("/skins/picture")
+    def skin_picture(key: str, name: str) -> Response:
+        try:
+            data = skins.file(key, name)
+        except ValueError:
+            return Response(status_code=404)
+        return Response(data, media_type="image/png", headers={"Cache-Control": "no-cache"})
+
+    @api.post("/skins/learn")
+    def skin_learn(body: OptBody = None) -> Any:
+        """{"keys"?: [plugins]}: learn those faces, or all that are missing. FL opens projects of
+        ours for it and gets the song back after."""
+        return wrap(lambda: engine.studio.skins.start((body or {}).get("keys")))
+
+    @api.post("/skins/stop")
+    def skin_stop() -> Any:
+        return wrap(engine.studio.skins.stop)
 
     @api.post("/plugins/preset")
     def plugin_preset(body: JsonBody) -> Any:
@@ -765,6 +800,11 @@ def build(
         {"fl_exe": "path to FL64.exe or its folder"}."""
         return wrap(lambda: engine.studio.system.change(body))
 
+    @api.post("/settings/files")
+    def move_files(body: JsonBody) -> Any:
+        """{"to": "E:\\FruityLang"}: keep all of FruityLang's files there from now on."""
+        return wrap(lambda: engine.studio.system.move_files(str(body["to"])))
+
     @api.post("/system/start")
     def system_start() -> Any:
         """Keep FL's side healthy while a Studio is open; returns the checks."""
@@ -963,11 +1003,15 @@ def build(
         return wrap(lambda: engine.studio.add_plugin(name, data, kind))
 
     @api.get("/plugins/params")
-    def plugin_params(index: int, slot: int = -1, find: str = "", start: int = 0) -> Any:
+    def plugin_params(
+        index: int, slot: int = -1, find: str = "", start: int = 0,
+        all: bool = False, light: bool = False,
+    ) -> Any:  # fmt: skip
         """A plugin's controls: an effect (insert, slot) or, with slot -1, a channel's synth. For
         FL's own plugins in the song also without FL; `fl`: FL has it, `here`: what plays in its
-        place in FruityLang."""
-        return wrap(lambda: engine.studio.natives.params(index, slot, start, find))
+        place in FruityLang. `all`: every knob at once; with `light` only where they stand."""
+        knobs = engine.studio.natives.params
+        return wrap(lambda: knobs(index, slot, start, find, all, light))
 
     @api.post("/plugins/param")
     def plugin_set(body: JsonBody) -> Any:
@@ -1003,6 +1047,29 @@ def build(
         return wrap(
             lambda: engine.studio.hosted_window(str(body["at"]), bool(body.get("on", True)))
         )
+
+    @api.post("/hosted/dock")
+    def hosted_dock(body: JsonBody) -> Any:
+        """{"at", "box": {x, y, w, h, show}}: the plugin's own window inside the page, at x, y of a
+        page w by h large: {w, h} in the page's own pixels, or {} when it can't be there. Then
+        {"do": "dock"} on the live line moves it; silence for a few seconds hides it."""
+
+        def put() -> Any:
+            at, box = str(body["at"]), body["box"]
+            if not isinstance(box, dict):
+                raise ValueError("'box' says where: {x, y, w, h, show}")
+            return engine.studio.dock.open(at, engine.studio.hosted_unit(at), box)
+
+        return wrap(put)
+
+    @api.get("/hosted/picture")
+    def hosted_picture(at: str) -> Response:
+        """What the docked window looks like, for when something lies over it."""
+        pic = engine.studio.dock.picture(at)
+        if pic is None:
+            return Response(status_code=204)
+        head = pic.width.to_bytes(4, "little") + pic.height.to_bytes(4, "little")
+        return Response(head + pic.pixels, media_type="application/octet-stream")
 
     @api.get("/hosted/seen")
     def hosted_seen(at: str) -> Any:

@@ -362,6 +362,16 @@ def edit(unit: Any, on: bool) -> bool:
     return bool(_dll().lang_fedit(unit, int(on)))
 
 
+def dock(unit: Any, x: int, y: int, show: bool) -> tuple[int, int, int]:
+    """(window, width, height): its own window, without a frame, there on the screen."""
+    w, h = ctypes.c_int(), ctypes.c_int()
+    d = _dll()
+    d.lang_fdock.restype = ctypes.c_void_p
+    d.lang_fdock.argtypes = (ctypes.c_void_p, *(ctypes.c_int,) * 3, *(ctypes.c_void_p,) * 2)
+    win = d.lang_fdock(unit, x, y, int(show), ctypes.byref(w), ctypes.byref(h))
+    return int(win or 0), w.value, h.value
+
+
 def seen(unit: Any) -> tuple[int, bool, bool]:
     """(how often it moved, whether its window shows, whether it crashed)."""
     shows = ctypes.c_int()

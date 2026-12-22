@@ -19,7 +19,8 @@ const SP = {
   w: new Float32Array(16), aim: new Float32Array(16), kick: 0, rings: [], heard: 0, sock: null, step: -1, tintA: [1, .54, .24], tintB: [.3, .6, 1],
   dpr: 0, slow: 0, frames: 0, was: 0, stirred: 0, hinted: localStorage.spHint === "1",
 };
-const SP_D = 3, SP_UP = .42, SP_R = 3.7, SP_Z = -.5, SP_LOW = -.97, SP_TALL = 1.4, SP_DEEP = 1.5, SP_IPD = .3, SP_F = 14, SP_MOST = 15000;
+const SP_D = 3, SP_UP = .42, SP_R = 3.7, SP_Z = -.36, SP_LOW = -.97, SP_TALL = 1.4, SP_DEEP = 1.5, SP_IPD = .3, SP_F = 14, SP_MOST = 15000;
+const SP_ROOM = 9, SP_BAY = .85;  // how many frames the room has, and how far apart they are
 const SP_HOST = { what: "the song", say: (...a) => spSay(...a), alive: () => SP.on };
 const spRgb = (h) => { const n = parseInt((/^#[0-9a-f]{6}$/i.test(h || "") ? h : "#ff8a3d").slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 const spRnd = (i, k = 0) => { const x = Math.sin(i * 127.1 + k * 311.7 + 1.7) * 43758.5453; return x - Math.floor(x); };
@@ -131,6 +132,10 @@ function spStill() {
   for (let i = 0; i < leaf; i++) { const t = i / leaf, a = spRnd(i) * 2 - 1, w = Math.sin(t * Math.PI) * .17; put(t * .62, 1 + Math.sin(t * 2.4) * .2, a * w, 4, .022, 0, 0, 0, mix3([.3, .6, .13], [.72, 1, .38], spRnd(i, 1)), 12); }
   for (let r = 0; r < 20; r++) for (let k = 0; k < 104; k++) put(r, k / 104 * Math.PI * 2 + (r % 2) * .03, 0, 5, 0, spRnd(r * 104 + k), 0, 0, mix3([.62, .3, .12], [.34, .3, .62], Math.min(1, r / 14)), Math.floor(Math.abs(k / 52 - 1) * 15.9));
   for (let i = 0; i < 520; i++) put(spRnd(i, 1), spRnd(i, 2), spRnd(i, 3), 6, .0022 + spRnd(i, 4) ** 4 * .006, spRnd(i, 5), 0, 0, mix3([1, .7, .45], [.6, .8, 1], spRnd(i, 6)), 10 + i % 6);
+  // the room behind the glass: frames that get smaller, and rails that run to the back. They start
+  // exactly at the edge of the picture, so wherever your eyes go, it stays a window into a room
+  for (let i = 0; i < SP_ROOM; i++) { const z = -i * SP_BAY, c = mix3([.62, .4, .24], [.3, .32, .7], i / SP_ROOM); for (const [x, y, axis] of [[0, 1, 0], [0, -1, 0], [1, 0, 1], [-1, 0, 1]]) put(x, y, z, 7, i ? .0035 : .006, 0, axis, i / SP_ROOM, c, i); }
+  for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1], [-.5, 1], [0, 1], [.5, 1], [-1, .5], [-1, 0], [-1, -.5], [1, .5], [1, 0], [1, -.5]]) for (let i = 0; i < SP_ROOM - 1; i++) put(x, y, -(i + .5) * SP_BAY, 7, .0028, 0, 2, i / SP_ROOM, mix3([.55, .34, .2], [.28, .3, .66], i / SP_ROOM), i);
   return new Float32Array(out);
 }
 
@@ -172,6 +177,9 @@ void main(){
   } else if (a.w < 5.5) {  // the ground: rings of blocks, a wave runs out on every kick
     float r = geo.x + .12 + a.x * .36, ph = a.y - cam * ang, tide = W[band] * .3 * smoothstep(0., 6., a.x) * exp(-a.x * .05); for (int i = 0; i < 4; i++) { float age = ring[i], w = (a.x * .36 - age * 5.2); tide += exp(-w * w * 5.) * exp(-age * 1.5) * .3 * calm * smoothstep(-.2, 3.2, a.x * .36); }
     vec2 dir = vec2(sin(ph), cos(ph)); vec3 at_ = vec3(dir.x * r, -1.2, dir.y * r - geo.x + geo.y); p = at_ + turn(c * vec3(r * .0235, .0015 + tide * .22, .0045 + tide * .015), ph); p.y += tide * .22; nn = turn(n, ph); col *= .55 + tide * 2.; glow = .12 + tide * 1.1; dim = fold * smoothstep(20., 6., a.x) * smoothstep(-.05, -.6, at_.z);
+  } else if (a.w > 6.5) {  // the room
+    vec3 half_ = b.z < .5 ? vec3(asp, b.x, b.x) : b.z < 1.5 ? vec3(b.x, 1., b.x) : vec3(b.x, b.x, .425); p = vec3(a.x * asp, a.y, a.z) + c * half_; nn = vec3(0., 0., 1.);
+    float beat = 0.; for (int i = 0; i < 4; i++) { float age = ring[i], w = -a.z - age * 6.5; beat += exp(-w * w * 3.) * exp(-age * 1.2); } glow = .3 + beat * 1.3 * calm + W[band] * .25; col *= .5 + beat * .6; if (b.w < .01) glow *= .5; dim = fold * (1. - b.w * .45);
   } else {  // dust, on both sides of the glass
     vec3 q = a.xyz; q.x = fract(q.x - cam * ang * .12 - T * .004 * (1. + b.y)); q.y = fract(q.y + T * .006 * (.4 + b.y) * calm); p = vec3((q.x - .5) * 2.6 * asp, q.y * 2.6 - 1.2, mix(1.1, -7., q.z)); p.x *= 1. + max(0., -p.z) * .3; float l = W[band]; p += c * b.x * (1. + l); glow = .35 + l * l * 1.3; col *= .45 + l * .7; dim = fold * smoothstep(0., .08, q.x) * smoothstep(1., .92, q.x) * smoothstep(0., .1, q.y) * smoothstep(1., .85, q.y);
   }

@@ -46,25 +46,26 @@ function hzKnob(q, live, done) {
 /** The panel. `f`: {at, fl: true for FL's own (index, slot, plugin), kept()} */
 function hzFace(f) {
   const top = el("header"), name = el("div", "ly-name"), tools = el("div", "hz-tools"), find = el("input", "find"), main = el("div", "ly-main hz-main"), grid = el("div", "hz-grid"), foot = el("div", "hz-foot");
-  f.el = el("div", "ly hz"); f.cv = el("canvas", "hz-scope"); f.wave = new Float32Array(512); f.level = 0; f.rev = -1; f.knobs = new Map();
+  f.el = el("div", "ly hz"); f.cv = el("canvas", "hz-scope"); f.wave = new Float32Array(512); f.level = 0; f.rev = -1; f.knobs = new Map(); f.draws = [];
   f.el.dataset.plays = f.fl ? "fl" : "here"; f.el.style.setProperty("--c", f.color || "#a6f04f"); f.el.style.setProperty("--c2", "#fff");
   f.title = el("b", "", f.name || "Plugin"); f.small = el("small", "", f.fl ? "Drawn and turned here, FL follows" : "Plays here in FruityLang"); name.append(f.title, f.small);
   f.badge = el("span", "hz-badge", "Here"); f.badge.title = "FruityLang plays it itself, FL or not. FL gets it with the song"; f.badge.hidden = !!f.fl;
   find.placeholder = "Find a knob"; find.spellcheck = false; find.ariaLabel = "Find a knob"; find.oninput = () => { clearTimeout(f.findT); f.findT = setTimeout(() => hzFill(f), 150); }; find.onkeydown = (e) => e.stopPropagation(); f.find = find;
-  tools.append(find); if (!f.fl) { f.open = btn("Its window", "hz-open", () => hzWindow(f, !f.window), "The plugin's own window, beside FruityLang"); tools.append(f.open); }
+  tools.append(find); if (!f.fl) { f.open = btn("Its window", "hz-open", async () => { if (f.dockEl) return dkShut(f); if (!await dkOpen(f)) hzWindow(f, !f.window); }, "The plugin's own window, or a panel with all of its knobs"); tools.append(f.open); }
   top.append(name, f.badge, tools); main.append(grid); f.grid = grid; f.foot = foot; f.el.append(f.cv, top, main, foot);
   if (f.channel !== undefined && f.instrument) f.el.append(lyKeys(f));
   HZ.faces.add(f); if (!HZ.raf) HZ.raf = requestAnimationFrame(hzFrame); hzLoad(f); return f;
 }
 async function hzLoad(f) {
-  let r; try { r = f.fl ? await hzFLParams(f, 0) : await api("GET", `/hosted?at=${encodeURIComponent(f.at)}`, undefined, { quiet: true }); } catch (e) { f.grid.replaceChildren(el("p", "hz-empty", f.fl ? (e.message && !/^HTTP/.test(e.message) ? e.message : "Its knobs show here once FL Studio has had this song open") : e.message || "It can't be played here")); return; }
+  let r; try { r = f.fl ? await hzFLParams(f, 0) : await api("GET", `/hosted?at=${encodeURIComponent(f.at)}`, undefined, { quiet: true }); } catch (e) { if (f.fl && clNone(f)) return; f.grid.replaceChildren(el("p", "hz-empty", f.fl ? (e.message && !/^HTTP/.test(e.message) ? e.message : "Its knobs show here once FL Studio has had this song open") : e.message || "It can't be played here")); return; }
   if (f.gone) return; if (!f.fl) { f.params = r.params; f.title.textContent = r.name; f.small.textContent = `${r.vendor ? r.vendor + " · " : ""}Plays here in FruityLang${r.fl ? ", and in FL as you turn it" : ""}`; f.rev = r.rev; f.window = r.window; hzOpenShown(f); if (r.dead) hzDead(f); }
-  if (f.fl) { try { while (f.more && f.params.length < 64 && !f.gone) await hzFLParams(f, f.more); } catch { /* the rest is behind "More knobs" */ } if (f.gone) return; hzSays(f, r); hzKeep(f); }
+  if (f.fl) { if (await skFace(f)) f.shown = true; else if (!f.gone && clFace(f)) { f.shown = true; skOffer(f); } try { while (f.more && f.params.length < 64 && !f.gone) await hzFLParams(f, f.more); } catch { /* the rest is behind "More knobs" */ } if (f.gone) return; hzSays(f, r); hzKeep(f); if (f.look) return; }
   else f.foot.textContent = `${hzPlural(f.params.length, "knob")} · VST3`;
-  hzFill(f, !f.shown); f.shown = true;
+  hzFill(f, !f.shown); f.shown = true; if (!f.fl && !r.dead) dkOpen(f);
 }
 /** Which sound it has here, and whether FL has it yet. */
 function hzSays(f, r) {
+  f.said = r;
   const ours = r.here !== undefined, what_ = !ours ? "FL's" : r.same ? "Here" : r.here ? "Stand-in" : "Only in FL"; f.badge.hidden = false; f.badge.textContent = what_; f.el.dataset.plays = r.here ? "here" : "fl";
   f.small.textContent = !ours ? "FL has this one, it isn't in the song here" : r.same ? "Plays here, FL follows" : r.here ? `${r.here} plays in its place here, FL plays its own` : "Only FL can make its sound. Left out when FruityLang plays";
   f.badge.title = !ours ? "Its knobs are turned in FL as you move them" : r.same ? "FruityLang does what this plugin does by itself. FL plays its own" : r.here ? "The nearest sound FruityLang has. The finished song, played or exported by FL, has the plugin's own" : "Its knobs are kept in the song and turned in FL";
@@ -74,17 +75,17 @@ function hzSays(f, r) {
 async function hzKeep(f) {
   if (f.keeping) return; f.keeping = true;
   while (!f.gone) {
-    await nap(1000); if (f.gone || !f.el.isConnected && f.shown) break; if (document.hidden || f.el.offsetParent === null || $(".held", f.grid) || performance.now() - (f.sent || 0) < 1200) continue;
+    await nap(1000); if (f.gone || !f.el.isConnected && f.shown) break; if (document.hidden || f.el.offsetParent === null || $(".held", f.el) || performance.now() - (f.sent || 0) < 1200) continue;
     let r, all = [], from = 0; const many = f.params.length;
-    try { do { r = await api("GET", `/plugins/params?index=${f.index}&slot=${f.slot}&start=${from}`, undefined, { quiet: true }); all = [...all, ...r.params]; from = r.more; } while (from && all.length < Math.min(many, 96)); } catch { continue; }
-    if (f.gone || $(".held", f.grid) || performance.now() - (f.sent || 0) < 1200) continue; hzSays(f, r);
-    for (const q of all) { const p = f.params.find(x => x.param === q.param); if (!p || (p.value === q.value && p.text === q.text)) continue; p.value = q.value; p.text = q.text; const n = f.knobs.get(q.param); if (n) { n.set(q.value); n.told(q.value, q.text); } }
+    try { if (f.look) { [r, all] = await clNews(f); } else do { r = await api("GET", `/plugins/params?index=${f.index}&slot=${f.slot}&start=${from}`, undefined, { quiet: true }); all = [...all, ...r.params]; from = r.more; } while (from && all.length < Math.min(many, 96)); } catch { continue; }
+    if (f.gone || $(".held", f.el) || performance.now() - (f.sent || 0) < 1200) continue; hzSays(f, r);
+    for (const q of all) { const p = f.params.find(x => x.param === q.param); if (!p || (p.value === q.value && p.text === q.text)) continue; p.value = q.value; p.text = q.text; const n = f.knobs.get(q.param); if (n) { n.set(q.value); n.told(q.value, q.text); } f.moved = true; }
   }
   f.keeping = false;
 }
 /** FL's own plugin: its knobs, a page at a time, from FL. */
 async function hzFLParams(f, start) {
-  const r = await api("GET", `/plugins/params?index=${f.index}&slot=${f.slot}&start=${start}`, undefined, { quiet: true });
+  const r = await api("GET", `/plugins/params?index=${f.index}&slot=${f.slot}&start=${start}&all=true`, undefined, { quiet: true }); f.plug = r.key || String(r.plugin || f.name || "").toLowerCase();
   f.params = start ? [...f.params, ...r.params] : r.params; f.more = r.more; if (r.plugin && !f.name) f.title.textContent = r.plugin; return r;
 }
 function hzFill(f, first) {
@@ -107,7 +108,7 @@ function hzSections(some, nodes) {
 /** An equaliser is drawn as one: its curve, and a dot to drag for every band. */
 const HZ_BANDS = [63, 250, 500, 1500, 3000, 5000, 8000];
 function hzCurveOn(f) {
-  if (f.curve || !f.fl || !f.params.some(p => p.name === "Band 7 level")) return;
+  if (f.curve || !f.fl || f.look && !f.eqAt || !f.params.some(p => p.name === "Band 7 level")) return;
   const cv = f.curve = el("canvas", "hz-curve"), by = (n, w) => f.params.find(p => p.name === `Band ${n} ${w}`); f.el.classList.add("hz-eq"); f.grid.before(cv); cv.title = "Drag a dot: sideways for the pitch, up for the level. Scroll for the width";
   f.bands = [1, 2, 3, 4, 5, 6, 7].map(n => ({ n, level: by(n, "level"), freq: by(n, "freq"), width: by(n, "width"), type: by(n, "type") })).filter(b => b.level);
   const near = (e) => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width; return f.bands.reduce((a, b) => (Math.abs(hzAt(b) - x) < Math.abs(hzAt(a) - x) ? b : a)); };
@@ -155,13 +156,13 @@ async function hzWindow(f, on) {
   try { const r = await api("POST", "/hosted/window", { at: f.at, on }); f.window = r.window; if (on && !r.window) toast("It has no window of its own", true); } catch { return; }
   hzOpenShown(f); if (f.window) hzWatch(f);
 }
-const hzOpenShown = (f) => { if (f.open) { f.open.classList.toggle("on", !!f.window); f.open.textContent = f.window ? "Close its window" : "Its window"; } };
+const hzOpenShown = (f) => { if (f.open && !f.dockEl) { f.open.classList.toggle("on", !!f.window); f.open.textContent = f.window ? "Close its window" : "Its window"; } };
 /** While its window shows: what is turned there comes into the song, and into FL. */
 async function hzWatch(f) {
   if (f.watching) return; f.watching = true; let calm = 0, seen = f.rev;
   while (!f.gone && f.el.isConnected) {
     await nap(500); let r; try { r = await api("GET", `/hosted/seen?at=${encodeURIComponent(f.at)}`, undefined, { quiet: true }); } catch { break; }
-    if (r.dead) { hzDead(f); break; }
+    if (r.dead) { if (f.dockEl) dkShut(f); hzDead(f); break; } if (f.dockEl && r.size) dkSize(f, r.size);
     if (r.rev !== seen) { seen = r.rev; calm = 0; continue; }
     if (seen !== f.rev && ++calm >= 2) { f.rev = seen; await hzTake(f); }
     if (!r.window) { f.window = false; hzOpenShown(f); if (seen === f.rev) break; }
@@ -181,6 +182,7 @@ function hzFrame(t) {
   for (const f of HZ.faces) {
     if (t - (f.drawn || 0) < (still.matches ? 400 : 33)) continue; f.drawn = t;
     if (!f.asking && t - (f.asked || 0) > 60) { f.asking = true; f.asked = t; hzListen(f).finally(() => (f.asking = false)); }
+    if (f.look) { (f.skin ? skDraw : clDraw)(f, t); continue; }
     const cv = f.cv, w = cv.clientWidth, h = cv.clientHeight; if (!w) continue; const g = sizeCanvas(cv, w, h), c = getComputedStyle(f.el).getPropertyValue("--c").trim() || "#a6f04f", mid = h * .62;
     g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter";
     for (const [width, alpha] of [[7, .08], [3, .22], [1.4, .9]]) {

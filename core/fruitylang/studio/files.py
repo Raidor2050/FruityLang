@@ -289,6 +289,9 @@ def from_song(song: B.Song, ppq: int, path: Path) -> model.Project:
 # ── windows ────────────────────────────────────────────────────────────────
 
 
+FACES = "FruityLang faces"  # what the projects are called that only serve to learn faces
+
+
 def _windows(pid: int) -> list[tuple[int, str]]:
     if sys.platform != "win32":
         return []
@@ -348,6 +351,39 @@ def _close(hwnd: int) -> None:
     import ctypes
 
     ctypes.WinDLL("user32").PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE: FL asks about unsaved work
+
+
+def dont_save(pid: int, opened: str) -> bool:
+    """Answer FL's "Save changes?" with No, only while the file it has open is one of ours to throw
+    away (its name starts with `opened`)."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    seen = _windows(pid)
+    ask = next((h for h, title in seen if title == "Confirm"), 0)
+    if not ask or not any(t.startswith(opened) and "FL Studio" in t for _, t in seen):
+        return False
+    user = ctypes.WinDLL("user32")
+    buttons: list[tuple[int, int]] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(hwnd: int, _l: int) -> bool:
+        kind, at = ctypes.create_unicode_buffer(32), wintypes.RECT()
+        user.GetClassNameW(ctypes.c_void_p(hwnd), kind, 32)
+        user.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(at))
+        if kind.value == "TQuickFocusBtn":
+            buttons.append((at.left, hwnd))
+        return True
+
+    user.EnumChildWindows(ctypes.c_void_p(ask), each, 0)
+    if len(buttons) != 3:  # Yes, No, Cancel: they don't say so themselves
+        return False
+    no = ctypes.c_void_p(sorted(buttons)[1][1])
+    for message in (0x0201, 0x0202):  # the mouse down, and up
+        user.PostMessageW(no, message, 1 if message == 0x0201 else 0, 12 << 16 | 20)
+    return True
 
 
 def recent_projects() -> list[Path]:
@@ -643,6 +679,11 @@ class Files:
         exe = assets.fl_exe()
         if exe is None:
             raise FileNotFoundError("Can't find FL Studio's program. Open it yourself once")
+        if studio.skins.state["running"]:
+            studio.skins.stop(handed=True)  # the user wants the song now; the faces can wait
+            end = time.monotonic() + 20
+            while studio.skins.state["running"] and time.monotonic() < end:
+                time.sleep(0.1)
         with self._lock:
             self.busy = "Opening in FL"
             try:
@@ -669,11 +710,23 @@ class Files:
         self._say("done", text=text, ok=ok)
         return {"path": str(path), "opened": ok, "text": text}
 
-    def _wait_loaded(self, before: int, seconds: float) -> bool:
+    def show_file(self, path: Path) -> bool:
+        """Have FL open a file as it is, without it becoming the song here."""
+        exe, engine = assets.fl_exe(), self.studio.engine
+        if exe is None:
+            raise FileNotFoundError("Can't find FL Studio's program. Open it yourself once")
+        with self._lock:
+            before, running = self.info().get("loads", -1), bool(engine.detect_fl())
+            subprocess.Popen([str(exe), str(path)], close_fds=True, cwd=str(exe.parent))
+            return self._wait_loaded(before if running else -1, 40 if running else 90, FACES)
+
+    def _wait_loaded(self, before: int, seconds: float, throwaway: str = "") -> bool:
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             time.sleep(0.25)
             self.skip_boxes()
+            for proc in self.studio.engine.detect_fl() if throwaway else ():
+                dont_save(proc.pid, throwaway)
             got = self.info()
             if got and int(got.get("loads", -1)) != before and int(got.get("loads", 0)) > 0:
                 self.studio.mirror.loads = int(got["loads"])
@@ -708,6 +761,8 @@ class Files:
             while True:
                 while (wait := self._due - time.monotonic()) > 0:
                     time.sleep(min(wait, 0.1))
+                while self.studio.skins.state["running"]:  # FL is showing its plugins' faces
+                    time.sleep(0.5)
                 asked = self._due
                 try:
                     ok = bool(self.open().get("opened"))

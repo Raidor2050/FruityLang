@@ -125,6 +125,9 @@ def main() -> int:
         "--noconfirm",
         "--clean",
         "--onefile",
+        # it unpacks into FruityLang's own folder, which can be on another drive (keeping.py)
+        "--runtime-tmpdir",
+        r"%USERPROFILE%\FruityLang\cache\app",
         "--console",
         "--name",
         "FruityLang",

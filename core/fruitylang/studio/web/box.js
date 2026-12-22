@@ -67,6 +67,10 @@ function place(b) {
 }
 /** Never larger than the room there is; the picture keeps its shape. */
 function fitBox(b) {
+  if ((b.page === "knobs" && b.face && b.face.skin) || (b.page === "hosted" && b.face && b.face.dockEl)) {  // its own picture, as large as FL shows it
+    const own = !b.face.skin, g = b.face.page || b.face.skin.pages[0], room = innerHeight - 230 - (DECK.on ? $("#deck").offsetHeight || 236 : 0), s = own ? 1 : Math.min(1.25 / (devicePixelRatio || 1), (mainWide() - 60) / g.w, room / g.h);
+    b.el.style.width = Math.round(Math.max(b.face.instrument ? 460 : 380, g.w * s)) + "px"; b.face.el.style.setProperty("--sw", Math.round(g.w * s) + "px"); const r = b.el.getBoundingClientRect(); if (!b.moved && r.right > mainWide() - 8) b.el.style.left = Math.max(10, mainWide() - r.width - 14) + "px"; return;
+  }
   if (b.page === "suite" || b.page === "hosted" || (b.page === "knobs" && b.face)) return void (b.el.style.width = Math.round(Math.max(420, Math.min(mainWide() - 60, (innerHeight - 210 - (DECK.on ? $("#deck").offsetHeight || 236 : 0)) * 1.6, 860))) + "px");
   const w = b.pic.width, h = b.pic.height; if (!(b.id || b.ghost) || b.page !== "window" || !w) { b.el.style.width = ""; return; }
   const dpr = devicePixelRatio || 1, roomW = mainWide() - 50, roomH = innerHeight - 190 - (DECK.on ? $("#deck").offsetHeight || 236 : 0), s = Math.min(1 / dpr, roomW / w, roomH / h), min = Math.max(w * s, 340);
@@ -93,7 +97,7 @@ const holds = (b) => { const it = P && lyItem(b.key); return it ? String(it.soun
 /** Which side of it is showing: FL's window, the wave, or our own sliders. */
 function show(b, page) {
   const a = about(b); if (!a) return closeBox(b); b.page = page; b.el.dataset.page = page; b.holds = holds(b);
-  if (b.face) { b.face.gone = true; b.face = null; }
+  if (b.face) { if (b.face.dockEl) dkShut(b.face, true); b.face.gone = true; b.face = null; }
   const pages = a.sample ? [["wave", "Wave"], ["window", "In FL"]] : lyBox(b) ? [["suite", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : hzBox(b) ? [["hosted", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])] : [["knobs", "Plugin"], ...(a.away ? [] : [["window", "In FL"]])];
   b.tabs.replaceChildren(...pages.map(([p, t]) => btn(t, p === page ? "on" : "", () => { if (b.page !== p) { show(b, p); spring(b.body, [{ opacity: 0, transform: "translateX(26px)" }, { opacity: 1, transform: "none" }], { ms: 420 }); } })));
   b.steps.hidden = a.sample || (page === "window" ? !b.id : page !== "knobs" || (a.away && !hzNative(b.key)));
@@ -202,7 +206,7 @@ function restore(b) {
   if (tab) spring(b.el, [{ transform: `translate(${tab.left + tab.width / 2 - to.left - to.width / 2}px, ${tab.top - to.top - to.height / 2}px) scale(.16, .12)`, opacity: .3 }, { transform: "none", opacity: 1 }], { ms: 640 });
 }
 async function closeBox(b) {
-  keepFace(b); if (b.face) b.face.gone = true; if (BOXES.get(b.key) === b) BOXES.delete(b.key); if (b.id) api("DELETE", `/faces/${b.id}`, undefined, { quiet: true }).catch(quietly); if (b.kind === "fx" && fxAt && +fxAt[0] === b.insert && fxAt[1] === b.slot) { fxAt = null; renderMixer(); }
+  keepFace(b); if (b.face) { if (b.face.dockEl) dkShut(b.face, true); b.face.gone = true; } if (BOXES.get(b.key) === b) BOXES.delete(b.key); if (b.id) api("DELETE", `/faces/${b.id}`, undefined, { quiet: true }).catch(quietly); if (b.kind === "fx" && fxAt && +fxAt[0] === b.insert && fxAt[1] === b.slot) { fxAt = null; renderMixer(); }
   renderDocks(); if (!b.el.hidden && !still.matches) await b.el.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-b.el.getBoundingClientRect().right - 40}px) rotate(-2deg)`, opacity: .5 }], { duration: 300, easing: "cubic-bezier(.6, 0, .9, .5)" }).finished.catch(quietly); b.el.remove();
 }
 /** The tabs in the side panel, and the row of open sounds at the bottom. */

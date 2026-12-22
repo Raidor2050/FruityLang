@@ -184,6 +184,10 @@ def main(argv: list[str] | None = None) -> None:
 
         _hide_own_console()
         sys.exit(installer.main(args))
+    if frozen():
+        from fruitylang import keeping
+
+        keeping.begin()
     if args[:1] == ["--after-update"]:  # the new version, just swapped in
         from fruitylang import update
 

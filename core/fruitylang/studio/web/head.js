@@ -18,7 +18,7 @@ class CrEuro {
     this.dx += a(this.d) * ((x - this.x) / dt - this.dx); this.x += a(this.min + this.beta * Math.abs(this.dx)) * (x - this.x); return this.x;
   }
 }
-const CRF = [new CrEuro(1.1, .9), new CrEuro(1.1, .9), new CrEuro(.6, .35)];
+const CRF = [new CrEuro(1.1, .9), new CrEuro(1.1, .9), new CrEuro(1, 1.6)];  // z in a scale of its own, see headEye
 const HDW = 160, HDH = 120, HD_EVERY = 140, HD_LAG = .05;  // the grey picture, ms between looks, seconds the camera is behind
 const CRH = {
   on: false, host: null, ui: {}, stream: null, video: null, cv: null, g: null, able: null, lock: false, lost: 0,
@@ -90,7 +90,7 @@ function headFound(r, at, now) {
   if (!all.length) { if (CRH.lock && now - CRH.seen > 1400) { CRH.lock = false; headMark(); } return; }
   const f = CRH.lock ? all.reduce((a, b) => (Math.hypot(b[0] - at[0], b[1] - at[1]) < Math.hypot(a[0] - at[0], a[1] - at[1]) ? b : a)) : all[0]; CRH.seen = now;
   if (!CRH.lock) { [CRH.px, CRH.py, CRH.pw] = f; CRH.lock = true; headMark(); return; }
-  const far = Math.hypot(f[0] - at[0], f[1] - at[1]) > at[2] * .6, k = far ? 1 : .3; CRH.px += (f[0] - at[0]) * k; CRH.py += (f[1] - at[1]) * k; CRH.pw += (f[2] - at[2]) * (far ? 1 : .18);
+  const far = Math.hypot(f[0] - at[0], f[1] - at[1]) > at[2] * .6, k = far ? 1 : .3; CRH.px += (f[0] - at[0]) * k; CRH.py += (f[1] - at[1]) * k; const off = Math.abs(Math.log(f[2] / Math.max(1, at[2]))); CRH.pw += (f[2] - at[2]) * (far ? 1 : off > .22 ? .6 : off > .1 ? .35 : .15);  // leaning in or out is seen at once, a detector that wavers isn't
 }
 /** How the face moved from picture `a` to `b`: across, down, and how much larger. */
 function headFollow(a, b, cx, cy, w) {
@@ -115,7 +115,8 @@ function headFollow(a, b, cx, cy, w) {
  *  far away you sit, whatever the screen or camera. */
 function headAt(nx, ny, size) {
   if (!CRH.n0) { CRH.cal.push([nx, ny, size]); if (CRH.cal.length >= 12) CRH.n0 = CRH.cal.reduce((s, c) => s.map((v, k) => v + c[k] / CRH.cal.length), [0, 0, 0]); return; }
-  const near = Math.max(.45, Math.min(2, CRH.n0[2] / size)); CRH.z = near; CRH.x = Math.max(-1, Math.min(1, -(nx - CRH.n0[0]) * .65 * near)); CRH.y = Math.max(-.7, Math.min(.7, -(ny - CRH.n0[1]) * .49 * near));
+  const near = Math.max(.3, Math.min(2.6, CRH.n0[2] / size)), side = (v, k) => v * near - k;  // the same place in the picture is further to the side the further back you are
+  CRH.z = near; CRH.x = Math.max(-1.1, Math.min(1.1, -side(nx, CRH.n0[0]) * .65)); CRH.y = Math.max(-.8, Math.min(.8, -side(ny, CRH.n0[1]) * .49));
 }
 
 // ── the eyes ─────────────────────────────────────────────────────────────
@@ -125,8 +126,8 @@ function headAt(nx, ny, size) {
 function headEye(ms, far, aspect, mouse, lean = 1) {
   const t = ms / 1000, dt = Math.min(.1, Math.max(0, t - CRH.at)); CRH.at = t; const here = CRH.on && CRH.lock && CRH.n0; CRH.mix += ((here ? 1 : 0) - CRH.mix) * Math.min(1, dt * 4);
   const k = (still.matches ? .12 : .5) * lean, calm = still.matches ? .4 : 1, m = CRH.mix, mx = (mouse.x - .5) * k * aspect, my = -(mouse.y - .5) * k * .7;
-  const x = CRF[0].at(mx * (1 - m) + CRH.x * far * calm * m, t), y = CRF[1].at(my * (1 - m) + CRH.y * far * calm * m, t), z = CRF[2].at(far * (1 - m) + far * CRH.z * m, t), ahead = (f, most) => Math.max(-most, Math.min(most, f.dx * HD_LAG * m));
-  return { x: x + ahead(CRF[0], .12), y: y + ahead(CRF[1], .08), z: Math.max(far * .43, z) };
+  const x = CRF[0].at(mx * (1 - m) + CRH.x * far * calm * m, t), y = CRF[1].at(my * (1 - m) + CRH.y * far * calm * m, t), z = far * Math.exp(CRF[2].at(Math.log(CRH.z) * m * calm, t) + Math.max(-.12, Math.min(.12, CRF[2].dx * HD_LAG * m))), ahead = (f, most) => Math.max(-most, Math.min(most, f.dx * HD_LAG * m));
+  return { x: x + ahead(CRF[0], .12), y: y + ahead(CRF[1], .08), z: Math.max(far * .3, Math.min(far * 2.7, z)) };
 }
 
 // ── without Windows' face finder: the colours of the face ────────────────

@@ -129,7 +129,10 @@ def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
 
         window.events.loaded += ready
     try:
-        webview.start(load, debug=False, private_mode=False)
+        from fruitylang import keeping
+
+        folder = keeping.web_folder()
+        webview.start(load, debug=False, private_mode=False, storage_path=folder)
     except Exception as e:
         _message(
             "The Studio needs Microsoft's WebView2 runtime, which Windows normally has.\n"

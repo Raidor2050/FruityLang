@@ -101,7 +101,7 @@ def known(key: str, preset: str) -> bool:
 
 def values(key: str, preset: str, moved: Knobs) -> Knobs:
     """Where every knob stands."""
-    base = _preset(key, preset) or _preset(key, "")
+    base = {**_preset(key, ""), **_preset(key, preset)}  # some presets were read less far
     return {**base, **{k: v for k, v in moved.items() if k.isdigit()}}
 
 
@@ -125,7 +125,7 @@ def text(key: str, n: str, v: float) -> str:
 
 
 def params(
-    key: str, preset: str, moved: Knobs, start: int = 0, find: str = ""
+    key: str, preset: str, moved: Knobs, start: int = 0, find: str = "", most: int = SHOWN
 ) -> dict[str, Any] | None:
     """Its knobs the way FL's script lists them. None when FL has to be asked."""
     p = about(key)
@@ -135,14 +135,14 @@ def params(
     for n, name in p["knobs"]:
         if n < start or find.lower() not in name.lower():
             continue
-        if len(out) == SHOWN:
+        if len(out) == most:
             more = n
             break
         v = now.get(str(n), 0.5)
         out.append({"param": n, "name": name, "value": round(v, 4), "text": text(key, str(n), v)})
     worded(key, out)
     sure = known(key, preset)
-    return {"plugin": p["name"], "count": len(p["knobs"]), "params": out, "more": more,
+    return {"key": key, "plugin": p["name"], "count": len(p["knobs"]), "params": out, "more": more,
             "sure": sure}  # fmt: skip
 
 
@@ -233,7 +233,11 @@ class _At:
 
     def __init__(self, key: str, preset: str, moved: Knobs) -> None:
         self.key, self.now = key, values(key, preset, moved)
-        self.n = {name.lower(): str(n) for n, name in reversed((about(key) or {})["knobs"])}
+        knobs = (about(key) or {})["knobs"]
+        self.n = {name.lower(): str(n) for n, name in reversed(knobs)}
+        for n, name in knobs:  # the second one of a name: "type:2"
+            if self.n[name.lower()] != str(n):
+                self.n.setdefault(f"{name.lower()}:2", str(n))
 
     def __call__(self, name: str, other: float = 0.0) -> float:
         return self.now.get(self.n.get(name.lower(), ""), other)
@@ -492,7 +496,167 @@ def _bands(k: _At) -> Stand:
     return _turned("juicer", juice=0.08, clip=0, mix=0.4, out=-1)
 
 
+def _split(k: _At) -> Stand:
+    low, mid, high = (max(-36.0, k.real(f"{x} main output", 0)) for x in ("Low", "Mid", "High"))
+    return _turned(
+        "stand", t1=5, f1=k.real("Low/Mid Freq", 200), g1=low - mid, q1=0.7, out=mid,
+        t2=7, f2=k.real("Mid/High Freq", 2500), g2=high - mid, q2=0.7,
+    )  # fmt: skip
+
+
+def _shift(k: _At) -> Stand:
+    top = [20000.0, 200.0, 20.0][min(2, round(k("Type:2", 0.5) * 2))]
+    v = k("Frequency", 0.5) * 2 - 1
+    hz = math.copysign((top ** abs(v) - 1) / (top - 1) * top, v)
+    return _turned("stand", shift=hz, ring=k("Type") > 0.75, blend=k("Dry/Wet mix", 1))
+
+
+def _transient(k: _At) -> Stand:
+    on = k("Effect", 1) > 0.5
+    return _turned(
+        "stand", snap=(k("Attack", 0.5) * 2 - 1) * on, tail=(k("Release", 0.5) * 2 - 1) * on,
+        out=k.real("Gain", 0) * on, clip=-9 * k("Drive") * on,
+    )  # fmt: skip
+
+
+def _pitch(k: _At) -> Stand:
+    return _turned("stand", pitch=k.real("Pitch", 0), grain=k.real("Duration", 0.085),
+                   mix=k("Mix", 1))  # fmt: skip
+
+
+def _crossed(k: _At) -> Stand:
+    def level(name: str, at: float) -> float:  # "-3.0dB inverted"
+        v = k(name, at)
+        said = k.real(name, 0)
+        return math.copysign(10 ** (said / 20) if said > -60 else 0.0, v - 0.5)
+
+    away = 2 * k("Left / right delay", 0.5) - 1
+    late = 0.5 * math.copysign(abs(away) ** 3.6, away)
+    return _turned(
+        "stand", ll=level("Left channel volume", 0.75), rr=level("Right channel volume", 0.75),
+        rl=level("Right into left channel volume", 0.5), late=late,
+        lr=level("Left into right channel volume", 0.5),
+    )  # fmt: skip
+
+
+def _phase(k: _At) -> Stand:
+    n = round(k("State", 1) * 2)  # neither, left, right
+    return _turned("stand", ll=-1 if n == 1 else 1, rr=-1 if n == 2 else 1)
+
+
+# what Gross Beat's volume slots do, by FL's names for them: step (beats), how much of it is open,
+# and its shape (0 gate, 1 in, 2 out, 3 round)
+GATES = [
+    (r"(\d)/(\d+) bt gate", None), (r"trance", (0.25, 0.55, 0)), (r"1st step", (4, 0.0625, 0)),
+    (r"dynamic", (0.25, 0.7, 2)), (r"gate in", (0.25, 0.8, 1)), (r"end fade", (4, 1, 2)),
+    (r"sidechain", (1, 0.55, 1)), (r"\bam\b", (0.25, 1, 3)), (r"mute", (4, 0, 0)),
+]  # fmt: skip
+
+
+def _gross(k: _At) -> Stand:
+    said = (about(k.key) or {}).get("words", {}).get(k.n.get("volume slot", ""), [])
+    v = k("Volume slot")
+    name = str(said[round(v * (len(said) - 1))]).lower() if said and v > 0.01 else ""
+    for pattern, how in GATES:
+        if m := re.search(pattern, name):
+            step, duty, bend = how or (int(m[1]) / int(m[2]), 0.5, 0)
+            return _turned("stand", gate=k("Volume mix", 1), step=step, duty=duty, bend=bend)
+    return _turned("stand")
+
+
+def _equo(k: _At) -> Stand:
+    """Its 31 bands, as seven."""
+    n = min(7, round(k("Morph between banks") * 7))
+    real: dict[str, float] = {}
+    for i in range(7):
+        some = [
+            k(f"Bank {n} - volume - band {b}", 0.5)
+            for b in range(1 + i * 31 // 7, 1 + (i + 1) * 31 // 7)
+        ]
+        hz = 20 * 1000 ** min(1, max(0.02, (i + 0.5) / 7 + k("Band shift", 0.5) - 0.5))
+        gain = (sum(some) / len(some) - 0.5) * 36 * k("Band mix", 1)
+        real |= {f"t{i + 1}": 6, f"f{i + 1}": hz, f"g{i + 1}": gain, f"q{i + 1}": 0.75}
+    return _turned("stand", **real, out=_db(k("Output volume", 0.5) * 2))
+
+
+def _love(k: _At) -> Stand:
+    f = "Filter 1 - "
+    cut, r = k(f + "Cutoff frequency", 0.5), k(f + "Resonance / bandwidth", 0.5)
+    lp, bp, hp = k(f + "Low / gain / drive", 1), k(f + "Band"), k(f + "High")
+    return _turned("stand", cut=20 * 1000**cut, res=0.6 + 6 * r * r, lp=lp, bp=bp, hp=hp,
+                   out=_fader(k("Master level", 0.8)))  # fmt: skip
+
+
+def _bank(k: _At) -> Stand:
+    multi = k.key == "multiband delay"
+    wet = k("Wet/Dry mix", 0.5) if multi else _wet(k("Dry", 0.5), k("Wet", 0.5))
+    beats = 0.25 + (k("Delay scale", 0.3) if multi else k("Delay 1 - Time", 0.3)) * 1.75
+    fb = k("Delay feedback") if multi else k("Feedback")
+    return _turned("boomerang", mix=wet, time=_echo(beats), fb=min(0.9, fb), tone=0.8, grit=0,
+                   wow=0, duck=0, smear=0.3 if multi else 0)  # fmt: skip
+
+
+def _send(k: _At) -> Stand:
+    return _turned("stand", out=_fader(k("Dry level", 1) * 0.8))
+
+
+def _mute(k: _At) -> Stand:
+    return _turned("stand", out=-80 if k("Mute", 1) < 0.5 else 0)
+
+
+def _distructor(k: _At) -> Stand:
+    names = [n for _, n in (about(k.key) or {})["knobs"]]
+    amps = [k(n) for n in names if n.endswith("Pre amp")]
+    return _turned("pulp", type=1, drive=0.2 + 0.7 * max(amps, default=0), mix=0.8, out=-3)
+
+
+def _pedals(k: _At) -> Stand:
+    on = sum(k(f"Box{i} Enable") > 0.5 for i in range(1, 6))
+    return _turned("pulp", type=1, drive=0.12 + 0.12 * on, mix=0.75, out=-3 - on)
+
+
+def _effector(k: _At) -> Stand:
+    if k("FX Bypass", 1) < 0.5:
+        return _turned("stand")
+    kind, x, y, wet = (
+        round(k("Effect Kind") * 11),
+        k("Param X", 0.5),
+        k("Param Y", 0.5),
+        k("Wet Mix", 1),
+    )
+    if kind <= 1:
+        return _turned("pulp", type=1, drive=x, bits=y * 0.7 if kind else 0, mix=wet, out=-6 * x)
+    if kind in (2, 3):
+        return _turned(
+            "stand", cut=30 * 600**x, res=0.6 + 8 * y * y, hp=kind == 3, lp=kind == 2, mix=wet
+        )
+    if kind in (4, 5, 6):
+        return _turned(
+            "drift", rate=0.1 + 4 * x * x, phaser=y if kind == 5 else 0, chorus=y, mix=wet, wow=0
+        )
+    if kind in (7, 8):
+        return _turned(
+            "boomerang", time=_echo(0.25 + x), fb=y * 0.9, mix=wet * 0.5, duck=0, wow=0, grit=0
+        )
+    if kind == 9:
+        return _turned("halo", size=x, decay=0.5 + 5 * y, mix=wet * 0.5, duck=0, shimmer=0)
+    return _turned("stand", gate=wet, step=0.25 + x, duty=max(0.1, y))
+
+
+def _through(k: _At) -> Stand:
+    return _turned("stand")
+
+
 STANDS: dict[str, Any] = {
+    "frequency splitter": _split, "frequency shifter": _shift, "transient processor": _transient,
+    "pitch shifter": _pitch, "fruity stereo shaper": _crossed, "fruity phase inverter": _phase,
+    "gross beat": _gross, "equo": _equo, "fruity love philter": _love, "fruity delay bank": _bank,
+    "multiband delay": _bank, "fruity send": _send, "fruity mute 2": _mute,
+    "distructor": _distructor, "hardcore": _pedals, "effector": _effector,
+    # they look, measure, record or steer: the sound goes through as it was
+    **dict.fromkeys(
+        ("fruity center", "fruity peak controller", "fruity x-y controller", "fruity scratcher",
+         "tuner", "wave candy", "edison", "newtone", "pitcher", "fruity lsd"), _through),
     "fruity reeverb 2": _reverb, "fruity reeverb": _reverb, "luxeverb": _luxe,
     "fruity delay 3": _delay3, "fruity delay 2": _delay2, "fruity delay": _delay2,
     "fruity filter": _filter, "fruity fast lp": _fast_lp, "fruity free filter": _free,
@@ -505,8 +669,14 @@ STANDS: dict[str, Any] = {
     "hyper chorus": _chorus, "vintage chorus": _chorus, "vintage phaser": _chorus,
     "maximus": _bands, "fruity multiband compressor": _bands, "soundgoodizer": _bands,
 }  # fmt: skip
+# these come near, but don't do quite the same
+LOOSE = {"gross beat", "equo", "fruity love philter", "effector", "pitcher", "fruity send"}
 # nothing in them but knobs, so another preset is only other knobs
-ALL_KNOBS = {k for k in STANDS if k not in ("fruity waveshaper", "maximus", "soundgoodizer")}
+ALL_KNOBS = {
+    k
+    for k in STANDS
+    if k not in ("fruity waveshaper", "maximus", "soundgoodizer", "gross beat", "edison", "newtone")
+}
 # FL plugins we have no stand-in for, but which sound like one of ours
 NEAR = [
     (r"re+verb|convolv", ("halo", {"mix": 0.25})), (r"delay|echo", ("boomerang", {"mix": 0.25})),
@@ -523,3 +693,58 @@ def stand(sound: str, name: str, moved: Knobs) -> Stand | None:
         return STANDS[got[0]](_At(*got, moved))
     low = f"{name} {Path(sound).stem}".lower()
     return next((s for pattern, s in NEAR if re.search(pattern, low)), None)
+
+
+# ── FL's synths: the nearest sound of ours, and the knobs that are the same thing ──
+
+# ours -> what FL's plugins call it, what it's called when it's surely this one, what it isn't
+_NOT = r"lfo|pan|velo|tension|slope|noise|scale|blur|sof|track|delay|chorus|reverb|\bfx|rev\d|str\d"
+_ENV = r"filter|\bflt|svf|egf|\beg\b|mod|pitch|cut|free|osc|\bo\d|\beg\d|env 2|resonance|lvl"
+SAME: list[tuple[str, str, str, str]] = [
+    ("e_a", r"attack|\batk", r"amp|vol|master|vca|^attack|^env", f"{_NOT}|{_ENV}"),
+    ("e_d", r"decay|\bdec\b", r"amp|vol|master|vca|^decay|^env", f"{_NOT}|{_ENV}"),
+    ("e_s", r"sustain|\bsus\b", r"amp|vol|master|vca|^sustain|^env", f"{_NOT}|{_ENV}"),
+    ("e_r", r"release|\brel\b", r"amp|vol|master|vca|^release|^env", f"{_NOT}|{_ENV}"),
+    ("f_cut", r"cutoff|filter freq|svf cut", r"^(filter|flt|svf|vcf)",
+     r"lfo|env|track|follow|delay|lo-cut|noise|scale|master filter"),
+    ("f_res", r"\breso|resonance|\bres\b|emph", r"^(filter|flt|svf|vcf)",
+     r"lfo|env|noise|scale|offset|self|lo-cut|master filter"),
+    ("f_env", r"(filter|flt|eg|svf).*(env|eg|amount|amt)|env mod", r"amount|amt",
+     r"attack|decay|sustain|release|atk|dec\b|sus\b|rel\b|lfo"),
+    ("glide", r"glide time|slide time|portamento", r"time", r"mode|velocity"),
+    ("drive", r"drive|distortion", r"master|over", r"delay|on$|sub|hp$|tone|vol"),
+    ("noise", r"noise", r"mix|level|balance", r"pan|mute|mono|velo|ratio|flt|rate|reso|cut"),
+    ("a_det", r"unison.*(pitch|dt|detune)|detun", r"unison", r"lfo|tension|stereo|gen "),
+    ("chorus", r"chorus", r"mix|wet|depth",
+     r"on$|on/off|enable|rate|speed|type|cross|order|delay"),
+    ("rev", r"reverb|\brev1", r"mix|wet", r"on$|on/off|enable|type|cut|size|color|damp|decay"),
+    ("delay", r"delay", r"mix|wet|volume",
+     r"on$|on/off|enable|type|cut|time|left|right|mod|fdbk|feedback|blur|pre|chorus|reverb|lfo|osc"),
+    ("l_rate", r"lfo.*(rate|speed)", r"^lfo", r"chorus|osc\d"),
+]  # fmt: skip
+
+
+@cache
+def _alike(key: str) -> dict[str, str]:
+    """FL's knob number -> ours."""
+    out: dict[str, str] = {}
+    for ours, word, sure, isnt in SAME:
+        fits = [
+            (not re.search(sure, name.lower()), i, str(n))
+            for i, (n, name) in enumerate((about(key) or {"knobs": []})["knobs"])
+            if re.search(word, name.lower()) and not re.search(isnt, name.lower())
+        ]
+        if fits and min(fits)[2] not in out:
+            out[min(fits)[2]] = ours
+    return out
+
+
+def synth(key: str, preset: str, moved: Knobs, start: Knobs) -> Knobs:
+    """The sound that plays in a synth's place, turned as far as the synth was from its preset."""
+    if not moved or about(key) is None:
+        return {}
+    was, out = values(key, preset, {}), {}
+    for n, ours in _alike(key).items():
+        if n in moved and ours in start and abs(moved[n] - was.get(n, 0.5)) > 1e-4:
+            out[ours] = max(0.0, min(1.0, start[ours] + moved[n] - was.get(n, 0.5)))
+    return out

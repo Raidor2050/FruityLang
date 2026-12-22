@@ -90,11 +90,13 @@ def test_the_c_json_of_fls_python() -> None:
 
 def test_several_new_sounds_open_the_song_once(monkeypatch: pytest.MonkeyPatch) -> None:
     import time
+    from types import SimpleNamespace
 
     from fruitylang.studio import files
 
     monkeypatch.setattr(files, "SYNC_AFTER", 0.15)
-    f = files.Files(None)  # type: ignore[arg-type]
+    learner = SimpleNamespace(state={"running": True})  # FL is busy with the plugins' faces
+    f = files.Files(SimpleNamespace(skins=learner))  # type: ignore[arg-type]
     opened: list[float] = []
 
     def opening(path: Any = None) -> dict[str, Any]:
@@ -108,6 +110,9 @@ def test_several_new_sounds_open_the_song_once(monkeypatch: pytest.MonkeyPatch) 
         f.sync()
         time.sleep(0.02)
     assert not opened  # still being changed
+    time.sleep(0.4)
+    assert not opened  # it waits for them
+    learner.state["running"] = False
     end = time.monotonic() + 3
     while f._syncing and time.monotonic() < end:  # pyright: ignore[reportPrivateUsage]
         time.sleep(0.02)

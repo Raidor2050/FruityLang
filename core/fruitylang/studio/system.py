@@ -15,8 +15,10 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from fruitylang import keeping
 from fruitylang.setup import locate
 from fruitylang.studio import assets, assistant
 
@@ -188,6 +190,7 @@ class System:
                 k: bool(locate.load_config().get(k)) for k in ("getsongbpm_key", "youtube_key")
             },
             "sound": "fl" if locate.load_config().get("sound") == "fl" else "here",
+            "files": keeping.places(),
             "update": self.engine.studio.updates.state(),
             "checks": self.status()["checks"],
         }
@@ -209,6 +212,20 @@ class System:
         if want.get("fl_exe"):
             locate.choose_fl(str(want["fl_exe"]))
         return self.settings()
+
+    def move_files(self, to: str) -> dict[str, Any]:
+        """Everything FruityLang keeps, to another drive. It closes and opens again for it."""
+        import json
+
+        from fruitylang import update
+
+        pids = [os.getpid()]
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            pid = int(json.loads(update.window_file().read_text(encoding="utf-8"))["pid"])
+            if update.is_ours(pid, Path(sys.executable).parent):
+                pids.insert(0, pid)
+        self.engine.studio.player.stop()
+        return keeping.move(to, pids)
 
     # ── the buttons ───────────────────────────────────────────────────────
 

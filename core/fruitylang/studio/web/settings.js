@@ -36,6 +36,13 @@ function lookPick() {
   const row = el("div", "sort"), seg = el("div", "seg"); row.append(el("span", "", "Look"), seg);
   for (const [t, m] of [["Plain", ""], ["CRT", "crt"], ["Psychedelic", "trip"]]) seg.append(btn(t, m === CRT.mode ? "on" : "", () => { closePop(); CRT.set(m); })); return row;
 }
+/** Where FruityLang keeps its songs, sounds and temporary files, and the way to another drive. */
+function filesPick(f) {
+  const gb = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`), row = el("div", "sort"), said = el("span", "", `Files, ${gb(f.size)}`), all = (f.drives || []).sort((a, b) => b.free - a.free); said.title = f.home; row.append(said);
+  const go = async (to) => { try { await api("POST", "/settings/files", { to }); closePop(); toast("Moving. FruityLang opens again by itself"); } catch { /* said already */ } };
+  row.append(btn(f.home.length > 24 ? f.home.slice(0, 3) + "…" + f.home.slice(-18) : f.home, "btn", (e) => openMenu(e, all.length ? all.map(d => [`Move to ${d.path} and open again (${gb(d.free)} free)`, () => go(d.path)]) : [["There's no other drive to move them to", () => {}]]), `${f.home}. Songs, recordings, learned faces and temporary files. Click to keep them on another drive`));
+  return row;
+}
 async function openSettings() {
   const s = await api("GET", "/settings"); UPD = s.update;
   const fl = s.checks.map(c => { const r = el("div", "check" + (c.ok ? " ok" : "")); r.append(el("i"), el("span", "", c.text)); return r; });
@@ -48,7 +55,7 @@ async function openSettings() {
     toggle("Side panel", document.body.classList.contains("browse"), (v) => showBrowser(null, v)),
     toggle("Play songs in FL, with its own sound", s.sound === "fl", (v, box) => api("PATCH", "/settings", { sound: v ? "fl" : "here" }).then(() => toast(v ? "FL plays the songs it has open" : "FruityLang plays, and FL follows")).catch(() => (box.checked = !v))),
     toggle("Dial clicks", localStorage.clicks !== "0", (v) => { localStorage.clicks = v ? "1" : "0"; detent(120); }),
-    layoutPick(),
+    filesPick(s.files), layoutPick(),
     lookPick()], "settings-pop");
   if (!UPD.checked) api("POST", "/update/check", undefined, { quiet: true }).then(takeUpdate).catch(quietly);
 }
