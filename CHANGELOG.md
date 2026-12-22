@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+### 0.11.0 · Create by talking, Beatmaker, and every plugin in FruityLang (22 December 2026)
+
+- **New Create tab: a loop you build by talking.** Say "a sub bass that goes…" and hum it: it plays at
+  once with a fitting LangLibrary sound. Then "add hats", "louder", "remove the bass", "tempo 140",
+  "undo", and "done" sends it to the playlist on its own track. Speech uses Windows' own recogniser,
+  on this computer and offline; you can always type instead.
+- **The loop is a tunnel of light.** Each part is a lane along the wall in its colour, pulsing as it
+  plays. The 3D switch at the top right makes the tunnel follow your head through the camera like a
+  window, or lean with the mouse; red/cyan glasses and side-by-side stereo are in its menu. The camera
+  starts only when you switch it on, and shows that it's on.
+- **Beatmaker, a new FruityLang instrument for drums and basslines.** Twelve drum pads on the General
+  MIDI notes and a gliding bass under them (808, Sub, Reese, Acid, Donk, Log drum), all made from
+  scratch: 14 kits and 46 presets from Trap to Amapiano. The pads light as they play.
+- **The LangLibrary is the home of the suite, in FL too.** It opens on Home, a moving picture of every
+  FruityLang plugin. Pick an instrument and it plays inside The LangLibrary, and the project remembers
+  which. Its knobs stay one fixed list, so FL's automation keeps pointing at the same knob.
+- **Other makers' VST3 plugins play right in FruityLang**, in the rack and mixer, with their knobs and
+  their own window, and go into FL with the song. Each new plugin is tried in a separate process
+  first, so one that crashes never takes the app down.
+- **FL's own plugins** (Sytrus, Gross Beat, the Fruity effects…) open as a knob panel in FruityLang,
+  turned in FL live. The Plugins tab says which plugins play here and which play in FL.
+- **Your computer's keys play the plugin on the Plugins stage**, like FL's typing keyboard, with a key
+  map that lights up as you play. Right-click the keyboard button at the top left for Piano, Scale,
+  Chords (triads, sevenths, ninths, with a voicing) or Drum pads. `[` `]` change octave, `-` `=`
+  velocity; notes always stop when you switch view.
+
 ### 0.10.2 · FruityLang's instruments play in FL (22 December 2026)
 
 - **Fixed: FruityLang's own instruments could be silent in FL Studio.** They read the notes FL sent
