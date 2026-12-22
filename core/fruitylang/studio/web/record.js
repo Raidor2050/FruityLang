@@ -57,7 +57,7 @@ async function micOn() {
   const c = ctx(), id = localStorage.mic;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(id ? { deviceId: { ideal: id } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 }, latency: { ideal: 0 } } });
-    if (view !== "record" && !HUM.on) { stream.getTracks().forEach(t => t.stop()); return false; }  // left while it was opening
+    if (view !== "record" && !HUM.on && !(view === "create" && CR.mic)) { stream.getTracks().forEach(t => t.stop()); return false; }  // left while it was opening
     if (!RC.hasTape) { await c.audioWorklet.addModule("/studio/tape.js"); RC.hasTape = true; }
     const mute = c.createGain(); mute.gain.value = 0; mute.connect(c.destination);
     RC.stream = stream; RC.in = c.createMediaStreamSource(stream);
@@ -87,6 +87,7 @@ function onTape(frame, data) {
   RC.level = Math.max(top, RC.level * .82); if (top > .985) RC.hot = performance.now();
   RC.ring.copyWithin(1, 0); RC.ring[0] = Math.min(1, Math.sqrt(top));
   if (HUM.on) humTape(frame, data);
+  if (CR.phase === "humming") crTape(frame, data);
   if (RC.tape) { RC.tape.push([frame, data]); if (RC.T) RC.wave.push([frame / RC.ctx.sampleRate - heardAt() - inLag(), top]); }
 }
 async function decodeSound(path) {

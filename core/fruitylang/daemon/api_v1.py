@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from fruitylang import __version__
 from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
-from fruitylang.studio import assets
+from fruitylang.studio import assets, create
 from fruitylang.studio.model import MAX_BARS
 
 JsonBody = Annotated[dict[str, Any], Body()]
@@ -646,6 +646,70 @@ def build(
         return wrap(
             lambda: engine.studio.recorder.voice(str(body["clip"]), bool(body.get("split")))
         )
+
+    # ── create: one loop, made by saying what to add and humming it ───────
+
+    @api.post("/create/say")
+    def create_say(body: JsonBody) -> Any:
+        """{"text"}: what was said or typed on the Create tab, as one command (studio/create.py):
+        {"do", "part"?, "parts"?, "hints"?, "value"?, "hum"?, "lead_in"?}."""
+        return wrap(lambda: create.parse(str(body.get("text", ""))[:300]).as_dict())
+
+    @api.get("/create/ears")
+    def create_ears() -> Any:
+        """Can Windows' speech recognition listen here, and does it: {able, on, deaf, why}."""
+        return wrap(engine.studio.ears.state)
+
+    @api.post("/create/ears")
+    def create_ears_set(body: JsonBody) -> Any:
+        """{"on"?: bool, "hum"?: bool}: listen for commands, or stop. While a tune is hummed
+        ("hum": true) what is heard is ignored. What is heard comes as "speech" events."""
+
+        def go() -> dict[str, Any]:
+            ears = engine.studio.ears
+            if "on" in body:
+                (ears.start if body["on"] else ears.stop)()
+            if "hum" in body:
+                ears.hum(bool(body["hum"]))
+            return ears.state()
+
+        return wrap(go)
+
+    @api.post("/create/drums")
+    def create_drums(body: JsonBody) -> Any:
+        """{"pattern"?, "parts": ["kick", "hats", ...]}: drums into the loop, with the genre's
+        beat. No pattern: a new one ("Create 1")."""
+        return wrap(lambda: create.add_drums(engine.studio, body))
+
+    @api.post("/create/hum")
+    def create_hum(
+        data: Upload,
+        part: str,
+        tempo: float,
+        zero: float = 0.0,
+        pattern: str = "",
+        channel: int | None = None,
+        hints: str = "",
+    ) -> Any:
+        """The body is a WAV of a tune hummed over the loop; `zero`: when one of the loop's
+        rounds began, in seconds of it. It becomes the part's notes (a new channel with a fitting
+        sound, or `channel`'s notes replaced), folded into the loop, which grows to fit."""
+        return wrap(
+            lambda: create.hum(
+                engine.studio, data, pattern=pattern or None, part=part, channel=channel,
+                hints=[h for h in hints.split(",") if h], tempo=tempo, zero=zero,
+            )
+        )  # fmt: skip
+
+    @api.post("/create/change")
+    def create_change(body: JsonBody) -> Any:
+        """{"pattern", "do": "remove" | "louder" | "quieter", "channels"?}: all, if none."""
+        return wrap(lambda: create.change(engine.studio, body))
+
+    @api.post("/create/done")
+    def create_done(body: JsonBody) -> Any:
+        """{"pattern", "start"?, "bars"?}: the loop goes on the playlist, on a new track."""
+        return wrap(lambda: create.done(engine.studio, body))
 
     # ── everything running, from one window ───────────────────────────────
 

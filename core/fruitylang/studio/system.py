@@ -223,9 +223,10 @@ class System:
             if not tool or not tool.is_file():
                 raise FileNotFoundError("In FL, open Options > Manage plugins and scan there")
             subprocess.Popen([str(tool)], close_fds=True, cwd=str(tool.parent))
-        elif action == "mic_settings":
+        elif action in ("mic_settings", "camera_settings"):
             if sys.platform == "win32":
-                os.startfile("ms-settings:privacy-microphone")
+                page = "microphone" if action == "mic_settings" else "webcam"
+                os.startfile(f"ms-settings:privacy-{page}")
         elif action == "get_loopmidi":
             from fruitylang.setup import autoconfig
 
