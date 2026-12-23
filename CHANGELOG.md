@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### 0.16.2 · Play it, again, undo (23 December 2026)
+
+- **Your take stays in reach.** After recording with I, a small bar has Play it, Again and Undo, as on the Record tab.
+  Play it runs from the take's first bar to its last, with the song. Undo takes back only the take, even when you
+  changed other things since. The bar stays until you close it.
+- **No more asking every time.** The mixer question has a switch, "Ask every time". Turn it off and the next takes do
+  what you chose last: stay on their sound's mixer track, or get a new one. You can still change it for each take.
+- **The keyboard picture comes up from the bottom left** and fades back down as soon as the note ends.
+- Fixed: the mixer question could not be seen while the prompt box was hidden.
+
 ### 0.16.1 · Play it in (23 December 2026)
 
 - **I, on every playlist track**, records the sound that is lit in the channel rack straight onto that track. You get

@@ -127,11 +127,12 @@ function kbSays(t) {
 }
 function kbLight(code, on, t) {
   for (const c of $$(`.kb-map [data-code="${code}"]`)) { c.classList.toggle("down", on); if (on && !still.matches) spring(c, [{ transform: "translateY(3px) scale(1.12, .78)" }, { transform: "none" }], { ms: 460 }); }
-  if (!on) return; const now = performance.now(), again = now - KB.playedAt < 20000; KB.playedAt = now;
+  if (!on) { if ($("#kb-hud.show")) { clearTimeout(KB.hudT); KB.hudT = setTimeout(kbHudHide, 120); } return; }  // the note is over, and so is the picture
+  const now = performance.now(), again = now - KB.playedAt < 20000; KB.playedAt = now;
   if (again || shows("roll") || $(".kb-strip") && view === "plugins") return;  // it says what the keys do once, then gets out of the way however long you play
-  kbHud(t); clearTimeout(KB.hudT); KB.hudT = setTimeout(kbHudHide, 1200);
+  kbHud(t); clearTimeout(KB.hudT); KB.hudT = setTimeout(kbHudHide, 700);
 }
-/** Over the page while you play, under the keyboard button: what the keys do. */
+/** Up from the bottom left with the first note, and away again with it: what the keys do. */
 function kbHud(t = kbTarget() || KB_CH, again) {
   let h = $("#kb-hud"); if (!h) { h = el("div"); h.id = "kb-hud"; h.ariaHidden = "true"; document.body.append(h); }
   if (!h.classList.contains("show") || again) { h.replaceChildren(kbSays(t), kbMap(t)); h.style.setProperty("--c", t.color || "#ff8a3d"); requestAnimationFrame(() => h.classList.add("show")); }

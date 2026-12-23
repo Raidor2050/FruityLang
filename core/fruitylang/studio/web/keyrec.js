@@ -27,7 +27,7 @@ async function keyRec(li) {
   if (KR.on || RC.phase !== "idle" || LS.on || HUM.on) return toast("Finish the recording first"); if (TRY.playing) stop(); const ch = chan();
   if (!ch) { goView("rack"); return toast("Add a sound to the channel rack first, then record it"); }
   if (!LY.list.length && !isSample(soundOf(ch))) return toast("FruityLang's sound engine is missing. Install FruityLang again");
-  const here = krFrom(), now = playing && mode === "song"; startBar = here; const at = now ? here : humSpot(li); dismiss(); closePop(); TAP.k = null; if (!typing) setTyping(true, true);
+  krBarOff(); const here = krFrom(), now = playing && mode === "song"; startBar = here; const at = now ? here : humSpot(li); dismiss(); closePop(); TAP.k = null; if (!typing) setTyping(true, true);
   while (P.lanes.length <= li) edit(() => P.lanes.push({ name: `Track ${P.lanes.length + 1}` }));
   KR.was = { src: RC.src, lane: RC.lane, start: RC.start, end: RC.end, insert: RC.insert }; KR.on = true; KR.lane = li; Object.assign(RC, { src: "keys", lane: li, start: at, end: null, insert: null });
   krMark(); KR.raf = requestAnimationFrame(krFrame); await recStart(); if (KR.on && RC.phase === "idle") { krEnd(); toast("The recording couldn't start. Try again", true); }
@@ -46,31 +46,79 @@ async function keyRecDone() {
     made = await api("POST", "/record/notes", { channel: +main, notes, more, lane: li, start, bars: size }, { quiet: true });
   } catch (e) { bad = e.message; }
   Object.assign(RC, { T: null, log: [], wave: [], tape: null, phase: "idle" }); krEnd(); if (!made) return toast(bad);
-  await pullSong().catch(quietly); loadChannels(); sel = made.pattern; selClip = made.clip; startBar = start; renderAll();
+  const before = JSON.stringify(P), ch = playNow(); await pullSong().catch(quietly); loadChannels(); sel = made.pattern; selClip = made.clip; startBar = start; renderAll();
   const clip = $(`#lanes .clip[data-id="${made.clip}"]`); if (clip) { clip.scrollIntoView({ block: "nearest", inline: "nearest" }); spring(clip, [{ transform: "scale(1.05, .6)", filter: "brightness(2.4)" }, { transform: "none", filter: "none" }], { ms: 700 }); }
-  krAsk(made, all.length, li);
+  krTook({ made, n: all.length, wanted: li, before, ch });
 }
 
-// ── which mixer track ────────────────────────────────────────────────────
-function krAsk(made, n, wanted) {
-  const p = pat(made.pattern), lane = P.lanes[made.lane]?.name || `Track ${made.lane + 1}`, now = made.insert || 0, moved = made.lane !== wanted ? ` ${P.lanes[wanted]?.name || "That track"} had a clip there, so it went on ${lane}.` : "";
-  const hearIt = ["Hear it", () => { if (playing) stop(); paused = null; startBar = made.start; mode = "song"; renderNums(); play(); }], again = ["Again", () => { dismiss(); timeTravel(undo, redo); save().then(() => { startBar = made.start; keyRec(wanted); }); }], back = ["Undo", () => { dismiss(); timeTravel(undo, redo); }];
-  const did = `${n} ${n === 1 ? "note is" : "notes are"} on ${lane}, in a new pattern called "${p ? p.name : made.name}".${moved}`; if (!P.rack.length) return say(did, [hearIt, again, back, ["Dismiss", dismiss]]);
-  say(`${did}\nWhich mixer track should this recording go to?`, [[now ? `Keep ${mixName(now)}` : "Keep the master", dismiss], ["A new mixer track", () => krRoute(made, 0)], ["Choose one", (e) => krMixers(e.currentTarget, made, now)], hearIt, again, back]);
+// ── after a take: play it, again, undo, and its mixer track ──────────────
+// The bar stays until you close it, record again or the take is gone. Whether it asks for the
+// mixer track is the switch on it: off, a take does what you chose last (keep, or a new track).
+const KT = { take: null, el: null, timer: 0, hearing: false, busy: false };
+const krAsks = () => localStorage.krAsk !== "off";
+function krTook(t) {
+  krBarOff(); dismiss(); KT.take = t; t.after = JSON.stringify(P); t.answered = !P.rack.length;
+  KT.el = el("div"); KT.el.id = "kr-bar"; KT.el.role = "group"; KT.el.ariaLabel = "Your take"; document.body.append(KT.el); krBar(); krPlace();
+  spring(KT.el, [{ opacity: 0, transform: "translate(-50%, 24px) scale(.94)" }, { opacity: 1, transform: "translate(-50%, 0)" }], { ms: 520 });
+  KT.timer = setInterval(() => { if (!P.clips.some(c => c.id === KT.take.made.clip)) return krBarOff(); krPlace(); }, 250);
+  if (!t.answered && !krAsks()) { t.answered = true; if (localStorage.krTo === "new" || !t.made.insert) krRoute(0); else krBar(); }
 }
+function krBarOff() { clearInterval(KT.timer); KT.el?.remove(); KT.el = KT.take = null; KT.hearing = false; if ($("#pop").className === "kr-pop") closePop(); }
+/** Above the prompt when it's there, else at the bottom. */
+function krPlace() { const r = $("#prompt").getBoundingClientRect(), low = r.height ? innerHeight - r.top + 10 : 66; KT.el.style.bottom = low + "px"; }
+function krBar() {
+  const t = KT.take; if (!t || !KT.el) return; const m = t.made, p = pat(m.pattern), lane = P.lanes[m.lane]?.name || `Track ${m.lane + 1}`, top = el("div", "kr-row"), about = el("span"), act = (text, cls, fn, why) => btn(text, cls, (e) => { e.currentTarget.blur(); fn(e.currentTarget); }, why);
+  about.append(el("b", "", p ? p.name : m.name), el("small", "", `${t.n} ${t.n === 1 ? "note" : "notes"} on ${lane}${m.lane !== t.wanted ? ". The track you picked had a clip there" : ""}`));
+  const x = act("", "kr-x", krBarOff, "Close. The take stays"); x.innerHTML = '<svg viewBox="0 0 20 20"><path d="m6 6 8 8M14 6l-8 8"/></svg>'; x.ariaLabel = "Close";
+  top.append(about, act(KT.hearing ? "Stop" : "Play it", "btn hot", krHear, "Hear this take with the song"), act("Again", "btn", krAgain, "Remove this take and record it again"), act("Undo", "btn", krUndo, "Remove this take"), x); const rows = [top];
+  if (P.rack.length) {
+    const mix = el("div", "kr-row kr-to"), now = m.insert || 0, ask = toggle("Ask every time", krAsks(), (v) => { localStorage.krAsk = v ? "on" : "off"; if (!v) toast(localStorage.krTo === "new" ? "From now on every take gets a new mixer track" : "From now on every take stays on its sound's mixer track"); });
+    ask.title = "Off: the next takes do what you chose last, without asking";
+    const done = (to) => { localStorage.krTo = to; t.answered = true; };
+    if (t.answered) mix.append(el("span", "", "Mixer track"), act(now ? mixName(now) : "Master", "btn", (b) => krMixers(b, m, now), "Send it to another one"));
+    else mix.append(el("span", "", "Which mixer track?"), act(now ? `Keep ${mixName(now)}` : "Keep the master", "btn", () => { done("keep"); krBar(); }), act("A new one", "btn", () => { done("new"); krRoute(0); }), act("Choose", "btn", (b) => krMixers(b, m, now)));
+    mix.append(ask); rows.push(mix);
+  }
+  KT.el.replaceChildren(...rows);
+}
+/** The take from its first bar to its last, with the song. */
+async function krHear() {
+  if (KT.hearing || playing) { KT.hearing = false; stop(); return krBar(); } const t = KT.take, c = P.clips.find(x => x.id === t.made.clip); if (!c) return krBarOff();
+  KT.hearing = true; krBar(); paused = null; startBar = Math.floor(c.start); renderNums(); hearMode("song"); await play(); const end = c.start + c.bars, t0 = performance.now(); let on = false;
+  const watch = () => {
+    if (KT.take !== t || !KT.hearing) return; const at = bar + (frac || 0);
+    if (playing) on = true; if (on ? !playing || at >= end - .01 || at < Math.floor(c.start) : performance.now() - t0 > 5000) { KT.hearing = false; if (playing) stop(); return krBar(); } requestAnimationFrame(watch);
+  }; requestAnimationFrame(watch);
+}
+/** Takes the take back: the song as it was, or, when you changed other things since, only the take. */
+async function krUndo() {
+  const t = KT.take; if (!t || KT.busy) return; KT.busy = true; if (playing) stop(); krBarOff(); const at = undo.lastIndexOf(t.before);
+  try {
+    if (at >= 0 && JSON.stringify(P) === t.after) while (undo.length > at) timeTravel(undo, redo);
+    else {
+      const was = JSON.parse(t.before), grown = P.rack.length; edit(() => {
+        const id = t.made.pattern, p = pat(id), used = Object.keys({ ...p?.roll, ...p?.rows }); P.clips = P.clips.filter(c => c.id !== t.made.clip); if (!P.clips.some(c => c.pattern === id)) P.patterns = P.patterns.filter(x => x.id !== id);
+        for (const k of used) { if (was.rack[k]) { if (P.rack[k].insert === t.made.insert) P.rack[k].insert = was.rack[k].insert; } else if (+k === P.rack.length - 1 && !P.patterns.some(x => (x.roll || {})[k] || (x.rows || {})[k])) P.rack.pop(); }
+      }); if (P.rack.length !== grown) save().then(() => { loadChannels(); loadMixer(); });
+    }
+    await save();
+  } finally { KT.busy = false; }
+}
+async function krAgain() { const t = KT.take; if (!t || KT.busy) return; await krUndo(); playWith(t.ch); startBar = t.made.start; renderNums(); keyRec(t.wanted); }
 async function krMixers(from, made, now) {
   if (!MX.length) await loadMixer(0);
   const list = el("div", "kr-mix"); for (const m of MX) {
     if (!m.index) continue; const into = feeds(m.index), plain = /^Insert \d+$/.test(m.name) && !into.length; if (plain) continue;
-    const b = btn("", m.index === now ? "on" : "", () => { closePop(); krRoute(made, m.index); }, into.join(", ") || m.name); b.style.setProperty("--c", insertHex(m.index)); b.append(el("i"), el("b", "", /^Insert \d+$/.test(m.name) && into.length ? into[0] : m.name), el("small", "", String(m.index))); list.append(b);
+    const b = btn("", m.index === now ? "on" : "", () => { closePop(); krRoute(m.index); }, into.join(", ") || m.name); b.style.setProperty("--c", insertHex(m.index)); b.append(el("i"), el("b", "", /^Insert \d+$/.test(m.name) && into.length ? into[0] : m.name), el("small", "", String(m.index))); list.append(b);
   }
-  openPop(from, [el("h3", "", "Mixer track for this recording"), btn("A new mixer track", "btn", () => { closePop(); krRoute(made, 0); }), list], "kr-pop");
+  openPop(from, [el("h3", "", "Mixer track for this recording"), btn("A new mixer track", "btn", () => { closePop(); localStorage.krTo = "new"; krRoute(0); }), list], "kr-pop");
 }
-async function krRoute(made, insert) {
+async function krRoute(insert) {
+  const t = KT.take; if (!t || KT.busy) return; KT.busy = true; t.answered = true;
   try {
-    await save(); const r = await api("POST", "/record/mixer", { clip: made.clip, insert }, { quiet: true }); await pullSong().catch(quietly); loadChannels(); loadMixer(); dismiss();
-    toast(`This recording goes to ${mixName(r.insert)}${r.copied ? `. ${r.copied} plays elsewhere too, so the take got its own copy of the sound` : ""}`);
-  } catch (e) { toast(e.message, true); }
+    await save(); const same = JSON.stringify(P) === t.after, r = await api("POST", "/record/mixer", { clip: t.made.clip, insert }, { quiet: true }); await pullSong().catch(quietly); loadChannels(); loadMixer(); t.made.insert = r.insert; if (same) t.after = JSON.stringify(P);
+    if (r.copied) toast(`${r.copied} plays elsewhere too, so this take got its own copy of the sound`);
+  } catch (e) { toast(e.message, true); } finally { KT.busy = false; krBar(); }
 }
 
 // ── on the screen ────────────────────────────────────────────────────────
