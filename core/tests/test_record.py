@@ -159,3 +159,52 @@ def test_held_playback_starts_with_one_message() -> None:
     player.stop()  # changed your mind during the count-in
     with pytest.raises(ValueError, match="nothing is ready"):
         player.go()
+
+
+def test_a_take_goes_to_the_mixer_track_you_pick(app: Any) -> None:
+    client, engine = app
+
+    def take(**more: Any) -> dict[str, Any]:
+        body = {"channel": 0, "notes": [[0, 2, 60, 90]], "lane": 3, "start": 0, "bars": 1, **more}
+        return client.post("/api/v1/record/notes", json=body, headers=AUTH).json()["result"]
+
+    def route(clip: str, insert: int) -> Any:
+        r = client.post("/api/v1/record/mixer", json={"clip": clip, "insert": insert}, headers=AUTH)
+        return r.json()["result"] if r.status_code == 200 else r.status_code
+
+    engine.studio.put({**engine.studio.project.model_dump(), "patterns": [], "clips": []})
+    was = len(engine.studio.project.rack)
+    first = take()
+    got = route(first["clip"], 9)  # nothing else plays the sound: it moves itself
+    assert (got["insert"], got["copied"]) == (9, "")
+    assert engine.studio.project.rack[0].insert == 9 and len(engine.studio.project.rack) == was
+    second = take()
+    got = route(second["clip"], 0)  # the first take plays it too: a copy, on a new mixer track
+    song = engine.studio.project
+    assert got["copied"] and got["insert"] not in (0, 9) and len(song.rack) == was + 1
+    assert song.rack[0].insert == 9 and song.rack[-1].insert == got["insert"]
+    assert song.rack[-1].sound == song.rack[0].sound
+    assert list(song.pattern(second["pattern"]).roll) == [str(was)]
+    assert list(song.pattern(first["pattern"]).roll) == ["0"]
+    assert song.mixer[str(got["insert"])].name == song.rack[-1].name
+    assert route("gone", 1) == 400 and route(first["clip"], 200) == 400
+    assert client.post("/api/v1/record/mixer", json={}, headers=AUTH).status_code == 400
+
+
+def test_a_take_can_hold_several_drum_pads(app: Any) -> None:
+    client, engine = app
+    song = engine.studio.project.model_dump()
+    song["rack"].append({**song["rack"][0], "name": "Clap"})
+    engine.studio.put(song)
+    body: dict[str, Any] = {
+        "channel": 0,
+        "notes": [[0, 1, 60, 90]],
+        "lane": 5,
+        "start": 0,
+        "bars": 1,
+    }
+    body["more"] = {"1": [[4, 1, 60, 80]]}
+    got = client.post("/api/v1/record/notes", json=body, headers=AUTH).json()["result"]
+    assert set(engine.studio.project.pattern(got["pattern"]).roll) == {"0", "1"}
+    body["more"] = {"77": [[4, 1, 60, 80]]}
+    assert client.post("/api/v1/record/notes", json=body, headers=AUTH).status_code == 400

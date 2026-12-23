@@ -1,0 +1,7 @@
+/* the dot: there is something you haven't saved */
+#unsaved { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--peel); } #unsaved[hidden] { display: none; }
+#pop.songs-pop { width: 350px; }
+/* the question before another song takes over */
+#ask-save { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #000b; backdrop-filter: blur(5px); transition: opacity .18s; } #ask-save.out { opacity: 0; pointer-events: none; }
+.sv-box { width: min(440px, calc(100vw - 32px)); display: grid; gap: 14px; padding: 26px; border-radius: 26px; background: #15120e; box-shadow: 0 0 0 1px #37332c, 0 40px 120px #000, 0 0 90px -40px var(--peel); } .sv-box h2 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; } .sv-box p { color: var(--dim); }
+.sv-box input { padding: 12px 14px; border-radius: 14px; background: #000; color: var(--ink); font-size: 16px; box-shadow: inset 0 0 0 1.5px #37332c; } .sv-box input:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--peel); } .sv-box input::selection { background: var(--peel); color: #000; } .sv-acts { display: flex; gap: 8px; } .sv-acts .btn { flex: 1; }

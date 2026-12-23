@@ -758,7 +758,8 @@ def build(
 
     @api.post("/record/notes")
     def record_notes(body: JsonBody) -> Any:
-        """{"channel", "notes": [[step, length, note, velocity]], "lane", "start", "bars"}."""
+        """{"channel", "notes": [[step, length, note, velocity]], "lane", "start", "bars",
+        "more"?: {channel: notes}}."""
         return wrap(
             lambda: engine.studio.recorder.notes(
                 int(body["channel"]),
@@ -767,8 +768,15 @@ def build(
                 float(body["start"]),
                 float(body["bars"]),
                 body.get("insert"),
+                more={int(k): v for k, v in cast("dict[str, Any]", body.get("more") or {}).items()},
             )
         )
+
+    @api.post("/record/mixer")
+    def record_mixer(body: JsonBody) -> Any:
+        """{"clip", "insert"}: the mixer track a take goes to, 0 for a new one. A sound that plays
+        elsewhere too stays as it is: the take gets its own copy (``copied`` names it)."""
+        return wrap(lambda: engine.studio.recorder.route(str(body["clip"]), int(body["insert"])))
 
     @api.post("/record/hum")
     def record_hum(
@@ -1015,9 +1023,20 @@ def build(
     def project_list() -> Any:
         return wrap(engine.studio.songs)
 
+    @api.post("/project/save")
+    def project_save(body: OptBody = None) -> Any:
+        """{"name"?, "replace"?: true}: save the song in ~/FruityLang/Songs. Another name makes a
+        file of its own. ``exists``: another song is called that, and nothing was written."""
+        b = body or {}
+        return wrap(
+            lambda: engine.studio.songbox.save(
+                str(b.get("name") or ""), replace=b.get("replace") is True
+            )
+        )
+
     @api.post("/project/load")
     def project_load(body: JsonBody) -> Any:
-        """Open a kept song or read an .flp: {"path"}. The .flp itself is never changed."""
+        """{"path"}: open a saved or kept song, or read an .flp, which is never changed."""
         return wrap(lambda: engine.studio.open_song(str(body["path"])))
 
     @api.post("/project/open")

@@ -115,7 +115,8 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 | `GET /templates` | Genres that write a whole song, and who made the free sounds. |
 | `POST /project/new` | `{"genre"?, "key"?, "tempo"?, "chords"?, "name"?, "seed"?}`: a new song. |
 | `GET /project`, `/project/list` | Is this song open and current in FL; songs you can open. |
-| `POST /project/load` | `{"path"}`: a kept song or an `.flp`, which is read and never changed. |
+| `POST /project/save` | `{"name"?, "replace"?}`: saves the song as `~/FruityLang/Songs/<name>.flang`. Another name makes a file of its own; `exists` in the answer means another song is called that and nothing was written. `GET /project` has `song`: `{"path", "changed"}`. |
+| `POST /project/load` | `{"path"}`: a saved or kept song or an `.flp`, which is read and never changed. |
 | `POST /project/open` | Writes a new `.flp` and opens it in FL. |
 | `POST /project/export` | `{"formats": ["mp3", "wav", "ogg", "flac", "mid", "flp"], "stems": false}`: files in `~/FruityLang/Exports`, made by FruityLang. `"pattern"`: the id of one pattern instead of the song. `"quality"`: `cd` (44.1 kHz, 24 bit), `video` (48 kHz) or `studio` (96 kHz, WAV in 32-bit float). `"loud"`: `mix` (as you hear it), `stream` (-14 LUFS) or `loud` (-9 LUFS), true peaks under -1 dB. `"by": "fl"` has FL render the audio instead: it closes for that, and without `"close": true` it refuses while FL is open. |
 | `GET /keyboards` | `{"native", "names"}`: MIDI keyboards the sound engine listens to. Over the live socket, `{"do": "midi", "to": <channel>, "away": false}` says what they play, and `{"event": "midi", "to", "rows": [[ms ago, status, note, velocity]]}` tells what was played. |
@@ -158,7 +159,8 @@ Each of these has a CLI command (`fruity --help`) and an MCP tool.
 | `POST /record/ready` | `{"start": bar}`. Brings FL up to date and its tempo to the song's. Returns `backing` (`fl`, `studio` or `none`), `fl` (can FL sound this song's channels) and `tempo`. |
 | `POST /record/audio?lane=&start=&bars=&insert=` | Body: a WAV that starts on its first beat. Makes a channel, a mixer track (the next free one without `insert`), a pattern and a clip. |
 | `POST /record/hum?lane=&start=&tempo=&zero=&free=` | Body: a WAV of a hummed or sung tune. Its notes, in the song's key and on its grid, become a clip on that track. `zero` is when bar `start` begins, in seconds of the recording; with `free=true` any beat, and the first note is the first beat. The WAV isn't kept. |
-| `POST /record/notes` | `{"channel", "notes": [[step, length, note, velocity]], "lane", "start", "bars", "insert"?}`: a pattern and a clip. |
+| `POST /record/notes` | `{"channel", "notes": [[step, length, note, velocity]], "lane", "start", "bars", "insert"?, "more"?}`: a pattern and a clip. `more` is `{channel: notes}` for what other channels played in the same take. |
+| `POST /record/mixer` | `{"clip", "insert"}`: the mixer track that take goes to; 0 is a new one. When other patterns play the same sound, the take gets a copy of it (`copied` names it) and they stay as they were. |
 | `POST /transport/play` | Also takes `"once": true`: stop at the end even if the song loops. With `"hold": true` it only gets ready, and `POST /transport/go` starts it on time. |
 | `POST /system/mic_settings` | Opens Windows' microphone privacy page. |
 

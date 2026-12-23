@@ -727,6 +727,9 @@ class Engine:
                 return self.studio.pitch(int(p["index"]), int(p["semitones"]))
             case "project.list":
                 return self.studio.songs()
+            case "song.save":
+                again = p.get("replace") is True
+                return self.studio.songbox.save(str(p.get("name") or ""), replace=again)
             case "project.load":
                 return self.studio.open_song(str(p.get("path", "")))
             case "project.open":

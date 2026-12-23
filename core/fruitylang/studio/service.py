@@ -44,6 +44,10 @@ from fruitylang.studio.mixing import Mixing
 from fruitylang.studio.natives import Natives
 from fruitylang.studio.player import Player
 from fruitylang.studio.record import Recorder
+from fruitylang.studio.songs import KIND, Songs, file_for
+from fruitylang.studio.songs import folder as songs_folder
+from fruitylang.studio.songs import kept as kept_folder
+from fruitylang.studio.songs import read as read_song
 from fruitylang.studio.stems import Splitter
 from fruitylang.studio.system import System
 from fruitylang.studio.tryouts import Tryouts
@@ -109,6 +113,7 @@ class Studio:
         self._ours_at: tuple[float, bool] = (0.0, False)
         self._last_form: dict[str, str] = {}  # so a genre's next song is laid out differently
         self.files = Files(self)
+        self.songbox = Songs(self)
         self.faces = Faces(self)
         self.dock = Dock()
         self.skins = skins.Learner(self)
@@ -441,15 +446,18 @@ class Studio:
         self.player.stop()
         self.keep()
         self.adopt(song)
+        self.songbox.belongs(None, same=not genre)
         return {"name": song.name, "length": song.length()}
 
     def keep(self) -> None:
-        """Put the current song aside before something replaces it."""
+        """Put the current song aside before something replaces it, unless it is saved."""
         from fruitylang.studio.files import safe_name
 
         if not self.project.clips and not self.project.rack:
             return
-        folder = fruity_home() / "studio" / "songs"
+        if self.songbox.path and not self.songbox.changed():
+            return
+        folder = kept_folder()
         stem, n = safe_name(self.project.name), 1
         doc = self.project.model_dump_json(indent=1)
         while (f := folder / f"{stem}{'' if n == 1 else f' {n}'}.json").is_file():
@@ -459,33 +467,39 @@ class Studio:
         model.save(self.project, f)
 
     def songs(self) -> dict[str, Any]:
-        """What can be opened: kept songs, our projects and FL's recent files."""
+        """What can be opened: songs you saved, ones FruityLang put aside when they weren't, and
+        FL's recent files."""
         from fruitylang.studio.files import recent_projects
 
-        kept = sorted(
-            (fruity_home() / "studio" / "songs").glob("*.json"),
-            key=lambda p: p.stat().st_mtime, reverse=True,
-        )  # fmt: skip
         recent = [] if self.engine.fake else recent_projects()
         return {
-            "songs": [{"name": p.stem, "path": str(p)} for p in kept[:30]],
+            "songs": self.songbox.rows(songs_folder(), KIND, 200),
+            "kept": self.songbox.rows(kept_folder(), ".json", 30),
+            "folder": str(songs_folder()),
             "projects": [{"name": p.stem, "path": str(p)} for p in recent[:20]],
         }
 
     def open_song(self, path: str) -> dict[str, Any]:
-        """Open a kept song, or read an FL project (which is never written to)."""
+        """Open a saved or kept song, or read an FL project (which is never written to)."""
         p = Path(path)
-        if p.suffix.lower() == ".json":
-            if (fruity_home() / "studio" / "songs").resolve() not in p.resolve().parents:
-                raise ValueError("that isn't a kept song")
-            song = model.load(p)
+        if p.suffix.lower() in (".json", KIND):
+            homes = {songs_folder().resolve(), kept_folder().resolve()}
+            if not homes & set(p.resolve().parents):
+                raise ValueError("that isn't one of FruityLang's songs")
+            song = read_song(p)
             if self.engine.apart:
                 fill(song)
         else:
             song = self.files.read(p)
         self.player.stop()
         self.keep()
-        self.adopt(song)
+        if p.resolve().parent == songs_folder().resolve():
+            song.name = song.name if file_for(song.name) == p else p.stem  # renamed in Explorer
+            self.adopt(song)
+            self.songbox.belongs(p, same=True)
+        else:
+            self.adopt(song)
+            self.songbox.belongs(None, same=True)
         return {"name": song.name, "patterns": len(song.patterns), "clips": len(song.clips),
                 "channels": len(song.rack)}  # fmt: skip
 
@@ -809,6 +823,7 @@ class Studio:
         self.player.stop()
         self.keep()
         self.adopt(model.Project.model_validate(song.model_dump()))
+        self.songbox.belongs(None, same=False)
         self.emit({"event": "job", "phase": "done", "text": "Written out"})
         return {"name": title, "tempo": heard.tempo, "key": heard.key, "bars": heard.bars,
                 "chords": heard.chords[:32]}  # fmt: skip

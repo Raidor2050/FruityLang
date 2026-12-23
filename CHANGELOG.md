@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### 0.16.1 · Play it in (23 December 2026)
+
+- **I, on every playlist track**, records the sound that is lit in the channel rack straight onto that track. You get
+  a count-in, the song plays along, and your notes grow on the track as you play. Space keeps the take, Esc throws it
+  away.
+- **Every take gets its own new pattern**, and then FruityLang asks which mixer track it should go to: the one it has,
+  a new one, or any other. If the sound plays elsewhere in the song too, the take gets its own copy, so the rest of
+  your mix stays as it was.
+- **Click a sound in the channel rack and your PC keyboard plays it.** It stays lit, and the Record button above the
+  rack records it. Right-click that button to choose the track.
+- **Save your songs.** Ctrl+S, or Save in the Songs list at the top left, keeps a song in FruityLang\Songs. An orange
+  dot beside its name means there are changes you haven't saved. Give it another name to keep both versions; the last
+  version before each save stays in Songs\Backup.
+- **It asks before a song makes room for another.** New blank song, a new genre song, opening another one: if there is
+  something unsaved, you can save it, go on without, or cancel. A song you don't save is still kept in the Songs list.
+- **The piano roll shows what you play.** Keys you press light up across it in the channel's colour, and so do the
+  notes of a pattern while it plays.
+- **The keyboard picture at the top left fades away** after a moment instead of covering the screen while you play.
+
 ### 0.16.0 · Finished songs (23 December 2026)
 
 - **Songs come out finished.** Every genre now has a real mix: an EQ on each part, a bass that holds steady, room for

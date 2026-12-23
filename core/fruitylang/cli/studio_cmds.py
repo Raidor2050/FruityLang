@@ -123,9 +123,9 @@ def export(
 
 
 def songs(ctx: typer.Context) -> None:
-    """Songs you can open: kept ones and FL's recent projects."""
+    """Songs you can open: saved ones, ones put aside unsaved and FL's recent projects."""
     r = _run(ctx, "project.list", {})
-    for s in (*r["songs"], *r["projects"]):
+    for s in (*r["songs"], *r["kept"], *r["projects"]):
         typer.echo(f"  {s['name']:<36} {s['path']}")
 
 

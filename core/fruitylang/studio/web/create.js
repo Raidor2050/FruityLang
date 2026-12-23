@@ -196,7 +196,7 @@ function crFail(e, small) {
   const fl = /FL's own channels/.test(e.message);
   crSay(e.message, small, fl ? [["Start a new song", crNewSong]] : [], true);
 }
-async function crNewSong() { await save(); try { await api("POST", "/project/new", {}, { quiet: true }); } catch (e) { return crSay(e.message, "", [], true); } crForget(); await crPulled(); crSay("A new song. Say what to make", "", crIdeas()); }
+async function crNewSong() { if (!await saveFirst("starting a new song")) return; try { await api("POST", "/project/new", {}, { quiet: true }); } catch (e) { return crSay(e.message, "", [], true); } crForget(); await crPulled(); crSay("A new song. Say what to make", "", crIdeas()); }
 async function crPulled() { await pullSong().catch(quietly); loadChannels(); crParts(); crFacts(); }
 
 // ── the loop ─────────────────────────────────────────────────────────────

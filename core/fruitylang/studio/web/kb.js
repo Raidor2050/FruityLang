@@ -11,7 +11,7 @@ const KB = {
   root: (localStorage.kbRoot ?? "") === "" ? null : +localStorage.kbRoot, scale: localStorage.kbScale || "", voice: localStorage.kbVoice || "close",
   vel: Math.max(1, Math.min(127, +localStorage.kbVel || 100)), stage: localStorage.kbStage !== "off",
   held: new Map(),  // key code -> {notes, t (who plays them), pad (a drum channel)}
-  hudT: 0, told: "",
+  hudT: 0, told: "", playedAt: -1e9,
 };
 const KB_ROWS = [
   ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"],
@@ -57,7 +57,7 @@ function kbPlays(code, t) {
 const KB_CH = {
   id: "ch", get name() { const c = chan(); return c ? c.name : "a sound"; }, get color() { const c = chan(); return c ? hexOf(c, null) : "#ff8a3d"; },
   on: (n, v, ms) => { noteOn(n, v, ms); squash($(".dock.on") || $(".row.keys .led")); }, off: (n, ms) => noteOff(n, ms),
-  pad: (c, v) => { sendNote(c, ROOT, v); if (v) squash($(`.row[data-ch="${c.index}"] .led`) || $(`.dock[data-ch="${c.index}"]`) || $(`.pad[data-ch="${c.index}"]`)); },
+  pad: (c, v) => { sendNote(c, ROOT, v); rollLight(ROOT, v, c); if (KR.on) { if (v) RC.log.push({ note: ROOT, vel: v, on: ctxNow(), off: null, ch: c.index }); else { const e = RC.log.findLast(x => x.ch === c.index && x.off === null); if (e) e.off = Math.max(e.on + .01, ctxNow()); } } if (v) squash($(`.row[data-ch="${c.index}"] .led`) || $(`.dock[data-ch="${c.index}"]`) || $(`.pad[data-ch="${c.index}"]`)); },
 };
 /** The rack channel that already plays one of FL's plugins: the one the keys play, if it is one. */
 function kbChannelOf(p) {
@@ -127,7 +127,9 @@ function kbSays(t) {
 }
 function kbLight(code, on, t) {
   for (const c of $$(`.kb-map [data-code="${code}"]`)) { c.classList.toggle("down", on); if (on && !still.matches) spring(c, [{ transform: "translateY(3px) scale(1.12, .78)" }, { transform: "none" }], { ms: 460 }); }
-  if (on) { if (!$(".kb-strip") || view !== "plugins") kbHud(t); clearTimeout(KB.hudT); } else if (!KB.held.size) { clearTimeout(KB.hudT); KB.hudT = setTimeout(kbHudHide, 1800); }
+  if (!on) return; const now = performance.now(), again = now - KB.playedAt < 20000; KB.playedAt = now;
+  if (again || shows("roll") || $(".kb-strip") && view === "plugins") return;  // it says what the keys do once, then gets out of the way however long you play
+  kbHud(t); clearTimeout(KB.hudT); KB.hudT = setTimeout(kbHudHide, 1200);
 }
 /** Over the page while you play, under the keyboard button: what the keys do. */
 function kbHud(t = kbTarget() || KB_CH, again) {
@@ -149,6 +151,28 @@ function kbShow(flash) {
   if (view === "record" && P) renderPiano();
   const p = $("#pop"); if (!p.hidden && p.classList.contains("kb-pop")) { const at = p.scrollTop; p.replaceChildren(...kbMenuItems()); p.scrollTop = at; }
 }
+
+// ── the notes you play, on the piano roll ─────────────────────────────────
+/** Notes that sound under your fingers: note -> {c: colour, vel, off: when it was let go}. */
+const LIT = new Map(); let litRaf = 0;
+const LIT_FADE = 320;
+function rollLight(n, vel, ch) {
+  if (vel) LIT.set(n, { c: hexOf(ch || {}, null) || "#ff8a3d", vel, off: 0 }); else { const l = LIT.get(n); if (!l) return; l.off = performance.now(); }
+  if (!shows("roll")) { if (!vel) LIT.delete(n); return; }
+  if (vel) { const rows = Math.floor(($("#piano").clientHeight - VELH) / R.row); if (rows > 4) { if (n > R.top - 1) R.top = Math.min(127, n + 2); else if (n < R.top - rows + 2) R.top = Math.max(rows, n + rows - 3); } }  // never off the screen
+  if (!litRaf) litRaf = requestAnimationFrame(litDraw);
+}
+function litDraw() {
+  const now = performance.now(); let fading = false; for (const [n, l] of LIT) if (l.off) { if (now - l.off > LIT_FADE) LIT.delete(n); else fading = true; }
+  if (shows("roll")) drawRoll(); litRaf = fading ? requestAnimationFrame(litDraw) : 0;
+}
+/** Every note that sounds now: the ones the pattern plays, then yours on top. */
+function litNow(mine, color) {
+  const out = new Map(); if (playing && R.now !== null) for (const n of mine) if (rollSounds(n)) out.set(n[2], { c: color, a: 1 });
+  const now = performance.now(); for (const [n, l] of LIT) out.set(n, { c: l.c, a: l.off ? Math.max(0, 1 - (now - l.off) / LIT_FADE) : 1, mine: true }); return out;
+}
+/** The picture comes a step at a time, so a note counts for every step it touches. */
+const rollSounds = (n) => { const s = Math.floor(R.now + 1e-6); return n[0] < s + 1 && n[0] + n[1] > s; };
 
 // ── the menu: right-click the keyboard button ────────────────────────────
 function kbMenu(from = $("#typing")) { openPop(from, kbMenuItems(), "kb-pop"); }

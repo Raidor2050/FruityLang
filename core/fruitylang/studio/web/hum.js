@@ -28,7 +28,7 @@ function laneShift(was, from) {
 }
 function laneButtons(li) {
   const l = P.lanes[li], b = (t, cls, on, fn, title) => { const x = btn(t, cls + (on ? " on" : ""), fn, title); x.ariaPressed = !!on; x.ariaLabel = `${title.split(".")[0]}: ${l.name}`; return x; };
-  return [b("M", "m", l.mute, () => muteLane(li), "Mute"), b("S", "m s", l.solo, (e) => soloLane(li, e.shiftKey), "Solo. Shift+click to hear several"), b("H", "m h", HUM.on && HUM.lane === li, () => humToggle(li), "Hum or sing a tune onto this track")];
+  return [b("M", "m", l.mute, () => muteLane(li), "Mute"), b("S", "m s", l.solo, (e) => soloLane(li, e.shiftKey), "Solo. Shift+click to hear several"), b("H", "m h", HUM.on && HUM.lane === li, () => humToggle(li), "Hum or sing a tune onto this track"), b("I", "m i", KR.on && KR.lane === li, () => keyRecToggle(li), "Record the sound picked in the channel rack onto this track. Play it with your keys")];
 }
 
 // ── listening ────────────────────────────────────────────────────────────

@@ -582,6 +582,8 @@ class Files:
             "clicks": self.studio.clicks,
             "linked": p.linked,
             "name": p.name,
+            "song": self.studio.songbox.state(),
+            "songs": str(fruity_home() / "Songs"),
             "busy": self.busy,
             "last": self.last,
             "folder": str(fruity_home() / "Projects"),
@@ -1146,6 +1148,8 @@ class Files:
         """Reveal a file we made in Explorer."""
         p = Path(path).resolve()
         home = fruity_home().resolve()
+        if p == home / "Songs":
+            p.mkdir(parents=True, exist_ok=True)
         if home not in p.parents or not p.exists():
             raise ValueError("that file isn't in the FruityLang folder")
         if sys.platform == "win32":

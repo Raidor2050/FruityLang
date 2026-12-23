@@ -58,7 +58,7 @@ async function save() {
 }
 function timeTravel(from, to) {
   if (!from.length) return;
-  to.push(JSON.stringify(P)); setSong(JSON.parse(from.pop())); if (shows("mixer") || DECK.on) { dirty = true; save().then(loadMixer); } else queueSave();
+  to.push(JSON.stringify(P)); const had = P.rack.length; setSong(JSON.parse(from.pop())); if (P.rack.length !== had) { dirty = true; save().then(() => { loadChannels(); loadMixer(); }); } else if (shows("mixer") || DECK.on) { dirty = true; save().then(loadMixer); } else queueSave();
 }
 function setSong(p) {
   P = p; if (!pat(sel)) sel = P.patterns[0] ? P.patterns[0].id : null;
@@ -311,7 +311,7 @@ function renderRack() {
   const n = Math.min(p.bars, 64) * STEPS, size = rackCell(n);
   rows.style.setProperty("--cell", size + "px");
   for (const ch of CH) rows.append(rowEl(ch, p, n, size));
-  rows.append(more); rowMotion(was);
+  rows.append(more); rowMotion(was); markPlayed();
 }
 function rowEl(ch, p, n, size) {
   const k = String(ch.index), ins = P.rack[ch.index], r = el("div", "row" + (ch.muted ? " off" : "")); r.dataset.ch = k; r.style.setProperty("--c", hexOf(ch, p));
@@ -324,6 +324,7 @@ function rowEl(ch, p, n, size) {
   vol.onchange = () => { ch.volume = +vol.value; if (ins) edit(() => (P.rack[ch.index].volume = ch.volume)); else api("PATCH", `/channels/${k}`, { volume: ch.volume }).catch(quietly); };
   const prev = btn("‹", "step-sound", () => nextSound(ch, -1), "Previous sound like this"), next = btn("›", "step-sound", () => nextSound(ch, 1), "Next sound like this"), swap = btn("", "swap", () => openSwap(ch, swap), "Change the sound");
   swap.ariaLabel = "Change the sound of " + ch.name; swap.innerHTML = '<svg viewBox="0 0 16 16"><path d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3"/></svg>';
+  head.addEventListener("pointerdown", (e) => { if (!e.button && !e.target.closest("input, .m")) rackPick(ch.index); }, true);
   head.append(led, name, ...tapButtons(ch), prev, next, swap, mute, vol);
   head.oncontextmenu = (e) => openRowMenu(e); const openRowMenu = (e, from = 0) => openMenu(e, [fillTools(p, k, from), ["Change the sound", () => openSwap(ch, swap)], ["Edit notes", () => { R.ch = k; R.auto = ""; goView("roll"); }],
     ...(ins && isSample(ins.source || ins.sound) ? [[`Pitch ${ins.pitch > 0 ? "+" : ""}${ins.pitch || 0}`, () => openPitch(ch, head)]] : []),
@@ -435,7 +436,7 @@ let flT = 0;
 function fromFL(e) { if (e.text) toast(e.text); clearTimeout(flT); flT = setTimeout(() => { loadChannels(); if (shows("mixer") || DECK.on || (view === "record" && RC.mixing)) loadMixer(); }, 60); }
 function offerProject(e) {
   job("ask", `FL has "${e.name}" open`); const b = $("#job button"); b.hidden = false; b.textContent = "Bring it in"; clearTimeout(jobT);
-  b.onclick = () => { $("#job").className = ""; api("POST", "/project/load", { path: e.path }).then(() => pullSong()).then(loadChannels).catch(quietly); }; jobT = setTimeout(() => ($("#job").className = ""), 12000);
+  b.onclick = () => { $("#job").className = ""; saveFirst(`bringing in "${e.name}"`).then(yes => yes && api("POST", "/project/load", { path: e.path }).then(() => pullSong()).then(loadChannels)).catch(quietly); }; jobT = setTimeout(() => ($("#job").className = ""), 12000);
 }
 async function loadChannels() {
   try { CH = await api("GET", "/rack", undefined, { quiet: true }); } catch { CH = []; }
@@ -521,7 +522,7 @@ const COMMANDS = () => [
   [playing ? "Stop" : "Play", "Space", () => (playing ? stop() : play())],
   ["New pattern", "N", () => newPattern()],
   ...VIEWS.map((v, i) => [VIEW_NAME[v], String(i + 1), () => goView(v)]),
-  ...(!APART || PROJ.fl ? [["Open in FL Studio", "", openInFL]] : []), ["Export", "", openExport], ["Change key", "Y", openKeys], ["Change tempo", "T", openTempo], ["Songs", "", openSongs], ["Genres", "", () => showBrowser("genres")],
+  ...(!APART || PROJ.fl ? [["Open in FL Studio", "", openInFL]] : []), ["Export", "", openExport], ["Change key", "Y", openKeys], ["Change tempo", "T", openTempo], ["Save the song", "Ctrl+S", () => saveSong()], ["New blank song", "", () => startSong({})], ["Songs", "", openSongs], ["Genres", "", () => showBrowser("genres")],
   ["Import MIDI or sound", "", () => $("#file").click()],
   [P.loop ? "Loop off" : "Loop on", "", () => $("#loop").click()],
   ["Undo", "Ctrl Z", () => timeTravel(undo, redo)],
@@ -628,7 +629,7 @@ function setPlaying() {
   renderSpace();
   if (playing && DR.on) drumHush();
   const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); $("#play").title = !on ? "Play or pause (Space)" : BY === "fl" ? `Playing in FL Studio${WHY ? `: ${WHY}` : ""}. Click to pause (Space)` : BY === "here" && !APART ? "Playing in FruityLang, FL Studio is quiet. Click to pause (Space)" : "Pause (Space)"; document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
-  if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); meters({}); analyzeSoon(0); }
+  if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); R.now = null; if (shows("roll")) drawRoll(); meters({}); analyzeSoon(0); }
 }
 
 // ── menus, help ──────────────────────────────────────────────────────────
@@ -638,7 +639,7 @@ function openMenu(e, items) {
   m.hidden = false; m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + "px";
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
-const KEYS = [["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play notes on Record. Left and right arrows change octave"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 8", "Playlist, channel rack, piano roll, mixer, plugins, record, create, 3D"], ["On 3D", "Scroll or arrows travel along the song, Ctrl+scroll zooms, F fits it all. Click a bar to start there"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere, and the plugin on the Plugins stage. [ ] octave, - = velocity. Right-click it: piano, scale, chords, drum pads"], ["Space", "Play or stop"], ["L", "Play the pattern or the song: the PAT and SONG switch, as in FL"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
+const KEYS = [["Ctrl+S", "Save the song"], ["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play the sound that is lit in the channel rack. Left and right arrows change octave on Record"], ["I on a track", "Record that sound onto it. Space keeps the take, Esc throws it away"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 8", "Playlist, channel rack, piano roll, mixer, plugins, record, create, 3D"], ["On 3D", "Scroll or arrows travel along the song, Ctrl+scroll zooms, F fits it all. Click a bar to start there"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere, and the plugin on the Plugins stage. [ ] octave, - = velocity. Right-click it: piano, scale, chords, drum pads"], ["Space", "Play or stop"], ["L", "Play the pattern or the song: the PAT and SONG switch, as in FL"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
   ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Tap, then Space", "Tap a channel's rhythm in, on the channel rack"], ["Drag in the piano roll", "Select notes. Click to add one"], ["Right-click in the piano roll", "Chords: types, voicings, what fits. Right-drag rubs notes out"], ["Ctrl+D", "Duplicate clips or notes"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag", "Select notes"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
 function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
 function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (shows("mixer")) renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); lySync(); renderDeck(); renderArrange(); renderPads(); renderSpace(); }

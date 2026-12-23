@@ -129,7 +129,7 @@ function renderRoll() {
   if (!CH.some(c => String(c.index) === R.ch)) R.ch = null;
   if (R.ch === null) { const c = CH.find(c => isTune(c) && notesOf(p, c.index).length) || CH.find(isTune) || CH[0]; R.ch = c ? String(c.index) : null; }
   for (const c of CH.filter(c => isTune(c) || String(c.index) === R.ch || notesOf(p, c.index).length)) {
-    const b = btn(c.name, "pick" + (String(c.index) === R.ch ? " on" : "") + (notesOf(p, c.index).length ? " has" : ""), () => { R.ch = String(c.index); R.sel.clear(); renderRoll(); });
+    const b = btn(c.name, "pick" + (String(c.index) === R.ch ? " on" : "") + (notesOf(p, c.index).length ? " has" : ""), () => { R.ch = String(c.index); R.sel.clear(); playWith(c.index); renderRoll(); });
     b.style.setProperty("--c", hexOf(c, p)); box.append(b);
   }
   if (R.auto !== sel + R.ch) { R.auto = sel + R.ch; frameRoll(p); }
@@ -156,6 +156,11 @@ function drawRoll() {
   const src = refSourceOf(p), was = src && src.key !== src.to ? refScale(src.key) : null;  // a song's own key, lit beside the keys
   if (was) for (let n = R.top, y = 0; y < body && n >= 0; n--, y += R.row) if (was.includes(n % 12)) { g.fillStyle = n % 12 === refKey(src.key).root ? "#ffc46b" : "#ffc46b66"; g.fillRect(KEYW - 5, y + 1, 3, R.row - 3); }
   if (was) { g.fillStyle = "#ffc46b"; g.textAlign = "right"; g.fillText(`${src.title}: its own key ${src.key}, written in ${src.to}`, w - 14, 12); g.textAlign = "left"; }
+  const color = hexOf(CH.find(c => String(c.index) === R.ch) || {}, p), mine = p && R.ch !== null ? notesOf(p, R.ch) : [], lit = litNow(mine, color);
+  for (const [n, l] of lit) {  // what sounds now: its key, and its row all the way across
+    const y = Y(n); if (y < 0 || y >= body) continue; g.globalAlpha = l.a * (l.mine ? .3 : .14); g.fillStyle = l.c; g.fillRect(KEYW, y, w, R.row - 1); g.globalAlpha = l.a;
+    g.shadowColor = l.c; g.shadowBlur = 14; block(0, y, KEYW - 2, R.row - 1, [0, 5, 5, 0]); g.shadowBlur = 0; g.fillStyle = "#000"; g.font = "bold 11px Bahnschrift, 'Segoe UI'"; g.fillText(noteName(n), 6, y + R.row / 2 + 1); g.font = "11px Bahnschrift, 'Segoe UI'"; g.globalAlpha = 1;
+  }
   if (!p || R.ch === null) { g.fillStyle = "#b0a899"; g.fillText(p ? "Add a synth from Sounds, then draw its notes here" : "Make a pattern to start", KEYW + 24, 40); return; }
   for (let t = Math.floor(R.x); X(t) < w; t++) { if (t % 4 && R.step < 14) continue; g.fillStyle = t % 16 === 0 ? "#4a453c" : t % 4 === 0 ? "#2b2721" : "#15130f"; if (X(t) >= KEYW) g.fillRect(X(t), 0, 1, h); }
   g.fillStyle = "#000000a6"; g.fillRect(Math.max(KEYW, X(p.bars * STEPS)), 0, w, h);
@@ -164,13 +169,14 @@ function drawRoll() {
     const k = String(c.index); if (k === R.ch || !isTune(c)) continue;
     g.fillStyle = hexOf(c, p) + "2e"; for (const n of notesOf(p, k)) block(X(n[0]) + 1, Y(n[2]) + 1, Math.max(3, n[1] * R.step - 2), R.row - 3, 4);
   }
-  const color = hexOf(CH.find(c => String(c.index) === R.ch) || {}, p), mine = notesOf(p, R.ch);
   const trying = chordOpen() ? CHD.hide : [];
   for (const n of mine) {
     if (trying.some(h => h.every((v, i) => v === n[i]))) continue;
     let x = X(n[0]), y = Y(n[2]); const nw = Math.max(4, n[1] * R.step - 1), way = PAL.born.size ? rollWay(n, x, y) : null;
     if (way) { [x, y] = way; const s = way[2], hh = (R.row - 2) * s, ww = Math.max(4, nw * Math.min(1, s)); g.globalAlpha = .3 * way[3]; g.fillStyle = "#ffd9a0"; block(x - 6 * way[3], y - 6 * way[3], ww + 12 * way[3], R.row + 12 * way[3], 10); g.globalAlpha = Math.min(1, .3 + s); g.fillStyle = way[3] > .5 ? "#fff3e0" : R.sel.has(n) ? "#fbf5ea" : color; block(x, y + (R.row - 2 - hh) / 2, ww, hh, 5); g.globalAlpha = 1; continue; }
-    g.globalAlpha = .45 + .55 * n[3] / 127; g.fillStyle = R.sel.has(n) ? "#fbf5ea" : color; block(x, y, nw, R.row - 2, 5); g.globalAlpha = 1;
+    g.globalAlpha = .45 + .55 * n[3] / 127; g.fillStyle = R.sel.has(n) ? "#fbf5ea" : color;
+    if (playing && R.now !== null && rollSounds(n)) { g.globalAlpha = 1; g.shadowColor = color; g.shadowBlur = 18; block(x, y, nw, R.row - 2, 5); g.shadowBlur = 0; g.fillStyle = "#ffffffb0"; }
+    block(x, y, nw, R.row - 2, 5); g.globalAlpha = 1;
     if (nw > 30) { g.fillStyle = "#000"; g.fillText(noteName(n[2]), x + 6, y + R.row / 2); }
   }
   drawChords(g, block, X, Y); palGhost(g, block, X, Y);
@@ -476,7 +482,7 @@ let APART = false;  // FruityLang by itself: FL Studio is only somewhere a song 
 async function loadProject() {
   try { PROJ = await api("GET", "/project", undefined, { quiet: true }); } catch { PROJ = {}; }
   if (PROJ.clicks !== undefined && !playing) showMetro(PROJ.clicks);
-  showSync(PROJ.sync || { is: "closed", text: "" });
+  showSync(PROJ.sync || { is: "closed", text: "" }); showSaved();
 }
 // The sync button: in step, being told, behind, or FL has something else. The server says when it changes
 const SYNC = { synced: "In sync", working: "Syncing", behind: "Sync to FL", other: "Open in FL", closed: "Open in FL" };
@@ -521,13 +527,13 @@ async function openSongs() {
   const name = el("input", "rename"); name.value = P.name; name.spellcheck = false; name.ariaLabel = "Song name";
   name.onkeydown = (e) => { if (e.key === "Enter") name.blur(); if (e.key === "Escape") closePop(); }; name.onchange = () => { const v = name.value.trim(); if (v) edit(() => (P.name = v)); };
   const list = el("div", "pick-list"), row = el("div", "fx-acts"); row.append(btn("New blank song", "btn", () => startSong({})), btn("Start from a genre", "btn hot", () => { closePop(); showSide("sounds"); genNew = true; showBrowser("genres"); }));
-  openPop($("#song"), [name, row, list], "songs-pop"); let r; try { r = await api("GET", "/project/list"); } catch { return; }
-  const load = async (s) => { closePop(); await save(); try { await api("POST", "/project/load", { path: s.path }); } catch { return; } arrive(); };
+  openPop($("#song"), [name, saveRow(name), row, list], "songs-pop"); let r; try { r = await api("GET", "/project/list"); } catch { return; }
+  const load = async (s) => { closePop(); if (!await saveFirst(`opening "${s.name}"`)) return; try { await api("POST", "/project/load", { path: s.path }); } catch { return; } arrive(); };
   const add = (t, xs) => { if (xs.length) list.append(el("p", "", t), ...xs.map(s => btn(s.name, "", () => load(s), s.path))); };
-  add("Your songs", r.songs); add("FL Studio projects, brought in as a copy", r.projects);
+  add("Your songs", r.songs); add("Not saved, but kept for you", r.kept); add("FL Studio projects, brought in as a copy", r.projects);
 }
 async function startSong(body) {
-  closePop(); await save(); job("working", body.genre ? "Cooking it up" : "New song");
+  closePop(); if (!await saveFirst("starting a new song")) return; job("working", body.genre ? "Cooking it up" : "New song");
   try { const r = await api("POST", "/project/new", body, { quiet: true }); job("done", r.name); } catch (e) { job("error", e.message); return; }
   await arrive();
 }

@@ -11,7 +11,7 @@ import math
 import re
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import soundfile  # pyright: ignore[reportMissingTypeStubs]
 
@@ -385,8 +385,10 @@ class Recorder:
         insert: int | None = None,
         *,
         name: str = "",
+        more: dict[int, list[list[float]]] | None = None,
     ) -> dict[str, Any]:
-        """Played notes ([step, length, note, velocity]) as a pattern for that channel."""
+        """Played notes ([step, length, note, velocity]) as a pattern for that channel. `more`:
+        what other channels played in the same take, as drum pads do."""
         if not notes:
             raise ValueError("no notes were played")
         s = self.studio
@@ -394,8 +396,9 @@ class Recorder:
             song = s.project.model_copy(deep=True)
             live = s.channels() if not song.rack else []
             names = [r.name for r in song.rack] or [str(c.get("name", "")) for c in live]
-            if channel >= len(names):
-                raise ValueError(f"there's no channel {channel}")
+            for ch in (channel, *(more or {})):
+                if not 0 <= ch < len(names):
+                    raise ValueError(f"there's no channel {ch}")
             whole = max(1, min(model.MAX_PATTERN, math.ceil(bars - 1e-6)))
             base = re.sub(r"\s+\d+$", "", names[channel].strip()) or "Take"
             color = COLORS[len(song.patterns) % len(COLORS)]
@@ -413,9 +416,47 @@ class Recorder:
                     "name": free_name(song, name or f"{base} take"),
                     "color": color,
                     "bars": whole,
-                    "roll": {str(channel): notes},
+                    "roll": {str(channel): notes, **{str(c): n for c, n in (more or {}).items()}},
                 }
             )
             out = self._place(song, pattern, lane, start, min(bars, whole))
             s.put(song.model_dump())
-        return {**out, "channel": channel, "insert": insert}
+        return {**out, "channel": channel, "insert": insert, "start": start}
+
+    def route(self, clip: str, insert: int) -> dict[str, Any]:
+        """The mixer track a take goes to; 0 is a new one. Only the take moves: a sound other
+        patterns play too is copied, and the copy plays the take."""
+        s = self.studio
+        with s.lock:
+            song = s.project.model_copy(deep=True)
+            c = next((x for x in song.clips if x.id == clip), None)
+            p = song.pattern(c.pattern) if c else None
+            if p is None:
+                raise ValueError("that recording isn't in the song any more")
+            if not song.rack:
+                raise ValueError("this song's sounds are in FL Studio: route them in its mixer")
+            if not 0 <= insert <= 126:
+                raise ValueError("mixer tracks go from 1 to 126")
+            insert = insert or free_insert(song, [])
+            copied: list[str] = []
+            for key in sorted({*p.roll, *p.rows}, key=int):
+                ch = int(key)
+                if ch >= len(song.rack) or song.rack[ch].insert == insert:
+                    continue
+                ins = song.rack[ch]
+                if any(
+                    q.id != p.id and (q.roll.get(key) or any(q.rows.get(key, [])))
+                    for q in song.patterns
+                ):
+                    copied.append(ins.name)
+                    base = re.sub(r"\s+\d+$", "", ins.name) or "Take"
+                    ins = ins.model_copy(deep=True, update={"name": free_name(song, base)})
+                    song.rack.append(ins)
+                    parts = cast("tuple[dict[str, Any], ...]", (p.roll, p.rows, p.notes))
+                    for part in parts:
+                        if key in part:
+                            part[str(len(song.rack) - 1)] = part.pop(key)
+                ins.insert, ins.fresh = insert, True
+                self._strip(song, insert, ins.name, ins.color)
+            s.put(song.model_dump())
+        return {"clip": clip, "insert": insert, "copied": " and ".join(copied)}

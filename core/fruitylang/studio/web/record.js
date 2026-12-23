@@ -153,13 +153,13 @@ function noteOn(note, velocity = 100, ms = performance.now(), heard = false) {  
   if (!ch && view !== "record") return toast("Add a sound to play");
   if (!ch) return recNote("Add an instrument to play", [["Add one", addOne]]);
   ctx(); clearTimeout(RC.lastT);
-  const e = { note, vel: velocity, on: ctxNow(ms), off: null, ch: ch.index }; RC.held.set(note, e); RC.log.push(e); if (RC.log.length > 8000) RC.log.shift();
+  const e = { note, vel: velocity, on: ctxNow(ms), off: null, ch: ch.index }; RC.held.set(note, e); rollLight(note, velocity, ch); RC.log.push(e); if (RC.log.length > 8000) RC.log.shift();
   if (heard) e.native = true; else sendNote(ch, note, velocity);
   const at = (note * 7) % 120; for (let d = -6; d <= 6; d++) { const i = (at + d + 120) % 120; RC.ring[i] = Math.max(RC.ring[i], velocity / 127 * Math.exp(-d * d / 9)); }
   RC.level = velocity / 127; $(`#rec-piano [data-n="${note}"]`)?.classList.add("down");
 }
 function noteOff(note, ms = performance.now()) {
-  const e = RC.held.get(note); if (!e) return; RC.held.delete(note); e.off = Math.max(e.on + .01, ctxNow(ms));
+  const e = RC.held.get(note); if (!e) return; RC.held.delete(note); rollLight(note, 0); e.off = Math.max(e.on + .01, ctxNow(ms));
   const ch = CH.find(c => c.index === e.ch); if (ch && !e.native && (!ch.away || LY.list.length)) sendNote(ch, note, 0); loopNote(e);
   $(`#rec-piano [data-n="${note}"]`)?.classList.remove("down");
   if (RC.phase === "idle" && RC.log.length > 2) { clearTimeout(RC.lastT); RC.lastT = setTimeout(() => { if (RC.phase === "idle" && !RC.note) { RC.take = null; renderSay(); } }, 900); }
