@@ -606,6 +606,17 @@ class Here:
         return [(buf[i], int(buf[i + 1]), int(buf[i + 2]), int(buf[i + 3]))
                 for i in range(0, n * 4, 4)]  # fmt: skip
 
+    @staticmethod
+    def decks(port: int) -> bool:
+        """Is that MIDI port (its place in `keyboards`) a DJ controller?"""
+        return bool(suite.dll().lang_midi_decks(port))
+
+    @staticmethod
+    def light(port: int, rows: list[list[int]]) -> int:
+        """Messages to a controller's lights: [status, number, value] each."""
+        flat = bytes(max(0, min(255, int(b))) for r in rows for b in r[:3])
+        return int(suite.dll().lang_midi_send(port, flat, len(flat) // 3))
+
     def rest(self) -> None:
         """Nothing here to play any more: the speakers are free."""
         with self.lock:

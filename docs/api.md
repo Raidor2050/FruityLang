@@ -39,6 +39,16 @@ POST  /api/v1/create/drums           {"pattern"?, "parts" | "groove": "house/Fou
 POST  /api/v1/create/change          {"pattern", "do": remove, louder, quieter, busier, simpler, sound, octave, mute, solo, fx, ..., "channels"}
 POST  /api/v1/create/jam             Create's own playlist: {"do": new, find, part, times, name, move, remove, ...}
 POST  /api/v1/create/send            {"start"?, "pattern"?}: one loop, or all of Create's sections onto the playlist
+GET   /api/v1/dj/crate               Mix/DJ: every song with its tempo, key, phrases and cues, layouts, what is being made
+POST  /api/v1/dj/add                 {"paths"}: music files or folders into the crate; "dj" events say when each is ready
+POST  /api/v1/dj/file?name=          a music file as the body
+GET   /api/v1/dj/songs               songs saved in FruityLang; POST /dj/song {"path"?} puts one (or the open one) in the crate
+POST  /api/v1/dj/dream               {"after"?, "genre"?, "tempo"?, "move"?}: a new song that mixes with that one
+PATCH /api/v1/dj/track/{id}          {"cues", "key", "tempo", "first", "down", "phrases", "stars", ...}; GET reads, DELETE takes out
+GET   /api/v1/dj/sound/{id}          16-bit stereo at 44.1 kHz, ?part=drums|bass|vocals; /dj/wave/{id} is its picture
+POST  /api/v1/dj/split/{id}          {"fetch"?}: a song's drums, bass and voice apart
+POST  /api/v1/dj/tape                {"do": "start", "rate"} then /dj/reel with sound, then {"do": "stop", "tracks"}
+PUT   /api/v1/dj/layouts             {"chosen", "own"}: controller layouts; POST /dj/lights {"rows": [[status, note, value]]}
 POST  /api/v1/assistant              {"prompt"}: natural language, run by your Claude Code session
 WS    /api/v1/live                   realtime events (below)
 WS    /api/v1/levels                 the computer's sound, 40 times a second: 16 bands, loudness, beat (18 bytes)

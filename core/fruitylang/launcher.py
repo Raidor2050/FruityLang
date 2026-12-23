@@ -213,6 +213,10 @@ def main(argv: list[str] | None = None) -> None:
         from fruitylang.studio.stems import work as take_apart
 
         raise SystemExit(take_apart(Path(args[1])))
+    if args[:1] == ["--dj"]:  # songs for the decks, listened to or made
+        from fruitylang.studio.djbox import work as for_the_decks
+
+        raise SystemExit(for_the_decks(Path(args[1])))
     if args[:1] == ["--mix"]:  # how loud each part of a song is
         from fruitylang.studio.mixing import work as listen_to_each
 

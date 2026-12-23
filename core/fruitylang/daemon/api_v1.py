@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from fruitylang import __version__
 from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
-from fruitylang.studio import assets, create, face, jam, making, singing, skins, wishes
+from fruitylang.studio import assets, create, djbox, face, jam, making, singing, skins, wishes
 from fruitylang.studio.model import MAX_BARS
 
 JsonBody = Annotated[dict[str, Any], Body()]
@@ -710,6 +710,8 @@ def build(
         from fruitylang.studio import stems
 
         return wrap(lambda: stems.bring(data, name))
+
+    djbox.routes(api, lambda: engine.studio, wrap, Depends(_upload))
 
     @api.post("/songs/sketch")
     def songs_sketch(body: JsonBody) -> Any:
@@ -1399,4 +1401,6 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
         f = (WEB / name).resolve()
         if f.parent != WEB.resolve() or not f.is_file():
             raise HTTPException(404)
-        return FileResponse(f, headers={"Cache-Control": "no-store"})
+        # a sound worklet only starts from what is called JavaScript, whatever Windows calls it
+        kind = "text/javascript" if f.suffix == ".js" else None
+        return FileResponse(f, media_type=kind, headers={"Cache-Control": "no-store"})

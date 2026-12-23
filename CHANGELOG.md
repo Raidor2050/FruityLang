@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+### 0.18.0 · Mix/DJ (23 December 2026)
+
+- **A new tab: Mix/DJ.** Two decks with their songs flowing across the screen, bass, mids and highs in their own light,
+  beats meeting in the middle, and every phrase named: intro, verse, build, drop, chorus, break, outro, with a count of
+  the beats until the next one. FruityLang listens to each song you add and finds its tempo, beats, key, phrases and
+  eight cue points.
+- **Made for the Pioneer DDJ-200.** Plug it in and every button, pad, fader and jog wheel works, lights included. The
+  DDJ-400 and DDJ-FLX2 are there too. For any other controller, make a layout: touch a button or knob and it appears on
+  the screen, then drag it into place and say what it does.
+- **All a DJ needs.** Beat sync, key lock and keys in semitones, cues, loops, rolls, beat jumps, slip, quantize, EQ,
+  filter, seven effects, sampler shots, scratching, headphone cue (one cable for both, or a second output), tempo range,
+  recording to WAV, search, and a crate that puts the songs that mix best first.
+- **Moon jog wheels.** The moon on a deck grows through the phrase and is full when it turns. When both moons are full
+  together, that's the moment.
+- **Dream Mix.** One press and FruityLang finds where one song can leave and the other arrive, then plays the mix with
+  the knobs moving in front of you: a bass swap, stem by stem, into the drop, or an echo out. Take hold of any knob and
+  it is yours again. Autopilot goes on by itself, song after song.
+- **Dream up the next track.** FruityLang writes a new song that fits the one playing, in its key and tempo, and puts it
+  on the free deck. Your own FruityLang songs go on the decks too, with drums, bass, tune and music on their own buttons.
+- **Back 16 bars:** try a mix again as often as you like. **Sky:** your songs as stars, by key and tempo, with threads
+  to the ones that go together. The crossfader can swap the bass or hand over stem by stem, and FruityLang tells you
+  when two people sing at once.
+- Keys: A S D and J K L for cue, play and sync, Enter for Dream Mix, Backspace for back 16 bars.
+
 ### 0.17.0 · Say it and it plays (23 December 2026)
 
 - **Whole beats from one sentence.** "Make me a whole trap beat", "a lofi track in F minor", "surprise me": drums,

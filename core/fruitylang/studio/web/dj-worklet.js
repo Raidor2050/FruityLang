@@ -1,0 +1,254 @@
+// The sound of the Mix/DJ tab: two decks, their mixer, effects, the headphones and the limiter, in
+// one audio processor, so that both decks move on the same sample clock and stay locked.
+//
+// Positions are in samples of the song (44.1 kHz). A deck reads its song straight while it is
+// scratched or turned, and in short overlapping pieces (WSOLA) when tempo and key go their own ways.
+"use strict";
+const SONG = 44100, Q = SONG / sampleRate;
+const HOP = 1152, REACH = 560;            // key lock: half a piece, and how far it looks for a match
+const WIN = new Float32Array(HOP); for (let i = 0; i < HOP; i++) WIN[i] = Math.sin(Math.PI / 2 * i / HOP) ** 2;
+const FADE = Math.round(.006 * sampleRate);
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const PARTS = ["drums", "bass", "vocals"];
+
+class Reader {                            // one way through a song: straight, or in pieces
+  constructor(d) { this.d = d; this.pos = 0; this.j = 0; this.a = 0; this.b = 0; this.whole = true; this.fresh = true; }
+  jump(pos) { this.pos = pos; this.fresh = true; }
+  copy(o) { this.pos = o.pos; this.j = o.j; this.a = o.a; this.b = o.b; this.whole = o.whole; this.fresh = o.fresh; }
+  /** Where the next piece starts so it carries on from this one: the best match near where it should. */
+  match(want, from) {
+    const x = this.d.main, n = this.d.len; if (!x) return want;
+    want = Math.round(want); from = Math.round(from); const size = 720;
+    if (from < 0 || from + size >= n || want - REACH < 0 || want + REACH + size >= n) return want;
+    let best = -1e9, at = 0;
+    const look = (off, step) => { let s = 0, e = 1; for (let i = 0; i < size; i += step) { const p = (from + i) * 2, q = (want + off + i) * 2, v = x[q] + x[q + 1]; s += (x[p] + x[p + 1]) * v; e += v * v; } return s / Math.sqrt(e) * (1 - Math.abs(off) / REACH * .06); };
+    for (let off = -REACH; off <= REACH; off += 7) { const s = look(off, 6); if (s > best) { best = s; at = off; } }
+    const near = at; best = -1e9; for (let off = near - 6; off <= near + 6; off++) { const s = look(off, 3); if (s > best) { best = s; at = off; } }
+    return want + at;
+  }
+  /** The next sample into d.l, d.r. `step`: how far the song moves, `tone`: how fast it is read. */
+  next(step, tone, whole) {
+    const d = this.d; if (whole !== this.whole) { this.whole = whole; this.fresh = true; }
+    if (whole) { d.read(this.pos); this.pos += step; return; }
+    if (this.fresh) { this.a = this.pos - HOP * tone; this.b = this.pos + HOP * (step - tone); this.b = this.match(this.b, this.pos); this.j = 0; this.fresh = false; }
+    const w = WIN[this.j]; d.read(this.a + (HOP + this.j) * tone); const l = d.l, r = d.r; d.read(this.b + this.j * tone);
+    d.l = l + (d.l - l) * w; d.r = r + (d.r - r) * w; this.pos += step;
+    if (++this.j >= HOP) { this.a = this.b; this.b = this.match(this.pos + HOP * (step - tone), this.a + HOP * tone); this.j = 0; }
+  }
+}
+
+class Biquad {
+  constructor() { this.s = new Float64Array(4); this.c = [1, 0, 0, 0, 0]; }
+  set(kind, f, q = Math.SQRT1_2) {
+    const w = 2 * Math.PI * clamp(f, 10, sampleRate * .45) / sampleRate, c = Math.cos(w), a = Math.sin(w) / (2 * q), n = 1 + a;
+    this.c = kind === "lp" ? [(1 - c) / 2 / n, (1 - c) / n, (1 - c) / 2 / n, -2 * c / n, (1 - a) / n] : kind === "hp" ? [(1 + c) / 2 / n, -(1 + c) / n, (1 + c) / 2 / n, -2 * c / n, (1 - a) / n] : [(1 - a) / n, -2 * c / n, 1, -2 * c / n, (1 - a) / n];
+    return this;
+  }
+  run(x, ch) { const s = this.s, c = this.c, i = ch * 2, y = c[0] * x + s[i]; s[i] = c[1] * x - c[3] * y + s[i + 1]; s[i + 1] = c[2] * x - c[4] * y; return y; }
+}
+
+class Isolator {                          // three bands that add up to the sound again, and close fully
+  constructor(lo = 240, hi = 2600) { const f = (k, x) => new Biquad().set(k, x); this.f = [f("lp", lo), f("lp", lo), f("hp", lo), f("hp", lo), f("lp", hi), f("lp", hi), f("hp", hi), f("hp", hi), f("ap", hi)]; this.o = [0, 0, 0]; }
+  run(x, ch) { const f = this.f, l = f[1].run(f[0].run(x, ch), ch), r = f[3].run(f[2].run(x, ch), ch), o = this.o; o[0] = f[8].run(l, ch); o[1] = f[5].run(f[4].run(r, ch), ch); o[2] = f[7].run(f[6].run(r, ch), ch); return o; }
+}
+
+class Sweep {                             // one knob: left closes the top, right opens the bottom
+  constructor() { this.v = 0; this.s = new Float64Array(4); this.o = [0, 0]; }
+  run(l, r, want) {
+    this.v += (want - this.v) * .0012; const v = this.v, m = Math.abs(v), o = this.o; if (m < .015) { o[0] = l; o[1] = r; return o; }
+    const f = v < 0 ? 18000 * Math.pow(.0055, m) : 24 * Math.pow(330, m), g = Math.tan(Math.PI * Math.min(.47, f / sampleRate)), k = 1.35 - .75 * m, h = 1 / (1 + g * (g + k)), s = this.s, wet = Math.min(1, (m - .015) * 14);
+    for (let c = 0; c < 2; c++) { const x = c ? r : l, i = c * 2, v3 = x - s[i + 1], v1 = h * (s[i] + g * v3), v2 = s[i + 1] + g * v1; s[i] = 2 * v1 - s[i]; s[i + 1] = 2 * v2 - s[i + 1]; const y = v < 0 ? v2 : x - k * v1 - v2; o[c] = x + (y - x) * wet; }
+    return o;
+  }
+}
+
+class Fx {                                // after the fader, so a tail rings on when the fader is down
+  constructor() { const n = Math.round(sampleRate * 4); this.L = new Float32Array(n); this.R = new Float32Array(n); this.n = n; this.i = 0; this.kind = "echo"; this.beats = .5; this.depth = .5; this.on = false; this.wet = 0; this.lp = [0, 0]; this.o = [0, 0]; this.rev = null; this.ph = 0; this.grab = -1; this.hold = 0; this.had = [0, 0]; this.len = 1; }
+  set(o) { if (o.kind && o.kind !== this.kind) { this.kind = o.kind; this.L.fill(0); this.R.fill(0); this.grab = -1; } if (o.beats) this.beats = o.beats; if (o.depth !== undefined) this.depth = o.depth; if (o.on !== undefined) { this.on = o.on; if (o.on) this.grab = -1; } }
+  /** `per`: samples in a beat; `at`: where in the beats the song is. */
+  run(l, r, per, at) {
+    const o = this.o, n = this.n, i = this.i, L = this.L, R = this.R, k = this.kind, tail = k === "echo" || k === "space"; this.wet += ((this.on ? 1 : 0) - this.wet) * .003;
+    this.i = i + 1 >= n ? 0 : i + 1; const inl = tail ? l * this.wet : l, inr = tail ? r * this.wet : r, d = this.depth;
+    if (k === "space") return this.space(l, r, inl, inr, d);
+    const want = clamp(per * this.beats, 32, n - 4);
+    if (k === "echo") {
+      this.len += (want - this.len) * .0008; if (Math.abs(want - this.len) > want * .5) this.len = want;
+      const p = (i - this.len + n * 2) % n, a = p | 0, f = p - a, b = a + 1 >= n ? 0 : a + 1, el = L[a] + (L[b] - L[a]) * f, er = R[a] + (R[b] - R[a]) * f, fb = this.on ? .35 + d * .5 : .62;
+      this.lp[0] += (el - this.lp[0]) * .42; this.lp[1] += (er - this.lp[1]) * .42; L[i] = inl + this.lp[1] * fb; R[i] = inr + this.lp[0] * fb; o[0] = l + el * (.35 + d * .6); o[1] = r + er * (.35 + d * .6); return o;
+    }
+    if (k === "roll") {                   // the last bit, again and again, gets shorter as it is turned up
+      L[i] = l; R[i] = r; if (!this.on && this.wet < .01) { this.grab = -1; o[0] = l; o[1] = r; return o; }
+      if (this.grab < 0) { this.grab = i; this.hold = 0; } const len = Math.max(64, Math.round(want * (d > .66 ? .25 : d > .33 ? .5 : 1)));
+      const p = (this.grab - len + this.hold % len + n * 2) % n, e = Math.min(1, (this.hold % len) / 60, (len - this.hold % len) / 60); this.hold++;
+      if (this.hold < n - len * 2) { o[0] = l + (L[p] * e - l) * this.wet; o[1] = r + (R[p] * e - r) * this.wet; } else { o[0] = l; o[1] = r; this.grab = -1; } return o;
+    }
+    if (k === "flanger") {
+      this.ph += 1 / (per * this.beats * 8); if (this.ph > 1) this.ph--; L[i] = l + this.had[0] * d * .7; R[i] = r + this.had[1] * d * .7;
+      for (let c = 0; c < 2; c++) { const t = (.0004 + .0052 * (.5 + .5 * Math.sin(2 * Math.PI * (this.ph + c * .12)))) * sampleRate, p = (i - t + n) % n, a = p | 0, f = p - a, B = c ? R : L, v = B[a] + (B[a + 1 >= n ? 0 : a + 1] - B[a]) * f; this.had[c] = v; o[c] = (c ? r : l) + v * .8 * this.wet; } return o;
+    }
+    if (k === "gate") { const x = at / this.beats, g = x - Math.floor(x) < 1 - .3 - d * .45 ? 1 : 0; this.lp[0] += (g - this.lp[0]) * .02; const m = 1 + (this.lp[0] - 1) * this.wet; o[0] = l * m; o[1] = r * m; return o; }
+    if (k === "crush") { const hold = 1 + Math.floor(d * d * 26); if (++this.hold >= hold) { this.hold = 0; const q = Math.pow(2, 12 - d * 8); this.had[0] = Math.round(l * q) / q; this.had[1] = Math.round(r * q) / q; } o[0] = l + (this.had[0] - l) * this.wet; o[1] = r + (this.had[1] - r) * this.wet; return o; }
+    o[0] = l; o[1] = r; return o;
+  }
+  space(l, r, inl, inr, d) {              // a hall: eight lines that feed each other
+    if (!this.rev) { const len = [1557, 1789, 2143, 2473, 2861, 3253, 3697, 4177].map(x => Math.round(x * sampleRate / 44100)); this.rev = { len, b: len.map(n => new Float32Array(n)), i: len.map(() => 0), lp: new Float64Array(8) }; }
+    const v = this.rev, fb = .8 + d * .17, x = []; let sum = 0; for (let k = 0; k < 8; k++) { const y = v.b[k][v.i[k]]; v.lp[k] += (y - v.lp[k]) * .45; x[k] = v.lp[k]; sum += x[k]; }
+    let a = 0, b = 0; for (let k = 0; k < 8; k++) { v.b[k][v.i[k]] = (k & 1 ? inr : inl) * .5 + (x[k] - sum * .25) * fb; if (++v.i[k] >= v.len[k]) v.i[k] = 0; if (k & 1) b += x[k]; else a += x[k]; }
+    this.o[0] = l + a * (.2 + d * .5); this.o[1] = r + b * (.2 + d * .5); return this.o;
+  }
+}
+
+class Deck {
+  constructor(n) {
+    this.n = n; this.main = null; this.len = 0; this.parts = {}; this.beats = null; this.bi = 0; this.l = 0; this.r = 0; this.id = "";
+    this.cur = new Reader(this); this.old = new Reader(this); this.fade = 0; this.oldStep = 0;
+    this.playing = false; this.holding = false; this.motor = 0; this.pitch = 1; this.speed = 1; this.lock = true; this.semis = 0; this.sync = false; this.quant = true; this.slip = false; this.away = null;
+    this.cue = 0; this.loop = null; this.touch = false; this.to = 0; this.v = 0; this.bend = 0; this.push = 0; this.free = 0; this.brake = .16;
+    this.eq = new Isolator(); this.sweep = new Sweep(); this.fx = new Fx(); this.want = { gain: 1, fader: 1, lo: 1, mid: 1, hi: 1, filter: 0, drums: 1, bass: 1, vocals: 1, rest: 1, x: 1, xlo: 1, xv: 1, xd: 1, xr: 1, cue: 0 }; this.g = { ...this.want }; this.peak = [0, 0, 0, 0]; this.over = false;
+  }
+  load(m) {
+    this.main = m.main; this.len = m.main ? m.main.length / 2 : 0; this.parts = m.parts || {}; this.beats = m.beats; this.id = m.id; this.bi = 0; this.playing = this.holding = this.touch = false; this.motor = 0; this.loop = this.away = null; this.semis = 0; this.v = this.bend = this.push = this.free = 0;
+    this.cue = m.cue || 0; this.fade = 0; this.cur.jump(this.cue); this.over = false; this.want.auto = m.auto || 1; this.g.auto = this.want.auto; for (const k of ["drums", "bass", "vocals", "rest"]) this.want[k] = 1;
+  }
+  read(p) {
+    const i = Math.floor(p), x = this.main; if (!x || i < 1 || i + 2 >= this.len) { this.l = this.r = 0; return; }
+    const t = p - i, t2 = t * t, t3 = t2 * t, a = -.5 * t3 + t2 - .5 * t, b = 1.5 * t3 - 2.5 * t2 + 1, c = -1.5 * t3 + 2 * t2 + .5 * t, d = .5 * t3 - .5 * t2, k = (i - 1) * 2, g = this.g, rest = g.rest * g.xr;
+    let l = (x[k] * a + x[k + 2] * b + x[k + 4] * c + x[k + 6] * d) * rest, r = (x[k + 1] * a + x[k + 3] * b + x[k + 5] * c + x[k + 7] * d) * rest;
+    for (const n of PARTS) { const y = this.parts[n]; if (!y) continue; const m = g[n] * (n === "vocals" ? g.xv : n === "drums" ? g.xd : g.xlo2) - rest; if (m > -1e-4 && m < 1e-4) continue; l += (y[k] * a + y[k + 2] * b + y[k + 4] * c + y[k + 6] * d) * m; r += (y[k + 1] * a + y[k + 3] * b + y[k + 5] * c + y[k + 7] * d) * m; }
+    this.l = l / 32768; this.r = r / 32768;
+  }
+  // ── beats ──
+  index(p) { const b = this.beats; let i = clamp(this.bi, 0, b.length - 2); while (i > 0 && b[i] > p) i--; while (i < b.length - 2 && b[i + 1] <= p) i++; this.bi = i; return i; }
+  beat(p = this.cur.pos) { const b = this.beats; if (!b || b.length < 2) return 0; const i = this.index(p); return i + (p - b[i]) / (b[i + 1] - b[i]); }
+  at(beat) { const b = this.beats; if (!b || b.length < 2) return 0; const i = clamp(Math.floor(beat), 0, b.length - 2); return b[i] + (beat - i) * (b[i + 1] - b[i]); }
+  per(p = this.cur.pos) { const b = this.beats; if (!b || b.length < 2) return SONG / 2; const i = this.index(p), a = Math.max(0, i - 4), z = Math.min(b.length - 1, i + 4); return (b[z] - b[a]) / (z - a); }  // samples of the song in a beat, around here
+  // ── moves ──
+  jump(pos, soft = true) { if (soft && this.main && (this.playing || this.touch)) { this.old.copy(this.cur); this.oldStep = this.step || 0; this.oldWhole = this.whole; this.fade = FADE; } this.cur.jump(clamp(pos, 0, Math.max(0, this.len - 1))); this.over = false; }
+  /** To a place, and still on the beat: only the whole beats change. */
+  leap(pos) { if (!(this.quant && this.playing && this.beats)) return this.jump(pos); const now = this.beat(), f = now - Math.floor(now), t = Math.round(this.beat(pos)), near = Math.abs(this.at(t) - pos) < this.per(pos) * .3; this.bi = 0; const to = near ? this.at(t) : pos, per = this.per(to); this.jump(to + (f > .5 ? f - 1 : f) * per); }
+  /** Beats of the other deck in one of its own, once it follows: 1, or 2 or a half for half time. */
+  gear(other) { const m = this.per() / (other.per() / (other.speed || 1)); let r = m; while (r > 1.42) r /= 2; while (r < .71) r *= 2; this.ratio = r; return Math.pow(2, Math.round(Math.log2(m / r))); }
+  line(other) {                           // onto the other deck's beat, by at most half of one
+    if (!(this.sync && other && other.playing && other.beats && this.beats)) return; const g = this.gear(other), by = Math.max(1, g); let e = other.beat() / g - this.beat(); e -= Math.round(e * by) / by; if (this.cur.pos + e * this.per() < 0) e += 1 / by; this.cur.jump(Math.max(0, this.cur.pos + e * this.per()));
+  }
+}
+
+class Tables extends AudioWorkletProcessor {
+  constructor() {
+    super(); this.d = [new Deck(0), new Deck(1)]; this.x = 0; this.mode = "smooth"; this.master = 1; this.mg = 1; this.phones = { mix: 0, level: .8, master: false, split: false }; this.lead = 0; this.tick = 0; this.shots = []; this.shotGain = .8;
+    this.lim = { i: 0, l: new Float32Array(128), r: new Float32Array(128), env: 0, g: 1 }; this.tape = null; this.vu = [0, 0]; this.cross();
+    this.port.onmessage = (e) => { try { this.told(e.data); } catch (err) { this.port.postMessage({ bug: String(err && err.stack || err) }); } };
+  }
+  /** What the crossfader does to each deck, by the way it is set to work. */
+  cross() {
+    const t = (this.x + 1) / 2; for (const d of this.d) {
+      const u = d.n ? 1 - t : t, w = d.want, open = clamp((1 - u) * 2, 0, 1), up = (a, b) => { const v = clamp((u - a) / (b - a), 0, 1); return 1 - v * v * (3 - 2 * v); }, has = !!d.parts.vocals || !!d.parts.drums; w.xlo = w.xv = w.xd = w.xr = w.xlo2 = 1;
+      if (this.mode === "cut") w.x = u > .96 ? 0 : 1;
+      else if (this.mode === "bass") { w.x = Math.sin(open * Math.PI / 2); w.xlo = up(.44, .56); }
+      else if (this.mode === "stems") { if (has) { w.x = u > .985 ? 0 : 1; w.xv = up(.12, .4); w.xr = up(.3, .85); w.xd = up(.46, .56); w.xlo2 = up(.44, .54); if (!d.parts.bass) w.xlo2 = 1; } else { w.x = Math.sin(open * Math.PI / 2); w.xlo = up(.44, .54); } }
+      else w.x = Math.pow(Math.cos(u * Math.PI / 2), .7) * (u > .995 ? 0 : 1);
+    }
+  }
+  told(m) {
+    const d = this.d[m.d], o = this.d[1 - m.d];
+    switch (m.k) {
+      case "load": d.load(m); this.cross(); break;
+      case "eject": d.load({ main: null, parts: {}, beats: null, id: "" }); break;
+      case "parts": if (m.id === d.id) { d.parts = m.parts; this.cross(); } break;
+      case "beats": d.beats = m.beats; d.bi = 0; break;
+      case "play": if (!d.main) break; if (m.on === undefined ? !d.playing || d.holding : m.on) { if (!d.playing || d.motor < .5) { d.line(o); d.cur.fresh = true; } d.playing = true; d.motor = 1; d.v = 1; d.over = false; } else d.playing = false; d.holding = false; break;
+      case "cue": this.cue(d, m.down); break;
+      case "setcue": d.cue = m.at; break;
+      case "seek": d.jump(m.at); if (m.line && d.playing) d.line(o); d.loop = null; break;
+      case "leap": { if (d.slip && d.away === null) d.away = d.cur.pos; const was = d.playing; d.leap(m.at); if (d.loop && (m.at < d.loop.a || m.at >= d.loop.b)) d.loop = null; if (m.play && !was) { d.playing = true; d.motor = 1; d.line(o); } break; }
+      case "skip": { if (!d.beats) break; const to = d.at(clamp(d.beat() + m.beats, 0, d.beats.length - 1)); if (d.loop && d.loop.on) { const by = to - d.cur.pos; d.loop.a += by; d.loop.b += by; } d.jump(to); break; }
+      case "loop": this.loop(d, m); break;
+      case "slip": d.slip = m.on; if (!m.on) d.away = null; break;
+      case "back": if (d.away !== null) { d.jump(d.away); d.away = null; d.loop = null; } break;
+      case "touch": if (!d.main) break; if (m.on) { if (d.slip && d.away === null && d.playing) d.away = d.cur.pos; d.touch = true; d.to = d.cur.pos; } else if (d.touch) { d.touch = false; if (d.away !== null && d.slip) { d.jump(d.away); d.away = null; d.v = d.playing ? 1 : 0; } } break;
+      case "turn": if (d.touch) d.to += m.by; else if (d.playing) d.push = clamp(d.push + m.by * .000012, -.12, .12); else if (d.main) { d.cur.pos = clamp(d.cur.pos + m.by * .25, 0, d.len - 1); d.free = 900; d.v = clamp(m.by / 600, -2, 2); } break;
+      case "bend": d.bend = m.by; break;
+      case "set": for (const k in m.v) { if (k in d.want || k === "auto") d.want[k] = m.v[k]; else d[k] = m.v[k]; } break;
+      case "fx": d.fx.set(m.v); break;
+      case "x": this.x = m.v; this.cross(); break;
+      case "mode": this.mode = m.v; this.cross(); break;
+      case "lead": this.lead = m.v; break;
+      case "master": this.master = m.v; break;
+      case "phones": Object.assign(this.phones, m.v); break;
+      case "shot": this.shots.push({ x: m.x, i: 0, g: m.g || 1, every: m.stop }); if (this.shots.length > 12) this.shots.shift(); break;
+      case "hush": this.shots = []; break;
+      case "tape": this.tape = m.on ? { b: new Int16Array(32768), i: 0 } : null; break;
+    }
+  }
+  cue(d, down) {
+    if (!d.main) return; const snap = (p) => { if (!d.quant || !d.beats) return p; const t = d.at(Math.round(d.beat(p))); return Math.abs(t - p) < d.per(p) * .5 ? Math.max(0, t) : p; };
+    if (down) { if (d.playing && !d.holding) { d.jump(d.cue); d.playing = false; d.motor = 0; } else if (!d.playing) { if (Math.abs(d.cur.pos - d.cue) > 60) { d.cue = snap(d.cur.pos); d.cur.jump(d.cue); } else { d.playing = d.holding = true; d.motor = 1; d.v = 1; d.line(this.d[1 - d.n]); } } }
+    else if (d.holding) { d.holding = false; d.jump(d.cue); d.playing = false; d.motor = 0; }
+  }
+  loop(d, m) {
+    if (!d.main) return; if (m.off) { if (d.loop) d.loop.on = false; if (d.away !== null) { d.jump(d.away); d.away = null; } return; }
+    if (m.again) { if (d.loop) { d.loop.on = !d.loop.on; if (d.loop.on && (d.cur.pos < d.loop.a || d.cur.pos > d.loop.b)) d.jump(d.loop.a); } return; }
+    if (m.a !== undefined) { d.loop = { a: m.a, b: m.b, on: m.b > m.a + 200, beats: m.beats || 0 }; if (d.loop.on && (d.cur.pos > d.loop.b || d.cur.pos < d.loop.a) && m.go) d.leap(d.loop.a); return; }
+    if (m.scale && d.loop && d.beats) { const n = (d.beat(d.loop.b) - d.beat(d.loop.a)) * m.scale; if (n < 1 / 33 || n > 128) return; d.bi = 0; d.loop.b = d.at(d.beat(d.loop.a) + n); d.loop.beats = n; if (d.cur.pos >= d.loop.b) { const w = d.loop.b - d.loop.a; d.jump(d.loop.a + (d.cur.pos - d.loop.a) % w); } return; }
+    if (!d.beats) return; const n = m.beats, unit = Math.min(1, n), now = d.beat(), a = d.quant ? Math.floor(now / unit + (n >= 1 ? .35 : 0)) * unit : now; if (m.roll && d.away === null) d.away = d.cur.pos;
+    d.loop = { a: d.at(a), b: d.at(a + n), on: true, beats: n };
+  }
+  /** How fast a deck moves now, in samples of the song for one that is heard. */
+  pace(d, o) {
+    let s = d.pitch; d.locked = false;
+    if (d.sync && o.beats && d.beats && o.main && (o.playing || this.lead === o.n) && this.lead !== d.n) {
+      const scale = d.gear(o), by = Math.max(1, scale); s = d.ratio;
+      if (o.playing && d.playing && !d.touch && !o.touch) { let e = o.beat() / scale - d.beat(); e -= Math.round(e * by) / by; d.off = e; d.locked = Math.abs(e) < .02; s *= 1 + clamp(e * .8, -.05, .05); }
+    }
+    return s;
+  }
+  process(_, outs) {
+    const [out, ear] = outs, L = out[0], R = out[1] || out[0], EL = ear && ear[0], ER = ear && (ear[1] || ear[0]), n = L.length, [A, B] = this.d, P = this.phones, lim = this.lim;
+    for (const d of this.d) {
+      d.speed = this.pace(d, this.d[1 - d.n]); d.push *= Math.pow(.965, n / 128); const g = d.g, w = d.want; if (g.xlo2 === undefined) g.xlo2 = 1;
+      if (w.auto === undefined) w.auto = g.auto = 1; d.tone = Math.pow(2, d.semis / 12);
+    }
+    for (let i = 0; i < n; i++) {
+      let ml = 0, mr = 0, cl = 0, cr = 0;
+      for (let q = 0; q < 2; q++) {
+        const d = this.d[q], g = d.g, w = d.want, c = .0045; let l = 0, r = 0;
+        g.drums += (w.drums - g.drums) * c; g.bass += (w.bass - g.bass) * c; g.vocals += (w.vocals - g.vocals) * c; g.rest += (w.rest - g.rest) * c; g.xv += (w.xv - g.xv) * c; g.xd += (w.xd - g.xd) * c; g.xr += (w.xr - g.xr) * c; g.xlo2 += (w.xlo2 - g.xlo2) * c;
+        if (d.main) {
+          let step, whole = false; const go = (d.speed + d.bend + d.push) * Q;
+          if (d.touch) { const v = clamp((d.to - d.cur.pos) / (.011 * sampleRate), -14, 14); d.v += (v / Q - d.v) * .012; step = d.v * Q; whole = true; }
+          else if (d.playing) { if (d.motor < 1) d.motor = 1; const t = d.speed; if (Math.abs(d.v - t) > .015) { d.v += (t - d.v) * .0011; step = d.v * Q; whole = true; } else { d.v = t; step = go; whole = !(d.lock || d.semis) || Math.abs(step / Q - 1) < 2e-5 && !d.semis; } }
+          else if (d.motor > 0) { d.motor -= 1 / (Math.max(.004, d.brake) * sampleRate); if (d.motor < 0) d.motor = 0; step = d.speed * d.motor * Q; d.v = 0; whole = true; }
+          else if (d.free > 0) { d.free--; d.v *= .996; step = d.v * Q; whole = true; } else { step = 0; whole = true; d.v = 0; }
+          d.step = step; d.whole = whole;
+          const moving = step > 1e-4 || step < -1e-4; d.live = (d.live || 0) + ((moving ? 1 : 0) - (d.live || 0)) * .01;
+          if (d.live > 1e-4) { d.cur.next(step, d.lock ? d.tone * Q : d.tone * step, whole); l = d.l; r = d.r; } else d.cur.pos += step;
+          if (d.fade > 0) { const f = d.fade / FADE; d.old.next(d.oldStep, d.lock ? d.tone * Q : d.tone * d.oldStep, d.oldWhole); l += (d.l - l) * f; r += (d.r - r) * f; d.fade--; }
+          l *= d.live; r *= d.live; if (d.away !== null && d.playing) d.away += d.speed * Q;
+          const p = d.cur.pos, o = d.loop; if (o && o.on && p >= o.b && step > 0 && !d.touch) { d.jump(o.a + (p - o.b) % (o.b - o.a)); }
+          else if (p >= d.len - 2) { d.cur.pos = d.len - 2; if (d.playing) { d.playing = d.holding = false; d.motor = 0; d.over = true; } } else if (p < 0) d.cur.pos = 0;
+        }
+        g.lo += (w.lo * w.xlo - g.lo) * c; g.mid += (w.mid - g.mid) * c; g.hi += (w.hi - g.hi) * c; g.gain += (w.gain * (w.auto || 1) - g.gain) * c; g.fader += (w.fader * w.x - g.fader) * c; g.cue += (w.cue - g.cue) * c;
+        const a = d.eq.run(l * g.gain, 0), lo = a[0] * g.lo, mi = a[1] * g.mid, hi = a[2] * g.hi; l = lo + mi + hi; const b = d.eq.run(r * g.gain, 1); r = b[0] * g.lo + b[1] * g.mid + b[2] * g.hi;
+        const pk = d.peak; if (lo > pk[0]) pk[0] = lo; if (mi > pk[1]) pk[1] = mi; if (hi > pk[2]) pk[2] = hi; const f = d.sweep.run(l, r, w.filter); l = f[0]; r = f[1]; if (l > pk[3]) pk[3] = l; else if (-l > pk[3]) pk[3] = -l;
+        cl += l * g.cue; cr += r * g.cue; const fx = d.fx; if (fx.on || fx.wet > 1e-4 || fx.kind === "echo" || fx.kind === "space") { const e = fx.run(l * g.fader, r * g.fader, d.beatLen || SONG / 2, d.beatNow || 0); ml += e[0]; mr += e[1]; } else { ml += l * g.fader; mr += r * g.fader; }
+      }
+      for (let s = this.shots.length - 1; s >= 0; s--) { const v = this.shots[s], k = v.i++; if (k * 2 + 1 >= v.x.length) { this.shots.splice(s, 1); continue; } const e = v.g * this.shotGain; ml += v.x[k * 2] * e; mr += v.x[k * 2 + 1] * e; }
+      this.mg += (this.master - this.mg) * .003; ml *= this.mg; mr *= this.mg;
+      // the limiter hears it 2.5 ms before you do, so nothing clips and nothing pumps
+      const k = lim.i, dl = lim.l[k], dr = lim.r[k]; lim.l[k] = ml; lim.r[k] = mr; lim.i = (k + 1) & 127; const pk = Math.max(ml < 0 ? -ml : ml, mr < 0 ? -mr : mr); if (pk > lim.env) { lim.env = pk; lim.keep = 128; } else if (lim.keep > 0) lim.keep--; else lim.env += (pk - lim.env) * .00016;
+      const need = lim.env > .965 ? .965 / lim.env : 1; lim.g += (need - lim.g) * (need < lim.g ? .055 : .0004); ml = clamp(dl * lim.g, -.99, .99); mr = clamp(dr * lim.g, -.99, .99);
+      const v = this.vu; if (ml > v[0]) v[0] = ml; else if (-ml > v[0]) v[0] = -ml; if (mr > v[1]) v[1] = mr; else if (-mr > v[1]) v[1] = -mr;
+      if (this.tape) { const t = this.tape; t.b[t.i++] = ml * 32767; t.b[t.i++] = mr * 32767; if (t.i >= t.b.length) { this.port.postMessage({ tape: t.b }, [t.b.buffer]); t.b = new Int16Array(32768); t.i = 0; } }
+      const mm = P.master ? 1 : P.mix, h = P.level; cl = clamp((cl * (P.master ? .7 : 1 - P.mix) + ml * mm) * h, -.99, .99); cr = clamp((cr * (P.master ? .7 : 1 - P.mix) + mr * mm) * h, -.99, .99);
+      if (P.split) { L[i] = (ml + mr) * .5; if (R !== L) R[i] = (cl + cr) * .5; } else { L[i] = ml; if (R !== L) R[i] = mr; } if (EL) { EL[i] = cl; if (ER !== EL) ER[i] = cr; }
+    }
+    for (const d of this.d) if (d.main && d.beats) { d.beatNow = d.beat(); d.beatLen = d.per() / (d.speed || 1) / Q; }
+    if (++this.tick >= Math.max(1, Math.round(sampleRate / 128 / 90))) { this.tick = 0; this.tell(); }
+    return true;
+  }
+  tell() {
+    const row = (d) => ({ id: d.id, pos: d.cur.pos, on: d.playing, hold: d.holding, speed: d.speed, v: d.touch || !d.playing || !d.whole ? d.step || 0 : d.step || 0, beat: d.beatNow || 0, cue: d.cue, loop: d.loop && { ...d.loop }, away: d.away, touch: d.touch, locked: !!d.locked, off: d.off || 0, peak: d.peak, over: d.over, fx: d.fx.wet });
+    this.port.postMessage({ t: currentTime, d: [row(this.d[0]), row(this.d[1])], vu: this.vu, lim: this.lim.g }); for (const d of this.d) d.peak = [0, 0, 0, 0]; this.vu = [0, 0];
+  }
+}
+registerProcessor("fruity-decks", Tables);

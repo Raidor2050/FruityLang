@@ -32,6 +32,7 @@ from fruitylang.studio import (
     suite,
 )
 from fruitylang.studio.assistant import Assistant
+from fruitylang.studio.djbox import Box
 from fruitylang.studio.dock import Dock
 from fruitylang.studio.ears import Ears
 from fruitylang.studio.export import Exporter
@@ -134,6 +135,7 @@ class Studio:
         self.exporter = Exporter(self)
         self.splitter = Splitter(self)
         self.mixing = Mixing(self)
+        self.dj = Box(self)
         self.use_speaker()
         self.tryouts = Tryouts(self)
         self._strips: tuple[str, list[dict[str, Any]]] = ("", [])  # the mixer when last seen
@@ -152,6 +154,7 @@ class Studio:
         self.exporter.close()
         self.splitter.close()
         self.mixing.close()
+        self.dj.close()
         self.keyboard.close()
         self.mirror.close()
         self.hand.close()

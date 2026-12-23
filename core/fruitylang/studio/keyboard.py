@@ -26,6 +26,7 @@ class Keyboard:
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
         self.names: list[str] = []
+        self.decks: list[bool] = []  # which of them are DJ controllers
         self.away = False  # another window is in front
         self._to = -1
         self._stop = threading.Event()
@@ -37,7 +38,16 @@ class Keyboard:
         return s.engine.apart and s.here.able
 
     def state(self) -> dict[str, object]:
-        return {"native": self.native, "names": self.names}
+        return {"native": self.native, "names": self.names, "decks": self.decks}
+
+    def lights(self, rows: list[list[int]]) -> dict[str, int]:
+        """Light the controllers up: what an app sends back to them."""
+        sent = 0
+        if rows and self.native:
+            for port, deck in enumerate(self.decks):
+                if deck:
+                    sent = max(sent, self.studio.here.light(port, rows[:256]))
+        return {"sent": sent}
 
     def start(self) -> None:
         if self._thread is None and self.studio.here.able and not self.studio.engine.fake:
@@ -79,6 +89,7 @@ class Keyboard:
                     names = here.keyboards(self._wanted())
                     if names != self.names:
                         self.names = names
+                        self.decks = [here.decks(i) for i in range(len(names))]
                         self.studio.emit({"event": "keyboards", **self.state()})
                 rows = here.played() if self.names else []
                 if rows:
