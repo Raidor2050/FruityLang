@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+### 0.17.0 · Say it and it plays (23 December 2026)
+
+- **Whole beats from one sentence.** "Make me a whole trap beat", "a lofi track in F minor", "surprise me": drums,
+  chords, a bass and melodies that belong together, on FruityLang's own instruments, each on its own mixer track with
+  its genre's mix and a finished master.
+- **It writes tunes now.** "Give me a bassline", "a flute melody", "sad chords", "chords A minor F C G". They fit the
+  loop's key and chords, and when you ask for other chords the rest of the loop moves with them. "Another melody" writes
+  a new one. To hum it yourself, say "a bass that goes..." or "let me hum it", or press Hum it instead.
+- **335 sounds in 25 kinds of part**, set to matching loudness: say what you want ("a sad guitar", "a darker bass") or a
+  sound's own name ("a frozen lake").
+- **Many more commands.** Effects ("more reverb on the lead", "distort the bass", "chop up the vocal"), mute, solo, pan,
+  levels, key changes, swing, double time, reverse, harmonies, layers, rolls, fills, "mix it", "save it", undo and redo.
+- **Play it in.** "Let me play the current VST" takes the plugin you have open on the Plugins page, with its knobs as you
+  left them; "let me play the last instrument", "let me play a bass" or "let me play the drums" work too. Your PC
+  keyboard plays it, your notes come round with the loop, and it gets its own channel and mixer track.
+- **Sing into the loop.** "Let me record" takes your voice over the loop and puts it in at once. "Let me record and go
+  silent" stops the music for two bars, or as many as you say, until you stop singing. Every take gets its own panel:
+  a moving picture of your voice, volume, reverb, echo, pitch, mute, solo and sing again. Takes follow the tempo.
+- **Send this loop** puts only the loop you hear on the playlist, and it stays in Create too.
+- **More room for the visuals.** The line you speak to starts in the middle, beside a slow scroll of things to say. After
+  your first command it moves down, and folds into a small pill while the music plays. Tab completes what you type, the
+  up arrow brings back what you said before, and ? shows everything you can say.
+- **Look up MIDI:** choose the key it goes to your playlist in (two semitones up to begin with). Beside the video it is
+  lined up with the video first, so it plays in the video's own time and key.
+- **The keyboard picture** takes a minute's rest after showing ten times in a minute.
+- Fixed: Look up MIDI, and other parts, could say FruityLang isn't answering when its app file had been replaced by a
+  newer one while it was open.
+- Fixed: a part named "Chords" could be counted as one of the loop's drums.
+
 ### 0.16.2 · Play it, again, undo (23 December 2026)
 
 - **Your take stays in reach.** After recording with I, a small bar has Play it, Again and Undo, as on the Record tab.

@@ -87,7 +87,7 @@ function onTape(frame, data) {
   RC.level = Math.max(top, RC.level * .82); if (top > .985) RC.hot = performance.now();
   RC.ring.copyWithin(1, 0); RC.ring[0] = Math.min(1, Math.sqrt(top));
   if (HUM.on) humTape(frame, data);
-  if (CR.phase === "humming") crTape(frame, data); else if (CR.pre && CR.phase === "waiting") CR.pre.push([frame, data]);
+  if (CR.phase === "humming") crTape(frame, data); else if (CR.phase === "singing") sgTape(frame, data); else if (CR.pre && CR.phase === "waiting") CR.pre.push([frame, data]);
   if (RC.tape) { RC.tape.push([frame, data]); if (RC.T) RC.wave.push([frame / RC.ctx.sampleRate - heardAt() - inLag(), top]); }
 }
 async function decodeSound(path) {

@@ -44,7 +44,12 @@ WORDS = ("done", "that's it", "that's all", "send it to the playlist", "finish",
          "scratch that", "take that back", "start over", "louder", "quieter", "softer",
          "turn it up", "turn it down", "faster", "slower", "speed it up", "slow it down", "stop",
          "pause", "play", "let's hear it", "again", "try again", "hum it again", "one more time",
-         "help", "what can I say")  # fmt: skip
+         "help", "what can I say", "let me record", "let me record and go silent", "let me sing",
+         "let me play", "let me play it", "surprise me", "sad chords", "happy chords", "dark chords",  # noqa: E501
+         "jazzy chords", "another melody", "another bassline", "another sound", "more reverb",
+         "less reverb", "more echo", "no effects", "brighter", "darker", "warmer", "more swing",
+         "humanize it", "double time", "a drum fill", "hat rolls", "mix it", "send this loop",
+         "bring everything back", "save it", "redo", "make it eight bars", "make it four bars")  # fmt: skip  # noqa: E501
 
 
 def _speech() -> Any:
@@ -67,7 +72,17 @@ class Phrase:
     goes"), when no word has come for `STILL` seconds, or when the phrase is over."""
 
     STILL = 0.55
-    WHOLE = ("clear", "send", "done")  # too big to act on half a sentence
+    WHOLE = (
+        "clear",
+        "send",
+        "done",
+        "whole",
+        "voice",
+        "playin",
+        "key",
+        "mix",
+        "save",
+    )  # too big to act on half a sentence
 
     def __init__(self) -> None:
         self.reset()

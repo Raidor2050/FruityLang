@@ -247,14 +247,18 @@ def staged(song: model.Project) -> model.Project:
 
 
 def send(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
-    """{"start"?: bar}: every section onto the playlist, the drums together and each tune on a
-    track of its own; at the end of what is there, or where asked. Create starts afresh."""
+    """{"start"?: bar, "pattern"?}: every section onto the playlist, the drums together and each
+    tune on a track of its own; at the end of what is there, or where asked. Create starts afresh.
+    With a `pattern` only that loop goes, and it stays in Create too."""
     from fruitylang.studio import drums as kit
 
     with studio.lock:
         song = studio.project.model_copy(deep=True)
         tidy(song)
         plan = [(j, p) for j in song.jam if (p := song.pattern(j.pattern)) and p.channels()]
+        only = str(body.get("pattern") or "")
+        if only:
+            plan = [(j, p) for j, p in plan if p.id == only][:1]
         if not plan:
             raise ValueError("Add something first")
         long = sum(p.bars * j.times for j, p in plan)
@@ -307,9 +311,10 @@ def send(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
             for j, p in plan:
                 song.sections.append(model.Section(name=j.name, start=at, bars=p.bars * j.times))
                 at += p.bars * j.times
-        gone = [j.pattern for j in song.jam]
-        song.jam = []
-        _forget(song, gone)
+        if not only:
+            gone = [j.pattern for j in song.jam]
+            song.jam = []
+            _forget(song, gone)
         studio.put(song.model_dump())
     return {"clips": clips, "lanes": lanes, "start": begin, "bars": long, "name": title,
             "patterns": list(made.values())}  # fmt: skip

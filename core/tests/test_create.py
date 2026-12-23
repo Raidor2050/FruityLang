@@ -16,7 +16,7 @@ from fruitylang.bridge.fakefl import FakeFL
 from fruitylang.daemon.engine import Engine
 from fruitylang.daemon.server import create_app
 from fruitylang.journal.store import Journal
-from fruitylang.studio import catalog, create, drums, jam, model, suite
+from fruitylang.studio import catalog, create, drums, jam, model, suite, voices
 from fruitylang.studio.create import parse
 from fruitylang.studio.ears import Ears, Phrase, grammar_phrases
 
@@ -193,11 +193,17 @@ def test_a_longer_loop_repeats_what_it_had() -> None:
 
 
 def test_the_sound_fits_what_was_said(monkeypatch: pytest.MonkeyPatch) -> None:
-    lib = {"presets": [{"group": "Subs", "name": n} for n in ("Deep Sub", "Warm Sub", "Tube Sub")]}
-    monkeypatch.setattr(suite, "by_name", lambda _name: lib)
-    monkeypatch.setattr(catalog, "sound", lambda q: Path(q))
-    assert create.pick_sound("sub", ["warm"]) == "The LangLibrary: Warm Sub"
-    assert create.pick_sound("sub", []) == "The LangLibrary: Deep Sub"
+    lib = {"name": "The LangLibrary", "kind": "instrument",
+           "presets": [{"group": "Subs", "name": n} for n in ("Deep Sub", "Warm Sub", "Tube Sub")]}  # fmt: skip  # noqa: E501
+    monkeypatch.setattr(suite, "plugins", lambda: [lib])
+    monkeypatch.setattr(voices, "_every", voices._every.__wrapped__)
+    monkeypatch.setattr(catalog, "sound", lambda q: f"{q.replace(': ', '/Subs/')}.fst")
+    assert create.pick_sound("sub", ["warm"]) == "The LangLibrary/Subs/Warm Sub.fst"
+    now, seen = create.pick_sound("sub", []), set[str]()
+    for _ in range(3):  # asked for another, again and again: all of them come by
+        seen.add(now)
+        now = create.pick_sound("sub", [], now)
+    assert len(seen) == 3
 
 
 # ── listening ─────────────────────────────────────────────────────────────
@@ -235,7 +241,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestC
     monkeypatch.setattr(
         create,
         "pick_sound",
-        lambda kind, _hints, instead="": f"sound of {kind}" + ("!" if instead else ""),
+        lambda kind, _hints, instead="", *_a, **_k: f"sound of {kind}" + ("!" if instead else ""),
     )
     fl = FakeFL()
     engine = Engine(

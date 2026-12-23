@@ -445,7 +445,7 @@ async function loadChannels() {
 }
 function setTempo(t) { if (t && document.activeElement !== $("#bpm")) $("#bpm").value = +(+t).toFixed(2); loopTempo(); }
 /** FL goes from 10 to 522. Something that isn't a number leaves the tempo as it was. */
-const sendTempo = (v) => { const t = parseFloat(String(v).replace(",", ".")), bpm = isFinite(t) ? Math.max(10, Math.min(522, t)) : P.tempo || 120; return api("POST", "/transport/tempo", { bpm }).then(() => { P.tempo = bpm; setTempo(bpm); }).catch(quietly); };
+const sendTempo = (v) => { const t = parseFloat(String(v).replace(",", ".")), bpm = isFinite(t) ? Math.max(10, Math.min(522, t)) : P.tempo || 120; return api("POST", "/transport/tempo", { bpm }).then(() => { P.tempo = bpm; setTempo(bpm); sgTempo(bpm); }).catch(quietly); };
 let AI = true;  // is Claude Code there? Only the prompt asks
 function showSystem(s) {
   AI = s.checks.find(c => c.id === "claude")?.ok ?? AI;

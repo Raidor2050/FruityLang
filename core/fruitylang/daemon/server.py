@@ -65,6 +65,13 @@ def create_app(
         said = "There's nothing at that address" if e.status_code == 404 else str(e.detail)
         return api_v1.refuse(e.status_code, "not_found" if e.status_code == 404 else "http", said)
 
+    @app.exception_handler(Exception)
+    async def _broke(_r: Request, e: Exception) -> JSONResponse:
+        """Anything unforeseen is said in words, not as a page nobody can read."""
+        said = str(e) if isinstance(e, ImportError) and "updated while" in str(e) else ""
+        return api_v1.refuse(500, "broke", said or "That went wrong inside FruityLang. Close it and "  # noqa: E501
+                             f"open it again if it stays ({type(e).__name__})")  # fmt: skip
+
     sockets: set[asyncio.Queue[dict[str, Any]]] = set()
     loop_ref: dict[str, asyncio.AbstractEventLoop] = {}
 

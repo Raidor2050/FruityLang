@@ -11,7 +11,7 @@ const KB = {
   root: (localStorage.kbRoot ?? "") === "" ? null : +localStorage.kbRoot, scale: localStorage.kbScale || "", voice: localStorage.kbVoice || "close",
   vel: Math.max(1, Math.min(127, +localStorage.kbVel || 100)), stage: localStorage.kbStage !== "off",
   held: new Map(),  // key code -> {notes, t (who plays them), pad (a drum channel)}
-  hudT: 0, told: "", playedAt: -1e9,
+  hudT: 0, told: "", shows: [], restTill: 0,
 };
 const KB_ROWS = [
   ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"],
@@ -39,6 +39,7 @@ const kbKit = () => (P ? CH.filter(c => (P.rack[c.index] ? isSample(soundOf(c)) 
 
 /** What a key plays in the chosen layout, for `t`: {notes, label, sub?, dark?, root?, pad?}, or null. */
 function kbPlays(code, t) {
+  if (t && t.plays) return t.plays(code);
   const low = lowNote();
   if (KB.mode === "piano") { const n = PIANO[code]; return n === undefined || low + n > 127 ? null : { notes: [low + n], label: noteName(low + n), dark: NOTE[(low + n) % 12].includes("#"), root: n % 12 === 0 }; }
   if (KB.mode === "drums") {
@@ -74,7 +75,7 @@ function kbStageTarget() {
   return { id: "none", name: p.name, none: true, on: () => { if (KB.told !== p.name) { KB.told = p.name; toast(`${p.name} isn't in the song yet. Add it to the rack and your keys play it`); } }, off: () => {} };
 }
 const kbStage = () => (view === "plugins" ? kbStageTarget() : null);
-const kbTarget = () => kbStage() || (typing && P && view !== "record" ? KB_CH : null);
+const kbTarget = () => PI.on ? PI.t : kbStage() || (typing && P && view !== "record" ? KB_CH : null);
 
 // ── keys down and up ─────────────────────────────────────────────────────
 const kbShares = (t, n) => [...KB.held.values()].some(h => h.t.id === t.id && h.notes.includes(n));
@@ -128,8 +129,10 @@ function kbSays(t) {
 function kbLight(code, on, t) {
   for (const c of $$(`.kb-map [data-code="${code}"]`)) { c.classList.toggle("down", on); if (on && !still.matches) spring(c, [{ transform: "translateY(3px) scale(1.12, .78)" }, { transform: "none" }], { ms: 460 }); }
   if (!on) { if ($("#kb-hud.show")) { clearTimeout(KB.hudT); KB.hudT = setTimeout(kbHudHide, 120); } return; }  // the note is over, and so is the picture
-  const now = performance.now(), again = now - KB.playedAt < 20000; KB.playedAt = now;
-  if (again || shows("roll") || $(".kb-strip") && view === "plugins") return;  // it says what the keys do once, then gets out of the way however long you play
+  if (PI.on || shows("roll") || $(".kb-strip") && view === "plugins") return;
+  if (!$("#kb-hud.show")) {  // ten times in a minute is enough: then it rests for a minute
+    const now = performance.now(); if (now < KB.restTill) return; KB.shows = [...KB.shows.filter(x => now - x < 60000), now]; if (KB.shows.length >= 10) { KB.restTill = now + 60000; KB.shows = []; }
+  }
   kbHud(t); clearTimeout(KB.hudT); KB.hudT = setTimeout(kbHudHide, 700);
 }
 /** Up from the bottom left with the first note, and away again with it: what the keys do. */

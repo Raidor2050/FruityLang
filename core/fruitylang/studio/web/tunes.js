@@ -7,7 +7,7 @@
 
 const TN = {
   who: "", open: false, rows: null, busy: "", why: "", song: null, row: null, line: [], shift: 0, sure: null, nudge: 0, spots: [], step: 0, asked: 0,
-  loud: +(localStorage.tnLoud ?? 80), run: null, d: null, held: false, page: null, duo: null, off: "", audio: [], st: null, all: false,
+  loud: +(localStorage.tnLoud ?? 80), key: +(localStorage.tnKey ?? 2), run: null, d: null, held: false, page: null, duo: null, off: "", audio: [], st: null, all: false,
 };
 const TN_GM = (p) => p <= 36 ? 36 : p <= 40 ? 38 : [42, 44, 70, 54, 69].includes(p) ? 42 : p === 46 || p >= 49 ? 46 : 45;
 
@@ -141,18 +141,18 @@ function tnPanel() {
   }
   if (tnOn()) {
     const row = el("div", "tn-acts"), withIt = TN.run && TN.run.video, matching = TN.busy === "match";
-    const go = btn("", "tn-go" + (withIt ? " on" : ""), () => (withIt ? (tnHush(), refYT({ pause: 1 })) : tnPlay(true)), TN.row.id.startsWith("s:") ? "The notes of the stems and the video, together" : "The MIDI and the video, together"); go.innerHTML = refSvg(withIt ? "pause" : "play"); go.append(el("span", "", "MIDI with the video")); go.disabled = matching || !REF.song.video;
+    const go = btn("", "tn-go" + (withIt ? " on" : ""), () => (withIt ? (tnHush(), refYT({ pause: 1 })) : TN.sure === null && !TN.off ? tnMatch() : tnPlay(true)), TN.row.id.startsWith("s:") ? "The notes of the stems and the video, together" : TN.sure === null ? "Lines the MIDI up with the video first (half a minute, with sound), then plays both" : "The MIDI and the video, together, in the video's own time and key"); go.innerHTML = refSvg(withIt ? "pause" : "play"); go.append(el("span", "", "MIDI with the video")); go.disabled = matching || !REF.song.video;
     const m = btn(matching ? `Listening ${TN.step} of 2` : TN.sure === null ? "Match to the video" : "Match again", "ref-pill" + (matching ? " busy" : ""), () => tnMatch(), "Listens to two places in the video and lines the MIDI up with it. About half a minute, with sound"); m.disabled = matching || !REF.song.video;
     const less = btn("‹", "ref-pill tn-step", () => tnNudge(.02), "The MIDI 20 ms earlier"), more = btn("›", "ref-pill tn-step", () => tnNudge(-.02), "The MIDI 20 ms later"); less.ariaLabel = "Earlier"; more.ariaLabel = "Later";
     const v = el("input", "rb-vol tn-vol"); v.type = "range"; v.min = 0; v.max = 100; v.value = TN.loud; v.ariaLabel = v.title = "Volume of the MIDI"; v.style.setProperty("--v", TN.loud + "%"); v.oninput = () => { TN.loud = +v.value; localStorage.tnLoud = TN.loud; v.style.setProperty("--v", TN.loud + "%"); if (TN.run) TN.run.out.gain.setTargetAtTime(TN.loud / 100 * .8, refAudio.currentTime, .02); };
     const others = (TN.rows || []).length - 1; if (others > 0) list.append(btn(TN.all ? "Only this one" : `${others} other file${others > 1 ? "s" : ""}`, "ref-small tn-more", () => { TN.all = !TN.all; refRender(); }));
-    const low = el("div", "tn-low"); low.append(el("small", "tn-say" + (TN.off && !TN.busy || TN.sure !== null && TN.sure < .25 ? " bad" : ""), tnSay()), v); row.append(go, m, less, more); box.append(row, low);
+    const low = el("div", "tn-low"); low.append(el("small", "tn-say" + (TN.off && !TN.busy || TN.sure !== null && TN.sure < .25 ? " bad" : ""), tnSay()), v); row.append(go, m, less, more); box.append(row, low); if (!TN.row.id.startsWith("s:")) box.append(tnKeyRow());
   }
   if (TN.st && TN.st.able && TN.rows) box.append(tnStemRow());
   return box;
 }
 function tnSay() {
-  if (TN.busy === "match") return "Listening to the video. Leave it playing"; if (TN.off) return TN.off; if (TN.sure === null) return "Not matched yet: it starts when the video starts";
+  if (TN.busy === "match") return "Listening to the video. Leave it playing"; if (TN.off) return TN.off; if (TN.sure === null) return "Press play: it is lined up with the video first, so it plays just like it";
   if (TN.sure < .25) return "It doesn't sound like this video. Try another file, or another upload of the song";
   const bits = [TN.sure >= .4 ? "Matched" : "Probably matched"], p = (tnPace() - 1) * 100; if (Math.abs(p) >= .3) bits.push(`runs ${Math.abs(p).toFixed(1)}% ${p > 0 ? "faster" : "slower"}`); if (TN.shift) bits.push(`${Math.abs(TN.shift)} semitone${Math.abs(TN.shift) > 1 ? "s" : ""} ${TN.shift > 0 ? "up" : "down"}`); if (TN.nudge) bits.push(`${Math.round(Math.abs(TN.nudge) * 1000)} ms ${TN.nudge > 0 ? "earlier" : "later"}`); return bits.join(", ");
 }
@@ -165,10 +165,18 @@ function tnSheet() {
   }
   REF.pv = TN.page; REF.pvKey = ""; return m === null ? -1 : Math.max(0, step - first * 128);
 }
+/** How far from the song's own key it goes to the playlist, in semitones. Stems are sound: they stay. */
+const tnKey = () => TN.row && TN.row.id.startsWith("s:") ? 0 : TN.key;
+const tnKeySays = (k) => k ? `${Math.abs(k)} semitone${Math.abs(k) > 1 ? "s" : ""} ${k > 0 ? "up" : "down"}` : "Same key";
+function tnKeyRow() {
+  const row = el("div", "tn-key"), says = el("b", "", tnKeySays(TN.key)), move = (by) => { TN.key = Math.max(-6, Math.min(6, TN.key + by)); localStorage.tnKey = TN.key; says.textContent = tnKeySays(TN.key); if (!still.matches) spring(says, [{ opacity: .2, transform: `translateY(${by > 0 ? 8 : -8}px)` }, { opacity: 1, transform: "none" }], { ms: 320 }); };
+  const down = btn("−", "ref-pill tn-step", () => move(-1), "A semitone lower"), up = btn("+", "ref-pill tn-step", () => move(1), "A semitone higher"); down.ariaLabel = "Lower"; up.ariaLabel = "Higher";
+  row.append(el("small", "", "Key in your playlist"), down, says, up); row.title = "The notes are the same, moved to another key. Beside the video it plays in the video's key"; return row;
+}
 async function tnSend() {
   const s = REF.song; REF.busy = true; tnHush(); refHush(); refRenderSend();
   try {
-    await save(); const line = TN.line.map(([v, m]) => [v, m + TN.nudge]), r = await api("POST", "/songs/midi/send", { id: TN.song.id, title: s.title, artist: s.artist || "", video: s.video || "", at: line, shift: TN.shift, use_tempo: refUseTempo() }, { quiet: true });
+    await save(); const line = TN.line.map(([v, m]) => [v, m + TN.nudge]), r = await api("POST", "/songs/midi/send", { id: TN.song.id, title: s.title, artist: s.artist || "", video: s.video || "", at: line, shift: TN.shift + tnKey(), use_tempo: refUseTempo() }, { quiet: true });
     await pullSong(r.clips); if (r.used_tempo) setTempo(r.tempo); loadChannels(); REF.pinned = true; refVideo("down"); refToggle(false); goView("playlist"); landClips(r.clips); refBar();
     if (r.stems) say(`The stems of "${s.title}" are on ${r.parts.length} tracks${r.used_tempo ? `, at ${refBpm(r.tempo)} BPM` : ""}${r.key ? `, in ${r.key}` : ""}. The recording belongs to its owners, so ask them before you release anything with it.`, [["Dismiss", dismiss]]); else say(`"${TN.row.name}" is in your playlist: ${r.parts.length} parts${r.key ? `, in ${r.key}` : ""}${r.used_tempo ? `, at ${refBpm(r.tempo)} BPM` : ""}. The file was made by a fan and the song belongs to its writers, so ask them before you release anything with it.${r.remarks.length ? ` ${r.remarks.join(". ")}.` : ""}`, [["Finish the mix", () => { dismiss(); goView("mixer"); finishMix(); }], ["Open the notes", () => goView("roll")], ["Dismiss", dismiss]]);
   } catch (e) { toast(e.message, true); }

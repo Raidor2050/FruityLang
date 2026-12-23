@@ -10,6 +10,7 @@ inside it, so `FruityLang.exe setup` installs them without the source tree.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "core"
-DIST = ROOT / "dist"
+# FRUITY_DIST: another folder, so a FruityLang.exe that is open isn't replaced under itself
+DIST = Path(os.environ.get("FRUITY_DIST") or ROOT / "dist")
 WORK = ROOT / "build" / "pyinstaller"
 SEP = ";" if sys.platform == "win32" else ":"
 
@@ -160,6 +162,8 @@ def main() -> int:
         f"{CORE / 'fruitylang' / 'studio' / 'art.json'}{SEP}fruitylang/studio",
         "--add-data",
         f"{CORE / 'fruitylang' / 'studio' / 'stock.json'}{SEP}fruitylang/studio",
+        "--add-data",
+        f"{CORE / 'fruitylang' / 'studio' / 'loud.json'}{SEP}fruitylang/studio",
         # FruityLang's own plugins, played in the app (tools/build_plugins.py makes it)
         "--add-binary",
         f"{sound}{SEP}fruitylang/studio/sound",

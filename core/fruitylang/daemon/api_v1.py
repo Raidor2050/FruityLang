@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from fruitylang import __version__
 from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
-from fruitylang.studio import assets, create, face, jam, skins
+from fruitylang.studio import assets, create, face, jam, making, singing, skins, wishes
 from fruitylang.studio.model import MAX_BARS
 
 JsonBody = Annotated[dict[str, Any], Body()]
@@ -868,9 +868,92 @@ def build(
             )
         )  # fmt: skip
 
+    @api.get("/create/guide")
+    def create_guide() -> Any:
+        """What can be said on the Create tab, by kind: [{"name", "say": [...]}]."""
+        return wrap(lambda: [{"name": n, "say": s} for n, s in wishes.GUIDE])
+
+    @api.post("/create/write")
+    def create_write(body: JsonBody) -> Any:
+        """{"pattern"?, "part": "bass", "said"?: "a slow flute melody", "hints"?, "sound"?,
+        "channel"?: write that part anew, "seed"?}: a tune that fits the loop, in its key and over
+        its chords, on one of FruityLang's own sounds, mixed. Chords named in "said" ("Am F C G",
+        "sad chords") become the loop's, and its other tunes move onto them (studio/writes.py)."""
+        return wrap(lambda: making.write(engine.studio, body))
+
+    @api.post("/create/whole")
+    def create_whole(body: OptBody = None) -> Any:
+        """{"pattern"?, "genre"?, "said"?, "seed"?}: drums, chords, a bass and melodies at once, in
+        the loop if it's empty, else as a new section. No genre: any."""
+        return wrap(lambda: making.whole(engine.studio, body or {}))
+
+    @api.post("/create/key")
+    def create_key(body: JsonBody) -> Any:
+        """{"to": "D minor" | "minor" | "+2" | "relative" | "original"}."""
+        return wrap(lambda: making.key(engine.studio, str(body.get("to", ""))))
+
+    @api.post("/create/ready")
+    def create_ready(body: JsonBody) -> Any:
+        """A channel to play by hand, on its own mixer track. {"pattern"?} and one of "from" (a
+        channel: its sound once more), "sound" (+ "name"?, "knobs"?), "part" (+ "hints"?)."""
+        return wrap(lambda: making.ready(engine.studio, body))
+
+    @api.post("/create/played")
+    def create_played(body: JsonBody) -> Any:
+        """{"pattern", "channel", "notes": [[step, length, note, velocity]], "add"?, "grid"?: 0-1}:
+        notes played on the keyboard, into the loop, drawn to the 16ths by "grid"."""
+        return wrap(lambda: making.played(engine.studio, body))
+
+    @api.post("/create/voice")
+    def create_voice(
+        data: Upload,
+        tempo: float,
+        zero: float = 0.0,
+        pattern: str = "",
+        bars: int = 0,
+        channel: int | None = None,
+    ) -> Any:
+        """The body is a WAV of your voice; `zero`: the second of it where a round of the loop
+        began. It is cut, levelled, laid on the loop's bars and mixed as a vocal, on a part of its
+        own (or as `channel`'s new take). `bars`: exactly so many; 0: the loop, or longer when it
+        was sung for longer."""
+        return wrap(
+            lambda: singing.sing(engine.studio, data, pattern=pattern or None, tempo=tempo,
+                                 zero=zero, bars=bars, channel=channel)
+        )  # fmt: skip
+
+    @api.get("/create/voices")
+    def create_voices() -> Any:
+        """Every recorded voice in the song: {channel, tempo, bars, shape: [0-1, ...]}."""
+        return wrap(lambda: singing.panels(engine.studio.project))
+
+    @api.post("/create/retime")
+    def create_retime(body: JsonBody) -> Any:
+        """{"tempo"}: recorded voices stretched to another tempo, at their own pitch."""
+
+        def go() -> dict[str, Any]:
+            with engine.studio.lock:
+                song = engine.studio.project.model_copy(deep=True)
+                moved = singing.retimed(song, max(40.0, min(300.0, float(body["tempo"]))))
+                if moved:
+                    engine.studio.put(song.model_dump())
+            return {"moved": moved}
+
+        return wrap(go)
+
+    @api.post("/create/mix")
+    def create_mix() -> Any:
+        """Every part of Create's sections is heard and balanced, and the master finished, as "Finish
+        the mix" does for a song. Progress comes as ``job`` events."""  # noqa: E501
+        return wrap(lambda: engine.studio.mixing.start(staged=True))
+
     @api.post("/create/change")
     def create_change(body: JsonBody) -> Any:
-        """{"pattern", "do": "remove" | "louder" | "quieter", "channels"?}: all, if none."""
+        """{"pattern", "do", "channels"?: all if none, "value"?, "what"?, "kinds"?, "hints"?}: "do" is
+        remove, louder, quieter, busier, simpler, sound, octave, mute, unmute, solo, pan, level, fx
+        ("what": reverb, delay, distortion, pump, filter, bright...; "value": 1 more, -1 less, -9
+        gone), dry, bars, swing, human, tight, quick, slow, reverse, harmony, layer, roll, fill or
+        transpose (studio/create.py, studio/making.py)."""  # noqa: E501
         return wrap(lambda: create.change(engine.studio, body))
 
     @api.post("/create/jam")
@@ -882,8 +965,9 @@ def build(
 
     @api.post("/create/send")
     def create_send(body: OptBody = None) -> Any:
-        """{"start"?: bar}: Create's sections onto the playlist: the drums on one track, each
-        tune on its own. With no `start`, after what is there."""
+        """{"start"?: bar, "pattern"?: only that loop}: Create's sections onto the playlist: the
+        drums on one track, each tune on its own. With no `start`, after what is there. One loop
+        stays in Create as well."""
         return wrap(lambda: jam.send(engine.studio, body or {}))
 
     @api.post("/create/done")

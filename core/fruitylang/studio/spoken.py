@@ -5,7 +5,7 @@ drop", "play it all", "send it"). No guessing machine: the same words always do 
 
 from __future__ import annotations
 
-import re
+from fruitylang.studio import patterns as re
 
 # said -> (genre, the beat's name in drums.PATTERNS). The longer name wins
 GROOVES: dict[str, tuple[str, str]] = {

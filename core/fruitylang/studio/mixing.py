@@ -272,9 +272,16 @@ class Mixing:
         self.studio = studio
         self.proc: subprocess.Popen[bytes] | None = None
 
-    def start(self) -> dict[str, Any]:
-        """Mix the open song. Progress comes as ``job`` events, then ``project``."""
+    def start(self, *, staged: bool = False) -> dict[str, Any]:
+        """Mix the open song, or (`staged`) what the Create tab holds. Progress comes as ``job``
+        events, then ``project``."""
         s, song = self.studio, self.studio.project.model_copy(deep=True)
+        if staged:
+            from fruitylang.studio import jam
+
+            song = jam.staged(song)
+            ours = {c.pattern for c in song.clips}
+            song.patterns = [p for p in song.patterns if p.id in ours]
         if not suite.plugins():
             raise ValueError("FruityLang's own plugins are missing, and the mix is made with them")
         channels = sorted(roles_of(song))

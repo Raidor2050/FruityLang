@@ -189,6 +189,42 @@ def _read_from(exe: Path) -> None:
         loader.pyz_archive._filename = str(exe)  # pyright: ignore
 
 
+def hold() -> None:
+    """This program loads parts of itself from its own file, when they're first needed. That file
+    can be put aside for a newer one while it runs (an update, a new build): then the parts come
+    from where it went, found by its number on the drive, which a rename doesn't change."""
+    if not frozen():
+        return
+    with contextlib.suppress(Exception):
+        import pyimod02_importers as loader  # pyright: ignore
+
+        guard(loader.pyz_archive)  # pyright: ignore
+
+
+def guard(archive: Any) -> None:
+    mine = os.stat(archive._filename).st_ino
+    extract = archive.extract
+
+    def careful(name: str, raw: bool = False) -> Any:
+        try:
+            here = os.stat(archive._filename).st_ino == mine
+        except OSError:
+            here = False
+        if not here:
+            now = Path(archive._filename)
+            for exe in now.parent.glob("*.exe"):
+                with contextlib.suppress(OSError):
+                    if exe.stat().st_ino == mine:
+                        archive._filename = str(exe)
+                        break
+            else:
+                raise ImportError("FruityLang was updated while it was open. Close it and open "
+                                  "it again")  # fmt: skip
+        return extract(name, raw)
+
+    archive.extract = careful
+
+
 def tidy(target: Path) -> None:
     for f in target.parent.glob(target.stem + ".old*.exe"):
         with contextlib.suppress(OSError):

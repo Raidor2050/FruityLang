@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import itertools
 import math
-import re
+import random
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, cast
 
-from fruitylang.studio import model, spoken
+from fruitylang.studio import dress, model, spoken, wishes
+from fruitylang.studio import patterns as re
 from fruitylang.studio.edits import new_id
 from fruitylang.studio.record import free_insert
 
@@ -32,9 +33,7 @@ MOST_BARS = 8  # a hummed line grows the loop up to this many bars
 class Part:
     label: str
     words: tuple[str, ...]  # what it's called, after `_plain` (one or two words)
-    drum: str = ""  # the drum it is (drums.py's names), or "" for a tune that's hummed
-    groups: tuple[str, ...] = ()  # The LangLibrary's preset groups to pick from, best first
-    default: str = ""  # the preset when nothing said fits better
+    drum: str = ""  # the drum it is (drums.py's names), or "" for a tune
     fallback: str = ""  # FL's own sound when FruityLang's plugins aren't there
     middle: int = 60  # where a hummed tune is put: about where the sound sounds best
     color: str = "#ff8a3d"
@@ -53,37 +52,56 @@ PARTS: dict[str, Part] = {
     "ride": Part("Ride", ("ride", "cymbal"), drum="ride", color="#a6f04f"),
     "tom": Part("Toms", ("tom", "toms"), drum="tom", color="#a98bff"),
     "conga": Part("Conga", ("conga", "congas", "bongo", "bongos"), drum="conga", color="#ffb35c"),
-    "sub": Part("Sub bass", ("sub", "subs", "sub bass"), groups=("Subs",), default="Deep Sub",
-                fallback="Sytrus: Sub bass", middle=36, color="#a98bff"),
-    "808": Part("808", ("808", "808s", "eight oh eight"), groups=("808",), default="Long 808",
-                fallback="Fruity DX10: FM Sub", middle=36, color="#ff6370"),
-    "bass": Part("Bass", ("bass", "bassline", "bass line", "basses"), groups=("Basses", "Subs"),
-                 default="Hollow Bass", fallback="Sytrus: Sub bass", middle=43, color="#4fd8ff"),
-    "lead": Part("Lead", ("lead", "leads", "melody", "hook", "topline", "synth", "synths"),
-                 groups=("Leads", "Plucks"), default="Stadium Saw", fallback="Sytrus: Fat saw",
-                 middle=69, color="#ff8a3d"),
-    "pad": Part("Pad", ("pad", "pads", "atmosphere", "ambience"), groups=("Pads",),
-                default="Warm Analog", fallback="Sytrus: Dark heaven", middle=60,
-                color="#4ff0b8"),
-    "chords": Part("Chords", ("chords", "chord", "progression"), groups=("Keys", "Pads"),
-                   default="Neo Soul Keys", fallback="FL Keys", middle=60, color="#ffd84d"),
-    "pluck": Part("Pluck", ("pluck", "plucks", "arp", "arpeggio"), groups=("Plucks",),
-                  default="Crystal Pluck", fallback="Sytrus: Mallet", middle=67,
+    "sub": Part("Sub bass", ("sub", "subs", "sub bass"), fallback="Sytrus: Sub bass", middle=36,
+                color="#a98bff"),
+    "808": Part("808", ("808", "808s", "eight oh eight"), fallback="Fruity DX10: FM Sub",
+                middle=36, color="#ff6370"),
+    "bass": Part("Bass", ("bass", "bassline", "bass line", "basses", "reese", "wobble"),
+                 fallback="Sytrus: Sub bass", middle=43, color="#4fd8ff"),
+    "log": Part("Log bass", ("log drum", "log drums", "log bass", "logs"),
+                fallback="Sytrus: Sub bass", middle=40, color="#ffb35c"),
+    "lead": Part("Lead", ("lead", "leads", "melody", "melodies", "hook", "topline", "synth",
+                          "synths", "riff", "solo", "theremin"),
+                 fallback="Sytrus: Fat saw", middle=69, color="#ff8a3d"),
+    "pad": Part("Pad", ("pad", "pads", "atmosphere", "ambience", "texture", "drone"),
+                fallback="Sytrus: Dark heaven", middle=60, color="#4ff0b8"),
+    "chords": Part("Chords", ("chords", "chord", "progression", "changes", "harmony"),
+                   fallback="FL Keys", middle=60, color="#ffd84d"),
+    "stab": Part("Stabs", ("stab", "stabs"), fallback="FL Keys", middle=60, color="#ffd84d"),
+    "pluck": Part("Pluck", ("pluck", "plucks"), fallback="Sytrus: Mallet", middle=69,
                   color="#ffd9a0"),
-    "keys": Part("Keys", ("keys", "piano", "rhodes", "organ", "keyboard"),
-                 groups=("Pianos", "Keys"), default="Studio Grand", fallback="FL Keys",
-                 middle=62, color="#fbf5ea"),
-    "bell": Part("Bells", ("bell", "bells", "chime", "chimes"), groups=("Bells", "Mallets"),
-                 default="Glass Bells", fallback="Sytrus: Dream bell", middle=74,
-                 color="#8cb8ff"),
-    "strings": Part("Strings", ("strings", "string", "violin", "violins", "cello"),
-                    groups=("Pads",), default="Dusk Strings", fallback="Sytrus: Dark heaven",
-                    middle=62, color="#ff7ad9"),
-    "guitar": Part("Guitar", ("guitar", "guitars"), groups=("Strings Plucked",),
-                   default="Nylon Guitar", fallback="Sytrus: Acoustic nylon", middle=60,
+    "arp": Part("Arp", ("arp", "arps", "arpeggio", "arpeggios", "arpeggiator"),
+                fallback="Sytrus: Mallet", middle=69, color="#8cb8ff"),
+    "keys": Part("Keys", ("keys", "piano", "rhodes", "keyboard", "electric piano", "wurli"),
+                 fallback="FL Keys", middle=64, color="#fbf5ea"),
+    "organ": Part("Organ", ("organ", "organs"), fallback="FL Keys", middle=62, color="#ffb35c"),
+    "bell": Part("Bells", ("bell", "bells", "chime", "chimes", "music box"),
+                 fallback="Sytrus: Dream bell", middle=76, color="#8cb8ff"),
+    "mallet": Part("Mallet", ("marimba", "kalimba", "thumb piano", "vibraphone", "vibes",
+                              "xylophone", "mallet", "mallets", "balafon", "steel drum",
+                              "steel drums"),
+                   fallback="Sytrus: Mallet", middle=72, color="#ffd9a0"),
+    "strings": Part("Strings", ("strings", "string", "violin", "violins", "cello", "orchestra"),
+                    fallback="Sytrus: Dark heaven", middle=64, color="#ff7ad9"),
+    "guitar": Part("Guitar", ("guitar", "guitars"), fallback="Sytrus: Acoustic nylon", middle=60,
                    color="#ffb35c"),
-    "vocal": Part("Vocal", ("vocal", "vocals", "voice", "choir", "vox"), groups=("Leads", "Pads"),
-                  default="Vocal Chop", fallback="Sytrus: Glass", middle=67, color="#ffd9a0"),
+    "harp": Part("Harp", ("harp", "harps", "kora"), fallback="Sytrus: Mallet", middle=69,
+                 color="#fbf5ea"),
+    "vocal": Part("Vocal", ("vocal", "vocals", "voice", "voices", "choir", "vox", "talkbox"),
+                  fallback="Sytrus: Glass", middle=67, color="#ffd9a0"),
+    "brass": Part("Brass", ("brass", "horn", "horns", "trumpet", "trumpets", "trombone"),
+                  fallback="Sytrus: Fat saw", middle=60, color="#ffd84d"),
+    "sax": Part("Sax", ("sax", "saxophone"), fallback="Sytrus: Fat saw", middle=65,
+                color="#ffb35c"),
+    "flute": Part("Flute", ("flute", "flutes", "whistle", "whistling"), fallback="Sytrus: Glass",
+                  middle=74, color="#a6f04f"),
+    "riser": Part("Riser", ("riser", "risers", "sweep", "uplifter", "noise sweep"), middle=60,
+                  color="#8cb8ff"),
+    "impact": Part("Impact", ("impact", "impacts", "crash", "big hit"), middle=60,
+                   color="#ff6370"),
+    "downer": Part("Downlifter", ("downlifter", "down lifter", "downsweep"), middle=60,
+                   color="#a98bff"),
+    "siren": Part("Siren", ("siren", "sirens", "air horn", "alarm"), middle=60, color="#ff6370"),
 }  # fmt: skip
 KIT = ("kick", "snare", "hats")  # "drums" or "a beat": these three at once
 DRUM_WORDS = ("drums", "drum", "beat", "groove", "drum beat", "drum loop")
@@ -109,11 +127,33 @@ HINTS: dict[str, tuple[str, ...]] = {
     "sad": ("sad", "lonely"), "lonely": ("lonely",), "angel": ("angel", "heaven"),
     "heavenly": ("heaven",), "square": ("square",), "talkbox": ("talkbox",),
     "theremin": ("theremin",), "hyper": ("hyper",), "pressure": ("pressure",),
+    "reese": ("reese",), "wobble": ("wobble",), "growl": ("growl",), "neuro": ("neuro",),
+    "rumble": ("rumble", "earthquake"), "supersaw": ("supersaw", "saw"), "saw": ("saw",),
+    "phonk": ("distort", "rage"), "plugg": ("plugg",), "eighties": ("neon", "chrome", "retro"),
+    "retro": ("retro", "neon"), "cold": ("cold", "icy", "winter"), "icy": ("icy", "frozen"),
+    "frozen": ("frozen",), "haunted": ("haunted", "ghost"), "ghostly": ("ghost", "phantom"),
+    "scary": ("horror", "haunted"), "horror": ("horror", "haunted"), "evil": ("horror", "dark"),
+    "epic": ("anthem", "hero", "big"), "happy": ("sunny", "candy", "bright"),
+    "sunny": ("sunny", "sunrise"), "underwater": ("ocean", "deep"), "ocean": ("ocean",),
+    "space": ("orion", "strato", "northern"), "trumpet": ("trumpet",), "nylon": ("nylon",),
+    "muted": ("mute", "muted"), "jazzy": ("jazz", "smoky", "walk"), "jazz": ("jazz", "smoky"),
+    "gospel": ("gospel", "church"), "church": ("church", "gospel"), "drill": ("drill",),
+    "techno": ("warehouse", "industrial"), "industrial": ("industrial", "metal"),
+    "liquid": ("liquid",), "psy": ("psy",), "synthwave": ("neon", "outrun"),
+    "kora": ("kora",), "vibes": ("vib",), "vibraphone": ("vib",), "retro game": ("pixel",),
+    "strummed": ("strum",), "steel": ("steel",), "highlife": ("highlife",), "monk": ("monk",),
+    "soul": ("soul",), "soulful": ("soul",), "latin": ("caliente", "guitarra"),
+    "amapiano": ("log",), "afro": ("afro",), "jungle": ("jungle",), "dusty": ("dust",),
+    "smooth": ("smooth", "suave", "velvet"), "wet": ("deep",), "airy": ("breath", "silk"),
 }  # fmt: skip
+GENERAL = {"lead", "pad", "keys", "bass", "pluck", "bell"}  # a sound by its whole name knows better
 GENERIC = {"synth", "synths"}  # a part only when nothing else is named: "a synth pad" is a pad
 # a hint that is also a part's name says which preset, not which part, after another part
-SOUND_WORDS = {"rhodes", "organ", "piano", "choir", "whistle", "flute", "kalimba", "marimba",
-               "harp", "upright", "slap"}  # fmt: skip
+SOUND_WORDS = {"rhodes", "piano", "keys"}
+
+ROLE_WORDS = r"melody|melodies|riff|solo|hook|topline|chords|chord|progression|stabs?|line"
+INSTRUMENTS = ("mallet", "flute", "sax", "harp", "guitar", "strings", "brass", "organ", "keys", "bell",  # noqa: E501
+               "vocal", "arp", "pluck", "pad", "siren")  # fmt: skip
 
 NUMBERS = {
     "zero": 0, "oh": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
@@ -127,10 +167,13 @@ TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seve
 
 @dataclass(frozen=True)
 class Command:
-    """`do`: add, again, remove, louder, quieter, tempo, faster, slower, undo, done, play, stop,
-    clear, help, or none; busier, simpler, sound, octave (`value` up or down); section (a new one,
-    `part` its kind), goto (`part`, or `value` its number), playall, send. `part`: a key of PARTS,
-    or "drums"."""
+    """`do`: add, again, remove, louder, quieter, tempo, faster, slower, undo, redo, done, play,
+    stop, clear, save, help, or none; busier, simpler, sound, octave (`value` up or down); section
+    (a new one, `part` its kind), goto (`part`, or `value` its number), playall, send (`hints`
+    "only": this loop); and what wishes.py knows: whole (`what` a genre), vary, voice (`value`
+    bars, `hints` "silent"), key (`what`), fx (`what`, `value` how much, -9 gone), dry, mute, unmute,
+    solo, pan, level, swing, human, tight, quick, slow, reverse, harmony, layer, roll, fill,
+    transpose, bars, mix. `part`: a key of PARTS, or "drums"."""  # noqa: E501
 
     do: str
     part: str = ""
@@ -140,6 +183,10 @@ class Command:
     lead_in: bool = False  # "...that goes": the hum follows straight on
     parts: tuple[str, ...] = field(default=())
     groove: str = ""  # a beat by name: "house/Four on the floor"
+    what: str = ""  # an effect, a key, a genre: which, as `do` says
+    sound: str = ""  # a sound by its own name ("Trapdoor: Haunted Bell"), or an effect's preset
+    hums: bool = False  # "let me hum it": the tune comes from the microphone
+    all: bool = False  # on everything
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"do": self.do, "text": self.text}
@@ -148,8 +195,9 @@ class Command:
             out["parts"] = list(self.parts or (self.part,))
             p = PARTS.get(self.part)
             out["label"] = "Drums" if self.part == "drums" else p.label if p else self.part
-            out["hum"] = (self.do in ("add", "again") and self.part != "drums" and p is not None
-                          and not p.drum)  # fmt: skip
+            tune = self.part != "drums" and p is not None and not p.drum
+            # a tune is written at once; one that is led into ("a bass that goes") is hummed
+            out["hum"] = tune and self.do in ("add", "again") and (self.lead_in or self.hums)
         if self.hints:
             out["hints"] = list(self.hints)
         if self.value:
@@ -158,12 +206,17 @@ class Command:
             out["lead_in"] = True
         if self.groove:
             out["groove"], out["label"] = self.groove, self.groove.split("/")[1]
+        for k in ("what", "sound", "all"):
+            if getattr(self, k):
+                out[k] = getattr(self, k)
         return out
 
 
 def _plain(text: str) -> str:
     """Lower case, words only, and the usual ways of writing these things made one."""
-    t = " " + text.lower().replace("\u2019", "'") + " "
+    from fruitylang.studio import writes
+
+    t = " " + writes.spell_out(text).lower().replace("\u2019", "'").replace("%", " percent") + " "
     t = re.sub(r"[^a-z0-9' ]+", " ", t)
     swaps = [
         (r"\bhi ?-?hats?\b|\bhigh ?hats?\b|\bhigh hat\b", "hats"),
@@ -226,6 +279,13 @@ def _find_part(t: str) -> tuple[str, int]:
         for m in re.finditer(rf"\b{w}\b", t):
             if m.end() > at and not re.search(r"\bbass drum\b", t):
                 best, at = "drums", m.end()
+    if best in ("lead", "chords", "stab") and re.search(rf"\b(?:{ROLE_WORDS})\b", t):
+        # "a flute melody", "piano chords": the instrument is the part, the rest is how it plays
+        for kind in INSTRUMENTS:
+            if best == "chords" and kind == "keys":
+                continue  # "rhodes chords" are chords, on a rhodes
+            if any(re.search(rf"\b{re.escape(w)}\b", t) for w in PARTS[kind].words):
+                return kind, at
     return best, at
 
 
@@ -257,6 +317,10 @@ def parse(text: str) -> Command:
         return re.search(rf"\b(?:{pattern})\b", t) is not None
 
     part, _ = _find_part(t)
+    tune = part in PARTS and not PARTS[part].drum
+    asked = wishes.wish(t, part, tune)
+    if asked is not None:
+        return Command(text=raw, **asked)
     song = _song_words(t, part, raw)
     if song is not None:
         return song
@@ -268,7 +332,7 @@ def parse(text: str) -> Command:
         return Command("clear", text=raw)
     if has(r"help|what can i say"):
         return Command("help", text=raw)
-    if has(r"remove|delete|drop|kill|lose|get rid of|no more|take out|without|mute"):
+    if has(r"remove|delete|drop|kill|lose|get rid of|no more|take out|without"):
         return Command("remove", part=part, text=raw, parts=KIT if part == "drums" else ())
     if has(r"tempo|bpm|speed") or (has(r"set") and number(words)):
         n = number(words)
@@ -281,6 +345,13 @@ def parse(text: str) -> Command:
     nudge = _nudge(t, part, raw)
     if nudge is not None:
         return nudge
+    from fruitylang.studio import voices, writes
+
+    chord = writes.named_chords(t)
+    if chord and part in ("", "chords", "keys", "pad", "guitar", "strings", "organ", "stab"):
+        return Command(
+            "add", part=part or "chords", hints=_hints(t, part), what=" ".join(chord), text=raw
+        )
     beat = spoken.groove(t, part in ("drums", "kick") or has(r"rhythm|pattern"))
     if beat is not None and (part in ("", "drums") or beat[1] == "Four on the floor"):
         tune = part and part != "drums" and not PARTS[part].drum
@@ -290,17 +361,39 @@ def parse(text: str) -> Command:
         return Command("again", part=part, text=raw)
     adding = has(r"add|make|give me|lets|now|i want|i need|bring in|put in|create|throw in")
     weak = not (part and adding)  # "more hats" is louder hats, "add more hats" adds them
-    if has(r"louder|turn (it |the \w+ )?up|boost|too quiet") or (weak and has(r"more|pump|up")):
-        return Command("louder", part=part, text=raw)
+    lots = (
+        2.0
+        if has(r"a lot|much|way|lots")
+        else 0.5
+        if has(r"a (bit|little|touch)|slightly")
+        else 0.0
+    )
+    if has(r"louder|turn (it |the \w+ )?up|boost|too quiet") or (
+        weak and has(r"more|up") and not has(r"up and down|going up")
+    ):  # fmt: skip
+        return Command("louder", part=part, value=lots, text=raw)
     if has(r"quieter|softer|turn (it |the \w+ )?down|too loud") or (weak and has(r"lower|less")):
-        return Command("quieter", part=part, text=raw)
+        return Command("quieter", part=part, value=lots, text=raw)
     if weak and has(r"stop|pause|hold on|wait|quiet"):
         return Command("stop", text=raw)
+    bare = " ".join(words[1:] if words[0] in ("a", "an", "the", "some") else words)
+    named, its = voices.by_name(t) if part or adding or voices.is_name(bare) else ("", "")
+    if named and (not part or its == part or part in GENERAL):
+        part = its
     if part:
         lead_in = bool(re.search(r"\b(goes|go|like|like this|sounds like|this)$", t))
+        hums = has(r"hum|sing|whistle it|let me (do|try)|ill (do|play|hum)")
         if part == "drums":
             return Command("add", part="drums", parts=KIT, hints=_hints(t, part), text=raw)
-        return Command("add", part=part, hints=_hints(t, part), text=raw, lead_in=lead_in)
+        said = writes.mood_of(t) if not PARTS[part].drum else ""
+        return Command("add", part=part, hints=_hints(t, part), text=raw, lead_in=lead_in,
+                       hums=hums and not PARTS[part].drum, sound=named, what=said)  # fmt: skip
+    mood = writes.mood_of(t)
+    if mood and re.search(r"\b(make|turn) (it|this|that)\b", t):
+        return Command("add", part="chords", what=mood, text=raw)
+    if mood and (adding or len(words) <= 4) and has(r"chords?|progression|vibe|mood|feeling|something|"  # noqa: E501
+                                                    r"one|two|five"):  # fmt: skip
+        return Command("add", part="chords", what=mood, text=raw)
     if has(r"play|go|resume|start|lets hear( it)?"):
         return Command("play", text=raw)
     return Command("none", text=raw)
@@ -366,7 +459,8 @@ def _nudge(t: str, part: str, raw: str) -> Command | None:
 VERBS = re.compile(
     r"\b(add|make|give|lets|bring|put|create|throw|remove|delete|drop|kill|lose|take|mute|get|turn|"
     r"louder|quieter|softer|busier|simpler|darker|brighter|play|stop|send|go|set|undo|tempo|"
-    r"faster|slower|octave|start|clear|done|hum)\b"
+    r"faster|slower|octave|start|clear|done|hum|record|sing|mute|solo|pan|mix|save|swing|reverse|"
+    r"layer|sidechain|distort|muffle|redo|change|write|chop|unmute|surprise|transpose|humanize)\b"
 )
 
 
@@ -380,6 +474,15 @@ def parse_all(text: str, before: str = "") -> list[tuple[Command, int]]:
     begin = 0
     for a, b in spoken.clauses(t):
         said = " ".join(ws[begin:b]) if begin < a else " ".join(ws[a:b])
+        if before == "voice" and out and wishes.quiet_first(" ".join(ws[a:b])):
+            was = out[-1][0]  # "let me record and go silent": one request
+            bars = wishes.count_bars(said) or was.value
+            out[-1] = (
+                replace(was, hints=("silent",), value=bars, text=f"{was.text} and {said}"),
+                b,
+            )
+            begin = b
+            continue
         cmd = parse(" ".join(ws[a:b]))
         bare = not VERBS.search(" ".join(ws[a:b]))
         on = before in ("remove", "louder", "quieter", "busier", "simpler") and bool(cmd.part)
@@ -391,6 +494,8 @@ def parse_all(text: str, before: str = "") -> list[tuple[Command, int]]:
         begin = b
         out.append((replace(cmd, text=said), b))
         before = cmd.do
+    if len(out) > 1 and out[0][0].do == "play":  # "start with a trap beat": it plays anyway
+        out = out[1:]
     # drums said one by one come in together, as one request
     return _together(out)
 
@@ -446,7 +551,7 @@ def tempo_words() -> list[str]:
 # ── doing it ─────────────────────────────────────────────────────────────
 
 
-def _genre(song: model.Project) -> str:
+def genre_of(song: model.Project) -> str:
     from fruitylang.studio import genres
 
     if song.genre in genres.BY_ID:
@@ -455,45 +560,20 @@ def _genre(song: model.Project) -> str:
     return min(genres.BY_ID, key=lambda g: (abs(genres.BY_ID[g].tempo - tempo), g != "house"))
 
 
-def pick_sound(kind: str, hints: list[str] | tuple[str, ...], instead: str = "") -> str:
-    """The sound for a part: one of The LangLibrary's presets, the one whose name fits what was
-    said best; FL's own when FruityLang's plugins aren't there; "" when neither is. `instead`:
-    the sound it has: the next one that fits, so asking again and again goes through them all."""
-    from fruitylang.studio import catalog, suite
+def pick_sound(kind: str, hints: list[str] | tuple[str, ...], instead: str = "", genre: str = "",
+               named: str = "") -> str:  # fmt: skip
+    """The sound for a part: the one of FruityLang's own that fits best what was said and the
+    genre, or the one `named`; FL's when FruityLang's plugins aren't there; "" when neither is.
+    `instead`: the sound it has: the next that fits, so asking again and again goes through all."""
+    from fruitylang.studio import catalog, voices
 
-    p = PARTS[kind]
-    lib = suite.by_name("The LangLibrary")
-    if lib is not None:
-        presets: list[dict[str, Any]] = list(lib.get("presets") or [])
-        want = [f for h in hints for f in HINTS.get(h, (h,))]
-        best: tuple[float, str] | None = None
-        fit: list[tuple[float, str]] = []
-        for rank, group in enumerate(p.groups):
-            for s in presets:
-                if s.get("group") != group:
-                    continue
-                name = str(s.get("name", ""))
-                score = sum(2 for w in want if w in name.lower()) - rank * 0.5
-                score += 0.4 if name == p.default else 0
-                fit.append((score, name))
-                if best is None or score > best[0]:
-                    best = (score, name)
-        if instead and fit:
-            now = re.split(r"[\\/]", instead)[-1].rsplit(".", 1)[0].lower()
-            some = [f for f in fit if f[0] >= 1] if want else []
-            names = [n for _, n in some] or [n for _, n in fit]
-            at = next((i for i, n in enumerate(names) if n.lower() in now), -1)
-            best = (0.0, names[(at + 1) % len(names)])
-        if best is not None:
+    best = named or voices.pick(kind, list(hints), HINTS, genre, instead)
+    for name in (best, PARTS[kind].fallback, "FL Keys"):
+        if name:
             try:
-                return str(catalog.sound(f"The LangLibrary: {best[1]}"))
+                return str(catalog.sound(name))
             except (ValueError, FileNotFoundError):
-                pass
-    for name in (p.fallback, "FL Keys"):
-        try:
-            return str(catalog.sound(name))
-        except (ValueError, FileNotFoundError):
-            continue
+                continue
     return ""
 
 
@@ -505,7 +585,7 @@ def free_pattern_name(song: model.Project, base: str = "Create") -> str:
     return f"{base} {n}"
 
 
-def _free_channel_name(song: model.Project, base: str) -> str:
+def free_channel_name(song: model.Project, base: str) -> str:
     used = {r.name for r in song.rack}
     if base not in used:
         return base
@@ -524,7 +604,7 @@ def ours(song: model.Project) -> None:
         raise ValueError(NEW_SONG)
 
 
-def _pattern(song: model.Project, pid: str | None, bars: int = 2) -> model.Pattern:
+def pattern_of(song: model.Project, pid: str | None, bars: int = 2) -> model.Pattern:
     """The Create pattern: the one asked for, or a new one."""
     from fruitylang.studio import jam
 
@@ -574,7 +654,7 @@ def _row(kind: str, genre: str, steps: int) -> list[int]:
     return [cells[i % len(cells)] for i in range(steps)]
 
 
-def _drum_kind(drum: str) -> str:
+def drum_kind(drum: str) -> str:
     """The part a drum of drums.py is: "hat" -> "hats"."""
     return next((k for k, p in PARTS.items() if p.drum == drum), "perc")
 
@@ -585,13 +665,17 @@ def add_groove(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
     from fruitylang.studio import drums, genres
 
     genre, _, title = str(body.get("groove", "")).partition("/")
+    if title == "*":  # another beat of the song's genre
+        genre = genre or genre_of(studio.project)
+        others = [name for name, _ in drums.PATTERNS[genre] if name != body.get("not")]
+        title = random.choice(others)
     beat = next((rows for name, rows in drums.PATTERNS.get(genre, []) if name == title), None)
     if beat is None:
         raise ValueError("There's no beat with that name")
     with studio.lock:
         song = studio.project.model_copy(deep=True)
         ours(song)
-        pat = _pattern(song, body.get("pattern"), 2)
+        pat = pattern_of(song, body.get("pattern"), 2)
         alone = not song.clips and not any(
             p.channels() - (drum_channels(song, p) if p is pat else set()) for p in song.patterns
         )
@@ -607,29 +691,33 @@ def add_groove(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(str(e)) from None
             when = drums.hits(beat[drum], pat.bars, genres.BY_ID[genre].swing)
             drums.fill(pat, str(ch), when)
-            added.append({"part": _drum_kind(drum), "channel": ch, "name": song.rack[ch].name,
+            dress.dress(song, ch, "", genre, drum)
+            added.append({"part": drum_kind(drum), "channel": ch, "name": song.rack[ch].name,
                           "color": song.rack[ch].color})  # fmt: skip
         out: dict[str, Any] = {"pattern": pat.id, "name": pat.name, "bars": pat.bars,
-                               "added": added, "groove": title}  # fmt: skip
+                               "added": added, "groove": title, "genre": genre}  # fmt: skip
         if alone:
             song.genre = genre
             out["tempo"] = genres.BY_ID[genre].tempo
+        dress.finish(song, genre)
         studio.put(song.model_dump())
     return out
 
 
 def drum_channels(song: model.Project, pat: model.Pattern) -> set[int]:
-    """The pattern's channels that are drums: samples from a drum kit, by their sound or name."""
-    from fruitylang.studio import drums
+    """The pattern's channels that are drums: samples from a drum kit, by their sound or name,
+    and never a voice that was sung in."""
+    from fruitylang.studio import singing
+    from fruitylang.studio.roles import DRUMS, role
 
     out: set[int] = set()
     for ch in pat.channels():
         if ch >= len(song.rack):
             continue
         name = song.rack[ch].name.lower()
-        known = drums.role(name) not in ("", "other") and not re.search(r"bass|808|sub|lead", name)
+        known = role(name) in DRUMS and not re.search(r"bass|808|sub|lead", name)
         hit = str(ch) in pat.rows and not any(pat.notes.get(str(ch), []))
-        if hit or known:
+        if (hit or known) and not singing.is_voice(song, ch):
             out.add(ch)
     return out
 
@@ -646,8 +734,8 @@ def add_drums(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
     with studio.lock:
         song = studio.project.model_copy(deep=True)
         ours(song)
-        genre = _genre(song)
-        pat = _pattern(song, body.get("pattern"), int(body.get("bars") or 2))
+        genre = genre_of(song)
+        pat = pattern_of(song, body.get("pattern"), int(body.get("bars") or 2))
         added: list[dict[str, Any]] = []
         for kind in kinds:
             drum = PARTS[kind].drum
@@ -656,8 +744,10 @@ def add_drums(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
             except FileNotFoundError as e:
                 raise ValueError(str(e)) from None
             pat.rows[str(ch)] = _row(drum, genre, pat.steps())
+            dress.dress(song, ch, "", genre, drum)
             added.append({"part": kind, "channel": ch, "name": song.rack[ch].name,
                           "color": song.rack[ch].color or PARTS[kind].color})  # fmt: skip
+        dress.finish(song, genre)
         studio.put(song.model_dump())
     return {"pattern": pat.id, "name": pat.name, "bars": pat.bars, "added": added}
 
@@ -725,6 +815,22 @@ def chords(notes: list[list[float]], key: tuple[int, str] | None) -> list[list[f
     return out
 
 
+def new_part(song: model.Project, part: str, hints: list[str], named: str = "") -> int:
+    """A channel for a tune: a fitting sound, as loud as that part should be, on a mixer track of
+    its own with the genre's mix."""
+    from fruitylang.studio import voices
+
+    p, genre = PARTS[part], genre_of(song)
+    sound = pick_sound(part, hints, genre=genre, named=named)
+    ch, insert, name = len(song.rack), free_insert(song, []), free_channel_name(song, p.label)
+    song.rack.append(model.Instrument(name=name, sound=sound, color=p.color, insert=insert,
+                                      volume=voices.level(part, sound), cut=part in dress.LOW))  # fmt: skip  # noqa: E501
+    song.mixer[str(insert)] = model.Strip(name=name, color=p.color)
+    dress.dress(song, ch, part, genre)
+    dress.finish(song, genre)
+    return ch
+
+
 def hum(
     studio: Studio,
     data: bytes,
@@ -748,21 +854,16 @@ def hum(
     p = PARTS[part]
     key = _key(studio.project.key)
     tune = tunes.transcribe(tunes.load(data), tempo, zero, free=False, key=key, middle=p.middle)
-    sound = pick_sound(part, hints) if channel is None else ""
     with studio.lock:
         song = studio.project.model_copy(deep=True)
         ours(song)
-        pat = _pattern(song, pattern)
+        pat = pattern_of(song, pattern)
         notes, bars = fold(tune.notes, tune.first, pat.bars)
         if part == "chords":
             notes = chords(notes, key or _key(tune.key))
         tile(pat, bars)
         if channel is None or not 0 <= channel < len(song.rack):
-            channel, insert = len(song.rack), free_insert(song, [])
-            name = _free_channel_name(song, p.label)
-            song.rack.append(model.Instrument(name=name, sound=sound, color=p.color, insert=insert))
-            strip = song.mixer.setdefault(str(insert), model.Strip())
-            strip.name, strip.color = strip.name or name, strip.color or p.color
+            channel = new_part(song, part, hints)
         key_s = str(channel)
         pat.rows.pop(key_s, None)
         pat.notes.pop(key_s, None)
@@ -844,6 +945,13 @@ def simpler_tune(notes: list[model.RollNote]) -> list[model.RollNote]:
 
 
 HOW = ("remove", "louder", "quieter", "busier", "simpler", "sound", "octave")
+NO = {
+    "sound": "There's no other sound for that", "octave": "That can't move by an octave",
+    "swing": "There's nothing between the beats to swing", "tight": "It's on the grid already",
+    "unmute": "Everything plays already", "dry": "There are no effects on it",
+    "bars": "The loop is that long already", "harmony": "Only a tune can be harmonised",
+    "layer": "Only a tune can be layered", "fx": "That's as far as it goes",
+}  # fmt: skip
 
 
 def _nudged(song: model.Project, pat: model.Pattern, ch: int, how: str, body: dict[str, Any],
@@ -873,23 +981,53 @@ def _nudged(song: model.Project, pat: model.Pattern, ch: int, how: str, body: di
             return False
         pat.roll[key] = [(a, b, n + by, v) for a, b, n, v in pat.roll[key]]
         return True
-    if drum or ch >= len(song.rack):
+    if ch >= len(song.rack):
         return False
     ins = song.rack[ch]
     hints = [str(h) for h in cast("list[Any]", body.get("hints") or [])]
-    fresh = pick_sound(kind if kind in PARTS and not PARTS[kind].drum else "lead", hints, ins.sound)
+    if drum:
+        return _other_drum(song, ch, kind, hints)
+    from fruitylang.studio import voices
+
+    part = kind if kind in PARTS and not PARTS[kind].drum else "lead"
+    fresh = pick_sound(part, hints, ins.sound, genre_of(song), str(body.get("sound") or ""))
+    tone = next((h for h in hints if h in ("dark", "bright", "warm", "soft")), "")
+    if tone and (not fresh or fresh == ins.sound):  # nothing darker to be had: this one, darker
+        return dress.turn(song, ch, tone, 1.0)
     if not fresh or fresh == ins.sound:
         return False
+    was, now = voices.level(part, ins.sound), voices.level(part, fresh)
+    ins.volume = round(max(0.1, min(1.0, (ins.volume or voices.USUAL) * now / was)), 3)
+    ins.sound, ins.knobs, ins.state, ins.fresh = fresh, {}, "", True
+    return True
+
+
+def _other_drum(song: model.Project, ch: int, kind: str, hints: list[str]) -> bool:
+    """The same drum from another genre's kit: the one that is named, or the next."""
+    from fruitylang.studio import drums, genres, voices
+
+    ins, part = song.rack[ch], PARTS[kind].drum if kind in PARTS and PARTS[kind].drum else "kick"
+    said = [voices.STYLES[h] for h in hints if h in voices.STYLES]
+    paths = list(dict.fromkeys(str(drums.sound(part, g)) for g in (said or genres.BY_ID)))
+    now = [p.lower() for p in paths]
+    at = now.index(ins.sound.lower()) if ins.sound.lower() in now else -1
+    fresh = paths[(at + 1) % len(paths)]
+    if fresh.lower() == ins.sound.lower():
+        return False
     ins.sound, ins.fresh = fresh, True
+    if part in genres.HITS:
+        ins.volume = genres.fader(part, fresh, ins.volume or 0.6)
     return True
 
 
 def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
     """{"pattern", "do": one of HOW, "channels"?: [..], "kinds"?: {channel: part}, "hints"?,
-    "value"?}: no channels = all of the pattern's. "sound" and "octave" are for tunes."""
+    "value"?, "what"?, "sound"?}: no channels = all of the pattern's; or one of `making.ACTS`."""
+    from fruitylang.studio import making
+
     how = str(body.get("do", ""))
-    if how not in HOW:
-        raise ValueError(f"do is one of {', '.join(HOW)}")
+    if how not in (*HOW, *making.ACTS):
+        raise ValueError(f"do is one of {', '.join((*HOW, *making.ACTS))}")
     if not isinstance(body.get("kinds") or {}, dict):
         raise ValueError("kinds is {channel: part}")
     with studio.lock:
@@ -902,7 +1040,9 @@ def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
         if not set(chosen) <= set(mine):
             raise ValueError("That part isn't in the loop")
         kit, did = drum_channels(song, pat), 0
-        for ch in chosen:
+        if how in making.ACTS:
+            did = making.act(studio, song, pat, chosen, how, body)
+        for ch in chosen if how in HOW else []:
             key = str(ch)
             if how in ("busier", "simpler", "sound", "octave"):
                 did += _nudged(song, pat, ch, how, body, ch in kit)
@@ -911,17 +1051,17 @@ def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                     grid.pop(key, None)
             elif ch < len(song.rack):
                 ins = song.rack[ch]
-                by = 1.26 if how == "louder" else 0.79
+                far = max(0.3, min(3.0, float(body.get("value") or 1)))
+                by = (1.26 if how == "louder" else 0.79) ** far
                 ins.volume = round(max(0.05, min(1.0, (ins.volume or 0.78) * by)), 3)
                 ins.fresh = True
-        if how in ("busier", "simpler", "sound", "octave") and not did:
-            no = {"sound": "There's no other sound for that",
-                  "octave": "That can't move by an octave"}  # fmt: skip
-            raise ValueError(no.get(how, "Nothing to change"))
+        if how not in ("remove", "louder", "quieter") and not did:
+            raise ValueError(NO.get(how, "Nothing to change"))
         studio.put(song.model_dump())
     levels = {str(c): song.rack[c].volume for c in chosen if c < len(song.rack)}
     names = {str(c): _sound_name(song.rack[c].sound) for c in chosen if c < len(song.rack)}
-    return {"pattern": pat.id, "channels": chosen, "levels": levels, "sounds": names}
+    return {"pattern": pat.id, "channels": chosen, "levels": levels, "sounds": names,
+            "bars": pat.bars}  # fmt: skip
 
 
 def _sound_name(path: str) -> str:

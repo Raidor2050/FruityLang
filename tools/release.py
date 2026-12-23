@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -22,7 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "core"
-EXE = ROOT / "dist" / "FruityLang.exe"
+# FRUITY_DIST: another folder, so a FruityLang.exe that is open isn't replaced under itself
+EXE = Path(os.environ.get("FRUITY_DIST") or ROOT / "dist") / "FruityLang.exe"
 FOLDER = ROOT / "Install FruityLang"
 LOOPMIDI = ROOT / ".vendor" / "loopMIDI" / "download" / "unzipped" / "loopMIDISetup.exe"
 VERSIONED = {

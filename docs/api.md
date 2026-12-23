@@ -25,10 +25,20 @@ GET   /api/v1/library                FL's synths, channel presets, samples, VSTs
 POST  /api/v1/library/load           {"path"}: add a sound to FL's channel rack (new channel)
 POST  /api/v1/create/say             {"text"}: what was said, as commands ("then": the rest of the sentence)
 POST  /api/v1/create/ears            {"on"}: listen on the Create tab; words and commands come as "speech" events
+GET   /api/v1/create/guide           everything that can be said, by kind
+POST  /api/v1/create/write           {"part", "said"?, "hints"?, "sound"?, "channel"?, "pattern"?}: a tune that fits the loop
+POST  /api/v1/create/whole           {"genre"?, "said"?, "pattern"?}: drums, chords, a bass and melodies at once
+POST  /api/v1/create/key             {"to": "D minor" | "minor" | "+2" | "relative" | "original"}
+POST  /api/v1/create/ready           {"from": channel | "sound", "knobs"? | "part"}: a channel to play by hand
+POST  /api/v1/create/played          {"pattern", "channel", "notes": [[step, length, note, velocity]], "add"?, "grid"?}
+POST  /api/v1/create/voice           WAV body, ?tempo&zero&bars&pattern&channel: your voice into the loop
+GET   /api/v1/create/voices          every recorded voice, with its shape
+POST  /api/v1/create/retime          {"tempo"}: recorded voices at another tempo, at their own pitch
+POST  /api/v1/create/mix             balance what Create holds, and finish the master
 POST  /api/v1/create/drums           {"pattern"?, "parts" | "groove": "house/Four on the floor"}
-POST  /api/v1/create/change          {"pattern", "do": remove, louder, quieter, busier, simpler, sound, octave, "channels"}
+POST  /api/v1/create/change          {"pattern", "do": remove, louder, quieter, busier, simpler, sound, octave, mute, solo, fx, ..., "channels"}
 POST  /api/v1/create/jam             Create's own playlist: {"do": new, find, part, times, name, move, remove, ...}
-POST  /api/v1/create/send            {"start"?}: all of Create's sections onto the playlist
+POST  /api/v1/create/send            {"start"?, "pattern"?}: one loop, or all of Create's sections onto the playlist
 POST  /api/v1/assistant              {"prompt"}: natural language, run by your Claude Code session
 WS    /api/v1/live                   realtime events (below)
 WS    /api/v1/levels                 the computer's sound, 40 times a second: 16 bands, loudness, beat (18 bytes)

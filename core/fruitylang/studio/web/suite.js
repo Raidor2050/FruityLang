@@ -231,7 +231,7 @@ function lyStage(p, pic) {
   lyLeave(); const f = lyFace({ p, preset: 0, knobs: {}, at: "try", key: (note, v) => { if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "try", note, velocity: v })); }, kept: () => { lyTry(p).catch(quietly); if (f.told) f.told(); } }); LY.stage = f; f.heard = () => { if (!f.demo) lyDemo(true); }; pic.append(f.el); lyTry(p).catch(quietly); return f;
 }
 async function lyDemo(on) { const f = LY.stage; if (!f) return; f.demo = on; if (f.hear) { f.hear.textContent = on ? "Stop" : "Hear it"; f.hear.classList.toggle("on", on); } if (on && playing) stop(); try { await lyTry(f.p, { demo: on, tempo: +$("#bpm").value || 120 }); } catch (e) { f.demo = false; toast(e.message, true); } }
-function lyLeave() { const f = LY.stage; if (!f) return; LY.stage = null; f.gone = true; f.el.remove(); api("DELETE", "/suite/try", undefined, { quiet: true }).catch(quietly); }
+function lyLeave() { const f = LY.stage; if (!f) return; LY.stage = null; LY.left = { id: f.p.id, preset: f.preset, knobs: { ...f.knobs } }; f.gone = true; f.el.remove(); api("DELETE", "/suite/try", undefined, { quiet: true }).catch(quietly); }
 
 // ── Beatmaker: twelve pads that light with their drums, and the bass as a wave ──
 const BM_PADS = ["Kick", "Rim", "Snare", "Clap", "Snap", "Low Tom", "Hat", "Perc", "Shaker", "Tom", "Open Hat", "Cymbal"], BM_BASS = ["808", "Sub", "Reese", "Acid", "Donk", "Log drum"];
