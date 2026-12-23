@@ -224,10 +224,10 @@ function wireRoll() {
       };
       set(e); return run(set);
     }
-    if (e.button === 2) {  // a click opens the chord manager; a drag rubs notes out
-      let rubs = false;
+    if (e.button === 2) {  // a click opens the chord manager, or quantize for picked notes; a drag rubs notes out
+      let rubs = false; for (const n of [...R.sel]) if (!notes.includes(n)) R.sel.delete(n); // picked before an undo, say: gone since
       const rub = (ev) => { const q = spot(ev); if (!rubs) { if (Math.hypot(q.x - s.x, q.y - s.y) < 6) return; rubs = true; rub(e); } const i = notes.findIndex(n => n[2] === q.n && q.t >= n[0] && q.t < n[0] + n[1]); if (i >= 0) { R.sel.delete(notes[i]); rollGone(notes.splice(i, 1)); changed = true; drawRoll(); } };
-      return run(rub, () => { if (!rubs) requestAnimationFrame(() => openChords(e, s, under)); });
+      return run(rub, () => { if (!rubs) requestAnimationFrame(() => { const go = () => openChords(e, s, under); if (R.sel.size && (!under || [...R.sel].some(n => qtSame(n, under)))) qtMenu(e, go); else go(); }); });
     }
     if (!under) {  // drag for a box around notes; a plain click writes one
       let boxed = e.shiftKey; const kept = e.shiftKey ? [...R.sel] : []; if (!e.shiftKey) R.sel.clear();
@@ -267,6 +267,7 @@ function rollKey(e) {
   const k = e.key, ctrl = e.ctrlKey;
   if (ctrl && k.toLowerCase() === "a") { R.sel = new Set(rollReady(p)); drawRoll(); return true; }
   const there = (p.roll || {})[R.ch] || []; for (const n of [...R.sel]) if (!there.includes(n)) R.sel.delete(n); // gone since: undone, or changed elsewhere
+  if (ctrl && k.toLowerCase() === "q") { if (!e.repeat) qtGo(R.snap); return true; }
   if (!R.sel.size) return false;
   const change = (fn) => { snapshot(); fn(p.roll[R.ch]); queueSave(); drawRoll(); return true; };
   if (k === "Delete" || k === "Backspace") return change(ns => { rollGone([...R.sel]); p.roll[R.ch] = ns.filter(n => !R.sel.has(n)); if (!p.roll[R.ch].length) delete p.roll[R.ch]; R.sel.clear(); });

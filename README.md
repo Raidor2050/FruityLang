@@ -31,7 +31,7 @@ needed for natural language.
   bars 5 to 8 a breakdown", "remix ... as trance in the same key". The playlist's prompt works on
   the whole song; the rack, piano roll and mixer each have their own. **Take it back** reverses
   the whole request. "tempo 128" or "change the key to F minor" run at once, without Claude.
-- **Views** (Ctrl+Tab, or 1 to 6): Playlist, Channel rack, Piano roll (chords, long notes,
+- **Views** (Ctrl+Tab, or 1 to 6): Playlist, Channel rack, Piano roll (chords, quantize, long notes,
   velocity, stays in key), Mixer (effects, every plugin control, automation), Plugins/VSTs and Record.
 - **PAT / SONG** (left of Play, or L): the playlist, or round and round the pattern you picked.
 - **MIDI controllers**: plug one in and it is set up. Ctrl+L links any knob to any other, and Write automation

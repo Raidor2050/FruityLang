@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### 0.19.1 · On the grid (23 December 2026)
+
+- **Quantize in the piano roll.** Pick notes, right-click them and choose a grid: 1/4, 1/8, 1/16, 1/32, or triplets
+  (1/8T, 1/16T). The notes slide into place and stay picked, and one Ctrl+Z takes it back.
+- **Ends too** puts the lengths on the grid as well, not only the starts.
+- **Ctrl+Q** quantizes at once, on the grid that is lit at the top. With nothing picked it does every note of the sound.
+- Notes never leave the pattern, and two of the same key that land together become one.
+- Chords are one click further when notes are picked: right-click, then Chords. With nothing picked they open as before.
+
 ### 0.19.0 · Plug in and turn (23 December 2026)
 
 - **Controllers set themselves up.** Plug in a MIDI controller and FruityLang knows it by name: Akai, Arturia, Novation,

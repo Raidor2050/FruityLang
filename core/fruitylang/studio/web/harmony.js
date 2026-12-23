@@ -141,7 +141,7 @@ function rollBorn(notes, from) {
 function rollSettle() { const now = performance.now(); for (const [k, b] of PAL.born) if (now - b.t > 700) PAL.born.delete(k); drawRoll(); PAL.raf = PAL.born.size ? requestAnimationFrame(rollSettle) : 0; }
 /** Where a note is on its way: [x, y, scale, glow]; null once it has settled. */
 function rollWay(n, x, y) {
-  const b = PAL.born.get(n[0] + "," + n[1] + "," + n[2]); if (!b) return null; const t = (performance.now() - b.t) / (b.x === null ? 340 : 420); if (t <= 0) return b.x === null ? [x, y, 0, 0] : [b.x, b.y, .3, 1]; const k = Math.min(1, t), e = 1 - (1 - k) ** 3, pop = t < 1 ? .4 + .6 * e : 1 + Math.sin((t - 1) * 12) * Math.exp(-(t - 1) * 9) * .3, glow = Math.max(0, 1 - Math.max(0, t - .7));
+  const b = PAL.born.get(n[0] + "," + n[1] + "," + n[2]); if (!b) return null; const t = (performance.now() - b.t) / (b.x === null ? 340 : 420); if (b.slide) { const e = 1 - (1 - Math.min(1, Math.max(0, t))) ** 3; return [b.x + (x - b.x) * e, y, 1, Math.max(0, 1 - t)]; } if (t <= 0) return b.x === null ? [x, y, 0, 0] : [b.x, b.y, .3, 1]; const k = Math.min(1, t), e = 1 - (1 - k) ** 3, pop = t < 1 ? .4 + .6 * e : 1 + Math.sin((t - 1) * 12) * Math.exp(-(t - 1) * 9) * .3, glow = Math.max(0, 1 - Math.max(0, t - .7));
   return b.x === null ? [x, y, 1 + Math.sin(Math.min(1, t) * Math.PI) * .35, glow] : [b.x + (x - b.x) * e, b.y + (y - b.y) * e - Math.sin(e * Math.PI) * 40, pop, glow];
 }
 /** Notes that went: a puff of light where each was. */
