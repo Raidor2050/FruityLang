@@ -306,12 +306,13 @@ function renderMixer() {
     for (let k = 0; k < 10; k++) {
       const fx = (m.effects || {})[k], mix = (m.mix || {})[k]; if (!fx) continue;
       const b = btn(fx, "fx" + (mix && !mix[1] ? " off" : "") + (fxAt && fxAt[0] === i && fxAt[1] === k ? " on" : ""), () => { fxAt = [i, k]; renderMixer(); openEffect(i, k); if (DECK.on) deckTo(+i); }, fx + ". Right-click for more");
-      b.oncontextmenu = (e) => openMenu(e, [["Remove", () => mixEdit([{ do: "remove_effect", insert: +i, slot: k }]), "danger"]]); slots.append(b);
+      b.oncontextmenu = (e) => openMenu(e, [["Link on and off to a controller", () => mlLearn(`fx:${i}:${k}:on`)], ["Remove", () => mixEdit([{ do: "remove_effect", insert: +i, slot: k }]), "danger"]]); slots.append(b);
     }
     slots.append(btn("Add effect", "add", (e) => pickEffect(e, +i)));
     const turn = (what, on) => mixEdit([{ do: "strip", insert: +i, [what]: on }]), some = MX.some(x => x.solo), lights = el("div", "lights"), mute = btn("M", "mute" + (m.muted ? " on" : ""), () => turn("mute", !m.muted), m.muted ? "Unmute" : "Mute"), solo = btn("S", "solo" + (m.solo ? " on" : ""), () => turn("solo", !m.solo), m.solo ? "Solo off" : "Solo: hear only this");
     mute.ariaPressed = !!m.muted; solo.ariaPressed = !!m.solo; mute.ariaLabel = `Mute ${m.name}`; solo.ariaLabel = `Solo ${m.name}`; lights.append(mute, ...(m.index ? [solo] : [])); s.classList.toggle("quiet", !!m.muted || (some && !m.solo && m.index > 0));
-    s.append(name, slots, lights, dial(m.pan, (v) => (m.pan = v), (v) => edit(() => (strip(i).pan = v))), fader(m, i));
+    mute.dataset.ml = `mix:${i}:mute`; solo.dataset.ml = `mix:${i}:solo`; const pan = dial(m.pan, (v) => { m.pan = v; mlSay({ do: "level", to: `mix:${i}:pan`, v: (v + 1) / 2 }); mlTouch(`mix:${i}:pan`, (v + 1) / 2); }, (v) => edit(() => (strip(i).pan = v))); pan.dataset.ml = `mix:${i}:pan`;
+    s.append(name, slots, lights, pan, fader(m, i));
     s.oncontextmenu = (e) => openMenu(e, [["Show its devices", () => deckTo(+i)], ["Automate volume", () => automate({ on: "mixer", index: +i, param: "volume" }, `${m.name} volume`, m.volume)], ["Automate pan", () => automate({ on: "mixer", index: +i, param: "pan" }, `${m.name} pan`, (m.pan + 1) / 2)]]);
     box.append(s);
   }
@@ -319,15 +320,15 @@ function renderMixer() {
 }
 function fader(m, i) {
   const f = el("div", "fader"), read = el("small"); f.append(el("div", "level"), el("div", "cap"), read); f.title = "Drag, Shift for fine, double-click for 0 dB";
-  const show = () => { f.style.setProperty("--v", m.volume); read.textContent = dB(m.volume); }; show();
+  const show = () => { f.style.setProperty("--v", m.volume); read.textContent = dB(m.volume); }; show(); f.dataset.ml = `mix:${i}:volume`; f.set = (v) => { m.volume = v; show(); };
   const set = (v) => { m.volume = v; show(); edit(() => (strip(i).volume = v)); };
   f.ondblclick = () => set(.8);
-  drag(f, (dy, start) => { m.volume = Math.max(0, Math.min(1, start + dy / (f.clientHeight - 50))); show(); }, () => m.volume, () => set(+m.volume.toFixed(4)));
+  drag(f, (dy, start) => { m.volume = Math.max(0, Math.min(1, start + dy / (f.clientHeight - 50))); show(); mlSay({ do: "level", to: f.dataset.ml, v: m.volume }); mlTouch(f.dataset.ml, m.volume); }, () => m.volume, () => set(+m.volume.toFixed(4)));
   return f;
 }
 function dial(value, live, done) {
   const d = el("div", "dial"); d.title = "Pan. Drag up or down, double-click for centre"; let v = value;
-  const show = () => d.style.setProperty("--a", v * 135 + "deg"); show();
+  const show = () => d.style.setProperty("--a", v * 135 + "deg"); show(); d.set = (x) => { v = x; show(); };
   d.ondblclick = () => { v = 0; show(); live(0); done(0); };
   drag(d, (dy, s) => { v = Math.max(-1, Math.min(1, s + dy / 90)); if (Math.abs(v) < .04) v = 0; show(); live(v); }, () => v, () => done(+v.toFixed(3)));
   return d;

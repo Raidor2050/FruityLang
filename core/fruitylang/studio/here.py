@@ -176,6 +176,7 @@ class Here:
         # where one of FL's synths is -> it, its preset, its knobs, and where ours start
         self._likes: dict[str, tuple[str, str, suite.Knobs, suite.Knobs]] = {}
         self._drums: dict[int, int] = {}
+        self._places: dict[tuple[int, int], int] = {}  # (mixer track, slot) -> which effect of it
         self._tracks = self._buses = 0
         self.curved = True  # automation goes with the song, not with one pattern of it
         self._shown = ""  # the plugin that is being tried, not in the song
@@ -428,6 +429,7 @@ class Here:
                 buses[b].mute = int(bool(p.silent(str(b))))
             d.lang_rack(rows, many, buses, top + 1)
             self._native, self._likes, self._drums = natives, likes, drums
+            self._places = {k: v[1] for k, v in moving.items()}
             self._tracks, self._buses = len(p.rack), top + 1
             self._curves(p, moving)
             for at in [k for k in self._units if k not in keep and k[:3] in ("ch:", "fx:")]:
@@ -481,6 +483,8 @@ class Here:
                 fx = strip.effects.get(str(slot)) if strip else None
                 if fx is not None:
                     rows += self._moved(fx, moving[(i, slot)][0], param, dots)
+            elif on == "channel" and i < len(p.rack) and param.isdigit():
+                rows += self._moved_sound(p.rack[i], f"ch:{i}", param, dots)
         d = suite.dll()
         made = (suite.CurveIn * max(1, len(rows)))()
         held: list[Any] = []
@@ -490,6 +494,29 @@ class Here:
             c.kind, c.index, c.slot, c.what, c.rest = kind, i, slot, unit, rest
             c.many, c.points = len(dots) // 2, ctypes.cast(flat, ctypes.POINTER(ctypes.c_double))
         d.lang_curves(made, len(rows))
+
+    def _moved_sound(
+        self, ins: model.Instrument, at: str, param: str, dots: list[float]
+    ) -> list[tuple[int, int, int, Any, float, list[float]]]:
+        """The same for a knob of a channel's instrument."""
+        if at in self._others or (at in self._units and at not in self._likes):
+            unit = self._others[at][2] if at in self._others else self._units[at][3]
+            fx = model.Effect(name=ins.name, preset=ins.sound, knobs=ins.knobs)
+            return self._moved(fx, unit, param, dots)
+        if at not in self._likes:
+            return []
+        key, preset, knobs, start = self._likes[at]  # one of FL's: ours that plays for it
+        had, dots = self._units[at], finer(dots)
+        ids, now = self.ids(had[0]), stock.synth(key, preset, knobs, start)
+        seen = [stock.synth(key, preset, {**knobs, param: v}, start) for v in dots[1::2]]
+        out: list[tuple[int, int, int, Any, float, list[float]]] = []
+        for k in {k for s in (now, *seen) for k in s if k in ids}:
+            rest = now.get(k, start.get(k, 0.0))
+            line = [s.get(k, start.get(k, 0.0)) for s in seen]
+            if any(abs(v - rest) > 1e-5 for v in line):
+                flat = [x for b, v in zip(dots[::2], line, strict=True) for x in (b, v)]
+                out.append((5, 0, ids[k], had[3], rest, flat))
+        return out
 
     def _moved(
         self, fx: model.Effect, unit: Any, param: str, dots: list[float]
@@ -612,6 +639,15 @@ class Here:
         return bool(suite.dll().lang_midi_decks(port))
 
     @staticmethod
+    def owned(port: int, still: bool, rows: list[tuple[int, int]]) -> None:
+        """(status, number) of what is linked on a MIDI port, so it plays no notes. `still`:
+        nothing on it does, it has knobs and buttons only."""
+        flat = [(s & 255) << 8 | n & 127 for s, n in rows]
+        suite.dll().lang_midi_own(
+            port, int(still), (ctypes.c_int * max(1, len(flat)))(*flat), len(flat)
+        )
+
+    @staticmethod
     def light(port: int, rows: list[list[int]]) -> int:
         """Messages to a controller's lights: [status, number, value] each."""
         flat = bytes(max(0, min(255, int(b))) for r in rows for b in r[:3])
@@ -659,6 +695,19 @@ class Here:
             had[2][knob] = value
             suite.dll().lang_turn(had[3], n, value)
             return True
+
+    def level(self, to: str, index: int, what: str, value: float, slot: int = 0) -> None:
+        """A volume or a pan (0 to 1) moved right now, without the whole song again."""
+        kind = {"ch volume": 0, "ch pan": 1, "mix volume": 2, "mix pan": 3, "fx mix": 4}.get(
+            f"{to} {what}"
+        )
+        if kind is None:
+            return
+        value = max(0.0, min(1.0, value))
+        value = gain(value) if kind == 2 else value * 2 - 1 if kind in (1, 3) else value
+        with self.lock:
+            place = self._places.get((index, slot), -1) if kind == 4 else 0
+            suite.dll().lang_level(kind, index, place, value)
 
     def _turn_native(self, at: str, had: Any, knob: str, value: float) -> bool:
         """A knob of one of FL's: ours that stand in for it move along."""

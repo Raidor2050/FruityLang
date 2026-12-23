@@ -294,6 +294,14 @@ class Studio:
             now = {**args, "param": n, "value": value}
             self.engine.latest(("plugin", at, n), "plugin.set", now)
 
+    def level(self, to: str, value: float) -> None:
+        """A level under someone's hand, heard at once: "mix:3:volume", "ch:0:pan", "fx:1:2:mix".
+        The song keeps it when the page saves."""
+        kind, index, *rest = to.split(":")
+        if self.here.able and self.engine.apart:
+            slot = int(rest[0]) if kind == "fx" else 0
+            self.here.level(kind, int(index), rest[-1], value, slot)
+
     def _ours_now(self) -> bool:
         at, yes = self._ours_at
         if time.monotonic() - at > 2:

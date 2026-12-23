@@ -20,32 +20,46 @@ struct Port { HMIDIIN h; std::string name; HMIDIOUT lights; };
 std::mutex doing, telling;
 std::vector<Port> ports;
 std::vector<std::string> seen;
+std::vector<char> missed;                     // of those, the ones another program had
+std::atomic<bool> lost{false}, closing{false};  // Windows closed one: its cable was pulled out
 std::deque<Said> said;
+std::atomic<bool> quiet[16];                 // knobs and buttons only: its notes play nothing
+std::atomic<unsigned char> own[16][2][2048];  // [port][note, control][channel * 128 + number]: linked to something else
 std::atomic<int> to{-1}, one{-1};  // the channel that plays, and the one key it plays, if it does
 
 LONGLONG now() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
 void CALLBACK heard(HMIDIIN, UINT msg, DWORD_PTR who, DWORD_PTR a, DWORD_PTR) {
+    if (msg == MIM_CLOSE && !closing) lost = true;
     if (msg != MIM_DATA) return;
     unsigned char s = a & 0xF0, n = (a >> 8) & 127, v = (a >> 16) & 127;
-    if ((a & 0xFF) >= 0xF0) return;  // clocks and the like
+    int all = a & 0xFF, port = who & 255, ch = a & 15;
+    if (all >= 0xF0 && all != 0xFA && all != 0xFB && all != 0xFC) return;  // clocks and the like: only start, continue and stop
+    if (s == 0xF0 || s == 0xC0) v = 0, n = s == 0xF0 ? 0 : n;
     int t = to;
-    if (t >= 0 && !(who & 256)) {  // a DJ controller's knobs and pads play no instrument
+    bool mine = port < 16 && (quiet[port] || ((s == 0x90 || s == 0x80 || s == 0xB0) && own[port][s == 0xB0][ch * 128 + n]));
+    if (t >= 0 && !(who & 256) && !mine) {  // a DJ controller's knobs and pads play no instrument
         if (s == 0x90 || s == 0x80) host_key(t, one >= 0 ? one.load() : n, s == 0x90 ? v / 127.f : 0);
         else if (s == 0xE0) host_move(t, 0, ((v << 7 | n) - 8192) / 8192.f * 2);
         else if (s == 0xB0 && n == 1) host_move(t, 1, v / 127.f);
         else if (s == 0xB0 && n == 64) host_move(t, 2, v / 127.f);
     }
-    if (s != 0x90 && s != 0x80 && s != 0xB0 && s != 0xE0) return;
+    if (s != 0x90 && s != 0x80 && s != 0xB0 && s != 0xE0 && s != 0xC0 && s != 0xF0) return;
     std::lock_guard hold(telling);
     said.push_back({now(), {(int)(a & 0xFF) | (int)(who & 255) << 8, n, v}});
     if (said.size() > 1024) said.pop_front();
 }
+void wipe(int port) {
+    quiet[port] = false;
+    for (auto& kind : own[port]) for (auto& x : kind) x = 0;
+}
 void shut() {
+    closing = true;
     for (Port& p : ports) {
         midiInStop(p.h), midiInReset(p.h), midiInClose(p.h);
         if (p.lights) midiOutClose(p.lights);
     }
     ports.clear();
+    closing = false;
 }
 std::string small(std::string n) {
     std::transform(n.begin(), n.end(), n.begin(), [](unsigned char c) { return (char)std::tolower(c); });
@@ -75,15 +89,23 @@ API int lang_midi(int on, char* names, int room) {
         if (midiInGetDevCapsW(i, &c, sizeof c) == MMSYSERR_NOERROR) WideCharToMultiByte(CP_UTF8, 0, c.szPname, -1, n, sizeof n, nullptr, nullptr);
         all.push_back(n);
     }
-    if (all != seen) {
-        shut(), seen = all;
-        for (UINT i = 0; i < many; i++) {
-            HMIDIIN h = nullptr;
-            DWORD_PTR who = ports.size() | (decks(all[i]) ? 256 : 0);
-            if (all[i].empty() || ours(all[i]) || midiInOpen(&h, i, (DWORD_PTR)heard, who, CALLBACK_FUNCTION) != MMSYSERR_NOERROR) continue;
-            ports.push_back({h, all[i], nullptr}), midiInStart(h);
-        }
+    auto take = [&](UINT i) {
+        HMIDIIN h = nullptr;
+        DWORD_PTR who = ports.size() | (decks(all[i]) ? 256 : 0);
+        if (all[i].empty() || ours(all[i])) return true;
+        if (midiInOpen(&h, i, (DWORD_PTR)heard, who, CALLBACK_FUNCTION) != MMSYSERR_NOERROR) return false;
+        ports.push_back({h, all[i], nullptr}), midiInStart(h);
+        return true;
+    };
+    std::vector<std::string> before;
+    for (Port& p : ports) before.push_back(p.name);
+    if (lost.exchange(false) || all != seen) {
+        shut(), seen = all, missed.assign(many, 0);
+        for (UINT i = 0; i < many; i++) missed[i] = !take(i);
+    } else {
+        for (UINT i = 0; i < many; i++) if (missed[i]) missed[i] = !take(i);  // it may be free by now
     }
+    for (size_t i = 0; i < ports.size() && i < 16; i++) if (i >= before.size() || before[i] != ports[i].name) wipe((int)i);
     std::string s;
     for (Port& p : ports) s += (s.empty() ? "" : "\n") + p.name;
     if (names && room > 0) strncpy_s(names, room, s.c_str(), _TRUNCATE);
@@ -105,6 +127,17 @@ API int lang_midi_take(double* out, int most) {
         for (int b : said.front().b) *out++ = b;
     }
     return n;
+}
+// What on a port is linked to a knob or a button here, so it plays nothing: status * 256 + number each.
+// `still`: none of its notes play
+API void lang_midi_own(int port, int still, const int* rows, int many) {
+    std::lock_guard hold(doing);
+    if (port < 0 || port >= 16) return;
+    wipe(port), quiet[port] = still != 0;
+    for (int i = 0; i < many; i++) {
+        int s = rows[i] >> 8 & 0xF0, ch = rows[i] >> 8 & 15, n = rows[i] & 127;
+        if (s == 0x90 || s == 0xB0) own[port][s == 0xB0][ch * 128 + n] = 1;
+    }
 }
 // Is this port (its place in the list of names) a DJ controller?
 API int lang_midi_decks(int port) {

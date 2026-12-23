@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### 0.19.0 · Plug in and turn (23 December 2026)
+
+- **Controllers set themselves up.** Plug in a MIDI controller and FruityLang knows it by name: Akai, Arturia, Novation,
+  Korg, Behringer and Mackie-style ones have their knobs, faders and buttons ready. Knobs turn the sound you play, faders
+  are the mixer, play plays. One it has never met works too: turn a knob and it takes the sound's next main knob.
+- **Link anything to anything.** Press Link (Ctrl+L), click a knob and move one on your controller. Or move yours first,
+  or click several and turn yours in the same order. Or right-click any knob, fader, mute, solo, effect or button.
+  Plugin windows, the mixer, the channel rack, play, tempo, tabs and VST3 knobs can all be linked.
+- **One control can move several things,** each with its own range, direction, curve and smoothing. Buttons can flip,
+  hold or follow. Endless knobs and fine (14-bit) ones are found out by themselves.
+- **No jumps.** When a knob isn't where the sound is, it glides to meet it. Pick up and Jump are there too.
+- **Heard at once.** The sound follows your hand while the song plays, and one Ctrl+Z takes the whole move back.
+- **Write automation.** Turn it on, play the song and move your knobs: every move is drawn into the playlist as a clip
+  you can edit. The knobs of FruityLang's own instruments can be automated now, not only their effects.
+- **The Controllers panel** (the round MIDI button at the top) draws your controller, moves with it and lists every
+  link. Links work in every song, or only in this one.
+- A MIDI keyboard plays the lit sound without turning on the computer's keys first.
+- The built-in set-ups come from published control lists. If yours has a knob in another place, link it once and it
+  stays.
+
 ### 0.18.0 · Mix/DJ (23 December 2026)
 
 - **A new tab: Mix/DJ.** Two decks with their songs flowing across the screen, bass, mids and highs in their own light,

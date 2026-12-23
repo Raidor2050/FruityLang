@@ -34,6 +34,8 @@ needed for natural language.
 - **Views** (Ctrl+Tab, or 1 to 6): Playlist, Channel rack, Piano roll (chords, long notes,
   velocity, stays in key), Mixer (effects, every plugin control, automation), Plugins/VSTs and Record.
 - **PAT / SONG** (left of Play, or L): the playlist, or round and round the pattern you picked.
+- **MIDI controllers**: plug one in and it is set up. Ctrl+L links any knob to any other, and Write automation
+  draws what you turn into the playlist.
 - **Record**: your microphone, or an instrument played with your keys or a MIDI keyboard. Pick a
   track at the bottom, press the button (Space), and it lands there with its own mixer track.
 - **Hum a tune** (H on a playlist track): it becomes notes in the song's key, on the beat, played by

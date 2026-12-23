@@ -211,6 +211,25 @@ class Section(BaseModel):
     bars: float = Field(gt=0, le=MAX_BARS)
 
 
+class Link(BaseModel):
+    """A knob, fader, key or button of a MIDI controller, and what it does (web/learn.js)."""
+
+    id: str = Field(max_length=40)
+    dev: str = Field(default="", max_length=200)  # the controller's name; "": any
+    kind: Literal["cc", "note", "bend", "prog", "start"] = "cc"
+    ch: int = Field(default=0, ge=-1, le=15)  # -1: any channel
+    n: int = Field(default=0, ge=0, le=127)
+    to: str = Field(default="", max_length=200)  # "mix:3:volume", "knob:ch:0:cutoff", "do:play"
+    name: str = Field(default="", max_length=120)
+    lo: float = Field(default=0, ge=0, le=1)
+    hi: float = Field(default=1, ge=0, le=1)  # below `lo`: turned round
+    curve: float = Field(default=0, ge=-1, le=1)
+    smooth: int = Field(default=0, ge=0, le=2000)  # ms
+    take: Literal["", "scale", "pickup", "jump"] = ""  # "": as its controller is set
+    turns: Literal["", "abs", "twos", "offset", "sign"] = ""  # how an endless knob counts
+    press: Literal["", "flip", "hold", "follow"] = ""
+
+
 class Jam(BaseModel):
     """A section on the Create tab's own playlist: a loop and how many times it plays."""
 
@@ -258,6 +277,7 @@ class Project(BaseModel):
     arrangements: list[Arrangement] = Field(default_factory=list[Arrangement])
     arrangement: str = ""  # the open one
     jam: list[Jam] = Field(default_factory=list[Jam])  # what Create is making (jam.py)
+    links: list[Link] = Field(default_factory=list[Link], max_length=2000)  # MIDI, for this song
     base: str = ""  # the .flp this song is built on ("" = a blank project)
     linked: str = ""  # the .flp FruityLang last wrote and opened in FL
     built: str = ""  # what it held, to tell whether FL is up to date

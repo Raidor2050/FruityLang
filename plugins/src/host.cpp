@@ -72,6 +72,8 @@ struct Curve {  // automation: one thing that moves with the song, straight from
     Engine* what = nullptr;
     float rest = 0, now = 0;  // how it stands outside the song
     std::vector<std::pair<double, float>> points;
+    bool held = false;  // someone's hand is on it: the song leaves it alone until it stops
+    float base = 0;     // where the song says it rests
 };
 struct Rack {
     std::vector<Curve> curves;
@@ -224,6 +226,7 @@ void put(Rack& k, Curve& c, float v) {
 void move(Rack& k) {  // where the automation has everything at this beat
     if (!k.on && !k.moved) return;
     for (Curve& c : k.curves) {
+        if (c.held) continue;
         if (!k.on || c.points.empty() || k.beat < c.points[0].first) { put(k, c, c.rest); continue; }
         auto b = std::upper_bound(c.points.begin(), c.points.end(), k.beat, [](double x, auto& p) { return x < p.first; });
         auto a = b - 1;
@@ -601,10 +604,17 @@ API void lang_free(Unit* u) {
         for (size_t i = b.fx.size(); i--;) if (b.fx[i] == u->e.get()) b.fx.erase(b.fx.begin() + i), b.mix.erase(b.mix.begin() + i);
     delete u;
 }
+// A hand on something the automation moves: from now until the song stops it is the hand's
+static void held(int kind, int index, int slot, Engine* what, float v) {
+    for (Curve& c : live.rack.curves)
+        if (c.kind == kind && c.slot == slot && (kind > 4 ? c.what == what : c.index == index)) c.held = live.rack.on, c.rest = c.now = v;
+}
+void host_held(Engine* e, uint32_t id, float v) { held(6, 0, (int)id, e, v); }  // under the lock
 API void lang_turn(Unit* u, int knob, float v) {
     if (knob < 0 || knob >= u->e->count) return;
     std::lock_guard hold(live.lock);
     u->e->turn(knob, v);
+    held(5, 0, knob, u->e.get(), v);
 }
 API float lang_knob(Unit* u, int knob) { return knob < 0 || knob >= u->e->count ? 0 : u->e->knob(knob); }
 API void lang_preset(Unit* u, int n) {
@@ -777,13 +787,26 @@ struct CurveIn { int kind, index, slot; Unit* what; float rest; int many; const 
 API void lang_curves(const CurveIn* c, int many) {
     std::lock_guard hold(live.lock);
     Rack& k = live.rack;
-    if (k.moved) for (Curve& x : k.curves) put(k, x, x.rest);
-    k.curves.clear(), k.moved = false;
+    if (k.moved) for (Curve& x : k.curves) if (!x.held) put(k, x, x.rest);
+    std::vector<Curve> was;
+    was.swap(k.curves), k.moved = false;
     for (int i = 0; i < many; i++) {
-        Curve x{c[i].kind, c[i].index, c[i].slot, c[i].what ? c[i].what->e.get() : nullptr, c[i].rest, c[i].rest, {}};
+        Curve x{c[i].kind, c[i].index, c[i].slot, c[i].what ? c[i].what->e.get() : nullptr, c[i].rest, c[i].rest, {}, false, c[i].rest};
         for (int j = 0; j < c[i].many; j++) x.points.push_back({c[i].points[j * 2], (float)c[i].points[j * 2 + 1]});
+        for (Curve& o : was) if (o.held && o.kind == x.kind && o.index == x.index && o.slot == x.slot && o.what == x.what) {
+            x.held = true;
+            if (std::abs(x.base - o.base) < 1e-6f) x.rest = o.rest, x.now = o.now - 1, put(k, x, o.now);  // not in the song yet
+        }
         k.curves.push_back(std::move(x));
     }
+}
+// One level, now, without the whole song again. kind: 0 channel volume, 1 its pan, 2 mixer volume, 3 pan, 4 an effect's mix
+API void lang_level(int kind, int index, int slot, float v) {
+    std::lock_guard hold(live.lock);
+    if (kind < 0 || kind > 4 || index < 0 || slot < 0) return;
+    Curve c{kind, index, slot};
+    c.now = v - 1;  // never where it is already
+    put(live.rack, c, v), held(kind, index, slot, nullptr, v);
 }
 // FL Studio has the music now: everything here is gone in a hundredth of a second, tails too
 API void lang_cut() {
@@ -800,6 +823,7 @@ API void lang_play(double beat, int on) {
     if (on) find(k, beat), chase(k);
     else for (Track& x : k.tracks) for (Hit& h : x.hits) h.down = 1.f / (float)(live.rate * .03);
     k.on = on != 0;
+    if (!on) for (Curve& c : k.curves) c.held = false;
 }
 // where the song is, and how loud everything was since the last look. Below 0: it is over
 API double lang_now(float* tracks, int n, float* buses, int m) {

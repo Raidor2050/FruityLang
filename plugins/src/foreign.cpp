@@ -34,6 +34,7 @@ using namespace vst;
 extern "C" __declspec(dllimport) HRESULT __stdcall OleInitialize(void*);  // ole2.h, whose macros clash
 
 std::mutex& host_lock();          // host.cpp: what the rack and the speakers hold
+void host_held(Engine* e, uint32_t id, float v);  // a hand on something the automation moves
 Engine* engine_of(void* unit);    // host.cpp
 
 namespace {
@@ -846,6 +847,7 @@ API void lang_fset(void* unit, unsigned id, double v) {
     if (!f || f->dead) return;
     v = v < 0 ? 0 : v > 1 ? 1 : v;
     f->turn_now(id, v);
+    { std::lock_guard hold(host_lock()); host_held(f, id, (float)v); }
     on_ui([f, id, v] { if (f->ctrl && !f->dead) guard([&] { f->ctrl->setParamNormalized(id, v); }); }, false);
 }
 API double lang_fget(void* unit, unsigned id) {

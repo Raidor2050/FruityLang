@@ -11,7 +11,7 @@ import contextlib
 import logging
 import threading
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from fruitylang.studio.service import Studio
@@ -48,6 +48,19 @@ class Keyboard:
                 if deck:
                     sent = max(sent, self.studio.here.light(port, rows[:256]))
         return {"sent": sent}
+
+    def light(self, port: int, rows: list[list[int]]) -> None:
+        """The same for one controller: its buttons show what is on."""
+        if self.native and 0 <= port < len(self.names):
+            self.studio.here.light(port, rows[:256])
+
+    def owned(self, ports: list[dict[str, Any]]) -> None:
+        """What is linked on each port, by its place in `names`, plays no notes."""
+        if not self.native:
+            return
+        for i, p in enumerate(ports[: len(self.names)]):
+            rows = [(int(s), int(n)) for s, n in p.get("rows", [])][:4096]
+            self.studio.here.owned(i, bool(p.get("still")), rows)
 
     def start(self) -> None:
         if self._thread is None and self.studio.here.able and not self.studio.engine.fake:

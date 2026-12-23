@@ -104,16 +104,16 @@ const LY_PARTS = [["Oscillator A", "a_wave", "a_wide"], ["Oscillator B", "b_wave
 /** A plugin's window. `f`: {p, preset, knobs, at, key(note, vel), kept()} — kept() after a change that lasts. */
 function lyFace(f) {
   const p = f.p, synth = p.kind === "instrument", ink = p.look.split(" "), top = el("header"), name = el("div", "ly-name"), pill = el("div", "ly-pill"), main = el("div", "ly-main"), here = btn("", "ly-now", () => lyBrowse(f), "Presets"); f.el = el("div", "ly"); f.cv = el("canvas", "ly-scene"); f.see = lySee(p, f.preset); f.see.time = performance.now() / 1000; f.see.level = 0; f.live = new Map(); f.octave = f.octave ?? (p.id === "beatmaker" ? -1 : 0);
-  ["--c", "--c2", "--c3"].forEach((v, i) => f.el.style.setProperty(v, "#" + ink[i])); f.el.dataset.plugin = p.id; name.append(el("b", "", p.name), el("small", "", p.line)); top.append(name);
+  ["--c", "--c2", "--c3"].forEach((v, i) => f.el.style.setProperty(v, "#" + ink[i])); f.el.dataset.plugin = p.id; f.el.dataset.at = f.at; name.append(el("b", "", p.name), el("small", "", p.line)); top.append(name);
   const hub = p.id === "langlibrary", first = hub ? "home" : "play"; if (synth) { const seg = el("div", "ly-seg"); f.seg = seg; for (const [k, t] of [...(hub ? [["home", "Home"]] : []), ["play", "Play"], ["sound", "Sound"]]) seg.append(btn(t, k === first ? "on" : "", (e) => { if (f.page === k) return; f.page = k; [...seg.children].forEach(x => x.classList.toggle("on", x === e.currentTarget)); lyPage(f); })); top.append(seg); }
   pill.append(btn("‹", "", () => lyPick(f, f.preset - 1), "Previous preset"), here, btn("›", "", () => lyPick(f, f.preset + 1), "Next preset")); top.append(pill); f.now = here; f.main = main; f.page = first; f.el.append(f.cv, top, main); if (synth) f.el.append(lyKeys(f)); lyPage(f, true); lyName(f);
   LY.faces.add(f); if (!LY.raf) LY.raf = requestAnimationFrame(lyFrame); return f;
 }
 const lyName = (f) => { const s = f.p.presets[f.preset]; f.now.replaceChildren(el("b", "", s.name), el("small", "", s.group + (Object.keys(f.knobs).length ? ", changed" : ""))); };
 const lyNow = (f, id) => f.knobs[id] ?? lyBase(f.p, f.preset, id);
-const lyTell = (f, id, v) => { if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "knob", at: f.at, id, v })); };
+const lyTell = (f, id, v) => { mlTouch(`knob:${f.at}:${id}`, v); if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "knob", at: f.at, id, v })); };
 function lyTurn(f, id, v, last) { f.touch = performance.now(); if (!last) { f.moving = { ...f.moving, [id]: v }; return lyTell(f, id, v); } delete (f.moving || {})[id]; if (Math.abs(v - lyBase(f.p, f.preset, id)) < 1e-4) delete f.knobs[id]; else f.knobs[id] = v; lyName(f); f.kept({ knob: id }); }
-const lyMade = (f, id) => { const k = f.p.params[f.p.at.get(id)], node = lyKnob(k, lyNow(f, id), () => lyBase(f.p, f.preset, id), (v) => lyTurn(f, id, v), (v) => lyTurn(f, id, v, true)); f.live.set(id, node); return node; };
+const lyMade = (f, id) => { const k = f.p.params[f.p.at.get(id)], node = lyKnob(k, lyNow(f, id), () => lyBase(f.p, f.preset, id), (v) => lyTurn(f, id, v), (v) => lyTurn(f, id, v, true)); node.dataset.id = id; f.live.set(id, node); return node; };
 function lyPage(f, first) {
   const p = f.p, synth = p.kind === "instrument"; f.live.clear(); f.el.dataset.page = f.page; let nodes;
   if (f.page === "home") nodes = lyHome(f);
@@ -222,7 +222,7 @@ function lySync() {
 /** Its knobs in the row below: the eight that matter most. */
 function lyDeck(at, room) {
   const it = lyItem(at), got = it && lyOf(it.sound || it.preset); if (!got) return null; const [p, n] = got, now = (id) => (lyItem(at) || { knobs: {} }).knobs?.[id] ?? lyBase(p, n, id);
-  return p.params.slice(1, room + 1).map(k => rotary(k.name, now(k.id), (v) => lyTell({ at }, k.id, v), (v) => { lyTell({ at }, k.id, v); edit(() => { const x = lyItem(at); if (x) x.knobs = { ...(x.knobs || {}), [k.id]: v }; }); }, lyText(k, now(k.id)), (v) => lyText(k, v)));
+  return p.params.slice(1, room + 1).map(k => rotary(k.name, now(k.id), (v) => lyTell({ at }, k.id, v), (v) => { lyTell({ at }, k.id, v); edit(() => { const x = lyItem(at); if (x) x.knobs = { ...(x.knobs || {}), [k.id]: v }; }); }, lyText(k, now(k.id)), (v) => lyText(k, v))).map((n, i) => { n.dataset.id = p.params[i + 1].id; return n; });
 }
 
 // ── on the stage of the Plugins view: try it before it's in the song ─────

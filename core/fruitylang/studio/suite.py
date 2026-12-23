@@ -101,6 +101,7 @@ def dll() -> Any:
         "midi": (i, [i, ctypes.c_char_p, i]), "midi_to": (None, [i, i]),
         "midi_take": (i, [ctypes.POINTER(dbl), i]), "midi_decks": (i, [i]),
         "midi_send": (i, [i, ctypes.c_char_p, i]),
+        "midi_own": (None, [i, i, ctypes.POINTER(i), i]), "level": (None, [i, i, i, f]),
     }  # fmt: skip
     for name, (result, args) in shapes.items():
         fn = getattr(d, f"lang_{name}")

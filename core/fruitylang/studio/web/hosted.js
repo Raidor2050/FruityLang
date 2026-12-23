@@ -47,7 +47,7 @@ function hzKnob(q, live, done) {
 function hzFace(f) {
   const top = el("header"), name = el("div", "ly-name"), tools = el("div", "hz-tools"), find = el("input", "find"), main = el("div", "ly-main hz-main"), grid = el("div", "hz-grid"), foot = el("div", "hz-foot");
   f.el = el("div", "ly hz"); f.cv = el("canvas", "hz-scope"); f.wave = new Float32Array(512); f.level = 0; f.rev = -1; f.knobs = new Map(); f.draws = [];
-  f.el.dataset.plays = f.fl ? "fl" : "here"; f.el.style.setProperty("--c", f.color || "#a6f04f"); f.el.style.setProperty("--c2", "#fff");
+  f.el.dataset.plays = f.fl ? "fl" : "here"; f.el.dataset.at = f.at; f.el.style.setProperty("--c", f.color || "#a6f04f"); f.el.style.setProperty("--c2", "#fff");
   f.title = el("b", "", f.name || "Plugin"); f.small = el("small", "", f.fl ? APART ? "Plays here in FruityLang" : "Drawn and turned here, FL follows" : "Plays here in FruityLang"); name.append(f.title, f.small);
   f.badge = el("span", "hz-badge", "Here"); f.badge.title = "FruityLang plays it itself"; f.badge.hidden = !!f.fl;
   find.placeholder = "Find a knob"; find.spellcheck = false; find.ariaLabel = "Find a knob"; find.oninput = () => { clearTimeout(f.findT); f.findT = setTimeout(() => hzFill(f), 150); }; find.onkeydown = (e) => e.stopPropagation(); f.find = find;
@@ -136,7 +136,7 @@ function hzCurve(f, c) {
 }
 /** A knob moves: heard at once (here, or in FL), kept in the song when it is let go. */
 async function hzTurn(f, p, v, last) {
-  const id = f.fl ? p.param : p.id, node = f.knobs.get(id), now = performance.now(); p.value = v;
+  const id = f.fl ? p.param : p.id, node = f.knobs.get(id), now = performance.now(); p.value = v; mlTouch(`knob:${f.at}:${id}`, v);
   if (!last) {  // while it turns: the quickest way there, a few dozen times a second at most
     if (now - (f.sent || 0) < 30) return; f.sent = now;
     if (!f.fl && LIVE && LIVE.readyState === 1) return LIVE.send(JSON.stringify({ do: "knob", at: f.at, id: String(p.id), v }));

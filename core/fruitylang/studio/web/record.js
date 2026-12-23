@@ -169,24 +169,27 @@ const letGo = () => [...RC.held.keys()].forEach(n => noteOff(n));
 // says which channel they play, and hears after what was played, for its picture and the take
 const KEYS_TO = { native: false, told: null };
 const keysOn = () => (view === "record" ? RC.src === "keys" : typing);
+// a real keyboard always plays the sound that is lit: it takes no shortcuts away, as the computer's keys do
+const midiOn = () => (view === "record" ? RC.src === "keys" : typing || (!!RC.keysName && view !== "dj" && !ML.learn));
 function heardKeys(e) {
-  const now = performance.now(), want = keysOn();
+  const now = performance.now(), want = midiOn();
   for (const [ago, s, n, v] of e.rows) { const kind = s & 240; if (kind === 144 && v) { if (want) noteOn(n, v, now - ago, e.to >= 0); } else if (kind === 128 || kind === 144) noteOff(n, now - ago); }
 }
 function keyboardsAre(e) { KEYS_TO.native = e.native; if (!e.native) return; RC.keysName = e.names.join(", "); if (view === "record") renderPiano(); }
 setInterval(() => {
-  if (!KEYS_TO.native || !P || !LIVE || LIVE.readyState !== 1) return; const ch = keysOn() && !loopMode() ? chan() : null, to = ch ? ch.index : -1, away = !document.hasFocus(), told = `${to} ${away}`;
+  if (!KEYS_TO.native || !P || !LIVE || LIVE.readyState !== 1) return; const ch = midiOn() && !loopMode() ? chan() : null, to = ch ? ch.index : -1, away = !document.hasFocus(), told = `${to} ${away}`;
   if (KEYS_TO.told !== told) { KEYS_TO.told = told; LIVE.send(JSON.stringify({ do: "midi", to, away })); }
 }, 200);
 async function findKeyboards() {
   if (KEYS_TO.native || RC.midi || !navigator.requestMIDIAccess) return;
   try { RC.midi = await navigator.requestMIDIAccess(); } catch { return; }
   const hook = () => {
-    RC.keysName = "";
+    RC.keysName = ""; const ports = [...RC.midi.inputs.values()].filter(i => !/fruitylang|loopmidi|through/i.test(i.name)); mlPorts({ names: ports.map(i => i.name), web: true });
     for (const i of RC.midi.inputs.values()) {
       if (/fruitylang|loopmidi|through/i.test(i.name)) continue;  // our own link to FL isn't a keyboard
       RC.keysName = i.name;
       i.onmidimessage = (m) => {
+        if (!mlRows({ rows: [[Math.max(0, performance.now() - m.timeStamp), m.data[0] | ports.indexOf(i) << 8, m.data[1] || 0, m.data[2] || 0]] }).length) return;
         if (view === "record" ? RC.src !== "keys" : !typing) return;
         const [s, n, v] = m.data, kind = s & 240;
         if (kind === 144 && v) noteOn(n, v, m.timeStamp); else if (kind === 128 || kind === 144) noteOff(n, m.timeStamp);

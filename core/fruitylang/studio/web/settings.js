@@ -59,8 +59,8 @@ function filesPick(f) {
 function speakerPick(s) {
   if (!s.speakers.length) return []; const pick = el("select", "rename"); pick.setAttribute("aria-label", "Sound comes out of"); pick.append(new Option("Windows' own choice of speakers", ""), ...s.speakers.map(x => new Option(x.name, x.id))); pick.value = s.speaker || ""; pick.onkeydown = (e) => e.stopPropagation();
   pick.onchange = () => api("PATCH", "/settings", { speaker: pick.value }).then(() => toast("The sound comes from there now")).catch(quietly);
-  const e = s.engine, keys = e.keyboards.length ? `Keyboard: ${e.keyboards.join(", ")}` : "Plug in a MIDI keyboard and it plays";
-  return [pick, el("small", "", `${e.ms ? `${Math.round(e.ms)} ms to the speakers, ${Math.round(e.load * 100)}% busy. ` : ""}${keys}`)];
+  const e = s.engine, keys = e.keyboards.length ? `Connected: ${e.keyboards.join(", ")}` : "Plug in a MIDI keyboard or controller and it works";
+  return [pick, el("small", "", `${e.ms ? `${Math.round(e.ms)} ms to the speakers, ${Math.round(e.load * 100)}% busy. ` : ""}${keys}`), btn("Controllers and links", "btn", () => mlOpen($("#settings-btn")))];
 }
 
 async function openSettings() {

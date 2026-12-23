@@ -25,7 +25,18 @@ from pydantic import ValidationError
 from fruitylang import __version__
 from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
-from fruitylang.studio import assets, create, djbox, face, jam, making, singing, skins, wishes
+from fruitylang.studio import (
+    assets,
+    controllers,
+    create,
+    djbox,
+    face,
+    jam,
+    making,
+    singing,
+    skins,
+    wishes,
+)
 from fruitylang.studio.model import MAX_BARS
 
 JsonBody = Annotated[dict[str, Any], Body()]
@@ -109,6 +120,18 @@ async def _play_notes(socket: WebSocket, engine: Engine) -> None:
                 with contextlib.suppress(Exception):
                     at, knob, v = str(m["at"]), str(m["id"]), float(m["v"])
                     await asyncio.to_thread(engine.studio.turn, at, knob, v)
+                continue
+            if m.get("do") == "level":  # {"to": "mix:3:volume", "v"}: a fader on its way
+                with contextlib.suppress(Exception):
+                    await asyncio.to_thread(engine.studio.level, str(m["to"]), float(m["v"]))
+                continue
+            if m.get("do") == "midi-own":  # what is linked on each keyboard, so it plays no notes
+                with contextlib.suppress(Exception):
+                    await asyncio.to_thread(engine.studio.keyboard.owned, m["ports"])
+                continue
+            if m.get("do") == "light":  # a controller's lights: {"port", "rows": [[s, n, v]]}
+                with contextlib.suppress(Exception):
+                    await asyncio.to_thread(engine.studio.keyboard.light, int(m["port"]), m["rows"])
                 continue
             if m.get("do") == "try":  # a key on the plugin that is being tried
                 with contextlib.suppress(Exception):
@@ -299,6 +322,16 @@ def build(
         """{"native", "names"}: the MIDI keyboards FruityLang listens to by itself. When it
         doesn't, the page may."""
         return wrap(engine.studio.keyboard.state)
+
+    @api.get("/controllers")
+    def controllers_kept() -> Any:
+        """{"links", "devices"}: what MIDI controllers do in every song. Links for one song are
+        in the song (`links`)."""
+        return wrap(controllers.read)
+
+    @api.put("/controllers")
+    def controllers_keep(body: dict[str, Any]) -> Any:
+        return wrap(lambda: controllers.write(body))
 
     @api.post("/transport/stop")
     def stop() -> Any:

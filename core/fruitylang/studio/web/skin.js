@@ -71,6 +71,7 @@ function skHands(f, cv, g) {
   cv.onpointerleave = () => { if (!held) tip(null); };
   cv.ondblclick = (e) => { const h = skAt(g, ...at(e)), p = h && skBy(f, h[0].p); if (p && (h[0].kind === "knob" || h[0].kind === "across") && p.def !== undefined) { turn(p, p.def, true); tip(p, e); } };
   cv.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const h = skAt(g, ...at(e)), p = h && skBy(f, h[0].p); if (p && (h[0].kind === "list" || h[0].kind === "switch")) { next(h[0], p, -1); tip(p, e); } };
+  cv.mlAt = (e) => { const h = skAt(g, ...at(e)), p = h && h[0].kind !== "list" && h[0].kind !== "switch" && skBy(f, h[0].p); return p ? `knob:${f.at}:${f.fl ? p.param : p.id}` : null; };
   let rest = 0; cv.addEventListener("wheel", (e) => { const h = skAt(g, ...at(e)), p = h && skBy(f, h[0].p); if (!p) return; e.preventDefault(); if (h[0].kind === "list" || h[0].kind === "switch") next(h[0], p, e.deltaY < 0 ? 1 : -1); else { turn(p, p.value + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? .004 : .02)); clearTimeout(rest); rest = setTimeout(() => turn(p, p.value, true), 300); } tip(p, e); }, { passive: false });
 }
 
