@@ -478,6 +478,81 @@ def human(notes: Sequence[Note], rnd: random.Random, steps: int, by: float = 0.0
     )  # fmt: skip
 
 
+def shorter(notes: Sequence[Note]) -> list[Note]:
+    """Staccato: each note about half as long."""
+    return [(a, round(max(0.25, b * 0.45), 3), n, v) for a, b, n, v in notes]
+
+
+def longer(notes: Sequence[Note], steps: int) -> list[Note]:
+    """Legato: each note held until the next begins."""
+    starts = sorted({a for a, *_ in notes})
+    after = dict(zip(starts, [*starts[1:], float(steps)], strict=True))
+    return [(a, round(max(b, after[a] - a), 3), n, v) for a, b, n, v in notes]
+
+
+def _together(notes: Sequence[Note]) -> list[list[Note]]:
+    """Notes that begin at once, or as good as (a chord that is strummed), lowest first."""
+    out: list[list[Note]] = []
+    for n in sorted(notes):
+        if out and n[0] - out[-1][0][0] < 0.6:
+            out[-1].append(n)
+        else:
+            out.append([n])
+    return [sorted(chord, key=lambda n: n[2]) for chord in out]
+
+
+def broken(notes: Sequence[Note]) -> list[Note]:
+    """Chords as arpeggios: their notes one after another, up and down, as long as the chord."""
+    out: list[Note] = []
+    for chord in _together(notes):
+        if len(chord) < 2:
+            out += chord
+            continue
+        run = [*chord, *chord[-2:0:-1]]
+        at = min(n[0] for n in chord)
+        end = max(n[0] + n[1] for n in chord)
+        for i in range(max(1, round(end - at))):
+            _, _, n, v = run[i % len(run)]
+            out.append((at + i, 0.9, n, v if i % 4 == 0 else max(30, v - 14)))
+    return out
+
+
+def strummed(notes: Sequence[Note]) -> list[Note]:
+    """Chords as a hand strums them: from the lowest note up, a hair apart."""
+    out: list[Note] = []
+    for chord in _together(notes):
+        at = min(n[0] for n in chord)
+        out += [(round(at + i * 0.16, 3), round(max(0.25, b - i * 0.16), 3), n, max(30, v - i * 3))
+                for i, (_, b, n, v) in enumerate(chord)]  # fmt: skip
+    return out
+
+
+def sevenths(notes: Sequence[Note], prog: Sequence[Chord], root: int, scale: str) -> list[Note]:
+    """Every chord with the seventh of the key on top of its own notes."""
+    steps, out = genres.SCALES[scale], list(notes)
+    for chord in _together(notes):
+        if len(chord) < 3 or not prog:
+            continue
+        home = prog[int(chord[0][0] // 16) % len(prog)].root
+        degree = min(range(7), key=lambda d: abs((home - root - steps[d] + 6) % 12 - 6))
+        seventh = (root + steps[(degree + 6) % 7]) % 12
+        if any(n[2] % 12 == seventh for n in chord):
+            continue
+        a, b, high, v = chord[-1]
+        out.append((a, b, high + ((seventh - high) % 12 or 12), max(30, v - 12)))
+    return sorted(out)
+
+
+def locked(notes: Sequence[Note], kicks: Sequence[float], steps: int) -> list[Note]:
+    """A bass that plays when the kick does, on the notes it had there."""
+    tune, starts = sorted(notes), sorted(set(kicks))
+    out: list[Note] = []
+    for at, end in zip(starts, [*starts[1:], float(steps)], strict=True):
+        _, _, n, v = next((x for x in reversed(tune) if x[0] <= at + 0.01), tune[0])
+        out.append((at, round(max(0.5, min(4.0, end - at) * 0.94), 3), n, v))
+    return out
+
+
 def on_grid(notes: Sequence[Note], steps: int) -> list[Note]:
     return sorted((float(min(steps - 1, round(a))), b, n, v) for a, b, n, v in notes)
 

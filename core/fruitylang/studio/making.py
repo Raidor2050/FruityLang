@@ -418,7 +418,8 @@ def key(studio: Studio, what: str) -> dict[str, Any]:
 # ── what is done to a part ───────────────────────────────────────────────
 
 ACTS = ("mute", "unmute", "solo", "pan", "level", "fx", "dry", "bars", "swing", "human", "tight",
-        "quick", "slow", "reverse", "harmony", "layer", "roll", "fill", "transpose")  # fmt: skip
+        "quick", "slow", "reverse", "harmony", "layer", "roll", "fill", "transpose", "short",
+        "long", "broken", "strum", "sevenths", "lock")  # fmt: skip
 
 
 def act(studio: Studio, song: model.Project, pat: model.Pattern, chans: list[int], how: str,
@@ -457,7 +458,11 @@ def act(studio: Studio, song: model.Project, pat: model.Pattern, chans: list[int
         return _layer(song, pat, [c for c in played if c < len(song.rack)], kit, body)
     if how == "fill":
         return _fill(song, pat, kit)
-    root, scale, _, _ = harmony(song, pat, genres.BY_ID[create.genre_of(song)])
+    root, scale, prog, _ = harmony(song, pat, genres.BY_ID[create.genre_of(song)])
+    kicks = [n[0] for c in kit if c < len(song.rack) and "kick" in song.rack[c].name.lower()
+             for n in notes_of(pat, c)]  # fmt: skip
+    if how == "lock" and not kicks:
+        raise ValueError("Add a kick first, then the bass can follow it")
     for c in played:
         notes, drum = notes_of(pat, c), c in kit
         if not notes:
@@ -479,12 +484,57 @@ def act(studio: Studio, song: model.Project, pat: model.Pattern, chans: list[int
                 new = writes.roll_in(notes, steps, notes[0][2])
             case "transpose":
                 new = notes if drum else [(a, b, n + int(value), v) for a, b, n, v in notes]
+            case "lock":
+                new = notes if drum else writes.locked(notes, kicks, steps)
+            case "short" | "long" | "broken" | "strum" | "sevenths" if drum:
+                new = notes
+            case "short":
+                new = writes.shorter(notes)
+            case "long":
+                new = writes.longer(notes, steps)
+            case "broken":
+                new = writes.broken(notes)
+            case "strum":
+                new = writes.strummed(notes)
+            case "sevenths":
+                new = writes.sevenths(notes, prog, max(0, root), scale)
             case _:  # harmony
                 new = notes if drum else [*notes, *writes.harmony(notes, max(0, root), scale)]
         if new != notes and all(0 <= n[2] <= 127 for n in new):
             put_notes(pat, c, new, drum)
             did += 1
     return did
+
+
+def become(song: model.Project, pat: model.Pattern, ch: int, part: str, hints: list[str], named: str
+           ) -> int:  # fmt: skip
+    """What a part plays, on another instrument, with a mix of its own: its new channel. A tune
+    moves by octaves to where that instrument sounds best."""
+    from fruitylang.studio import drums
+
+    p, notes = create.PARTS.get(part), notes_of(pat, ch)
+    if p is None or not notes:
+        raise ValueError("There's nothing to play it with")
+    drum = ch in create.drum_channels(song, pat)
+    if drum != bool(p.drum):
+        raise ValueError("A drum can take a drum's place, and an instrument an instrument's")
+    if drum:
+        genre = create.genre_of(song)
+        new = drums.channel_for(song, p.drum, genre)
+        dress.dress(song, new, "", genre, p.drum)
+    else:
+        new = create.new_part(song, part, hints, named)
+        middle = statistics.median(n[2] for n in notes)
+        by = 12 * round((p.middle - middle) / 12)
+        notes = [(a, b, n + by if 12 <= n + by <= 112 else n, v) for a, b, n, v in notes]
+    for grid in (pat.rows, pat.notes, pat.roll):
+        grid.pop(str(ch), None)
+    if drum:  # the loop may have that drum already: both play
+        notes = sorted(
+            [*notes, *(n for n in notes_of(pat, new) if n[0] not in {x[0] for x in notes})]
+        )
+    put_notes(pat, new, notes, drum)
+    return new
 
 
 def _length(pat: model.Pattern, what: str, bars: int) -> int:

@@ -38,7 +38,7 @@ needed for natural language.
   draws what you turn into the playlist.
 - **Record**: your microphone, or an instrument played with your keys or a MIDI keyboard. Pick a
   track at the bottom, press the button (Space), and it lands there with its own mixer track.
-- **Hum a tune** (H on a playlist track): it becomes notes in the song's key, on the beat, played by
+- **Hum a tune** (H on a playlist track): it becomes notes in the song's key (each one the nearest in it), on the beat, played by
   your lead. Over a playing song they land where you sang them. **S** solos a track.
 - **Song screen** (the arrow on the left edge): watch a song from YouTube with its key, tempo and
   chords beside it, and send drums, bass, chords and a melody of FruityLang's own over them to the
@@ -56,7 +56,7 @@ needed for natural language.
   knobs, on/off, presets, fold and add effect, and the sounds you opened to pick and play.
 - **Play with the computer keyboard** in every view (icon top left).
 - **Loop** 4, 8, 16, 32 or 64 bars on the playlist, or drag the loop on the ruler.
-- **Create**: say or type what to make, and it plays in a loop at once. Say "main playlist" and it works
+- **Create**: say or type what to make, your own way, and it plays in a loop at once. Say "main playlist" and it works
   on the song itself: move, quantize, copy, swap, mute, or add a part there.
 - **Loop session** (Record tab): a loop of 1 to 16 bars where each go becomes a layer, from keys,
   a MIDI keyboard or the microphone. The side panel becomes pads of the channel rack. Put it on

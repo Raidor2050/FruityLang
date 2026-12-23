@@ -68,7 +68,11 @@ SWAPS: list[tuple[str, str]] = [
     (r"\bfour on (a )?floor\b", "four on the floor"),
     (r"\bboom ?(bap|bab|back|bat)\b", "boom bap"),
     (r"\bbreak beat\b", "breakbeat"),
-    (r"\b(d and b|dnb|d n b|drum n bass|drums and bass|drum in bass)\b", "drum and bass"),
+    (
+        r"\b(d and b|dnb|d n b|drum n bass|drum in bass|"
+        r"drums and bass(?= (beat|loop|track|groove|pattern|break|rhythm|song)))\b",
+        "drum and bass",
+    ),
     (r"\bhalf ?time\b", "half time"),
     (r"\b(dem bow|dembo|them bow)\b", "dembow"),
     (r"\breggae ?ton\b", "reggaeton"),
@@ -96,7 +100,11 @@ SWAPS: list[tuple[str, str]] = [
     ),
     (r"\b(play|played|playing) (at|it|them|that) all\b", "play it all"),
     (r"\bplaying all\b", "play it all"),
-    (r"(?<!bring )(?<!put )(?<!throw )(?<!drop )\bin (a|an|some)\b", r"and \1"),
+    (
+        r"(?<!bring )(?<!put )(?<!throw )(?<!drop )(?<!it )(?<!chuck )(?<!pop )(?<!lay )"
+        r"\bin (a|an|some)\b(?! (minor|major|flat|sharp|cathedral|church|hall|room|cave))",
+        r"and \1",
+    ),
     (r"\bwarm pet\b", "warm pad"),
 ]
 _APART = re.compile(
@@ -129,6 +137,8 @@ def section(t: str) -> str:
 
 def clauses(t: str) -> list[tuple[int, int]]:
     """Where each request of a sentence begins and ends, counted in words."""
+    from fruitylang.studio import phrasing
+
     words = t.split()
     held: set[int] = set()  # an "and" that belongs to a name or a number
     for name in _KEEP:
@@ -143,7 +153,7 @@ def clauses(t: str) -> list[tuple[int, int]]:
     cuts: list[tuple[int, int]] = []
     for m in _APART.finditer(t):
         first, last = at.index(m.start()), at.index(m.start()) + len(m.group().split())
-        if first not in held:
+        if first not in held and not phrasing.held(words, first):
             cuts.append((first, last))
     out: list[tuple[int, int]] = []
     begin = 0

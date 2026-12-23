@@ -187,3 +187,42 @@ def test_an_empty_track_hums_in_the_nearest_tracks_sound(studio: Studio) -> None
     out = studio.recorder.hum(sing(TUNE, 124), lead + 1, 0, 124, 0.5)
     chords = next(i for i, x in enumerate(studio.project.lanes) if x.name == "Chords")
     assert studio.project.rack[int(out["channel"])].name == "Chords" and out["from"] == chords
+
+
+@pytest.mark.parametrize("free", [True, False])
+@pytest.mark.parametrize("key", [A_MINOR, (4, "minor"), (2, "dorian"), (0, "major")])
+def test_every_note_is_the_nearest_one_of_the_key(key: tuple[int, str], free: bool) -> None:
+    from fruitylang.studio import genres
+
+    root, scale = key
+    own = [root + d for d in genres.SCALES[scale]]
+    beside = [n for n in range(root, root + 12) if n not in own]
+    tune = [48 + own[0], 48 + beside[1], 48 + own[2], 48 + own[4], 48 + beside[3], 48 + own[3]]
+    tune += [48 + own[4], 48 + own[0]]
+    data = sing([(i * 4, 3, n) for i, n in enumerate(tune)], 124)
+    got = [int(n) for *_, n, _ in heard(data, 0.5, free=free, key=key).notes]
+    assert len(got) == len(tune)
+    assert all((n - root) % 12 in genres.SCALES[scale] for n in got)
+    octave = got[0] - tune[0]
+    assert all(abs(g - octave - t) <= 1 for g, t in zip(got, tune, strict=True))
+
+
+@pytest.mark.parametrize("free", [True, False])
+def test_a_singer_who_is_off_half_the_time_isnt_moved(free: bool) -> None:
+    tune = [57, 58, 60, 61, 64, 66, 68, 69]
+    data = sing([(i * 4, 3, n) for i, n in enumerate(tune)], 124, tuning=0.15)
+    got = heard(data, 0.5, free=free, key=A_MINOR)
+    assert got.moved % 12 == 0
+    notes = [int(n) % 12 for *_, n, _ in got.notes]
+    assert [notes[i] for i in (0, 2, 4, 7)] == [9, 0, 4, 9]  # what was right stays
+    assert notes[1] in (9, 11) and notes[3] in (0, 2) and notes[5] in (5, 7) and notes[6] in (7, 9)
+
+
+def test_nearest_is_by_what_was_sung() -> None:
+    a_minor = {9, 11, 0, 2, 4, 5, 7}
+    assert [hum.nearest(p, a_minor) for p in (60.7, 61.3, 61.0, 63.4, 66.6)] == [60, 62, 60, 64, 67]
+
+
+def test_a_songs_key_in_any_scale() -> None:
+    assert [hum.key_of(k) for k in ("D dorian", "Am", "Bb minor", "C", "")] == [
+        (2, "dorian"), A_MINOR, (10, "minor"), (0, "major"), None]  # fmt: skip

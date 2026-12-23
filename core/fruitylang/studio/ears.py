@@ -51,6 +51,9 @@ WORDS = ("done", "that's it", "that's all", "send it to the playlist", "finish",
          "humanize it", "double time", "a drum fill", "hat rolls", "mix it", "send this loop",
          "bring everything back", "save it", "redo", "make it eight bars", "make it four bars",
          "play the main playlist", "show the main playlist", "quantize the main playlist",
+         "take the drums out", "bring the drums back", "what's missing", "mix it up", "oops",
+         "keep it", "make it sadder", "make it happier", "shorter notes", "longer notes",
+         "switch up the drums", "clap on two and four", "hats on the offbeat", "add sevenths",
          "send it to the main playlist", "send this loop to the main playlist")  # fmt: skip
 
 
@@ -86,6 +89,9 @@ class Phrase:
         "save",
         "main",
         "sections",
+        "become",
+        "export",
+        "next",
     )  # too big to act on half a sentence
 
     def __init__(self) -> None:

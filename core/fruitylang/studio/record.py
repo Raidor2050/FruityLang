@@ -264,7 +264,6 @@ class Recorder:
         """A hummed or sung tune as notes on that track. The recording is kept beside it, cut to
         line up with the notes, so the clip can play either (see `voice`)."""
         from fruitylang.studio import analysis, catalog, hum, suite
-        from fruitylang.studio.reference import key_name
 
         if not (10 <= tempo <= 999 and math.isfinite(zero)):
             raise ValueError("That tempo or start time can't be right")
@@ -285,9 +284,7 @@ class Recorder:
                 )
                 self._strip(song, insert, "Keys", color)
         name = song.rack[channel].name if channel < len(song.rack) else ""
-        said = key_name(song.key) or str(analysis.analyze(song, []).get("key") or "")
-        root, _, scale = said.partition(" ")
-        key = (analysis.PITCHES.index(root), scale) if root in analysis.PITCHES else None
+        key = hum.key_of(song.key or str(analysis.analyze(song, []).get("key") or ""))
         tune = hum.transcribe(
             hum.load(data),
             tempo,
@@ -317,7 +314,7 @@ class Recorder:
                 pattern.hum = {"wav": str(path)}
                 s.put(song.model_dump())
         return {**out, "start": at, "bars": bars, "notes": tune.notes, "times": tune.times,
-                "key": key_name(tune.key), "sound": name or "Keys", "added": added,
+                "key": tune.key, "sound": name or "Keys", "added": added,
                 "from": self._lane_of(song, channel, lane)}  # fmt: skip
 
     def voice(self, clip: str, split: bool = False) -> dict[str, Any]:

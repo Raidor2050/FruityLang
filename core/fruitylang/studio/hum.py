@@ -3,7 +3,8 @@
 Signal processing only (numpy), on this computer, and the recording is not kept. The pitch comes
 from YIN (de Cheveigne and Kawahara, 2002) with a smooth path through its candidates; the notes
 from the cheapest way to explain that path. Singers drift, scoop into notes and come in a little
-late, so the tune is tuned to itself first, then to the song's key, then to its grid.
+late, so the tune is tuned to itself first, then to the song's key, then to its grid. Every note
+ends up in the key: one sung beside it becomes the nearest that is.
 """
 
 # pyright: basic
@@ -218,8 +219,17 @@ def _again(loud: Any) -> list[int]:
     return cuts
 
 
-def sung(line: Any, loud: Any, scale: set[int] | None = None) -> list[Sung]:
-    """The notes in a pitch line."""
+def nearest(pitch: float, scale: set[int]) -> int:
+    """The note of a key that is nearest to what was sung; the lower of two as near."""
+    here = round(pitch)
+    return min(
+        (n for n in range(here - 6, here + 7) if n % 12 in scale),
+        key=lambda n: (round(abs(n - pitch), 2), n),
+    )
+
+
+def sung(line: Any, loud: Any, scale: set[int] | None = None, only: bool = False) -> list[Sung]:
+    """The notes in a pitch line, rather those of `scale`. `only`: nothing but those."""
     voiced = ~np.isnan(line)
     if voiced.sum() < 8:
         return []
@@ -232,6 +242,8 @@ def sung(line: Any, loud: Any, scale: set[int] | None = None) -> list[Sung]:
         ok = voiced[a:b]
         p = _smooth(np.interp(at, at[ok], line[a:b][ok]) - tuning, 7)
         parts = _settle(p, scale)
+        if only and scale:
+            parts = [(s, e, nearest(float(np.median(p[s:e])), scale)) for s, e, _ in parts]
         tidy: list[tuple[int, int, int]] = []
         for s, e, note in parts:  # a scoop up into a note belongs to that note
             if tidy and tidy[-1][1] - tidy[-1][0] < 8:
@@ -251,6 +263,17 @@ def sung(line: Any, loud: Any, scale: set[int] | None = None) -> list[Sung]:
     return [n for n in out if n.off - n.on >= 0.055 and n.loud > top - 26]
 
 
+def key_of(text: str) -> tuple[int, str] | None:
+    """A song's key ("A minor", "Am", "D dorian") as (root, scale); None when it has none."""
+    from fruitylang.studio import genres
+
+    try:
+        root, scale = genres.parse_key(text)
+    except ValueError:
+        return None
+    return root, scale or "major"
+
+
 def _weights(notes: list[Sung], shift: int = 0) -> list[float]:
     out = [0.0] * 12
     for n in notes:
@@ -259,7 +282,9 @@ def _weights(notes: list[Sung], shift: int = 0) -> list[float]:
 
 
 def _scale(root: int, name: str) -> set[int]:
-    return {(root + d) % 12 for d in analysis.SCALES[name]}
+    from fruitylang.studio import genres
+
+    return {(root + d) % 12 for d in genres.SCALES[name]}
 
 
 def _fit(notes: list[Sung], key: tuple[int, str], free: bool) -> int:
@@ -267,18 +292,22 @@ def _fit(notes: list[Sung], key: tuple[int, str], free: bool) -> int:
     semitone out."""
 
     scale = _scale(*key)
-    home = {key[0], (key[0] + sorted(analysis.SCALES[key[1]])[2]) % 12, (key[0] + 7) % 12}
+    third = 4 if (key[0] + 4) % 12 in scale else 3
+    home = {key[0], (key[0] + third) % 12, (key[0] + 7) % 12}
 
     def share(shift: int, of: set[int] = scale) -> float:
         w = _weights(notes, shift)
         return sum(v for pc, v in enumerate(w) if pc in of) / (sum(w) or 1)
 
-    if share(0) >= (0.93 if free else 0.7):
+    if share(0) >= (0.8 if free else 0.7):  # a few notes beside it: those go to the nearest
         return 0
-    return max(
+    best = max(
         range(-6, 6) if free else (0, -1, 1),
         key=lambda t: share(t) + 0.3 * share(t, home) - 0.02 * abs(t),
     )
+    # only a tune that is clearly in another key moves as a whole. One that is a bit off
+    # everywhere stays where it was sung, and each note goes to the nearest of the key
+    return best if share(best) >= 0.88 and share(best) > share(0) + 0.15 else 0
 
 
 def _beat(start: Any, long: Any) -> int:
@@ -304,6 +333,7 @@ def transcribe(
 ) -> Tune:
     """`zero`: when a bar starts, in seconds of the recording. `free`: there was only a click, so
     `zero` is any beat, the tune starts where it was started and may move into the song's `key`.
+    With a `key` every note is one of it; without, of the key the tune itself is in.
     `middle`: about where the instrument that will play it sounds best."""
     line, loud = pitches(x)
     scale = _scale(*key) if key and not free else None
@@ -317,7 +347,7 @@ def transcribe(
         if key is not None:
             moved = _fit(found, key, free)
         near = {(pc - moved) % 12 for pc in scale}  # the same scale, where it was sung
-        found = sung(line, loud, near) or found
+        found = sung(line, loud, near, only=True) or found
     centre = float(np.median([n.note + moved for n in found]))
     moved += 12 * round((middle - centre) / 12)
 

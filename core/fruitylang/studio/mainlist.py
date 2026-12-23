@@ -31,7 +31,7 @@ CALLED = {"intro": r"intro|start", "verse": r"verse", "chorus": r"chorus|hook|ma
           "bridge": r"bridge", "outro": r"outro|end"}  # fmt: skip
 SOUND = ("louder", "quieter", "pan", "level", "fx", "dry", "sound")  # of the channel: both share it
 NOTES = ("busier", "simpler", "octave", "swing", "human", "tight", "quick", "slow", "reverse",
-         "harmony", "roll", "fill", "transpose")  # fmt: skip
+         "harmony", "roll", "fill", "transpose", "short", "long", "broken", "strum", "sevenths")  # fmt: skip
 LOW = ("bass", "sub", "808", "log")
 
 
@@ -846,7 +846,12 @@ class _Work:
         if drum:
             kinds = [x for k in drum for x in (create.KIT if k == "drums" else (k,))]
             out = create.add_drums(
-                studio, {"parts": list(dict.fromkeys(kinds)), "groove": self.plan.get("groove")}
+                studio,
+                {
+                    "parts": list(dict.fromkeys(kinds)),
+                    "groove": self.plan.get("groove"),
+                    "hits": self.plan.get("hits"),
+                },
             )
             pat = desk.project.pattern(out["pattern"])
             assert pat is not None

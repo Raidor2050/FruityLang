@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### 0.21.0 · Say it your way (23 December 2026)
+
+- **Create understands far more ways of saying things.** "Can you take the hats out", "no drums", "I can't hear the bass",
+  "the hats are too much", "make it 140", "ten BPM faster", "it's boring", "oops": hundreds of everyday phrasings. Several
+  that used to do the wrong thing are fixed: "take the drums out" added drums.
+- **Say where a drum hits.** "Clap on two and four", "kick on every beat", "hats on the offbeat", "triplet hats".
+- **Swap instruments.** "Replace the piano with strings", "play the melody on a flute": the same notes, a new sound.
+- **What's missing?** It adds what the loop doesn't have yet: drums, a bass, chords, a melody, and so on.
+- **How it's played.** Shorter or longer notes, arpeggiate or strum the chords, add sevenths, make the bass follow the kick.
+- **Everything but.** "Mute everything but the drums", "remove everything except the bass".
+- **Ask it things.** "What key is it in?", "what's in the loop?" And "export it", "change the genre to house", "make it
+  sadder".
+- **Hummed and sung notes always fall on the key.** Each goes to the nearest note of the song's key, in Create and in the
+  Record tab. Notes sung right stay, and only a tune clearly in another key moves as a whole. A song without a key takes
+  the one of its other parts, or of the tune. Dorian and phrygian songs are followed too.
+
 ### 0.20.0 · Say "main playlist" (23 December 2026)
 
 - **The Create tab works on the main playlist too.** Say or type "main playlist" and what you ask for happens there:

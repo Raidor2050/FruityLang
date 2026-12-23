@@ -148,14 +148,14 @@ function crDo(cmd, heard = "") {
 /** One command, from the parser: do it, and say what was done. */
 async function crDoNow(cmd, heard = "") {
   const small = heard ? `“${heard}”` : "", m = crModel(), are = (kind) => (m ? m.parts : []).filter(pt => kind === "drums" ? pt.drum && !pt.voice : kind === "vocal" && pt.voice || [(CR.kinds[CR.pid] || {})[pt.ch], crGuess(pt.ch)].includes(kind)).map(pt => pt.ch), chans = (kind) => { const c = are(kind); return c.length || kind !== "bass" ? c : [...are("sub"), ...are("808")]; };
-  if (cmd.do !== "main") { MN.ask = null; MN.was = { text: cmd.text || heard, undo: undo.length }; if (!["none", "stop", "undo", "redo", "help"].includes(cmd.do)) mnClose(); }
+  if (cmd.do !== "main") { MN.ask = null; MN.was = { text: cmd.text || heard, undo: undo.length }; if (!["none", "stop", "undo", "redo", "help", "nice", "facts", "ask"].includes(cmd.do)) mnClose(); }
   switch (cmd.do) {
     case "main": return mnDo(cmd, small);
     case "sections": { const r = await jamDo({ do: "arrange", plan: cmd.plan }); if (!r) return; const now = jamList().map(j => j.name + (j.times > 1 ? ` × ${j.times}` : "")).join(", "); return crSay(`Create playlist · ${now || "empty"}`, small, crBack()); }
     case "add": {
       if (cmd.hum) return crHumStart(cmd, null, small);
       if (cmd.part === "drums" || CR_DRUMS.has(cmd.part)) return crDrums(cmd, small);
-      return crWrite(cmd, /^(make|turn) (it|this|that)\b/i.test(cmd.text || "") ? chans(cmd.part).at(-1) ?? null : null, small);
+      return crWrite(cmd, /\b(make|turn) (it|this|that|the|my)\b/i.test(cmd.text || "") ? chans(cmd.part).at(-1) ?? null : null, small);
     }
     case "again": {
       const kind = cmd.part || CR.last?.part, ch = kind ? chans(kind).at(-1) : CR.last?.ch;
@@ -163,15 +163,36 @@ async function crDoNow(cmd, heard = "") {
       return crHumStart({ part: kind, label: cmd.label || (P.rack[ch] || {}).name || kind, hints: [] }, ch ?? null, small);
     }
     case "remove": case "louder": case "quieter": {
-      const which = cmd.part ? chans(cmd.part) : cmd.do === "remove" ? (CR.last ? CR.last.chs || [CR.last.ch] : []) : [];
+      const some = (cmd.parts || [cmd.part]).flatMap(chans), rest = cmd.do === "remove" && (cmd.hints || []).includes("others");
+      if (rest && !some.length) return crSay(`No ${(cmd.label || cmd.part).toLowerCase()} in the loop`, small);
+      const which = rest ? m.parts.map(pt => pt.ch).filter(c => !some.includes(c)) : cmd.part ? chans(cmd.part) : cmd.do === "remove" ? (CR.last ? CR.last.chs || [CR.last.ch] : []) : [];
       if (cmd.part && !which.length) return crSay(`No ${(cmd.label || cmd.part).toLowerCase()} in the loop`, small);
+      if (rest && !which.length) return crSay("There's nothing else in the loop", small);
       if (cmd.do === "remove" && !which.length) return crSay("Say which part: “remove the hats”", small);
       return crChange(cmd.do, which, small, "", { value: cmd.value || 0 });
     }
     case "whole": return crWhole(cmd, small);
     case "voice": return sgStart({ silent: (cmd.hints || []).includes("silent"), bars: Math.round(cmd.value || 0) }, small);
     case "playin": return piStart(cmd, small);
+    case "become": {
+      const all = m ? m.parts : [], last = CR.last && all.some(pt => pt.ch === CR.last.ch && !pt.drum) ? CR.last.ch : all.filter(pt => !pt.drum && !pt.voice).map(pt => pt.ch).at(-1), ch = cmd.part ? chans(cmd.part).at(-1) : last;
+      if (ch === undefined) return crDoNow({ do: "add", part: cmd.what, label: cmd.to, hints: cmd.hints, sound: cmd.sound, text: cmd.text }, heard); // nothing to take over from: a new one
+      let r; try { await save(); r = await api("POST", "/create/change", { pattern: CR.pid, do: "become", channels: [ch], what: cmd.what, hints: cmd.hints || [], sound: cmd.sound || "" }, { quiet: true }); } catch (e) { return crFail(e, small); }
+      const now = r.channels[0], was = (P.rack[ch] || {}).name || ""; crKind(now, cmd.what); CR.born[now] = performance.now(); CR.last = { part: cmd.what, ch: now }; await crPulled(); crLoop(true);
+      return crSay(`${was} → ${(P.rack[now] || {}).name}: ${r.sounds[now] || ""}`, small, crBack(["Another sound", () => crChange("sound", [now])]));
+    }
+    case "next": { // what a loop usually has and this one doesn't
+      if (!m || !m.parts.length) return crWhole({ what: "", text: "" }, small);
+      const want = [["drums", "Drums", "drums"], ["bass", "Bass", "a bassline"], ["chords", "Chords", "chords"], ["lead", "Melody", "a melody"], ["perc", "Percussion", "percussion"], ["pad", "Pad", "a pad"], ["arp", "Arp", "an arpeggio"], ["bell", "Bells", "bells"], ["strings", "Strings", "strings"]].find(([k]) => !chans(k).length);
+      if (!want) return crSay("It has everything. Try “busier”, “another melody” or “now the drop”", small, crIdeas());
+      return crDoNow({ do: "add", part: want[0], label: want[1], text: `add ${want[2]}`, ...(want[0] === "drums" ? { parts: ["kick", "snare", "hats"] } : {}) }, heard);
+    }
+    case "facts": { const n = (m ? m.parts : []).map(pt => (P.rack[pt.ch] || {}).name).filter(Boolean); return crSay([P.key || "No key yet", `${Math.round(+$("#bpm").value || P.tempo || 120)} BPM`, crPat() ? `${crPat().bars} bars` : ""].filter(Boolean).join("  ·  "), n.length ? n.join(", ") : "The loop is empty"); }
+    case "nice": return crSay("Good. Say what's next", small, crPat() ? [["Send it", () => crDo({ do: "send" })], ["What's missing", () => crDo({ do: "next" })]] : []);
+    case "ask": return crSay(cmd.what, small, /key/i.test(cmd.what) ? [["Up one", () => crDo({ do: "key", what: "+1" })], ["Down one", () => crDo({ do: "key", what: "-1" })], ["The relative key", () => crDo({ do: "key", what: "relative" })]] : []);
+    case "export": openExport(); return crSay("Exporting: choose the files", small);
     case "vary": {
+      if (cmd.part === "drums") return chans("drums").length ? crDrums({ label: "Another beat", part: "drums", parts: ["drums"], groove: "/*", not: CR.groove }, small) : crDoNow({ do: "add", part: "drums", label: "Drums", parts: ["kick", "snare", "hats"], text: cmd.text }, heard);
       const last = cmd.part ? null : CR.last; if (last && last.part === "drums") return crDrums({ label: "Another beat", part: "drums", parts: ["drums"], groove: "/*", not: CR.groove }, small);
       const tunes = (m ? m.parts : []).filter(pt => !pt.drum && !pt.voice).map(pt => pt.ch), ch = cmd.part ? chans(cmd.part).at(-1) ?? tunes.at(-1) : last && tunes.includes(last.ch) ? last.ch : tunes.at(-1);
       if (ch === undefined) return cmd.part ? crWrite({ ...cmd, do: "add" }, null, small) : crSay("Add a tune first, then ask for another", small, crIdeas());
@@ -181,17 +202,21 @@ async function crDoNow(cmd, heard = "") {
     case "mix": { try { await save(); await api("POST", "/create/mix", {}, { quiet: true }); } catch (e) { return crFail(e, small); } return crSay("Listening to every part, then mixing", small); }
     case "save": await saveSong(); return crSay("Saving", small);
     case "redo": if (!redo.length) return crSay("There's nothing to redo", small); return crTravel(redo, undo, "Back again", small);
-    case "mute": case "unmute": case "solo": case "pan": case "level": case "fx": case "dry": case "bars": case "swing": case "human": case "tight": case "quick": case "slow": case "reverse": case "harmony": case "layer": case "roll": case "fill": case "transpose": {
+    case "mute": case "unmute": case "solo": case "pan": case "level": case "fx": case "dry": case "bars": case "swing": case "human": case "tight": case "quick": case "slow": case "reverse": case "harmony": case "layer": case "roll": case "fill": case "transpose": case "short": case "long": case "broken": case "strum": case "sevenths": case "lock": {
       const all = (m ? m.parts : []), tunes = all.filter(pt => !pt.drum).map(pt => pt.ch), last = CR.last && all.some(pt => pt.ch === CR.last.ch) ? (CR.last.chs || [CR.last.ch]).filter(c => all.some(pt => pt.ch === c)) : [], whole = cmd.all || /\b(it|this|everything|all)\b/i.test(cmd.text || "") && cmd.do === "fx";
       if (!all.length) return crSay("Add something first", small, crIdeas());
-      let which = cmd.part ? chans(cmd.part) : ["unmute", "bars", "fill"].includes(cmd.do) ? [] : whole || ["dry", "swing", "human", "tight", "quick", "slow", "reverse"].includes(cmd.do) ? all.map(pt => pt.ch) : last.length ? last : tunes.length ? tunes.slice(-1) : all.map(pt => pt.ch);
+      const some = (cmd.parts || [cmd.part]).filter(Boolean).flatMap(chans);
+      if (cmd.do === "unmute" && cmd.part && !some.length) return crDoNow({ ...cmd, do: "add", parts: cmd.part === "drums" ? ["kick", "snare", "hats"] : cmd.parts }, heard); // it was taken out: a new one
+      let which = cmd.part ? some : ["unmute", "bars", "fill"].includes(cmd.do) ? [] : whole || ["dry", "swing", "human", "tight", "quick", "slow", "reverse"].includes(cmd.do) ? all.map(pt => pt.ch) : last.length ? last : tunes.length ? tunes.slice(-1) : all.map(pt => pt.ch);
       if (["harmony", "layer"].includes(cmd.do)) which = which.filter(c => tunes.includes(c)).concat(cmd.part ? [] : tunes).slice(0, 1);
+      if (cmd.part && !which.length && ["broken", "strum", "sevenths"].includes(cmd.do) && tunes.length) which = tunes.slice(-1);
       if (cmd.part && !which.length) return crSay(`No ${(cmd.label || cmd.part).toLowerCase()} in the loop`, small);
       return crChange(cmd.do, which, small, "", { value: cmd.value || 0, what: cmd.what || "", sound: cmd.sound || "", hints: cmd.hints });
     }
     case "busier": case "simpler": case "octave": case "sound": {
       const all = m ? m.parts : [], tunes = all.filter(pt => !CR_DRUMS.has(crKindOf(pt.ch))).map(pt => pt.ch); let which = cmd.part ? chans(cmd.part) : CR.last && all.some(pt => pt.ch === CR.last.ch) ? (CR.last.chs || [CR.last.ch]).filter(c => all.some(pt => pt.ch === c)) : all.map(pt => pt.ch);
       if (!cmd.part && (cmd.do === "octave" || cmd.do === "sound")) which = which.filter(c => tunes.includes(c)).concat(tunes).slice(0, 1);
+      if (!which.length && cmd.part && ["busier", "sound"].includes(cmd.do)) return crDoNow({ ...cmd, do: "add", value: 0, parts: cmd.part === "drums" ? ["kick", "snare", "hats"] : [cmd.part] }, heard);
       if (!which.length) return crSay(cmd.part ? `No ${(cmd.label || cmd.part).toLowerCase()} in the loop` : "Add something first", small); return crChange(cmd.do, which, small, "", { hints: cmd.hints, value: cmd.value, sound: cmd.sound || "" });
     }
     case "section": {
@@ -202,7 +227,7 @@ async function crDoNow(cmd, heard = "") {
     case "playall": await jamAll(true); return CR.staged ? crSay("All of it", small) : undefined;
     case "send": case "done": return (cmd.hints || []).includes("only") ? crSendOne(small, cmd.plan) : crDone(small, cmd.plan);
     case "tempo": case "faster": case "slower": {
-      const now = +$("#bpm").value || P.tempo || 120, to = cmd.do === "tempo" ? cmd.value : now + (cmd.do === "faster" ? 8 : -8);
+      const now = +$("#bpm").value || P.tempo || 120, to = Math.max(40, Math.min(300, cmd.what ? now * +cmd.what.slice(1) : cmd.do === "tempo" ? cmd.value : now + (cmd.do === "faster" ? 1 : -1) * (cmd.value || 8)));
       await sendTempo(to); crFacts(); return crSay(`${Math.round(to)} BPM`, small);
     }
     case "undo": return crTravel(undo, redo, "Undone", small, redo.length || undo.length ? [["Redo", () => crDo({ do: "redo" })]] : []);
@@ -219,7 +244,7 @@ async function crTravel(from, to, said, small, acts = []) {
 }
 async function crDrums(cmd, small) {
   crSay(`Adding ${cmd.label.toLowerCase()}`, small); let r;
-  try { r = await api("POST", "/create/drums", { pattern: crPat() ? CR.pid : null, parts: cmd.parts || [cmd.part], groove: cmd.groove || "", not: cmd.not || "" }, { quiet: true }); } catch (e) { return crFail(e, small); }
+  try { r = await api("POST", "/create/drums", { pattern: crPat() ? CR.pid : null, parts: cmd.parts || [cmd.part], hits: cmd.what || "", groove: cmd.groove || "", not: cmd.not || "" }, { quiet: true }); } catch (e) { return crFail(e, small); }
   crKeep(r.pattern); for (const a of r.added) { crKind(a.channel, a.part); CR.born[a.channel] = performance.now(); } CR.last = { part: r.added.length > 1 ? "drums" : r.added[0].part, ch: r.added.at(-1).channel, chs: r.added.map(a => a.channel) };
   if (r.tempo) await sendTempo(r.tempo); await crPulled(); crLoop(true); crSay(r.groove ? `${r.groove}, ${Math.round(+$("#bpm").value || r.tempo || 120)} BPM` : r.added.map(a => a.name).join(", "), small, crBack(["Another", () => crDo({ do: r.groove || r.added.length > 1 ? "vary" : "sound", part: r.groove || r.added.length > 1 ? "" : r.added[0].part })])); if (r.groove) CR.groove = r.groove;
 }
@@ -238,7 +263,7 @@ function crTold(how, names, m) {
   const fx = CR_FX[m.what] || m.what, v = m.value;
   return { mute: `${names}: muted`, unmute: names === "Everything" ? "Everything plays" : `${names}: back`, solo: `Only ${names.toLowerCase()}`, pan: `${names}: ${v < 0 ? "to the left" : v > 0 ? "to the right" : "in the middle"}`, level: `${names}: ${Math.round(v)}%`, dry: `${names}: no effects`,
     fx: v <= -9 ? `${names}: ${fx} off` : CR_TONE.has(m.what) ? `${names}: ${v < 0 ? "less " : v > 1 ? "very " : v < 1 ? "a little " : ""}${fx}` : `${names}: ${v < 0 ? "less" : v > 1 ? "lots of" : v < 1 ? "a little" : "with"} ${fx}`,
-    bars: `${crPat()?.bars} bars`, swing: v > 0 ? `${names}: swinging` : `${names}: straight`, human: `${names}: played by hand`, tight: `${names}: on the grid`, quick: `${names}: double time`, slow: `${names}: half time`, reverse: `${names}: backwards`, harmony: `${names}: in harmony`, layer: `${names}: layered`, roll: `${names}: a roll at the end`, fill: "A fill at the end", transpose: `${names}: ${v > 0 ? "up" : "down"} ${Math.abs(v)}` };
+    bars: `${crPat()?.bars} bars`, swing: v > 0 ? `${names}: swinging` : `${names}: straight`, human: `${names}: played by hand`, tight: `${names}: on the grid`, quick: `${names}: double time`, slow: `${names}: half time`, reverse: `${names}: backwards`, harmony: `${names}: in harmony`, short: `${names}: short notes`, long: `${names}: held notes`, broken: `${names}: broken into an arpeggio`, strum: `${names}: strummed`, sevenths: `${names}: with sevenths`, lock: `${names}: follows the kick`, layer: `${names}: layered`, roll: `${names}: a roll at the end`, fill: "A fill at the end", transpose: `${names}: ${v > 0 ? "up" : "down"} ${Math.abs(v)}` };
 }
 /** A tune, written by the daemon to fit the loop: at once, on one of FruityLang's own sounds. */
 async function crWrite(cmd, ch, small) {

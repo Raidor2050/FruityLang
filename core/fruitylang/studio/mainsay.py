@@ -35,7 +35,8 @@ DOES = re.compile(
 
 # what Create does to a part that can be done to the same part there (mainlist.SOUND and NOTES)
 CHANGES = ("louder", "quieter", "pan", "level", "fx", "dry", "sound", "busier", "simpler", "octave", "swing",
-           "human", "tight", "quick", "slow", "reverse", "harmony", "roll", "fill", "transpose")  # fmt: skip
+           "human", "tight", "quick", "slow", "reverse", "harmony", "roll", "fill", "transpose",
+           "short", "long", "broken", "strum", "sevenths")  # fmt: skip
 
 _ONES = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
          "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
