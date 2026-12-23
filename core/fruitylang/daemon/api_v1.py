@@ -32,6 +32,7 @@ from fruitylang.studio import (
     djbox,
     face,
     jam,
+    mainlist,
     making,
     singing,
     skins,
@@ -1000,10 +1001,26 @@ def build(
 
     @api.post("/create/send")
     def create_send(body: OptBody = None) -> Any:
-        """{"start"?: bar, "pattern"?: only that loop}: Create's sections onto the playlist: the
-        drums on one track, each tune on its own. With no `start`, after what is there. One loop
-        stays in Create as well."""
+        """{"start"?: bar, "pattern"?: only that loop, "parts"?: only these, "which"? and "at"?: a
+        section and a place, as they were said}: Create's sections onto the main playlist: the drums
+        on one track, each tune on its own. With no place, after what is there. One loop stays in
+        Create as well."""
         return wrap(lambda: jam.send(engine.studio, body or {}))
+
+    @api.post("/create/main")
+    def create_main(body: JsonBody) -> Any:
+        """{"plan": what to do, "selected"?: [clip], "last"?: [clips], "grid"?: bars}: change the
+        main playlist: move, copy, repeat, quantize, swap, split, mute, solo, remove, lengthen,
+        close gaps, loop, change and add parts there. Create's playlist stays. {"said", "clips"}."""
+
+
+        def run() -> Any:
+            try:
+                return mainlist.act(engine.studio, body)
+            except (KeyError, TypeError, AttributeError) as e:
+                raise ValueError(f"that isn't a plan: {e}") from e
+
+        return wrap(run)
 
     @api.post("/create/done")
     def create_done(body: JsonBody) -> Any:

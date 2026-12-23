@@ -15,7 +15,7 @@ import random
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, cast
 
-from fruitylang.studio import dress, model, spoken, wishes
+from fruitylang.studio import dress, mainsay, model, spoken, wishes
 from fruitylang.studio import patterns as re
 from fruitylang.studio.edits import new_id
 from fruitylang.studio.record import free_insert
@@ -173,7 +173,8 @@ class Command:
     "only": this loop); and what wishes.py knows: whole (`what` a genre), vary, voice (`value`
     bars, `hints` "silent"), key (`what`), fx (`what`, `value` how much, -9 gone), dry, mute, unmute,
     solo, pan, level, swing, human, tight, quick, slow, reverse, harmony, layer, roll, fill,
-    transpose, bars, mix. `part`: a key of PARTS, or "drums"."""  # noqa: E501
+    transpose, bars, mix; main (the main playlist) and sections (Create's own), with a `plan`. `part`: a key
+    of PARTS, or "drums"."""  # noqa: E501
 
     do: str
     part: str = ""
@@ -187,6 +188,9 @@ class Command:
     sound: str = ""  # a sound by its own name ("Trapdoor: Haunted Bell"), or an effect's preset
     hums: bool = False  # "let me hum it": the tune comes from the microphone
     all: bool = False  # on everything
+    # about the main playlist (do "main", or "send" with a place), or Create's sections (do
+    # "sections"): what mainsay.py made of the words
+    plan: dict[str, Any] = field(default_factory=dict[str, Any])
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"do": self.do, "text": self.text}
@@ -206,7 +210,7 @@ class Command:
             out["lead_in"] = True
         if self.groove:
             out["groove"], out["label"] = self.groove, self.groove.split("/")[1]
-        for k in ("what", "sound", "all"):
+        for k in ("what", "sound", "all", "plan"):
             if getattr(self, k):
                 out[k] = getattr(self, k)
         return out
@@ -312,10 +316,23 @@ def parse(text: str) -> Command:
     words = t.split()
     if not words:
         return Command("none", text=raw)
+    if mainsay.named(t) and not mainsay.loops(t):
+        return on_main(t, raw)
 
     def has(pattern: str) -> bool:
         return re.search(rf"\b(?:{pattern})\b", t) is not None
 
+    if re.search(r"\bplaylist\b", t) and not mainsay.loops(t):  # which one? It wasn't said
+        one = on_main(re.sub(r"\bplaylist\b", "main playlist", t), raw)
+        if one.do == "main" and one.plan["act"] not in ("?", "instead"):
+            return replace(one, plan={**one.plan, "ask": True})
+    if mainsay.places(t):  # bars and tracks are the main playlist's, but it wasn't named
+        return Command("main", text=raw, plan={**(mainsay.plan(t) or {"act": "?"}), "ask": True})
+    order = mainsay.sections(t)
+    if order is not None:
+        return Command("sections", text=raw, plan=order)
+    if mainsay.loops(t):
+        t = mainsay.without(t) or t
     part, _ = _find_part(t)
     tune = part in PARTS and not PARTS[part].drum
     asked = wishes.wish(t, part, tune)
@@ -399,6 +416,43 @@ def parse(text: str) -> Command:
     return Command("none", text=raw)
 
 
+# the same for the whole song, wherever it is said
+_SHARED = ("key", "tempo", "faster", "slower", "mix", "save", "undo", "redo", "help", "whole")
+
+
+# "mute the drums and the bass": what goes on for a clause that only names a part
+PASSED_ON = ("remove", "louder", "quieter", "busier", "simpler", "mute", "unmute", "solo")
+
+
+def on_main(t: str, raw: str) -> Command:
+    """What is said about the main playlist (mainsay.py), as one command."""
+    plan = mainsay.plan(t)
+    if plan is not None and plan["act"] == "send":
+        only = plan.get("only") or plan.get("which") or plan.get("parts")
+        return Command("send", hints=("only",) if only else (), text=raw, plan=plan)
+    if plan is not None:
+        return Command("main", text=raw, plan=plan)
+    where, rest = mainsay.added(t)
+    c = parse(rest)
+    if c.do in _SHARED:
+        return replace(c, text=raw)
+    kinds = c.parts or ((c.part,) if c.part else ())
+    which = {"parts": list(kinds)} if kinds else {}
+    if c.part == "drums":
+        which = {"parts": ["drums"]}
+    if c.do == "add" and c.part:
+        new = {"act": "add", **which, **where, "said": rest, "groove": c.groove,
+               "hints": list(c.hints), "sound": c.sound}  # fmt: skip
+        return Command("main", text=raw, plan={k: v for k, v in new.items() if v})
+    if c.do in ("mute", "unmute", "solo", "remove"):
+        return Command("main", text=raw, plan={"act": c.do, **which, **where})
+    if c.do in mainsay.CHANGES:
+        how = {"act": "change", "how": c.do, **which, **where, "value": c.value, "what": c.what,
+               "sound": c.sound, "hints": list(c.hints)}  # fmt: skip
+        return Command("main", text=raw, plan={k: v for k, v in how.items() if v})
+    return Command("main", text=raw, plan={"act": "?"})
+
+
 def _song_words(t: str, part: str, raw: str) -> Command | None:
     """What is said about the song as a whole: its parts, all of it, and sending it on."""
 
@@ -460,7 +514,8 @@ VERBS = re.compile(
     r"\b(add|make|give|lets|bring|put|create|throw|remove|delete|drop|kill|lose|take|mute|get|turn|"
     r"louder|quieter|softer|busier|simpler|darker|brighter|play|stop|send|go|set|undo|tempo|"
     r"faster|slower|octave|start|clear|done|hum|record|sing|mute|solo|pan|mix|save|swing|reverse|"
-    r"layer|sidechain|distort|muffle|redo|change|write|chop|unmute|surprise|transpose|humanize)\b"
+    r"layer|sidechain|distort|muffle|redo|change|write|chop|unmute|surprise|transpose|humanize|"
+    r"move|shift|slide|nudge|swap|repeat|quanti[sz]e|show|open|copy)\b"
 )
 
 
@@ -472,7 +527,17 @@ def parse_all(text: str, before: str = "") -> list[tuple[Command, int]]:
     ws = t.split()
     out: list[tuple[Command, int]] = []
     begin = 0
-    for a, b in spoken.clauses(t):
+    for a, b, main in mainsay.groups(t, before == "main"):
+        if main:
+            words_ = " ".join(ws[a:b])
+            if mainsay.named(words_) and not mainsay.without(words_) and b < len(ws):
+                continue  # "main playlist: ...", and what to do there follows
+            cmd = on_main(words_, words_)
+            if cmd.plan.get("act") == "?" and not mainsay.named(words_):
+                continue
+            begin, before = b, "main"
+            out.append((cmd, b))
+            continue
         said = " ".join(ws[begin:b]) if begin < a else " ".join(ws[a:b])
         if before == "voice" and out and wishes.quiet_first(" ".join(ws[a:b])):
             was = out[-1][0]  # "let me record and go silent": one request
@@ -485,7 +550,7 @@ def parse_all(text: str, before: str = "") -> list[tuple[Command, int]]:
             continue
         cmd = parse(" ".join(ws[a:b]))
         bare = not VERBS.search(" ".join(ws[a:b]))
-        on = before in ("remove", "louder", "quieter", "busier", "simpler") and bool(cmd.part)
+        on = bool(cmd.part) and before in PASSED_ON
         if bare and on and cmd.do in ("add", "none"):
             cmd = replace(cmd, do=before, lead_in=False, groove="")
         chat = bare and b - a > 8  # a part's name in small talk

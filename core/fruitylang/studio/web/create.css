@@ -108,3 +108,13 @@ body[data-view=create] #prompt { display: none !important; }
 #create { container-type: inline-size; }
 @container (max-width: 980px) { #cr-wish { width: 216px; right: 12px; } #cr-wish button { font-size: 13.5px; } #cr-deck { width: calc(100% - 28px); } }
 .wishing.jamming #cr-wish { bottom: calc(min(34vh, 300px) + 110px); }
+
+/* ── the main playlist, small, while you talk about it ── */
+#cr-main { align-self: stretch; flex: none; padding: 7px 12px 9px; border-radius: 16px; background: #0b0a08e6; box-shadow: inset 0 0 0 1px #ffb27a3d, 0 12px 40px #000; }
+#cr-main header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px; } #cr-main header b { color: var(--peel); font-size: 12.5px; font-weight: 600; } #cr-main header span { color: var(--faint); font-size: 12px; }
+#cr-main canvas { display: block; width: 100%; cursor: pointer; }
+.cr-corner { padding: 0 8px; color: var(--faint); font-size: 12px; line-height: 26px; white-space: nowrap; }
+.mapped #cr-grid { max-height: min(22vh, 190px); }
+#create[data-stage=pill] #cr-main { opacity: .5; }
+#cr-main { transition: opacity .55s; }
+.by-hand #cr-main { display: none; }

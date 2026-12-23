@@ -367,6 +367,11 @@ GUIDE: list[tuple[str, list[str]]] = [
              "Bass at 60 percent", "Mix it"]),
     ("Feel", ["More swing", "Humanize it", "Double time", "Reverse the lead", "An octave down", "Tempo 140",
               "Make it 8 bars"]),
-    ("The song", ["Now the drop", "New section", "Go back to the verse", "Play it all", "Send this loop to the playlist",
+    ("The song", ["Now the drop", "New section", "Go back to the verse", "Play it all", "Send this loop to the main playlist",
                   "Send it", "Undo", "Save it"]),
+    ("Main playlist", ["Quantize the main playlist", "Move the drums to bar 9 on the main playlist",
+                       "Swap the verse and the drop on the main playlist", "Play the main playlist",
+                       "Add a pad to the drop on the main playlist", "Send this loop to the main playlist after the drop",
+                       "Close the gaps on the main playlist", "Repeat the drop on the main playlist"]),
+    ("Create playlist", ["Move the drop before the verse", "Swap the intro and the drop", "Play the drop four times"]),
 ]  # fmt: skip

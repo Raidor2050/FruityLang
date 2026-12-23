@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### 0.20.0 · Say "main playlist" (23 December 2026)
+
+- **The Create tab works on the main playlist too.** Say or type "main playlist" and what you ask for happens there:
+  "on the main playlist, move the drums to bar 9". Without those words it stays with the loop and Create's own playlist.
+- **Quantize and reposition clips.** "Quantize the main playlist", or to beats or 2 bars. Move clips to a bar, earlier or
+  later, to another track, or before and after a section. What it lands on is kept: it takes a free track instead.
+- **The whole arrangement by voice.** Copy, repeat, split, mute, solo, remove, make longer or shorter, swap and move
+  sections, close the gaps, loop a stretch, play from anywhere.
+- **New parts and notes for the main playlist alone.** "Add a pad to the drop on the main playlist". A pattern that
+  Create uses too is copied before its notes change. Volume and effects belong to the sound, so those change in both.
+- **You see which one changed.** A small map of the main playlist opens in Create and its clips slide to their new
+  place, with Hear it, Show it and Undo. Click the map to play from there.
+- **It asks when it isn't sure.** "Move the drums to bar 5" could be either, so it asks "On the main playlist?" first.
+  Say "on the main playlist" right after a change to have it there instead.
+- **Create's playlist by voice.** "Move the drop before the verse", "swap the intro and the drop", "play the drop four
+  times", "remove the verse section".
+- Send a loop to a place: "send this loop to the main playlist after the drop" makes room for it.
+
 ### 0.19.1 · On the grid (23 December 2026)
 
 - **Quantize in the piano roll.** Pick notes, right-click them and choose a grid: 1/4, 1/8, 1/16, 1/32, or triplets

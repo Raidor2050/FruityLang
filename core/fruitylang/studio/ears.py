@@ -29,7 +29,7 @@ from typing import Any
 
 import numpy as np
 
-from fruitylang.studio import create, hearing
+from fruitylang.studio import create, hearing, mainsay
 
 log = logging.getLogger("fruitylang.ears")
 
@@ -49,7 +49,9 @@ WORDS = ("done", "that's it", "that's all", "send it to the playlist", "finish",
          "jazzy chords", "another melody", "another bassline", "another sound", "more reverb",
          "less reverb", "more echo", "no effects", "brighter", "darker", "warmer", "more swing",
          "humanize it", "double time", "a drum fill", "hat rolls", "mix it", "send this loop",
-         "bring everything back", "save it", "redo", "make it eight bars", "make it four bars")  # fmt: skip  # noqa: E501
+         "bring everything back", "save it", "redo", "make it eight bars", "make it four bars",
+         "play the main playlist", "show the main playlist", "quantize the main playlist",
+         "send it to the main playlist", "send this loop to the main playlist")  # fmt: skip
 
 
 def _speech() -> Any:
@@ -82,6 +84,8 @@ class Phrase:
         "key",
         "mix",
         "save",
+        "main",
+        "sections",
     )  # too big to act on half a sentence
 
     def __init__(self) -> None:
@@ -99,7 +103,7 @@ class Phrase:
         out: list[create.Command] = []
         rest = words[min(self.used, len(words)) :]
         if rest:
-            joined = rest[0] in ("and", "plus", "also")
+            joined = rest[0] in ("and", "plus", "also") or self.before == "main"
             asked = create.parse_all(" ".join(rest), self.before if joined else "")
             still = now - self.since >= self.STILL
             for i, (cmd, end) in enumerate(asked):
@@ -109,6 +113,13 @@ class Phrase:
                 if last and not (over or goes_on or (still and cmd.do not in self.WHOLE)):
                     break
                 if cmd.do in self.WHOLE and not over and last:
+                    break
+                more = " ".join(rest[end:])  # "mute the drums and the bass on the main...": wait
+                if (
+                    not (last or over or still)
+                    and cmd.do in create.PASSED_ON
+                    and mainsay.bare(more)
+                ):
                     break
                 out.append(cmd)
                 self.used, self.before = len(words) - len(rest) + end, cmd.do

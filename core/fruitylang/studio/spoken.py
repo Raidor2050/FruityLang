@@ -89,7 +89,11 @@ SWAPS: list[tuple[str, str]] = [
     (r"\bmellow dee\b", "melody"),
     (r"\baddison\b", "add a sub"),
     (r"\b(base|based|bassed|vase)\b", "bass"),
-    (r"\bplay ?less\b", "playlist"),
+    (r"\bplay ?(less|lists?)\b", "playlist"),
+    (
+        r"\b(main|mane|maine|men|may(?= in)|made) (in )?(playlist|place ?list|play is|plays)\b",
+        "main playlist",
+    ),
     (r"\b(play|played|playing) (at|it|them|that) all\b", "play it all"),
     (r"\bplaying all\b", "play it all"),
     (r"(?<!bring )(?<!put )(?<!throw )(?<!drop )\bin (a|an|some)\b", r"and \1"),

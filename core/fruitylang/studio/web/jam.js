@@ -2,7 +2,7 @@
 //
 // The strip over the line holds the song while you say it: a column for each section, a row for
 // each part. Press a section to hear it, a square to take a part out of it or put it in, "Play all"
-// to hear them in a row. "Send to playlist" lays everything out on the real one (studio/jam.py).
+// to hear them in a row. "Send to main playlist" lays everything out on the real one (studio/jam.py).
 //
 // The ears: while the microphone is on, its sound goes to the daemon a tenth of a second at a time
 // (studio/hearing.py), with the loop that plays taken out of it by the browser's echo cancelling.
@@ -60,7 +60,7 @@ function jamDraw() {
   const sig = JSON.stringify([list, CR.pid, chans.map(c => [(P.rack[c] || {}).name, (P.rack[c] || {}).color]), list.map(j => chans.map(c => jamHas(pat(j.pattern), c)))]);
   box.hidden = !chans.length; $("#create").classList.toggle("jamming", !!chans.length); if (sig === JAM.sig) return jamMark(); const was = new Set(JSON.parse(JAM.sig || "[[]]")[0].map(j => j.id)); JAM.sig = sig;
   const grid = $("#cr-grid"), cols = list.map(j => `minmax(${Math.max(62, 30 + jamBars(j) * 5)}px, ${jamBars(j)}fr)`).join(" "); grid.style.gridTemplateColumns = `minmax(96px, 150px) ${cols} 34px`;
-  const cells = [el("span", "cr-corner")];
+  const cells = [el("span", "cr-corner", "Create playlist")];
   for (const j of list) {
     const h = btn("", "cr-sec", () => jamGo(j.pattern, true), `${j.name}: ${jamBars(j)} bars. Click to hear it, right-click for more`); h.dataset.id = j.id; h.append(el("b", "", j.name), el("small", "", `${pat(j.pattern).bars} × ${j.times}`), el("i"));
     h.oncontextmenu = (e) => jamMenu(e, j); h.ondblclick = (e) => jamMenu(e, j); cells.push(h); if (!was.has(j.id) && was.size && !still.matches) spring(h, [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }]);

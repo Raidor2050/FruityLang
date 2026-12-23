@@ -2,7 +2,7 @@
 //
 // "Let's make a sub bass that goes..." and hum it: the daemon turns the hum into notes on a new
 // part with a fitting sound, folds it into the loop and FruityLang's own player plays it at once.
-// "Add hats", "louder", "remove the bass", "done": the pattern goes to the playlist. Words are
+// "Add hats", "louder", "remove the bass", "done": the pattern goes to the main playlist. Words are
 // heard in the daemon while they are said (studio/ears.py), offline, and acted on before the sentence
 // is over; the line at the bottom takes typing. Both go through one parser (studio/create.py). The
 // sections of the song, and the microphone, are in jam.js.
@@ -34,14 +34,14 @@ function crBuild() {
     <div id="cr-takes" aria-label="Your recordings"></div>
     <aside id="cr-wish" aria-label="Things you can say"><div></div></aside>
     <div id="cr-deck"><div id="cr-say" aria-live="polite"><small></small><b></b><div class="cr-acts"></div></div>
-    <section id="cr-jam" aria-label="The song so far" hidden><div id="cr-grid"></div><div id="cr-ends"><button type="button" class="btn" id="cr-all" title="Play all sections, one after another">Play all</button><button type="button" class="btn" id="cr-one" title="Put only the loop you hear on the playlist. It stays here too">Send this loop</button></div></section>
+    <section id="cr-jam" aria-label="The song so far" hidden><div id="cr-grid"></div><div id="cr-ends"><button type="button" class="btn" id="cr-all" title="Play all sections, one after another">Play all</button><button type="button" class="btn" id="cr-one" title="Put only the loop you hear on the main playlist. It stays here too">Send this loop</button></div></section>
     <section id="cr-hand" aria-label="Play it in" hidden></section>
     <form id="cr-line" autocomplete="off">
       <button type="button" id="cr-mic" aria-label="Listen for what to make" title="Listen"><i></i><svg viewBox="0 0 20 20"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg></button>
       <label id="cr-in"><span id="cr-ghost" aria-hidden="true"></span><input id="cr-text" spellcheck="false" aria-label="Say or type what to make" placeholder="Say or type what to make"></label>
       <button type="button" id="cr-ask" aria-label="What can I say?" title="What can I say?">?</button>
       <button type="button" id="cr-loop" aria-label="Play the loop" title="Play or stop the loop (Space)"><svg viewBox="0 0 12 12"><path class="i-play" d="M3 1.8v8.4L10 6z"/><path class="i-stop" d="M2.6 2.6h6.8v6.8H2.6z"/></svg></button>
-      <button type="button" id="cr-done" class="btn hot" title="Put everything on the playlist: the drums on one track, each tune on its own">Send to playlist</button>
+      <button type="button" id="cr-done" class="btn hot" title="Put everything on the main playlist: the drums on one track, each tune on its own">Send to main playlist</button>
     </form></div>`;
   $("#cr-mic").onclick = () => (CR.phase === "humming" ? crHumDone() : CR.phase === "singing" ? sgDone() : CR.phase === "playing" ? piDone() : crListen(!CR.ears.on));
   $("#cr-loop").onclick = () => (jamStaged() ? jamAll(false) : crLoop(!crLooping()));
@@ -62,7 +62,7 @@ function enterCreate() {
 }
 function leaveCreate() {
   CR.on = false; CR.era++; CR.chain = Promise.resolve(); voiceOff(); if (CR.phase === "playing") piDone(); if (SG.on) sgCancel(); if (CR.phase === "humming" || CR.phase === "waiting") crHumCancel(); if (CR.ears.on) { CR.wantEars = true; crListen(false, true); }
-  if (CRH.on) crHead(false); if (crLooping() || jamStaged()) stop(); CR.playingMine = CR.staged = false; CR.mic = false; if (view !== "record") closeMic();
+  mnClose(); MN.ask = MN.was = null; if (CRH.on) crHead(false); if (crLooping() || jamStaged()) stop(); CR.playingMine = CR.staged = false; CR.mic = false; if (view !== "record") closeMic();
 }
 const crLooping = () => playing && mode === "pattern" && sel === CR.pid && !!CR.pid;
 const crPat = () => (CR.pid ? pat(CR.pid) : null);
@@ -110,10 +110,12 @@ const crCaption = () => crSay("", CR.heard);
 function crHeard(e) {
   if (!CR.on || ((CR.phase === "humming" || CR.phase === "singing") && !e.command)) return;
   if (!e.final) { stHeard(e.text); CR.heard = e.text; $("#cr-say small") && ($("#cr-say small").textContent = e.text); return; }
+  if (MN.ask && /^(yes|yeah|yep|sure|please do|do it|ok|okay)\b/i.test(e.text || "")) return mnYes(e.text);
   CR.heard = ""; if (!e.command) { if (e.live) { $("#cr-say small").textContent = `“${e.text}”`; return; } if (e.text) crSay("Didn't catch that", `“${e.text}”`, crIdeas()); return; }
   crDo(e.command, e.text);
 }
 async function crTyped(text) {
+  if (MN.ask && /^(yes|yeah|yep|sure|please do|do it|ok|okay)\b/i.test(text)) return mnYes(text);
   let cmd; try { cmd = await api("POST", "/create/say", { text }, { quiet: true }); } catch (e) { return crSay(e.message, "", [], true); }
   crDo(cmd, text); for (const more of cmd.then || []) crDo(more, more.text);
 }
@@ -146,7 +148,10 @@ function crDo(cmd, heard = "") {
 /** One command, from the parser: do it, and say what was done. */
 async function crDoNow(cmd, heard = "") {
   const small = heard ? `“${heard}”` : "", m = crModel(), are = (kind) => (m ? m.parts : []).filter(pt => kind === "drums" ? pt.drum && !pt.voice : kind === "vocal" && pt.voice || [(CR.kinds[CR.pid] || {})[pt.ch], crGuess(pt.ch)].includes(kind)).map(pt => pt.ch), chans = (kind) => { const c = are(kind); return c.length || kind !== "bass" ? c : [...are("sub"), ...are("808")]; };
+  if (cmd.do !== "main") { MN.ask = null; MN.was = { text: cmd.text || heard, undo: undo.length }; if (!["none", "stop", "undo", "redo", "help"].includes(cmd.do)) mnClose(); }
   switch (cmd.do) {
+    case "main": return mnDo(cmd, small);
+    case "sections": { const r = await jamDo({ do: "arrange", plan: cmd.plan }); if (!r) return; const now = jamList().map(j => j.name + (j.times > 1 ? ` × ${j.times}` : "")).join(", "); return crSay(`Create playlist · ${now || "empty"}`, small, crBack()); }
     case "add": {
       if (cmd.hum) return crHumStart(cmd, null, small);
       if (cmd.part === "drums" || CR_DRUMS.has(cmd.part)) return crDrums(cmd, small);
@@ -175,7 +180,7 @@ async function crDoNow(cmd, heard = "") {
     case "key": { let r; try { await save(); r = await api("POST", "/create/key", { to: cmd.what }, { quiet: true }); } catch (e) { return crFail(e, small); } await crPulled(); return crSay(`Now in ${r.key}`, small, crBack()); }
     case "mix": { try { await save(); await api("POST", "/create/mix", {}, { quiet: true }); } catch (e) { return crFail(e, small); } return crSay("Listening to every part, then mixing", small); }
     case "save": await saveSong(); return crSay("Saving", small);
-    case "redo": if (!redo.length) return crSay("There's nothing to redo", small); timeTravel(redo, undo); await save(); crParts(); crFacts(); return crSay("Back again", small);
+    case "redo": if (!redo.length) return crSay("There's nothing to redo", small); return crTravel(redo, undo, "Back again", small);
     case "mute": case "unmute": case "solo": case "pan": case "level": case "fx": case "dry": case "bars": case "swing": case "human": case "tight": case "quick": case "slow": case "reverse": case "harmony": case "layer": case "roll": case "fill": case "transpose": {
       const all = (m ? m.parts : []), tunes = all.filter(pt => !pt.drum).map(pt => pt.ch), last = CR.last && all.some(pt => pt.ch === CR.last.ch) ? (CR.last.chs || [CR.last.ch]).filter(c => all.some(pt => pt.ch === c)) : [], whole = cmd.all || /\b(it|this|everything|all)\b/i.test(cmd.text || "") && cmd.do === "fx";
       if (!all.length) return crSay("Add something first", small, crIdeas());
@@ -195,18 +200,22 @@ async function crDoNow(cmd, heard = "") {
     }
     case "goto": { const r = await jamDo({ do: "find", kind: cmd.part || "", number: cmd.value || 0 }); if (r) { await jamGo(r.pattern, true); crSay(r.section.name.length > 1 ? r.section.name : `Section ${r.section.name}`, small); } return; }
     case "playall": await jamAll(true); return CR.staged ? crSay("All of it", small) : undefined;
-    case "send": case "done": return (cmd.hints || []).includes("only") ? crSendOne(small) : crDone(small);
+    case "send": case "done": return (cmd.hints || []).includes("only") ? crSendOne(small, cmd.plan) : crDone(small, cmd.plan);
     case "tempo": case "faster": case "slower": {
       const now = +$("#bpm").value || P.tempo || 120, to = cmd.do === "tempo" ? cmd.value : now + (cmd.do === "faster" ? 8 : -8);
       await sendTempo(to); crFacts(); return crSay(`${Math.round(to)} BPM`, small);
     }
-    case "undo": timeTravel(undo, redo); await save(); crParts(); crFacts(); return crSay("Undone", small, redo.length ? [["Redo", () => crDo({ do: "redo" })]] : []);
+    case "undo": return crTravel(undo, redo, "Undone", small, redo.length || undo.length ? [["Redo", () => crDo({ do: "redo" })]] : []);
     case "clear": if (!crPat()) return crSay("The loop is empty", small); return crChange("remove", [], small, "Cleared. Say what to make");
     case "play": if (!crPat()) return crSay("Add something first", small, crIdeas()); crLoop(true); return crSay("Playing", small);
-    case "stop": jamStaged() ? jamAll(false) : crLoop(false); return crSay("Stopped", small);
+    case "stop": mnPlaying() ? (stop(), crFacts()) : jamStaged() ? jamAll(false) : crLoop(false); return crSay("Stopped", small);
     case "help": stWishes(true); return crSay("Here's what you can say", small || "Press one, or say it your own way");
     default: return crSay("Didn't get that", small || "", crIdeas());
   }
+}
+/** Undo and redo; the main playlist's map shows its clips going back. */
+async function crTravel(from, to, said, small, acts = []) {
+  const was = mnShot(); timeTravel(from, to); await save(); crParts(); crFacts(); if ($("#cr-main")) mnOpen(was, []); return crSay(said, small, acts);
 }
 async function crDrums(cmd, small) {
   crSay(`Adding ${cmd.label.toLowerCase()}`, small); let r;
@@ -333,24 +342,26 @@ const CR_INK = { log: "#ffb35c", stab: "#ffd84d", arp: "#8cb8ff", organ: "#ffb35
 const crColor = (kind) => CR_INK[kind] || "#ff8a3d";
 
 // ── done: the loop goes to the playlist ──────────────────────────────────
-async function crDone(small = "") {
+const crPlace = ({ to, which, parts } = {}) => ({ ...(to ? { at: to } : {}), ...(which ? { which } : {}), ...(parts ? { parts } : {}) });
+async function crDone(small = "", plan) {
   const p = crPat() || pat((jamList()[0] || {}).pattern); if (!p) return crSay("Add something first", small, crIdeas());
-  if (CR.phase === "humming" || CR.phase === "waiting") crHumCancel(); CR.phase = "placing"; crMark(); crSay("Off to the playlist", small);
-  let r; try { await save(); r = await api("POST", "/create/send", {}, { quiet: true }); } catch (e) { CR.phase = "idle"; crMark(); return crFail(e, small); }
+  if (CR.phase === "humming" || CR.phase === "waiting") crHumCancel(); CR.phase = "placing"; crMark(); crSay("Off to the main playlist", small);
+  let r; try { await save(); r = await api("POST", "/create/send", crPlace(plan), { quiet: true }); } catch (e) { CR.phase = "idle"; crMark(); return crFail(e, small); }
   if (jamStaged() || crLooping()) stop(); CR.staged = CR.playingMine = false; CR.launch = performance.now(); await new Promise(res => setTimeout(res, still.matches ? 0 : 520));
   const cv = $("#cr-tunnel").getBoundingClientRect(), from = { from: new DOMRect(cv.left + cv.width / 2 - 130, cv.top + cv.height / 2 - 26, 260, 52), label: p.name, color: "#ff8a3d" };
   CR.phase = "idle"; crForget(); CR.last = null; sel = r.patterns[0]; selClip = r.clips[0]; goView("playlist"); await pullSong().catch(quietly);
   const clip = $(`#lanes .clip[data-id="${r.clips[0]}"]`); if (clip) await flyInto(from, clip); landClips(r.clips);
-  toast(`${r.name} is on the playlist: ${r.bars} bars, ${r.lanes.length} ${r.lanes.length === 1 ? "track" : "tracks"}`); CR.launch = 0;
+  toast(`${r.name} is on the main playlist: ${r.bars} bars, ${r.lanes.length} ${r.lanes.length === 1 ? "track" : "tracks"}`); CR.launch = 0;
 }
 
 /** Only the loop that sounds: a copy goes, and you stay in it. */
-async function crSendOne(small = "") {
-  const p = crPat(); if (!p) return crSay("Add something first", small, crIdeas()); let r;
-  try { await save(); r = await api("POST", "/create/send", { pattern: CR.pid }, { quiet: true }); } catch (e) { return crFail(e, small); }
+async function crSendOne(small = "", plan) {
+  const p = crPat(); if (!p) return crSay("Add something first", small, crIdeas()); let r; const before = mnShot();
+  try { await save(); r = await api("POST", "/create/send", { pattern: CR.pid, ...crPlace(plan) }, { quiet: true }); } catch (e) { return crFail(e, small); }
   const deck = $("#cr-one"), fly = deck.offsetWidth ? deck : $("#cr-line"), to = $('#views [data-view="playlist"]'); if (to && !still.matches) crFly(fly, to, p.name);
   await crPulled(); const at = r.clips.map(id => P.clips.find(c => c.id === id)).find(Boolean);
-  crSay(`${p.name} is on the playlist`, `From bar ${(at ? at.start : 0) + 1}, on ${r.lanes.length} ${r.lanes.length === 1 ? "track" : "tracks"}. It stays here too`, [["Show it", () => { selClip = r.clips[0]; goView("playlist"); landClips(r.clips); }], ...crBack()]);
+  MN.last = r.clips; mnOpen(before, r.clips);
+  crSay(`${plan && (plan.parts || plan.which) ? "That" : p.name} is on the main playlist`, `From bar ${(at ? at.start : 0) + 1}, on ${r.lanes.length} ${r.lanes.length === 1 ? "track" : "tracks"}. It stays here too`, [["Show it", () => { selClip = r.clips[0]; goView("playlist"); landClips(r.clips); }], ...crBack()]);
 }
 /** A pill of light from one thing to another. */
 function crFly(from, to, label) {
@@ -457,7 +468,7 @@ function crEmpty(g, cx, cy, S, ms, ink, P3) {
 // Space plays the loop or ends a hum, Escape throws a hum away: only on this tab, not while typing.
 addEventListener("keydown", (e) => {
   if (view !== "create" || /INPUT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.key === " ") { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (CR.phase === "humming") crHumDone(); else if (CR.phase === "singing") sgDone(); else if (CR.phase === "playing") piDone(); else if (CR.phase === "idle") jamStaged() ? jamAll(false) : crLoop(!crLooping()); }
+  if (e.key === " ") { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (CR.phase === "humming") crHumDone(); else if (CR.phase === "singing") sgDone(); else if (CR.phase === "playing") piDone(); else if (CR.phase === "idle") mnPlaying() ? stop() : jamStaged() ? jamAll(false) : crLoop(!crLooping()); }
   else if (e.key === "Escape" && (SG.on || CR.phase === "playing")) { e.preventDefault(); e.stopImmediatePropagation(); SG.on ? sgCancel() : piDone(true); }
   else if (e.key === "Escape" && (CR.phase === "humming" || CR.phase === "waiting")) { e.preventDefault(); e.stopImmediatePropagation(); crHumCancel(); }
 }, true);

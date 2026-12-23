@@ -85,7 +85,7 @@ def _has(pat: model.Pattern, ch: int) -> bool:
     return ch in pat.channels()
 
 
-def _copy(a: model.Pattern, b: model.Pattern, ch: int) -> None:
+def copy_part(a: model.Pattern, b: model.Pattern, ch: int) -> None:
     """A channel's part of one loop into another, repeated or cut to its length."""
     key, steps = str(ch), b.steps()
     if key in a.roll:
@@ -110,7 +110,7 @@ def shape(song: model.Project, pat: model.Pattern, kind: str, others: list[model
     if kind in ("drop", "chorus"):
         for other in others:
             for ch in sorted(other.channels() - pat.channels()):
-                _copy(other, pat, ch)
+                copy_part(other, pat, ch)
         return
     drums = create.drum_channels(song, pat)
     of = {ch: kind_of(song, ch, drums) for ch in pat.channels()}
@@ -141,7 +141,60 @@ def _find(song: model.Project, body: dict[str, Any]) -> model.Jam:
     found = [j for j in song.jam if kind in NAMES and j.name.startswith(NAMES[kind])]
     if not found:
         raise ValueError("There's no such section yet")
-    return found[-1]
+    nth = int(body.get("nth") or 0)
+    return found[nth - 1 if 0 < nth <= len(found) else -1]
+
+
+def _said(song: model.Project, which: dict[str, Any]) -> model.Jam:
+    """A section as it was said (mainsay._sec): {"section": "drop", "nth"?, "called"}."""
+    letter = str(which.get("section"))
+    named = next((j for j in song.jam if len(letter) == 1 and j.name == letter), None)
+    if named is not None:
+        return named
+    try:
+        return _find(song, {"kind": which.get("section"), "nth": which.get("nth") or 1})
+    except ValueError:
+        have = ", ".join(j.name for j in song.jam)
+        raise ValueError(
+            f"There's no {which.get('called')} in Create" + (f". It has: {have}" if have else "")
+        ) from None
+
+
+def _arranged(song: model.Project, plan: dict[str, Any]) -> model.Jam:
+    """Create's sections in another order, or another number of times (mainsay.sections)."""
+    how = plan.get("do")
+    if how == "swap":
+        if len(plan["sections"]) != 2:
+            raise ValueError("Say which two: “swap the verse and the drop”")
+        one, two = (_said(song, s) for s in plan["sections"])
+        a, b = song.jam.index(one), song.jam.index(two)
+        if a == b:
+            raise ValueError("That's the same section twice")
+        song.jam[a], song.jam[b] = two, one
+        return one
+    j = _said(song, plan["section"])
+    if how == "times":
+        j.times = max(1, min(MOST, int(plan["times"])))
+    elif how == "remove":
+        song.jam.remove(j)
+        _forget(song, [j.pattern])
+    elif how == "move":
+        was = song.jam.index(j)
+        to: dict[str, Any] = plan.get("to") or {}
+        other = _said(song, to) if "section" in to else None
+        if other is j:
+            raise ValueError("That's the same section")
+        song.jam.remove(j)
+        if other is not None:
+            at = song.jam.index(other) + (to.get("side") == "after")
+        else:
+            at = was + int(plan["by"]) if "by" in plan else len(song.jam) if to.get("end") else 0
+        song.jam.insert(max(0, min(len(song.jam), at)), j)
+        if song.jam.index(j) == was:
+            raise ValueError(f"{j.name} is there already")
+    else:
+        raise ValueError("a section can move, swap, play so many times, or go")
+    return j
 
 
 def _new(song: model.Project, body: dict[str, Any]) -> model.Jam:
@@ -161,7 +214,7 @@ def _new(song: model.Project, body: dict[str, Any]) -> model.Jam:
     )  # fmt: skip
     if was is not None and not body.get("empty"):
         for ch in was.channels():
-            _copy(was, made, ch)
+            copy_part(was, made, ch)
         shape(song, made, kind, others)
     song.patterns.append(made)
     return join(song, made, str(body.get("from") or ""), kind)
@@ -180,13 +233,14 @@ def _part(song: model.Project, body: dict[str, Any]) -> model.Jam:
     for i in near:
         other = song.pattern(song.jam[i].pattern)
         if other is not None and _has(other, ch):
-            _copy(other, pat, ch)
+            copy_part(other, pat, ch)
             return j
     raise ValueError("That part isn't in any section")
 
 
 def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
-    """{"do": "new" | "join" | "find" | "part" | "times" | "name" | "move" | "remove", ...}."""
+    """{"do": "new" | "join" | "find" | "part" | "times" | "name" | "move" | "remove", ...}, or
+    {"do": "arrange", "plan": what was said}."""
     how = str(body.get("do", ""))
     with studio.lock:
         song = studio.project.model_copy(deep=True)
@@ -201,6 +255,8 @@ def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
             j = join(song, pat)
         elif how == "part":
             j = _part(song, body)
+        elif how == "arrange":
+            j = _arranged(song, dict(body["plan"]))
         else:
             j = _find(song, body)
             if how == "times":
@@ -214,7 +270,9 @@ def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                 song.jam.remove(j)
                 _forget(song, [j.pattern])
             elif how != "find":
-                raise ValueError("do is new, join, find, part, times, name, move or remove")
+                raise ValueError(
+                    "do is new, join, find, part, arrange, times, name, move or remove"
+                )
         if how != "find":
             studio.put(song.model_dump())
     return {"section": j.model_dump(), "pattern": j.pattern, "number": song.jam.index(j) + 1
@@ -249,25 +307,43 @@ def staged(song: model.Project) -> model.Project:
 def send(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
     """{"start"?: bar, "pattern"?}: every section onto the playlist, the drums together and each
     tune on a track of its own; at the end of what is there, or where asked. Create starts afresh.
-    With a `pattern` only that loop goes, and it stays in Create too."""
+    With a `pattern` only that loop goes, and it stays in Create too. As it was said: "at" is the
+    place ("after the drop"), "which" a section of Create's, "parts" only those of the loop."""
     from fruitylang.studio import drums as kit
+    from fruitylang.studio import mainlist
 
     with studio.lock:
         song = studio.project.model_copy(deep=True)
         tidy(song)
         plan = [(j, p) for j in song.jam if (p := song.pattern(j.pattern)) and p.channels()]
         only = str(body.get("pattern") or "")
+        if body.get("which"):
+            only = _said(song, dict(body["which"])).pattern
         if only:
             plan = [(j, p) for j, p in plan if p.id == only][:1]
         if not plan:
             raise ValueError("Add something first")
         long = sum(p.bars * j.times for j, p in plan)
         start = body.get("start")
-        begin = float(start) if start is not None else float(song.length() if song.clips else 0)
+        if body.get("at"):
+            whole = not body.get("parts")  # it goes in between; a part goes over what is there
+            start = mainlist.bar_of(song, dict(body["at"]), 0 if whole else long)
+        full = [c for c in song.clips if (p := song.pattern(c.pattern)) and mainlist.heard_in(p)]
+        end = song.length() if full or song.automation or song.outside else 0
+        begin = float(start) if start is not None else float(end)
         if not 0 <= begin <= model.MAX_BARS - long:
             raise ValueError("It doesn't fit on the playlist there")
+        if dict(body.get("at") or {}).get("side") in ("before", "after") and not body.get("parts"):
+            mainlist.make_room(song, begin, long)  # between two sections, not on top of them
         hits = {c for _, p in plan for c in create.drum_channels(song, p)}
         tunes = sorted({c for _, p in plan for c in p.channels()} - hits)
+        if body.get("parts"):
+            some = [str(k) for k in body["parts"]]
+            of = {c for _, p in plan for c in mainlist.channels_of(song, p, some)}
+            of = of or {c for _, p in plan for c in mainlist.channels_of(song, p, some, True)}
+            if not of:
+                raise ValueError(f"No {mainlist.called(some).lower()} in the loop")
+            only, hits, tunes = only or "parts", hits & of, [c for c in tunes if c in of]
         rows: list[tuple[str, str, set[int]]] = [("Drums", "#ff6370", hits)] if hits else []
         rows += [(song.rack[c].name, song.rack[c].color or "#ff8a3d", {c}) for c in tunes]
         title = plan[0][1].name
@@ -275,7 +351,7 @@ def send(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
         lanes: list[int] = []
         made: dict[str, str] = {}
         for name, color, chans in rows:
-            lane = _lane(song, name, begin, begin + long, kit.first_free(song))
+            lane = lane_for(song, name, begin, begin + long, kit.first_free(song))
             if lane >= kit.MAX_LANES:
                 raise ValueError("there are no free tracks left on the playlist")
             while len(song.lanes) <= lane:
@@ -286,7 +362,7 @@ def send(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
             at, last = begin, None
             for j, whole in plan:
                 size = float(whole.bars * j.times)
-                part = _only(whole, chans)
+                part = only_of(whole, chans)
                 if part is None:
                     last = None
                 else:
@@ -294,7 +370,7 @@ def send(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                     pid = made.get(held)
                     if pid is None:
                         part.id = made[held] = pid = new_id("p")
-                        part.name = _free(song, f"{name} · {j.name}")
+                        part.name = free_name(song, f"{name} · {j.name}")
                         part.color = color
                         song.patterns.append(part)
                     if last is not None and last.pattern == pid:
@@ -306,11 +382,13 @@ def send(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                         song.clips.append(last)
                         clips.append(last.id)
                 at += size
-        if any(len(j.name) > 1 for j, _ in plan):
+        over = any(s.start < begin + long and s.start + s.bars > begin for s in song.sections)
+        if any(len(j.name) > 1 for j, _ in plan) and not over and not body.get("parts"):
             at = begin
             for j, p in plan:
                 song.sections.append(model.Section(name=j.name, start=at, bars=p.bars * j.times))
                 at += p.bars * j.times
+            song.sections.sort(key=lambda x: x.start)
         if not only:
             gone = [j.pattern for j in song.jam]
             song.jam = []
@@ -320,7 +398,7 @@ def send(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
             "patterns": list(made.values())}  # fmt: skip
 
 
-def _free(song: model.Project, base: str) -> str:
+def free_name(song: model.Project, base: str) -> str:
     used, n = {p.name for p in song.patterns}, 2
     if base not in used:
         return base
@@ -329,7 +407,7 @@ def _free(song: model.Project, base: str) -> str:
     return f"{base} {n}"
 
 
-def _lane(song: model.Project, name: str, a: float, b: float, free: int) -> int:
+def lane_for(song: model.Project, name: str, a: float, b: float, free: int) -> int:
     """The track that already has this part, if it is empty there; otherwise a new one."""
     busy = {c.lane for c in (*song.clips, *song.automation, *song.outside)
             if c.start < b and c.start + c.bars > a}  # fmt: skip
@@ -339,7 +417,7 @@ def _lane(song: model.Project, name: str, a: float, b: float, free: int) -> int:
     return free
 
 
-def _only(whole: model.Pattern, chans: set[int]) -> model.Pattern | None:
+def only_of(whole: model.Pattern, chans: set[int]) -> model.Pattern | None:
     keys = {str(c) for c in chans & whole.channels()}
     if not keys:
         return None
