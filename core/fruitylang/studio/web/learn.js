@@ -10,11 +10,11 @@
 
 const ML = { names: [], devs: [], kept: { links: [], devices: {} }, ready: false, seen: new Map(), run: new Map(), now: new Map(), params: new Map(), learn: null, last: null, touched: null, bank: 0, write: false, tape: new Map(), owned: "", live: null, lit: new Map(), keepT: 0, commitT: 0, since: 0, open: "" };
 const ML_DO = {
-  "do:play": ["Play or pause", () => $("#play").click()], "do:stop": ["Stop", () => stopSong()], "do:record": ["Record", () => mlRecord()], "do:metro": ["Metronome", () => setMetro(!METRO)], "do:loop": ["Loop", () => $("#loop").click()], "do:patsong": ["Pattern or song", () => setMode(mode === "song" ? "pattern" : "song")],
+  "do:play": ["Play or pause", () => $("#play").click()], "do:stop": ["Stop", () => $("#stop").click()], "do:record": ["Record", () => mlRecord()], "do:metro": ["Metronome", () => setMetro(!METRO)], "do:loop": ["Loop", () => $("#loop").click()], "do:patsong": ["Pattern or song", () => setMode(mode === "song" ? "pattern" : "song")],
   "do:write": ["Write automation", () => mlWriting(!ML.write)], "do:tap": ["Tap the tempo", () => mlTap()], "do:next": ["Next sound in the rack", (n) => mlStep(n)], "do:prev": ["Sound before it", (n) => mlStep(-n)], "do:preset+": ["Next preset", (n) => mlPreset(n)], "do:preset-": ["Preset before it", (n) => mlPreset(-n)],
   "do:bank+": ["Next eight mixer tracks", (n) => mlBank(n)], "do:bank-": ["Eight mixer tracks back", (n) => mlBank(-n)], "do:undo": ["Undo", () => timeTravel(undo, redo)], "do:redo": ["Redo", () => timeTravel(redo, undo)], "do:save": ["Save the song", () => $("#song") && saveSong(P.name === "Untitled" ? "" : P.name).then(savedIt).catch(quietly)],
 };
-const ML_LIT = { "do:play": () => playing, "do:metro": () => METRO, "do:loop": () => P.loop, "do:write": () => ML.write, "do:record": () => KR.on || RC.phase === "rec" };
+const ML_LIT = { "do:play": () => (djHere() ? djOn() : playing), "do:metro": () => METRO, "do:loop": () => P.loop, "do:write": () => ML.write, "do:record": () => KR.on || RC.phase === "rec" };
 const mlKey = (s) => `${s.dev}|${s.kind}|${s.ch}|${s.n}`;
 const mlSay = (m) => { if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify(m)); };
 const mlPct = (v) => Math.round(v * 100) + "%";

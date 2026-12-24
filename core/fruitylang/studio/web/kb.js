@@ -75,7 +75,7 @@ function kbStageTarget() {
   return { id: "none", name: p.name, none: true, on: () => { if (KB.told !== p.name) { KB.told = p.name; toast(`${p.name} isn't in the song yet. Add it to the rack and your keys play it`); } }, off: () => {} };
 }
 const kbStage = () => (view === "plugins" ? kbStageTarget() : null);
-const kbTarget = () => PI.on ? PI.t : kbStage() || (typing && P && view !== "record" ? KB_CH : null);
+const kbTarget = () => PI.on ? PI.t : kbStage() || (typing && P && view !== "record" && !djHere() ? KB_CH : null);
 
 // ── keys down and up ─────────────────────────────────────────────────────
 const kbShares = (t, n) => [...KB.held.values()].some(h => h.t.id === t.id && h.notes.includes(n));

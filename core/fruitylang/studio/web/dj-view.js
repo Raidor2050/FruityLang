@@ -34,7 +34,7 @@ function enterDj() {
   djBuild(); DJ.on = true; if (!DV.raf) DV.raf = requestAnimationFrame(djFrame); api("POST", "/dj/open", undefined, { quiet: true }).catch(quietly); djFetchCrate().then(() => { dpReady(); djCrate(); djMaking(); djInfo(0); djInfo(1); }).catch(quietly); djMarks();
   if (DJ.ctx && DJ.ctx.state === "suspended") DJ.ctx.resume();
 }
-function leaveDj() { DJ.on = false; DO.shift(null, false); }
+function leaveDj() { DJ.on = false; DO.shift(null, false); showPlay(); }
 function djMarks() { djMark(0); djMark(1); djInfo(0); djInfo(1); const p = $("#dj-tape"); if (p) p.classList.toggle("on", !!DJ.tape); dpMarks(); }
 
 // ── a deck's lines ───────────────────────────────────────────────────────
@@ -42,7 +42,7 @@ function djWait(n, on) { const e = $(`#dj-info${n}`); if (e) e.classList.toggle(
 function djLanded(n) {
   djInfo(n); djPads(n); djMark(n); DK[n].over2 = null; const at = $(`#dj-info${n}`); spring($(".dj-name", at), [{ opacity: 0, transform: `translateX(${n ? 60 : -60}px) scale(.96)` }, { opacity: 1, transform: "none" }], { ms: 760 }); DK[n].burst = 1; DV.warp = 1;
 }
-function djMark(n) { const at = $(`#dj-info${n}`); if (!at) return; const d = DK[n]; at.classList.toggle("on", d.on); at.classList.toggle("lead", DJ.lead === n && !!d.row); dpMarks(); }
+function djMark(n) { const at = $(`#dj-info${n}`); if (!at) return; const d = DK[n]; at.classList.toggle("on", d.on); at.classList.toggle("lead", DJ.lead === n && !!d.row); dpMarks(); showPlay(); }
 const chip = (text, on, fn, title, cls = "") => { const b = btn(text, "dj-chip " + cls + (on ? " on" : ""), () => { squash(b); fn(); }, title); return b; };
 function djInfo(n) {
   const d = DK[n], at = $(`#dj-info${n}`); if (!at || !DJ.built) return; const r = d.row; $(".dj-name b", at).textContent = r ? r.title : "Drag a song here"; $(".dj-name div span", at).textContent = r ? [r.artist, r.genre && !/^\W*\d+\W*$/.test(r.genre) ? r.genre : ""].filter(Boolean).join("  ·  ") : DJ.rows.length ? "or pick one and press its number" : "The crate is empty: add some music first";
@@ -236,7 +236,7 @@ const djMarkRow = (scroll) => {
   const box = $("#dj-rows"), top = DJ.chosen * ROW, h = box.clientHeight - 26; if (top < box.scrollTop) box.scrollTo({ top, behavior: "smooth" }); else if (top + ROW > box.scrollTop + h) box.scrollTo({ top: top + ROW - h, behavior: "smooth" });
 };
 function djWhy(r) { const d = DK[DJ.lead || 0].row ? DK[DJ.lead || 0] : DK.find(x => x.row); if (!d) return ""; const k = keyGap(heardKey(d), camOf(r)), t = tempoGap(bpmNow(d), r.tempo) * 100, e = (r.energy || 5) - (d.row.energy || 5); return [["The keys belong together", "The keys are close", "The key lifts it", "The keys rub: fit the key first"][k], t < .5 ? "same tempo" : `${t.toFixed(1)}% tempo change`, e > 1 ? "more energy" : e < -1 ? "calmer" : "the same energy"].join(", "); }
-function djEmpty() { const e = el("div", "dj-empty"); if (DJ.list === HERE && !DJ.find) { e.append(el("b", "", "Nothing on your playlist yet"), el("span", "", "Record or write something there and it shows up here, ready for a deck.")); return e; } if (DJ.rows.length) { e.append(el("b", "", "Nothing by that name")); return e; } e.append(el("b", "", "Your crate is empty"), el("span", "", "Drop songs or a whole folder's worth here. FruityLang finds their beats, phrases, key and energy by itself.")); const a = el("div"); a.append(btn("Add music", "btn hot", () => $("#dj-files").click()), btn("Use the song I'm making", "btn", djThisSong)); e.append(a); return e; }
+function djEmpty() { const e = el("div", "dj-empty"); if (DJ.list === HERE && !DJ.find) { e.append(el("b", "", "Nothing on your playlist yet"), el("span", "", "Record or write something there and it shows up here, ready for a deck.")); return e; } if (DJ.rows.length && (DJ.find || DJ.list)) { e.append(el("b", "", "Nothing by that name")); return e; } e.append(el("b", "", "Your crate is empty"), el("span", "", "Drop songs or a whole folder's worth here. FruityLang finds their beats, phrases, key and energy by itself.")); const a = el("div"); a.append(btn("Add music", "btn hot", () => $("#dj-files").click()), btn("Use the song I'm making", "btn", djThisSong)); e.append(a); return e; }
 function djMaking() {
   const b = $("#dj-making"); if (!b) return; const left = DJ.rows.filter(r => r.state === "waiting" && r.kind !== "clip").length, H = DJ.hear; if (!left) DJ.hear = null; else if (!H) DJ.hear = { all: left, left, t: performance.now() }; else { if (left > H.left) H.all += left - H.left; H.left = left; }
   const hear = () => { const { all, t } = DJ.hear, done = all - left, secs = done > 1 ? (performance.now() - t) / 1000 / done * left : 0; return { text: `Listening: ${done} of ${djMany(all)}${secs > 3 ? `, ${secs > 90 ? `${Math.round(secs / 60)} minutes` : `${Math.round(secs / 5) * 5 || 5} seconds`} left` : ""}`, done: done / all, plain: true }; };

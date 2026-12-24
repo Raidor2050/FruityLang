@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### 0.25.2 · Two players (24 December 2026)
+
+- Mix/DJ and the playlist are independent. Each keeps its own place, and neither loses it when the other plays.
+- On Mix/DJ, and on the decks in 3D, Play and Stop at the top work the decks. They used to start the playlist and stop your mix.
+- They take turns: start a deck and the playlist waits where it was; start the playlist, from anywhere, and the decks wait where they were. An empty playlist no longer stops a mix.
+- "With playlist" on Mix/DJ lets both sound at once.
+- Keys pressed on Mix/DJ no longer change the song behind it, and a MIDI keyboard or the computer's keys don't play its instruments there.
+
 ### 0.25.1 · Updates that arrive (24 December 2026)
 
 - Updating works on slower laptops. The new version gets minutes to start for the first time, while Windows and the antivirus read it, not seconds.

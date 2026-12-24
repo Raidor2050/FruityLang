@@ -106,7 +106,7 @@ function tryCard(t, i) {
 }
 function tryEvent(e) {
   TRY.bar = e.bar; TRY.frac = e.frac || 0; if (e.i !== undefined && e.i !== null) TRY.at = e.i;
-  if (e.event === "player") { TRY.playing = e.playing; setPlaying(); } moveTry(); if (TRY.playing) $("#pos").textContent = `${e.bar + 1}.${Math.floor(TRY.frac * 4) + 1}`;
+  if (e.event === "player") { if (e.playing && !TRY.playing) djMeet(); TRY.playing = e.playing; setPlaying(); } moveTry(); if (TRY.playing) $("#pos").textContent = `${e.bar + 1}.${Math.floor(TRY.frac * 4) + 1}`;
 }
 function moveTry() {
   $$("#side-arrange .try").forEach((c, i) => {

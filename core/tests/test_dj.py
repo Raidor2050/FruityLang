@@ -363,3 +363,60 @@ def test_what_lies_on_the_playlist_goes_onto_a_deck(api: TestClient, tmp_path: P
     api.put("/api/v1/studio", headers=H, json=song.model_dump(mode="json"))
     left = {t["title"]: t for t in ask(api, "GET", "/crate")["tracks"]}
     assert not left["Recording 1"]["here"] and left["Loop"]["here"]
+
+
+TURNS = """
+let now = 0, playing = false; const performance = { now: () => now };
+const DK = [0, 1].map(n => ({ n, on: false, row: {}, began: 0 })), DJ = { lead: 0 };
+const TRY = {}, LS = {}, RC = { phase: "idle" }, HUM = {}, KR = {}, DR = {}, localStorage = {};
+let PLAY_ASKED = 0;
+const pause = () => { playing = false; }, stop = pause, squash = () => {};
+const djSend = (m) => { if (m.k === "play" || m.k === "cue") DK[m.d].on = m.k === "play" && m.on; };
+const $ = () => null, toast = () => {}, djSound = async () => {}, showPlay = () => {};
+BLOCK
+const deck = (n) => { now += 10; DK[n].on = true; DJ.rest = null; djGive(); DK[n].began = now; };
+const song = () => { now += 10; PLAY_ASKED = now; };
+const sounds = () => { now += 40; playing = true; djMeet(); };
+const is = () => [DK[0].on, DK[1].on, playing].map(Number).join(""), out = [];
+(async () => {
+  song(); sounds(); deck(0); out.push(is()); deck(1); song(); sounds(); out.push(is());
+  playing = false;
+  for (let i = 0; i < 3; i++) { await djTopPlay(); if (i < 2) out.push(is()); }
+  now += 9000; sounds(); out.push(is());                     // started by something else than Play
+  playing = false; song(); deck(0); sounds(); out.push(is());  // the deck was asked for last
+  RC.phase = "rec"; playing = true; deck(1); out.push(is()); RC.phase = "idle"; playing = false;
+  localStorage.djBoth = "1"; song(); sounds(); deck(0); out.push(is());
+  djTopStop(); out.push(is()); console.log(JSON.stringify(out));
+})();
+"""
+
+
+def test_the_decks_and_the_playlist_take_turns() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node isn't here")
+    text = (Path(djbox.__file__).parent / "web/dj.js").read_text(encoding="utf-8")
+    block = text.split("// ── the decks and the playlist")[1].split("function djEnded")[0]
+    script = TURNS.replace("BLOCK", "//" + block)
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=60,
+                         encoding="utf-8", check=True)  # fmt: skip
+    # deck 1, deck 2, the playlist
+    assert json.loads(out.stdout) == [
+        "100", "001", "110", "000", "001", "100", "111", "111", "000",
+    ]  # fmt: skip
+
+
+def test_no_two_scripts_of_the_page_use_a_name_twice() -> None:
+    """They share one page: a second function of the same name quietly replaces the first."""
+    import re
+
+    where: dict[str, str] = {}
+    for f in sorted((Path(djbox.__file__).parent / "web").glob("*.js")):
+        if "work" in f.stem:  # a worklet or a worker: on its own
+            continue
+        text = f.read_text(encoding="utf-8")
+        for name in re.findall(
+            r"^(?:async )?(?:function\*? |const |let |class )(\w+)", text, re.MULTILINE
+        ):
+            assert name not in where, f"{name} is in {where.get(name)} and {f.name}"
+            where[name] = f.name

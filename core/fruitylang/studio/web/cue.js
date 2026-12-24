@@ -96,5 +96,5 @@ function fitTop() {
 function wireCue() {
   const ro = new ResizeObserver(() => fitTop()); ro.observe($("#top")); for (const e of $("#top").children) if (!e.matches("#views, .grow")) ro.observe(e);
   $("#ruler").onpointerdown = (e) => { if (e.button) return; e.shiftKey || e.ctrlKey || e.metaKey ? dragLoop(e) : dragCue(e); };
-  $("#patsong").onclick = () => setMode(mode === "song" ? "pattern" : "song"); $("#stop").onclick = stopSong; $("#metro").onclick = () => setMetro(!METRO);
+  $("#patsong").onclick = () => setMode(mode === "song" ? "pattern" : "song"); $("#stop").onclick = () => (djHere() ? djTopStop() : stopSong()); $("#metro").onclick = () => setMetro(!METRO);
 }

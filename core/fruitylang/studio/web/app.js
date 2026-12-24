@@ -502,7 +502,7 @@ function connect() {
     else if (e.event === "ears") crEars(e);
     else if (e.event === "stems") tnStems(e);
     else if (e.event === "tryout" || (e.event === "player" && e.mode === "tryout")) tryEvent(e);
-    else if (e.event === "player") { playing = e.playing; CR.staged = playing && !!e.staged; bar = e.bar; frac = 0; BY = playing ? e.by : null; WHY = playing && e.why || ""; leftOut(e.without); if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } else if (e.rest !== undefined && e.mode === "song") restAt(e.rest); setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
+    else if (e.event === "player") { const was = playing; playing = e.playing; bar = e.bar; frac = 0; if (playing && !was) djMeet(); CR.staged = playing && !!e.staged; BY = playing ? e.by : null; WHY = playing && e.why || ""; leftOut(e.without); if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } else if (e.rest !== undefined && e.mode === "song") restAt(e.rest); setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }
     else if (e.event === "system") { showSystem(e); if (e.ready && !CH.length) loadChannels(); }
     else if (e.event === "assistant") onAssistant(e);
     else if (e.event === "update") takeUpdate(e);
@@ -643,12 +643,18 @@ function meters(levels) {
 }
 
 // ── transport ────────────────────────────────────────────────────────────
-async function play() { djHush(); settleMode(true); heardPat = sel; if (mode === "pattern" && !pat(sel)) return toast("Make a pattern first (N)"); document.documentElement.style.setProperty("--beat", 60 / (+$("#bpm").value || 120) + "s"); await save(); api("POST", "/transport/play", { mode, start: mode !== "song" ? 0 : paused ? paused.bar : startBar, into: mode === "song" && paused ? paused.frac : 0, pattern: sel }).catch(quietly); }
+let PLAY_ASKED = 0;  // when the playlist was last asked to play
+async function play() { PLAY_ASKED = performance.now(); settleMode(true); heardPat = sel; if (mode === "pattern" && !pat(sel)) return toast("Make a pattern first (N)"); document.documentElement.style.setProperty("--beat", 60 / (+$("#bpm").value || 120) + "s"); await save(); api("POST", "/transport/play", { mode, start: mode !== "song" ? 0 : paused ? paused.bar : startBar, into: mode === "song" && paused ? paused.frac : 0, pattern: sel }).catch(quietly); }
 function stop() { if (LS.on) return loopStop(); STOPPING = api("POST", "/transport/stop").catch(quietly); playing = false; setPlaying(); }
+/** The Play button: the decks' while they are in view, the playlist's everywhere else. */
+function showPlay() {
+  const decks = djHere() && (djOn() || !songOn()), on = decks ? djOn() : songOn(); document.body.classList.toggle("mixing", djHere()); $("#play").classList.toggle("on", on); if (decks) { $("#play").title = on ? "Pause the decks" : "Play the decks"; $("#stop").title = "Stop the decks, back to their cues"; return; }
+  $("#stop").title = "Stop, back to the start arrow (Space). Again: back to bar 1"; $("#play").title = !on ? "Play or pause (Space)" : BY === "fl" ? `Playing in FL Studio${WHY ? `: ${WHY}` : ""}. Click to pause (Space)` : BY === "here" && !APART ? "Playing in FruityLang, FL Studio is quiet. Click to pause (Space)" : "Pause (Space)";
+}
 function setPlaying() {
   renderSpace();
   if (playing && DR.on) drumHush();
-  const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); $("#play").title = !on ? "Play or pause (Space)" : BY === "fl" ? `Playing in FL Studio${WHY ? `: ${WHY}` : ""}. Click to pause (Space)` : BY === "here" && !APART ? "Playing in FruityLang, FL Studio is quiet. Click to pause (Space)" : "Pause (Space)"; document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
+  const on = playing || TRY.playing || LS.on; showPlay(); document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
   if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); R.now = null; GLIDE.n = 0; if (shows("roll")) { rollLine(); drawRoll(); } meters({}); analyzeSoon(0); }
 }
 
@@ -696,7 +702,7 @@ function wireDrops() {
 }
 
 function wire() {
-  $("#play").onclick = () => (TRY.playing || LS.on ? stop() : playing ? pause() : play()); wireCue();
+  $("#play").onclick = () => (djHere() && (djOn() || !songOn()) ? djTopPlay().catch(quietly) : TRY.playing || LS.on ? stop() : playing ? pause() : play()); wireCue();
   $("#loop").onclick = () => edit(() => (P.loop = !P.loop));
   wireSettings(); wirePlugins();
   $("#magnet").onclick = () => setGrid(0, !snapOn); $("#grid-size").onclick = openGrid; renderSnap();
@@ -747,6 +753,7 @@ function wire() {
 
   addEventListener("keydown", (e) => {
     if (!P || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (djHere() && !djLets(e)) return;  // the decks have keys of their own
     if (rollKey(e)) { e.preventDefault(); return; }
     if (e.key === " " && TAP.k !== null && shows("rack")) { e.preventDefault(); if (!e.repeat) tapHit(); return; }
     if (e.key === "Escape" && TAP.k !== null) { e.preventDefault(); tapPick(TAP.k); return; }

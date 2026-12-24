@@ -70,12 +70,32 @@ function djSyncMenu(d, at) {
   djMenu(at, [["Beat sync: the tempo and the beat", () => kind(true), beat ? "on" : ""], ["BPM sync: only the tempo", () => kind(false), beat ? "" : "on"], [`Make deck ${d.n + 1} the master`, () => DO.lead(d, true), DJ.lead === d.n ? "on" : ""], ...[[0, "Same, half or double, whichever is closest"], [1, "The master's tempo"], [2, "Twice the master's tempo"], [.5, "Half the master's tempo"]].map(([r, t]) => [t, () => djSync(d, true, r), rate === r ? "on" : ""])]);
 }
 function djStarted(d) {
-  if (playing) stop();                    // the playlist and the decks never talk over each other
-  d.began = performance.now(); const r = d.row; if (!r || r.live || DJ.played.has(r.id)) return; const id = r.id;
+  DJ.rest = null; djGive(); showPlay(); d.began = performance.now(); const r = d.row; if (!r || r.live || DJ.played.has(r.id)) return; const id = r.id;
   setTimeout(() => { if (d.on && d.id === id && !DJ.played.has(id)) { DJ.played.add(id); DJ.set.push({ id, title: r.title, artist: r.artist, energy: r.energy || 5, at: DJ.tape ? DJ.tape.seconds : 0, when: Date.now() }); api("PATCH", `/dj/track/${id}`, { played: true }, { quiet: true }).catch(quietly); djArc(); } }, 9000);
 }
-/** The playlist starts: the decks stop. */
-function djHush() { for (const d of DK) if (d.on) djSend({ k: "play", d: d.n, on: false }); }
+
+// ── the decks and the playlist ───────────────────────────────────────────
+// Two players, each with its own place, tempo and keys. Whichever starts is heard, and the other
+// waits where it is, unless both are wanted at once.
+const djBoth = () => localStorage.djBoth === "1", djOn = () => DK.some(d => d.on), songOn = () => playing || TRY.playing || LS.on;
+const djTaking = () => RC.phase !== "idle" || LS.on || HUM.on || KR.on;  // a take of yours is never cut short
+/** A deck starts: the playlist waits at its place. */
+function djGive() { if (djBoth() || djTaking()) return; if (DR.on) drumHush(); if (playing) pause(); else if (TRY.playing) stop(); }
+/** The playlist starts: the decks wait at theirs. */
+function djHush() { const on = DK.filter(d => d.on); if (djBoth() || !on.length) return; for (const d of on) djSend({ k: "play", d: d.n, on: false }); DJ.rest = on.map(d => d.n); }
+/** The playlist sounds now, whoever started it. One asked for before the deck was gives way to it. */
+function djMeet() { const asked = PLAY_ASKED; PLAY_ASKED = 0; if (djOn() && !djBoth()) asked && asked > performance.now() - 3000 && DK.some(d => d.on && d.began > asked) ? djGive() : djHush(); }
+/** Play and Stop at the top belong to the decks while they are in view. */
+async function djTopPlay() {
+  if (djOn()) { DJ.rest = DK.filter(d => d.on).map(d => d.n); for (const n of DJ.rest) djSend({ k: "play", d: n, on: false }); return; }
+  let go = (DJ.rest || []).map(n => DK[n]).filter(d => d.row); if (!go.length) go = [DK[DJ.lead || 0].row ? DK[DJ.lead || 0] : DK.find(d => d.row)].filter(Boolean); if (!go.length) return toast("Drag a song onto a deck first");
+  await djSound(); for (const d of go.sort((a, b) => (b.n === DJ.lead) - (a.n === DJ.lead))) djSend({ k: "play", d: d.n, on: true });
+}
+function djTopStop() { squash($("#stop")); DJ.rest = null; for (const d of DK) if (d.on) { djSend({ k: "cue", d: d.n, down: true }); djSend({ k: "cue", d: d.n, down: false }); } if (songOn()) stop(); }
+function djTogether() { localStorage.djBoth = djBoth() ? "" : "1"; djBothMark(); if (!djBoth() && djOn()) djGive(); toast(djBoth() ? "The playlist and the decks can play at once" : "The playlist waits while a deck plays"); }
+function djBothMark() { const b = $("#dj-both"); if (b) { b.classList.toggle("on", djBoth()); b.ariaPressed = djBoth(); } }
+/** Keys that still do what they do elsewhere. The others would change the song behind the decks. */
+const djLets = (e) => !(e.ctrlKey || e.metaKey || e.altKey) && (/^(Digit[1-9])$/.test(e.code) || ["/", "?", "Escape", "b", "B"].includes(e.key));
 function djEnded(d) { if (DM.auto) dmEnded(d); }
 
 // ── a value anything can turn: the screen, a controller, the director ─────

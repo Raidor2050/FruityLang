@@ -38,7 +38,7 @@ function sdGo(decks) {
   if (decks === SD.on) return; localStorage.spWhat = decks ? "decks" : "playlist"; SD.want = decks; const cv = $("#sp-view"), g = $("#sp-names").getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1e4, 1e4); if (decks) sdEnter(); else { sdLeave(); enterSpace(); }
   spring(cv, [{ opacity: 0, transform: "scale(1.04)" }, { opacity: 1, transform: "none" }], { ms: 700 }); cv.style.cursor = "";
 }
-function sdMark() { document.body.dataset.space = SD.on ? "decks" : "playlist"; $$("#sp-what button").forEach(b => { const on = (b.dataset.k === "decks") === SD.on; b.classList.toggle("on", on); b.ariaPressed = on; }); $("#sp-view").setAttribute("aria-label", SD.on ? "Your controller in 3D. S and K play the decks, the arrows pick a song and move the crossfader" : "The playlist in 3D. Arrows move along the song, Space plays"); }
+function sdMark() { showPlay(); document.body.dataset.space = SD.on ? "decks" : "playlist"; $$("#sp-what button").forEach(b => { const on = (b.dataset.k === "decks") === SD.on; b.classList.toggle("on", on); b.ariaPressed = on; }); $("#sp-view").setAttribute("aria-label", SD.on ? "Your controller in 3D. S and K play the decks, the arrows pick a song and move the crossfader" : "The playlist in 3D. Arrows move along the song, Space plays"); }
 function sdEnter() {
   SD.on = true; spListen(false); sdBuild(); djBuild(); sdMark(); SD.rise = still.matches ? 1 : 0; SD.at = 0; SP.hover = SP.hold = null; spSay("");
   for (const id of ["dj-crate", "dj-ask", "dj-drop"]) $("#sd-side").append($("#" + id)); sdFold(true); api("POST", "/dj/open", undefined, { quiet: true }).catch(quietly);

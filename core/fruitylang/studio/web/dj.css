@@ -85,3 +85,6 @@ body[data-view=dj] #dj { display: grid; background: #000; } body[data-view=dj] {
 #dj-held { position: absolute; right: 150px; top: 24px; display: flex; align-items: center; gap: 10px; padding: 4px 5px 4px 14px; border-radius: 17px; background: #1c1915f2; box-shadow: inset 0 0 0 1px #ffffff1c, 0 6px 18px #000a; }
 .dj-info.live .dj-time.soon { font-weight: 700; letter-spacing: .04em; } .dj-info.live.on .dj-num { animation: djlive 1.6s ease-in-out infinite; } @keyframes djlive { 50% { box-shadow: 0 0 26px 3px var(--c); } } .dj-info.live .dj-chip.now.on { background: #ff5d6e; color: #1c0205; }
 @media (prefers-reduced-motion: reduce) { .dj-pass.on path, .dj-src em i, .dj-info.live.on .dj-num { animation: none !important; } }
+/* the song's own controls rest while the decks are in view */
+body.mixing :is(#patsong, #metro, #pos, #tempo, #key, #typing) { opacity: .28; pointer-events: none; } :is(#patsong, #metro, #pos, #tempo, #key, #typing) { transition: opacity .25s; }
+#dj-which { min-width: 0; flex-shrink: 1; } #dj-which span { overflow: hidden; text-overflow: ellipsis; } #dj-top > :not(#dj-which) { flex-shrink: 0; }
