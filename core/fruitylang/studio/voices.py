@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Which sound plays a part of the Create tab, out of all of FruityLang's own instruments, and
 how loud it goes.
 
@@ -9,8 +10,10 @@ record from its first note.
 
 from __future__ import annotations
 
+import difflib
 import json
 import math
+import random
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -123,15 +126,29 @@ def fitting(part: str, hints: list[str], words: dict[str, tuple[str, ...]], genr
     tune = {"bass": 1, "808": 1, "sub": 1, "log": 1, "chords": 2, "lead": 3}.get(part, 0)
     own = kits.GENRES[genre][tune] if tune and genre in kits.GENRES else ""
     out: list[tuple[float, Voice]] = []
-    for v in choices(part):
+    some = choices(part)
+    like = _like(some, hints)
+    for v in some:
         low = v.name.lower()
         score = 2.0 * sum(1 for w in want if w in low) - v.rank * 0.5
         score += 1.6 if v.genre in styles else 0
         score += 1.0 if v.genre and v.genre == genre else 0
         score += 1.0 if v.name == own and v.genre == genre else 0
         score += 0.4 if v.name == FIRST.get(part) else 0
+        score += like.get(v.full, 0.0)
         out.append((score, v))
     return out
+
+
+def step(part: str, now: str, back: bool = False, any_one: bool = False) -> str:
+    """The sound before or after this one, among all that can play the part; or any of them."""
+    names = [v.full for v in choices(part)]
+    if not names:
+        return ""
+    if any_one:
+        return random.choice([n for n in names if n != named(now)] or names)
+    at = names.index(named(now)) if named(now) in names else 0
+    return names[(at + (-1 if back else 1)) % len(names)]
 
 
 def pick(part: str, hints: list[str], words: dict[str, tuple[str, ...]], genre: str = "",
@@ -207,6 +224,191 @@ def by_name(t: str) -> tuple[str, str]:
     """The sound whose whole name is said ("a frozen lake"): (sound, part), or two ""."""
     return next(((full, part) for said, full, part in _called()
                  if re.search(rf"\b{re.escape(said)}\b", t)), ("", ""))  # fmt: skip
+
+
+# ── how it sounds ────────────────────────────────────────────────────────
+
+# what a word means in what tools/hear_sounds.py measured: bright (octaves), rise (seconds to full),
+# ring (what is left after a bar), wide
+MEANS = {
+    "bright": {"bright": 1}, "dark": {"bright": -1}, "warm": {"bright": -0.7}, "deep": {"bright": -1},
+    "soft": {"bright": -0.6, "rise": 0.6}, "gentle": {"bright": -0.6, "rise": 0.5},
+    "mellow": {"bright": -0.8}, "sharp": {"bright": 1, "rise": -0.5}, "glassy": {"bright": 0.7},
+    "airy": {"bright": 0.6, "wide": 0.5}, "plucky": {"ring": -1, "rise": -0.4},
+    "short": {"ring": -1}, "tight": {"ring": -0.8, "wide": -0.3}, "punchy": {"rise": -0.8},
+    "long": {"ring": 1}, "swelling": {"rise": 1}, "floating": {"rise": 0.7, "ring": 0.6},
+    "dreamy": {"ring": 0.6, "wide": 0.6}, "wide": {"wide": 1}, "big": {"wide": 0.8},
+    "huge": {"wide": 0.8, "ring": 0.4}, "epic": {"wide": 0.7}, "thick": {"wide": 0.6},
+    "fat": {"wide": 0.6, "bright": -0.3}, "narrow": {"wide": -1}, "mono": {"wide": -1},
+    "clean": {"bright": -0.2, "wide": -0.3}, "shiny": {"bright": 0.9},
+}  # fmt: skip
+LOOSE = {
+    "detuned",
+    "broken",
+    "lofi",
+    "tape",
+    "haunted",
+    "horror",
+    "scary",
+    "vintage",
+}  # meant to be off
+
+
+@cache
+def heard() -> dict[str, dict[str, float]]:
+    here = Path(__file__).with_name("heard.json")
+    return json.loads(here.read_text(encoding="utf-8")) if here.is_file() else {}
+
+
+def off(full: str) -> float:
+    """How many cents a sound is off its note, when that can be told."""
+    h = heard().get(full) or {}
+    return h.get("off", 0.0) if h.get("sure", 0) >= 0.6 else 0.0
+
+
+def _like(some: list[Voice], hints: list[str]) -> dict[str, float]:
+    """How much each sound is like the words, against the others for the part; and the ones that
+    are off the key come later, unless that is what was asked for."""
+    told = heard()
+    known = {v.full: told[v.full] for v in some if v.full in told}
+    out = {
+        k: (0.0 if LOOSE & set(hints) else -min(1.0, max(0.0, abs(off(k)) - 4) / 12)) for k in known
+    }
+    for word in hints:
+        for what, way in MEANS.get(word, {}).items():
+            values = [h[what] for h in known.values()]
+            middle = sum(values) / len(values) if values else 0.0
+            spread = (sum((x - middle) ** 2 for x in values) / max(1, len(values))) ** 0.5
+            for k, h in known.items():
+                far = (h[what] - middle) / spread if spread > 1e-6 else 0.0
+                out[k] += 0.8 * way * max(-1.5, min(1.5, far))
+    return out
+
+
+# ── by name, as people say it ────────────────────────────────────────────
+
+SAID_AS = {"langlibrary": "The LangLibrary", "lang library": "The LangLibrary",
+           "language library": "The LangLibrary", "the library": "The LangLibrary",
+           "trap door": "Trapdoor", "slide winder": "Slidewinder", "sky hook": "Skyhook",
+           "steel works": "Steelworks", "break neck": "Breakneck", "raincheck": "Rain Check",
+           "crate digger": "Cratedigger", "palm wine": "Palmwine", "colour": "Calor",
+           "kaleidoscope": "Kaleido"}  # fmt: skip
+_ASKS = (r"(?:use|try|load|pick|choose|select|switch to|change to|change it to|make it|play (?:it|(?:the |my )?[a-z0-9 ]+?) (?:on|with)|"
+         r"(?:change|switch|set|swap|turn) (?:the |my )?[a-z0-9 ]+? (?:to|into|for)|play (?:it )?on|"
+         r"go with|give me|put on|swap (?:it )?(?:to|for)|add|bring in|i want|i need|set it to|put|get)")  # fmt: skip
+
+
+@cache
+def _plugins() -> dict[str, str]:
+    return SAID_AS | {p["name"].lower(): p["name"] for p in _instruments()}
+
+
+def plugin_in(t: str) -> str:
+    """The instrument that is named ("something from trapdoor")."""
+    return next((full for said, full in sorted(_plugins().items(), key=lambda x: -len(x[0]))
+                 if re.search(rf"\b{re.escape(said)}\b", t)), "")  # fmt: skip
+
+
+@cache
+def _spoken_names() -> dict[str, list[tuple[str, str]]]:
+    out: dict[str, list[tuple[str, str]]] = {}
+    for (_, name), (full, group) in _every().items():
+        if group in PART_OF:
+            said = " ".join(re.sub(r"[^a-z0-9 ]+", " ", name.replace("'", "")).split())
+            out.setdefault(said, []).append((full, PART_OF[group]))
+    return out
+
+
+def find(t: str) -> tuple[str, str, str] | None:
+    """The preset someone asks for by its name: (sound, its part, the words about what should play
+    it). "Use crooked keys for the bass", "try the reese preset", "load haunted bell from trapdoor":
+    a word heard a little wrong is forgiven when it is plain that a preset is meant."""
+    plugin = plugin_in(t)
+    said = next(
+        (
+            k
+            for k in sorted(_plugins(), key=len, reverse=True)
+            if re.search(rf"\b{re.escape(k)}\b", t)
+        ),
+        "",
+    )
+    m = re.match(rf"(?:the )?(?:{_ASKS})(?: me)?(?: the| a| an| some)? (.+)$", t)
+    called = re.search(r"\b(?:preset|sound|patch)\b", t) is not None
+    body = m[1] if m else t if called or plugin else ""
+    if not body or not (
+        called
+        or plugin
+        or re.match(r"(use|try|load|pick|choose|select|switch|change|play|go with|swap)\b", t)
+    ):
+        return None
+    where = ""
+    from fruitylang.studio import create
+
+    cut = re.search(r" (?:for|on|as|to play|instead of) (?:the |my )?([a-z0-9 ]+)$", body)
+    if cut and not _spoken_names().get(body):
+        body, where = body[: cut.start()], cut[1]
+    lead = re.search(
+        r"\b(?:for|on|change|switch|set|make|play) (?:the |my )?([a-z0-9 ]+?) (?:to|on|with|use|try)\b",
+        t,
+    )
+    if not where and lead and lead[1] not in ("it", "this", "that"):
+        where = lead[1]
+        body = re.sub(rf"^(?:the |my )?{re.escape(lead[1])} (?:to|on|with) ", "", body)
+    if said:
+        body = re.sub(rf"\b(?:(?:from|in|of|on) )?(?:the )?{re.escape(said)}(?:s)?\b", " ", body)
+    body = re.sub(r"\b(?:the|a|an|preset|sounds?|patch|called|named|please|it|to)\b", " ", body)
+    body = " ".join(body.split())
+    names = _spoken_names()
+    if plugin:
+        names = {
+            k: some
+            for k, v in names.items()
+            if (some := [x for x in v if x[0].startswith(plugin + ":")])
+        }
+    if not body:
+        first = next(iter(names.values()), None) if plugin else None
+        return (*first[0], where) if first else None
+    hit = names.get(body)
+    if hit is None and (called or plugin or " " in body):
+        near = difflib.get_close_matches(
+            body, list(names), n=1, cutoff=0.82 if called or plugin else 0.88
+        )
+        hit = names[near[0]] if near else None
+    part = create.part_said(body)[0] if plugin and hit is None else ""
+    if part and part != "drums":  # "a dark bass from trapdoor", "a kaleido pluck"
+        hints = [h for h in create.HINTS if re.search(rf"\b{h}\b", body)]
+        kin = (
+            (part, "bass", "808", "sub", "log")
+            if part in ("bass", "808", "sub", "log")
+            else (part,)
+        )
+        fit = [f for k in kin for f in fitting(k, hints, create.HINTS, "") if f[1].plugin == plugin]
+        hit = [(max(fit, key=lambda f: f[0])[1].full, part)] if fit else None
+    if hit is None and plugin:  # half of its name
+        inside = [k for k in names if any(w in k.split() for w in body.split())]
+        hit = names[inside[0]] if inside else None
+    asked = where and re.match(r"(use|try|load|pick|choose|select)\b", t)
+    if not (called or plugin or asked or " " in body) and create.part_said(body)[0]:
+        return None  # "play the melody on a flute": any flute
+    if hit is None or (not called and not plugin and " " not in body and not where):
+        return None
+    return (*hit[0], where)
+
+
+def browse(part: str, hints: list[str], words: dict[str, tuple[str, ...]], genre: str = "",
+           plugin: str = "", n: int = 24) -> list[str]:  # fmt: skip
+    """Sounds to choose from, the best first: for a part, of an instrument, or a few of each kind."""
+    if part:
+        fit = [f for f in fitting(part, hints, words, genre) if not plugin or f[1].plugin == plugin]
+        return [v.full for _, v in sorted(fit, key=lambda f: -f[0])][:n]
+    some = [(full, group) for full, group in _every().values() if group in PART_OF
+            and (not plugin or full.startswith(plugin + ":"))]  # fmt: skip
+    if plugin:
+        return [full for full, _ in some][:n]
+    seen: dict[str, str] = {}
+    for full, group in some:
+        seen.setdefault(group, full)
+    return list(seen.values())[:n]
 
 
 # ── how loud ─────────────────────────────────────────────────────────────

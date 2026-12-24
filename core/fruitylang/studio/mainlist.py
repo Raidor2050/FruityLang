@@ -30,7 +30,7 @@ CALLED = {"intro": r"intro|start", "verse": r"verse", "chorus": r"chorus|hook|ma
           "drop": r"drop|main", "build": r"build|rise", "breakdown": r"break",
           "bridge": r"bridge", "outro": r"outro|end"}  # fmt: skip
 SOUND = ("louder", "quieter", "pan", "level", "fx", "dry", "sound")  # of the channel: both share it
-NOTES = ("busier", "simpler", "octave", "swing", "human", "tight", "quick", "slow", "reverse",
+NOTES = ("tune", "busier", "simpler", "octave", "swing", "human", "tight", "quick", "slow", "reverse",
          "harmony", "roll", "fill", "transpose", "short", "long", "broken", "strum", "sevenths")  # fmt: skip
 LOW = ("bass", "sub", "808", "log")
 
@@ -997,7 +997,7 @@ def _heard(song: model.Project, a: float, bars: int) -> model.Pattern | None:
 
 def _told(how: str, value: float, what: str) -> str:
     return {
-        "louder": "louder", "quieter": "quieter", "tight": "notes on the grid", "busier": "busier",
+        "tune": "in key", "louder": "louder", "quieter": "quieter", "tight": "notes on the grid", "busier": "busier",
         "simpler": "simpler", "octave": f"an octave {'down' if value < 0 else 'up'}", "sound": "another sound",
         "swing": "swinging" if value > 0 else "straight", "human": "played by hand", "quick": "double time",
         "slow": "half time", "reverse": "backwards", "harmony": "in harmony", "roll": "a roll at the end",

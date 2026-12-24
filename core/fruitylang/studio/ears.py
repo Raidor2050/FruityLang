@@ -29,7 +29,7 @@ from typing import Any
 
 import numpy as np
 
-from fruitylang.studio import create, hearing, mainsay
+from fruitylang.studio import create, hearing, mainsay, orders
 
 log = logging.getLogger("fruitylang.ears")
 
@@ -92,7 +92,12 @@ class Phrase:
         "become",
         "export",
         "next",
+        "teach",
+        "app",
+        "look",
     )  # too big to act on half a sentence
+
+    main: bool = False  # the main playlist's screen is open: what is said is about that
 
     def __init__(self) -> None:
         self.reset()
@@ -101,6 +106,7 @@ class Phrase:
         self.text, self.used, self.before = "", 0, ""
         self.since = 0.0  # when the words last changed
         self.did = 0
+        self.about = ""  # who the last request was about, for the "it" that follows
 
     def hear(self, text: str, over: bool, now: float) -> list[create.Command]:
         words = create.words(text)
@@ -110,7 +116,9 @@ class Phrase:
         rest = words[min(self.used, len(words)) :]
         if rest:
             joined = rest[0] in ("and", "plus", "also") or self.before == "main"
-            asked = create.parse_all(" ".join(rest), self.before if joined else "")
+            asked = create.parse_all(
+                " ".join(rest), self.before if joined else "", self.main, self.about
+            )
             still = now - self.since >= self.STILL
             for i, (cmd, end) in enumerate(asked):
                 last = i == len(asked) - 1
@@ -127,7 +135,15 @@ class Phrase:
                     and mainsay.bare(more)
                 ):
                     break
+                if not (last or over or still) and orders.open_now(rest[:end], rest[end:]):
+                    break  # "make the bass and the lead...": what should happen to them follows
                 out.append(cmd)
+                if cmd.do == "screen":
+                    self.main = cmd.what == "main"
+                if cmd.part and cmd.do != "main":
+                    self.about = (
+                        "drums" if cmd.part == "drums" else " ".join(cmd.parts or (cmd.part,))
+                    )
                 self.used, self.before = len(words) - len(rest) + end, cmd.do
                 if cmd.as_dict().get("hum"):  # what follows is the tune, not words
                     break
@@ -155,6 +171,7 @@ class Ears:
         self._able: tuple[bool, str] | None = None
         self.on = False
         self.deaf = False  # a tune is being hummed: words are ignored
+        self.phrase = Phrase()
         self._fired = 0.0  # when a command was acted on early: its phrase's end is skipped
         self._said = ""
         self.live = False  # the page sends sound, and the live recogniser hears it
@@ -251,7 +268,8 @@ class Ears:
                 self._thread = None
             self._heard({"event": "ears", "state": self.state()})
             return
-        phrase, was_deaf = Phrase(), False
+        phrase, was_deaf = self.phrase, False
+        phrase.reset()
         while self.on and self.live and self._thread is me:
             try:
                 sound = self._sound.get(timeout=0.5)
@@ -326,6 +344,11 @@ class Ears:
                         "allowed in Windows' privacy settings?"
                     ) from None
             self.on, self.deaf = True, False
+        return self.state()
+
+    def screen(self, main: bool) -> dict[str, Any]:
+        """Which screen of Create is open: the main playlist's, or the loop's."""
+        self.phrase.main = main
         return self.state()
 
     def stop(self) -> dict[str, Any]:

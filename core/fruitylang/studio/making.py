@@ -419,7 +419,7 @@ def key(studio: Studio, what: str) -> dict[str, Any]:
 
 ACTS = ("mute", "unmute", "solo", "pan", "level", "fx", "dry", "bars", "swing", "human", "tight",
         "quick", "slow", "reverse", "harmony", "layer", "roll", "fill", "transpose", "short",
-        "long", "broken", "strum", "sevenths", "lock")  # fmt: skip
+        "long", "broken", "strum", "sevenths", "lock", "tune")  # fmt: skip
 
 
 def act(studio: Studio, song: model.Project, pat: model.Pattern, chans: list[int], how: str,
@@ -484,6 +484,8 @@ def act(studio: Studio, song: model.Project, pat: model.Pattern, chans: list[int
                 new = writes.roll_in(notes, steps, notes[0][2])
             case "transpose":
                 new = notes if drum else [(a, b, n + int(value), v) for a, b, n, v in notes]
+            case "tune":
+                new = notes if drum else in_key(notes, max(0, root), scale)
             case "lock":
                 new = notes if drum else writes.locked(notes, kicks, steps)
             case "short" | "long" | "broken" | "strum" | "sevenths" if drum:
@@ -504,6 +506,28 @@ def act(studio: Studio, song: model.Project, pat: model.Pattern, chans: list[int
             put_notes(pat, c, new, drum)
             did += 1
     return did
+
+
+def in_key(notes: list[Note], root: int, scale: str) -> list[Note]:
+    """Each note that isn't in the key moves to the nearest one that is, towards where the tune
+    came from when two are as near. Two that land on the same note at once become one."""
+    steps = {(root + s) % 12 for s in genres.SCALES.get(scale, genres.SCALES["minor"])}
+    out: list[Note] = []
+    seen: set[tuple[float, int]] = set()
+    last = notes[0][2] if notes else 0
+    for a, b, n, v in notes:
+        near = (
+            [n]
+            if n % 12 in steps
+            else [m for d in (1, 2) for m in (n - d, n + d) if m % 12 in steps]
+        )
+        far = min((abs(m - n) for m in near), default=0)
+        to = min((m for m in near if abs(m - n) == far), key=lambda m: abs(m - last), default=n)
+        if (a, to) not in seen:
+            seen.add((a, to))
+            out.append((a, b, to, v))
+        last = to
+    return out
 
 
 def become(song: model.Project, pat: model.Pattern, ch: int, part: str, hints: list[str], named: str

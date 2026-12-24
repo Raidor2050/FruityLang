@@ -26,9 +26,11 @@ PUT   /api/v1/studio?base=COPY       the same from a copy that may be old: what 
                                      and a song that isn't open any more is left alone ("other"). Answers the next "base"
 GET   /api/v1/library                FL's synths, channel presets, samples, VSTs
 POST  /api/v1/library/load           {"path"}: add a sound to FL's channel rack (new channel)
-POST  /api/v1/create/say             {"text"}: what was said, as commands ("then": the rest of the sentence)
+POST  /api/v1/create/say             {"text", "screen"?: "main", "about"?}: what was said, as commands ("then": the rest of the sentence)
 POST  /api/v1/create/ears            {"on"}: listen on the Create tab; words and commands come as "speech" events
 GET   /api/v1/create/guide           everything that can be said, by kind
+POST  /api/v1/create/sounds          {"part"?, "hints"?, "plugin"?}: the presets that fit, the best first
+GET   /api/v1/create/words           the words you taught it; POST {"say", "do"} teaches, an empty "do" forgets
 POST  /api/v1/create/write           {"part", "said"?, "hints"?, "sound"?, "channel"?, "pattern"?}: a tune that fits the loop
 POST  /api/v1/create/whole           {"genre"?, "said"?, "pattern"?}: drums, chords, a bass and melodies at once
 POST  /api/v1/create/key             {"to": "D minor" | "minor" | "+2" | "relative" | "original"}

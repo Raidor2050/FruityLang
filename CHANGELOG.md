@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+### 0.28.0 · Now on the main playlist (25 December 2026)
+
+**Two screens, by voice.** Say "now on the main playlist" and the tunnel drops away while the whole song flies in: every
+track, clip and section, bouncing into place. From then on what you say is about the song, without naming it: "move the drums
+to bar 9", "mute the bass in the drop", "send the loop here". Clips travel to where they go. "Now on the loop" brings the
+tunnel back. Two buttons at the top do the same, and the daemon's ears know which screen you are on.
+
+**Complex orders.** Several things in one breath, with or without "and": "add a bass make it darker mute the hats". "It" and
+"them" are what you just talked about. Parts share an order ("make the bass and the lead darker"), "everything quieter except
+the drums", "sad chords in D minor at 140 BPM", "turn the bass up by 3 dB". Orders for later: "in two bars mute the drums",
+"mute the drums for four bars". And words of your own: "when I say lights out, mute the drums and muffle the chords".
+
+**Presets by voice.** "Use Reese for the bass", "a pluck from Kaleido", "show me the pad sounds", "next sound", "what sound
+is the bass?", and a name heard a little wrong is forgiven. All 335 melodic presets were measured: how bright, how wide, how
+fast they start, how long they ring and how well in tune, so "a dark wide pad" is chosen by how it sounds, and a sound that
+is off the key comes last. "Tune everything" moves notes that are out of the key into it.
+
+**The background is yours.** Fourteen places (stars, galaxy, northern lights, ocean, neon grid, city, rain, snow, embers,
+fireflies, bloom, lasers...), ten shapes for the tunnel, and any colours: "purple and orange stars", "hexagons", "spin it
+slowly", "surprise me with the background". Or press Look. It moves with the music and is remembered.
+
+**More of the app by voice.** Open the mixer, the piano roll or the decks, metronome on, full screen, master volume to 70
+percent, a new song.
+
+"Go back to the loop" no longer undoes your last change, and "make the pad warm" changes the pad instead of writing a new one.
+
 ### 0.27.0 · Many hands (25 December 2026)
 
 **Playlist**

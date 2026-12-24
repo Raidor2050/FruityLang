@@ -18,8 +18,8 @@ from fruitylang.studio import spoken
 
 Plan = dict[str, Any]
 
-_MAIN = r"main (?:playlist|play list|arrangement|timeline|song)s?"
-MENTION = rf"\b(?:(on|in|to|onto|into|from|at|of|for|over|across|inside|with) )?(?:(?:the|my|our|your) )?{_MAIN}\b"
+MAIN = r"main (?:playlist|play list|arrangement|timeline|song)s?"
+MENTION = rf"\b(?:(on|in|to|onto|into|from|at|of|for|over|across|inside|with) )?(?:(?:the|my|our|your) )?{MAIN}\b"
 _OWN = (
     r"\b(?:(?:on|in|to|from|of|at) )?(?:(?:the|my|this) )?create(?: tab)?s? (?:playlist|arrangement|sections?)\b|"
     r"\b(?:in|on) (?:the )?create(?: tab)?\b(?! an?\b)|\b(?:in|on|from) (?:the|this|my) loop\b|\bto the loop\b"
@@ -34,7 +34,7 @@ DOES = re.compile(
 )
 
 # what Create does to a part that can be done to the same part there (mainlist.SOUND and NOTES)
-CHANGES = ("louder", "quieter", "pan", "level", "fx", "dry", "sound", "busier", "simpler", "octave", "swing",
+CHANGES = ("tune", "louder", "quieter", "pan", "level", "fx", "dry", "sound", "busier", "simpler", "octave", "swing",
            "human", "tight", "quick", "slow", "reverse", "harmony", "roll", "fill", "transpose",
            "short", "long", "broken", "strum", "sevenths")  # fmt: skip
 
@@ -116,7 +116,7 @@ def groups(t: str, begun: bool = False) -> list[tuple[int, int, bool]]:
     for i, s in enumerate(said):  # named at the end: "mute the drums and the bass on the main..."
         j = i
         # "mute the drums and move the lead to bar 5 on the main playlist": all of it is there
-        everywhere = re.search(rf"\b(?:on|in|inside|across) (?:the |my |our )?{_MAIN}$", s)
+        everywhere = re.search(rf"\b(?:on|in|inside|across) (?:the |my |our )?{MAIN}$", s)
         while (
             named(s)
             and j > 0

@@ -34,8 +34,10 @@ from fruitylang.studio import (
     jam,
     mainlist,
     making,
+    orders,
     singing,
     skins,
+    voices,
     wishes,
 )
 from fruitylang.studio.model import MAX_BARS
@@ -849,13 +851,15 @@ def build(
 
     @api.post("/create/say")
     def create_say(body: JsonBody) -> Any:
-        """{"text"}: what was said or typed on the Create tab, as a command (studio/create.py):
+        """{"text", "screen"?: "main" when Create shows the main playlist, "about"?: the parts "it"
+        is, "bass lead"}: what was said or typed on the Create tab, as a command (studio/create.py):
         {"do", "part"?, "parts"?, "hints"?, "value"?, "groove"?, "hum"?, "lead_in"?}. When it asks
         for several things, "then" has the rest, in order."""
 
         def go() -> dict[str, Any]:
-            text = str(body.get("text", ""))[:300]
-            asked = [c.as_dict() for c, _ in create.parse_all(text)]
+            text = str(body.get("text", ""))[:400]
+            on_song, about = body.get("screen") == "main", str(body.get("about") or "")[:80]
+            asked = [c.as_dict() for c, _ in create.parse_all(text, "", on_song, about)]
             if not asked:
                 return create.Command("none", text=text).as_dict()
             return {**asked[0], **({"then": asked[1:]} if asked[1:] else {})}
@@ -869,9 +873,9 @@ def build(
 
     @api.post("/create/ears")
     def create_ears_set(body: JsonBody) -> Any:
-        """{"on"?: bool, "hum"?: bool, "get"?: true}: listen for commands, or stop; "get"
+        """{"on"?: bool, "hum"?: bool, "get"?: true, "screen"?: "main" or "loop"}: listen for commands, or stop; "get"
         fetches the live recogniser's model, which Settings offers. While a tune is hummed
-        ("hum": true) what is heard is ignored. What is heard comes as "speech" events."""
+        ("hum": true) what is heard is ignored. What is heard comes as "speech" events."""  # noqa: E501
 
         def go() -> dict[str, Any]:
             ears = engine.studio.ears
@@ -879,6 +883,8 @@ def build(
                 return ears.get()
             if "on" in body:
                 (ears.start if body["on"] else ears.stop)()
+            if "screen" in body:
+                ears.screen(body["screen"] == "main")
             if "hum" in body:
                 ears.hum(bool(body["hum"]))
             return ears.state()
@@ -922,6 +928,34 @@ def build(
     def create_guide() -> Any:
         """What can be said on the Create tab, by kind: [{"name", "say": [...]}]."""
         return wrap(lambda: [{"name": n, "say": s} for n, s in wishes.GUIDE])
+
+    @api.post("/create/sounds")
+    def create_sounds(body: OptBody = None) -> Any:
+        """{"part"?, "hints"?: ["dark"], "plugin"?}: the presets that fit, the best first, as
+        [{"sound": "Trapdoor: Haunted Bell", "name", "plugin", "part", "off": cents}]."""
+        b = body or {}
+
+        def go() -> list[dict[str, Any]]:
+            part = str(b.get("part") or "")
+            genre = create.genre_of(engine.studio.project)
+            some = voices.browse(part, [str(h) for h in cast("list[Any]", b.get("hints") or [])], create.HINTS, genre,  # noqa: E501
+                                 str(b.get("plugin") or ""))  # fmt: skip
+            return [{"sound": s, "plugin": s.split(": ")[0], "name": s.split(": ", 1)[1],
+                     "part": part or voices.PART_OF.get(voices.group_of(s), "lead"),
+                     "off": voices.off(s)} for s in some]  # fmt: skip
+
+        return wrap(go)
+
+    @api.get("/create/words")
+    def create_words() -> Any:
+        """The words you taught it: {"lights out": "mute the drums"}."""
+        return wrap(orders.taught)
+
+    @api.post("/create/words")
+    def create_words_set(body: JsonBody) -> Any:
+        """{"say": "lights out", "do": "mute the drums and make it dark"}: from now on the first
+        means the second; an empty "do" forgets them."""
+        return wrap(lambda: orders.teach(str(body.get("say") or ""), str(body.get("do") or "")))
 
     @api.post("/create/write")
     def create_write(body: JsonBody) -> Any:

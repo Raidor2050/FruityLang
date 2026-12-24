@@ -145,6 +145,12 @@ def test_each_act_changes_the_loop_and_keeps_it_whole(desk: Desk, how: str) -> N
     pat = desk.project.pattern(out["pattern"])
     tune = making.tunes_in(desk.project, pat)[-1]
     drum = next(a["channel"] for a in out["added"] if a["part"] == "hats")
+    if how == "tune":  # there has to be something out of the key
+        song = desk.project.model_copy(deep=True)
+        made = song.pattern(out["pattern"])
+        assert made is not None
+        making.put_notes(made, tune, [(0, 4, n, 90) for n in range(60, 72)], False)
+        desk.put(song.model_dump())
     if how in ("broken", "strum", "sevenths"):  # these are about chords
         tune = making.write(
             desk, {"pattern": pat.id, "part": "chords", "said": "chords a minor f c g"}

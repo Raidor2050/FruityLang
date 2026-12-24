@@ -37,7 +37,7 @@ function stWake() {
   ST.idleT = setTimeout(function rest() { if (!CR.on) return; if (!ST.first || stBusy() || $("#cr-say").classList.contains("bad")) { ST.idleT = setTimeout(rest, 1500); return; } stGo("pill"); }, ST_REST);
 }
 /** Words as they are heard: on the pill too, without opening it. */
-function stHeard(text) { const t = $("#cr-text"); if (t) t.placeholder = text || "Say or type what to make"; clearTimeout(ST.heardT); ST.heardT = setTimeout(() => { if (t) t.placeholder = "Say or type what to make"; }, 2600); }
+function stHeard(text) { const t = $("#cr-text"); if (t) t.placeholder = text || pmHint(); clearTimeout(ST.heardT); ST.heardT = setTimeout(() => { if (t) t.placeholder = pmHint(); }, 2600); }
 
 // ── what you could say ───────────────────────────────────────────────────
 function stFill() {

@@ -27,7 +27,7 @@ async function mnDo(cmd, small) {
   await crPulled(); if (r.clips.length) MN.last = r.clips; mnOpen(before, r.clips);
   crSay(`Main playlist · ${r.said}`, r.small || small, [...(mnPlaying() || !P.clips.length ? [] : [["Hear it", () => mnPlay(r.bar)]]), ["Show it", () => mnShow(r.clips, r.bar)], ["Undo", () => crDo({ do: "undo" })]]);
 }
-const mnIdeas = () => (P.clips.length ? ["Quantize the main playlist", "Move the drums to bar 9 on the main playlist", "Play the main playlist"] : ["Send this loop to the main playlist"]).map(t => [`“${t}”`, () => crTyped(t)]);
+const mnIdeas = () => PM.on ? pmIdeas() : (P.clips.length ? ["Quantize the main playlist", "Move the drums to bar 9 on the main playlist", "Play the main playlist"] : ["Send this loop to the main playlist"]).map(t => [`“${t}”`, () => crTyped(t)]);
 function mnYes(small = "") { const c = MN.ask; MN.ask = null; return c && crDo(c, small.replace(/^“|”$/g, "")); }
 /** "On the main playlist", said after the loop was changed: there instead, and the loop as it was. */
 async function mnInstead(small) {
@@ -37,7 +37,7 @@ async function mnInstead(small) {
   if (cmd.do !== "main" || ["?", "instead"].includes((cmd.plan || {}).act)) return crSay("What should it do on the main playlist?", small, mnIdeas());
   let n = 3; while (undo.length > w.undo && n--) timeTravel(undo, redo); await save(); crParts(); crFacts(); return mnDo(cmd, `“${said}”`);
 }
-async function mnPlay(at) { if (crLooping() || CR.staged) stop(); CR.staged = CR.playingMine = false; mode = "song"; startBar = Math.floor(at || 0); paused = null; await play(); crFacts(); MN.until = performance.now() + 2500; mnRun(); }
+async function mnPlay(at) { if (crLooping() || CR.staged) stop(); CR.staged = CR.playingMine = false; mode = "song"; startBar = Math.floor(at || 0); paused = null; await play(); crFacts(); MN.until = performance.now() + 2500; mnRun(); pmRun(); }
 function mnShow(ids, at) { mnClose(); goView("playlist"); if (ids[0]) selClip = ids[0]; renderPlaylist(); $("#stage").scrollTo({ left: Math.max(0, (at || 0) * barPx - 120) }); landClips(ids.slice(0, 40)); }
 
 // ── the map ──────────────────────────────────────────────────────────────
@@ -49,6 +49,7 @@ function mnShot() {
 }
 /** Open it, and let the clips go from where they were to where they are. */
 function mnOpen(before, ids) {
+  if (PM.on) return pmMove(before, ids);  // its own screen is open: it happens there
   let box = $("#cr-main"); if (!box) { box = el("section"); box.id = "cr-main"; box.setAttribute("aria-label", "The main playlist"); box.innerHTML = '<header><b>Main playlist</b><span></span></header><canvas></canvas>'; box.title = "Click to play from there, double-click to open it"; $("#cr-jam").before(box); mnTouch(box); }
   const after = mnShot(), fresh = !$("#create").classList.contains("mapped"), was = [...before.values()]; $("#create").classList.add("mapped"); MN.hot = new Set(ids);
   const from = new Map(); for (const [id, c] of after) { const b = before.get(id); if (b) from.set(id, b); else { const near = was.find(w => w.c === c.c && w.x <= c.x + .01 && w.x + w.w >= c.x + c.w - .01) || was.find(w => w.c === c.c); from.set(id, near ? { ...c, x: near.x, y: near.y, on: 0 } : { ...c, on: 0, y: c.y - .6 }); } }

@@ -825,7 +825,7 @@ def held(words: list[str], first: int) -> bool:
     if word != "and":
         return False
     if re.search(
-        r"\b(everything|all|the rest)( else)? (but|except|except for|apart from|besides) (the |my )?\w+( \w+)?( and( the)? \w+)*$",
+        r"\b(everything|all|the rest)( else)?( \w+){0,3} (but|except|except for|apart from|besides) (the |my )?\w+( \w+)?( and( the)? \w+)*$",
         rest,
     ):
         nxt = " ".join(words[first + 1 : first + 6])

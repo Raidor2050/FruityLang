@@ -145,6 +145,10 @@ HINTS: dict[str, tuple[str, ...]] = {
     "soul": ("soul",), "soulful": ("soul",), "latin": ("caliente", "guitarra"),
     "amapiano": ("log",), "afro": ("afro",), "jungle": ("jungle",), "dusty": ("dust",),
     "smooth": ("smooth", "suave", "velvet"), "wet": ("deep",), "airy": ("breath", "silk"),
+    "plucky": ("pluck",), "narrow": ("mono",), "mellow": ("velvet", "soft"), "gentle": ("soft", "felt"),  # noqa: E501
+    "sharp": ("sharp", "bright"), "thick": ("thick", "fat", "super"), "fat": ("fat", "thick"),
+    "detuned": ("detuned", "crooked"), "broken": ("broken", "crooked"), "swelling": ("swell",),
+    "mono": ("mono",), "floating": ("cloud", "float"), "shiny": ("chrome", "glass"),
 }  # fmt: skip
 GENERAL = {"lead", "pad", "keys", "bass", "pluck", "bell"}  # a sound by its whole name knows better
 GENERIC = {"synth", "synths"}  # a part only when nothing else is named: "a synth pad" is a pad
@@ -175,7 +179,8 @@ class Command:
     solo, pan, level, swing, human, tight, quick, slow, reverse, harmony, layer, roll, fill,
     transpose, bars, mix; phrasing.py's: short, long, broken, strum, sevenths, lock (to the kick), become
     (`what` a part), next (what is missing), facts, export, nice, ask (`what` to ask back). A drum's
-    `what`: the 16ths of a bar it hits on; main (the main playlist) and sections (Create's own), with a `plan`. `part`: a key
+    `what`: the 16ths of a bar it hits on; orders.py's: screen (`what` main or loop), look (the
+    picture behind, a `plan`), view, app, teach, sounds (which there are), tune (into the key); main (the main playlist) and sections (Create's own), with a `plan`. `part`: a key
     of PARTS, or "drums"."""  # noqa: E501
 
     do: str
@@ -193,6 +198,9 @@ class Command:
     # about the main playlist (do "main", or "send" with a place), or Create's sections (do
     # "sections"): what mainsay.py made of the words
     plan: dict[str, Any] = field(default_factory=dict[str, Any])
+    but: tuple[str, ...] = ()  # "everything except the drums"
+    # {"wait": bars until it is done, "lasts": bars until it is taken back}
+    when: dict[str, Any] = field(default_factory=dict[str, Any])
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"do": self.do, "text": self.text}
@@ -214,7 +222,9 @@ class Command:
             out["lead_in"] = True
         if self.groove:
             out["groove"], out["label"] = self.groove, self.groove.split("/")[1]
-        for k in ("what", "sound", "all", "plan"):
+        if self.but:
+            out["but"] = list(self.but)
+        for k in ("what", "sound", "all", "plan", "when"):
             if getattr(self, k):
                 out[k] = getattr(self, k)
         return out
@@ -268,7 +278,7 @@ def number(words: list[str]) -> float:
     return float(total)
 
 
-def _find_part(t: str) -> tuple[str, int]:
+def part_said(t: str) -> tuple[str, int]:
     """The part named in plain text, and where (the last one named wins: "make the lead a pad")."""
     best, at = "", -1
     for kind, p in PARTS.items():
@@ -298,7 +308,7 @@ def _find_part(t: str) -> tuple[str, int]:
 
 
 def find_part(t: str) -> str:
-    return _find_part(t)[0]
+    return part_said(t)[0]
 
 
 def _word_of(kind: str, t: str, end: int) -> str:
@@ -307,7 +317,7 @@ def _word_of(kind: str, t: str, end: int) -> str:
     return max((w for w in PARTS[kind].words if t[:end].endswith(w)), key=len, default="")
 
 
-def _hints(t: str, part: str) -> tuple[str, ...]:
+def hints_in(t: str, part: str) -> tuple[str, ...]:
     found: list[str] = []
     for word in HINTS:
         if re.search(rf"\b{word}\b", t) and word not in found:
@@ -342,7 +352,7 @@ def parse(text: str) -> Command:
     if mainsay.loops(t):
         t = mainsay.without(t) or t
     t = phrasing.plain(t)
-    part, _ = _find_part(t)
+    part, _ = part_said(t)
     meant = phrasing.order(t, part)
     if meant is not None:
         said = meant.pop("said", "")
@@ -387,7 +397,7 @@ def parse(text: str) -> Command:
     chord = writes.named_chords(t)
     if chord and part in ("", "chords", "keys", "pad", "guitar", "strings", "organ", "stab"):
         return Command(
-            "add", part=part or "chords", hints=_hints(t, part), what=" ".join(chord), text=raw
+            "add", part=part or "chords", hints=hints_in(t, part), what=" ".join(chord), text=raw
         )
     beat = spoken.groove(t, part in ("drums", "kick") or has(r"rhythm|pattern"))
     if beat is not None and (part in ("", "drums") or beat[1] == "Four on the floor"):
@@ -421,9 +431,9 @@ def parse(text: str) -> Command:
         lead_in = bool(re.search(r"\b(goes|go|like|like this|sounds like|this)$", t))
         hums = has(r"hum|sing|whistle it|let me (do|try)|ill (do|play|hum)")
         if part == "drums":
-            return Command("add", part="drums", parts=KIT, hints=_hints(t, part), text=raw)
+            return Command("add", part="drums", parts=KIT, hints=hints_in(t, part), text=raw)
         said = writes.mood_of(t) if not PARTS[part].drum else ""
-        return Command("add", part=part, hints=_hints(t, part), text=raw, lead_in=lead_in,
+        return Command("add", part=part, hints=hints_in(t, part), text=raw, lead_in=lead_in,
                        hums=hums and not PARTS[part].drum, sound=named, what=said)  # fmt: skip
     mood = writes.mood_of(t)
     if mood and re.search(r"\b(make|turn) (it|this|that)\b", t):
@@ -447,7 +457,7 @@ PASSED_ON = ("remove", "louder", "quieter", "busier", "simpler", "mute", "unmute
 def on_main(t: str, raw: str) -> Command:
     """What is said about the main playlist (mainsay.py), as one command."""
     gone = re.match(r"no (?:more )?(?:the )?(\w+(?: \w+)?)", t)
-    if gone and _find_part(gone[1])[0]:  # "no bass", not "no, on the main playlist"
+    if gone and part_said(gone[1])[0]:  # "no bass", not "no, on the main playlist"
         t = re.sub(r"^no (more )?", "remove ", t)
     plan = mainsay.plan(t)
     if plan is not None and plan["act"] == "send":
@@ -548,7 +558,21 @@ VERBS = re.compile(
 )
 
 
-def parse_all(text: str, before: str = "") -> list[tuple[Command, int]]:
+def groove_in(t: str) -> bool:
+    """A beat is named in these words."""
+    return spoken.groove(t, False) is not None
+
+
+def parse_all(
+    text: str, before: str = "", main: bool = False, about: str = ""
+) -> list[tuple[Command, int]]:
+    """Everything a sentence asks for, in order: see orders.parse_all."""
+    from fruitylang.studio import orders
+
+    return orders.parse_all(text, before, main, about)
+
+
+def requests(text: str, before: str = "", main: bool = False) -> list[tuple[Command, int]]:
     """Everything a sentence asks for, in order, each with how many of its words (as `words` cuts
     them) it reaches to. "Remove the hats and the clap" removes both: a request without a verb of
     its own does what the one before it did (`before`: what was done before this text)."""
@@ -556,8 +580,8 @@ def parse_all(text: str, before: str = "") -> list[tuple[Command, int]]:
     ws = t.split()
     out: list[tuple[Command, int]] = []
     begin = 0
-    for a, b, main in mainsay.groups(t, before == "main"):
-        if main:
+    for a, b, song in mainsay.groups(t, main or before == "main"):
+        if song:
             words_ = " ".join(ws[a:b])
             if mainsay.named(words_) and not mainsay.without(words_) and b < len(ws):
                 continue  # "main playlist: ...", and what to do there follows
@@ -1066,6 +1090,7 @@ NO = {
     "swing": "There's nothing between the beats to swing", "tight": "It's on the grid already",
     "unmute": "Everything plays already", "dry": "There are no effects on it",
     "bars": "The loop is that long already", "harmony": "Only a tune can be harmonised",
+    "tune": "It's all in tune already",
     "layer": "Only a tune can be layered", "fx": "That's as far as it goes",
     "short": "Only a tune's notes can be shorter", "long": "They're held as long as they can be",
     "broken": "Only chords can be broken up", "strum": "Only a tune can be strummed",
@@ -1109,7 +1134,11 @@ def _nudged(song: model.Project, pat: model.Pattern, ch: int, how: str, body: di
     from fruitylang.studio import voices
 
     part = kind if kind in PARTS and not PARTS[kind].drum else "lead"
-    fresh = pick_sound(part, hints, ins.sound, genre_of(song), str(body.get("sound") or ""))
+    named = str(body.get("sound") or "")
+    back, dice = float(body.get("value") or 0) < 0, body.get("what") == "random"
+    if not named and (back or dice):
+        named = voices.step(part, ins.sound, back, dice)
+    fresh = pick_sound(part, hints, ins.sound, genre_of(song), named)
     tone = next((h for h in hints if h in ("dark", "bright", "warm", "soft")), "")
     if tone and (not fresh or fresh == ins.sound):  # nothing darker to be had: this one, darker
         return dress.turn(song, ch, tone, 1.0)
@@ -1175,7 +1204,7 @@ def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                     grid.pop(key, None)
             elif ch < len(song.rack):
                 ins = song.rack[ch]
-                far = max(0.3, min(3.0, float(body.get("value") or 1)))
+                far = max(0.2, min(9.0, float(body.get("value") or 1)))
                 by = (1.26 if how == "louder" else 0.79) ** far
                 ins.volume = round(max(0.05, min(1.0, (ins.volume or 0.78) * by)), 3)
                 ins.fresh = True
