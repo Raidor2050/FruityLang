@@ -158,7 +158,7 @@ def test_a_broken_build_changes_nothing(tmp_path: Path) -> None:
     with pytest.raises(update.UpdateError, match="nothing was changed"):
         update.apply_file(bad, target)
     assert target.read_bytes() == b"working"
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["FruityLang.exe", "bad.exe"]
+    assert sorted(p.name for p in tmp_path.glob("*.exe")) == ["FruityLang.exe", "bad.exe"]
 
 
 def test_swap_and_tidy(tmp_path: Path) -> None:
@@ -170,7 +170,99 @@ def test_swap_and_tidy(tmp_path: Path) -> None:
     new.write_bytes(b"2")
     assert update.swap(target, new).read_bytes() == b"1" and target.read_bytes() == b"2"
     update.tidy(target)
-    assert [p.name for p in tmp_path.iterdir()] == ["FruityLang.exe"]
+    assert [p.name for p in tmp_path.glob("*.exe")] == ["FruityLang.exe"]
+
+
+def test_a_download_that_breaks_goes_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A laptop's Wi-Fi drops now and then: nothing starts over, and nothing is lost."""
+    import io
+
+    body = bytes(range(256)) * 40
+    asked: list[int] = []
+
+    class Part(io.BytesIO):
+        status = 206
+
+    def shaky(url: str, timeout: float = 20.0, start: int = 0) -> Part:
+        asked.append(start)
+        if len(asked) == 2:
+            raise ConnectionResetError
+        return Part(body[start : start + 3000])
+
+    monkeypatch.setattr(update, "_open", shaky)
+    monkeypatch.setattr(update.time, "sleep", mock.Mock())
+    release = {"url": "x", "sha256": hashlib.sha256(body).hexdigest(), "size": len(body)}
+    dest = tmp_path / "new.exe"
+    assert update.download(release, dest, lambda _p: None).read_bytes() == body
+    assert asked == [0, 3000, 3000, 6000, 9000]
+    monkeypatch.setattr(update, "_open", mock.Mock(side_effect=ConnectionResetError))
+    with pytest.raises(update.UpdateError, match="stopped early"):
+        update.download(release, dest, lambda _p: None)
+    assert not dest.exists()
+
+
+def test_a_file_an_antivirus_holds_is_waited_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target, new = tmp_path / "FruityLang.exe", tmp_path / "FruityLang.new.exe"
+    target.write_bytes(b"1")
+    new.write_bytes(b"2")
+    real, tries = update.os.replace, 0
+
+    def held(a: Path, b: Path) -> None:
+        nonlocal tries
+        tries += 1
+        if tries < 4:
+            raise PermissionError(13, "in use")
+        real(a, b)
+
+    monkeypatch.setattr(update.os, "replace", held)
+    monkeypatch.setattr(update.time, "sleep", mock.Mock())
+    update.swap(target, new)
+    assert target.read_bytes() == b"2" and tries == 5
+
+
+def test_what_the_new_program_says_decides(monkeypatch: pytest.MonkeyPatch) -> None:
+    said: list[Any] = []
+
+    def start(*_a: Any, **_k: Any) -> Any:
+        if isinstance(said[0], OSError):
+            raise said[0]
+        text, code = said[0]
+        p = mock.Mock(returncode=code)
+        p.communicate.return_value = (text, None)
+        return p
+
+    monkeypatch.setattr(update.subprocess, "Popen", start)
+    said[:] = [("9.9.9\n", 0)]
+    assert update.probe(Path("x.exe")) == "9.9.9"
+    blocked = OSError("no")
+    blocked.winerror = 4551
+    for answer, why in ((("9.9.9", 1), "start here"), (("", 0), "start here"), (blocked, "Smart")):
+        said[:] = [answer]
+        with pytest.raises(update.UpdateError, match=why):
+            update.probe(Path("x.exe"))
+
+
+def test_why_an_update_failed_stays_readable(hub: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    hub("99.0.0", b"good", "sha256:" + "0" * 64)
+    monkeypatch.setattr(update, "frozen", lambda: True)
+    u = update.Updater(lambda _t, _e: None)
+    u.check()
+    u._lock.acquire()  # pyright: ignore[reportPrivateUsage]
+    u._install()  # pyright: ignore[reportPrivateUsage]
+    state = u.check()  # looking again doesn't wipe it
+    assert state["failed"] and "fingerprint" in state["error"] and state["ready"]
+    assert state["installer"].endswith("/Install.FruityLang.exe")
+    assert "fingerprint" in (Path(update.home_dir()) / "run" / "update.log").read_text("utf-8")
+
+
+def test_a_new_program_answers_before_anything_else(capsys: pytest.CaptureFixture[str]) -> None:
+    from fruitylang import __version__, launcher
+
+    with mock.patch.object(launcher, "frozen", side_effect=AssertionError):
+        launcher.main(["version"])
+    assert capsys.readouterr().out.strip() == __version__
 
 
 def test_versions() -> None:
@@ -286,7 +378,7 @@ def test_the_releases_own_card_is_read_first(monkeypatch: pytest.MonkeyPatch) ->
     asked: list[str] = []
     card: dict[str, object] = dict(good)
 
-    def answer(url: str, timeout: float = 20.0) -> io.BytesIO:
+    def answer(url: str, timeout: float = 20.0, start: int = 0) -> io.BytesIO:
         asked.append(url)
         if url.startswith("https://api.github.com"):
             return io.BytesIO(json.dumps({"tag_name": "v1.2.3", "assets": []}).encode())

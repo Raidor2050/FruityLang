@@ -178,6 +178,9 @@ def _hide_own_console() -> None:
 
 def main(argv: list[str] | None = None) -> None:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args == ["version"]:  # what an update asks a new program first: answer before anything else
+        print(__version__)
+        return
     installing = frozen() and os.path.basename(sys.executable).lower().startswith("install")
     if args[:1] in (["--install"], ["--uninstall"]) or (installing and not args):
         from fruitylang.setup import installer
@@ -194,7 +197,7 @@ def main(argv: list[str] | None = None) -> None:
 
         _hide_own_console()
         update.finish()
-        update.tidy(Path(sys.executable))
+        update.tidy_later(Path(sys.executable))
         sys.exit(run_cli(["studio"]))
     if args[:1] == ["--start-daemon"]:  # login item: start the daemon detached, then exit
         _hide_own_console()

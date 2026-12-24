@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -40,8 +41,13 @@ def begin() -> None:
     if getattr(sys, "frozen", False):
         unpacked = Path(home_dir()) / "cache" / "app"
         before = Path(os.environ.get("LOCALAPPDATA", "")) / "Temp"  # where it went until 0.13.0
-        for folder in (unpacked, before):
-            sweep(folder, Path(getattr(sys, "_MEIPASS", "")))
+        own = Path(getattr(sys, "_MEIPASS", ""))
+
+        def clean() -> None:
+            for folder in (unpacked, before):
+                sweep(folder, own)
+
+        threading.Thread(target=clean, name="fruity-sweep", daemon=True).start()  # can be slow
 
 
 def sweep(folder: Path, own: Path) -> int:
@@ -51,6 +57,8 @@ def sweep(folder: Path, own: Path) -> int:
     with contextlib.suppress(OSError):
         for old in list(folder.glob("_MEI*")):
             if old.name.lower() == own.name.lower() or not (old / "fruitylang").is_dir():
+                if old.name.endswith(".gone"):  # begun by a run that ended before it was done
+                    shutil.rmtree(old, ignore_errors=True)
                 continue
             with contextlib.suppress(OSError):
                 if time.time() - old.stat().st_mtime < 60:

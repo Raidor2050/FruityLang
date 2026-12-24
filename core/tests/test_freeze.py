@@ -265,3 +265,19 @@ def test_a_song_from_before_the_update_is_not_seen_as_changed() -> None:
     assert files.fingerprint(model.Project.model_validate(song.model_dump())) == was
     song.mixer["1"].solo = True
     assert files.fingerprint(song) != was
+
+
+def test_a_daemon_that_wont_stop_is_ended(monkeypatch: pytest.MonkeyPatch) -> None:
+    """After an update the old engine must not stay behind and answer for the new one."""
+    card = {"port": 1, "token": "t", "pid": 5, "python": "FruityLang.exe"}
+    ended: list[Any] = []
+    clock = iter(range(0, 1000, 5))
+    monkeypatch.setattr(remote, "read_card", lambda _fake: card)  # pyright: ignore
+    monkeypatch.setattr(remote, "_alive", lambda *_a: False)  # pyright: ignore
+    monkeypatch.setattr(remote, "pulse", lambda *_a: "stuck")  # pyright: ignore
+    monkeypatch.setattr(remote, "_post", lambda *_a: {})  # pyright: ignore
+    monkeypatch.setattr(remote, "_listening", lambda _p: True)  # pyright: ignore
+    monkeypatch.setattr(remote.time, "monotonic", lambda: float(next(clock)))
+    monkeypatch.setattr(remote.time, "sleep", lambda _s: None)  # pyright: ignore
+    monkeypatch.setattr(remote, "end_stuck", lambda c: ended.append(c) or True)  # pyright: ignore
+    assert remote.stop_daemon(fake=False) and ended == [card]

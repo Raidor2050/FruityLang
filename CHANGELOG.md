@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### 0.25.1 · Updates that arrive (24 December 2026)
+
+- Updating works on slower laptops. The new version gets minutes to start for the first time, while Windows and the antivirus read it, not seconds.
+- A download that breaks off goes on where it was.
+- A file the antivirus is still holding is waited for. A folder FruityLang may not write to is said plainly.
+- An older engine that won't close after an update is closed, and so is a second window of the old version.
+- If an update still can't go in, Settings keeps the reason on screen, with "Try again" and a link to the newest installer.
+- Settings looks for the newest version every time you open it.
+
 ### 0.25.0 · Twenty-six songs (24 December 2026)
 
 - **Every genre starts from a written song.** There are two for each of the 13 genres, all written for FruityLang: a hook

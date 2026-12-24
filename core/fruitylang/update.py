@@ -9,6 +9,7 @@ exe stays next to it until the new one has run, and comes back if anything goes 
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import json
 import os
@@ -20,6 +21,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +31,8 @@ from fruitylang.paths import home_dir
 REPO = "Raidor2050/FruityLang"
 ASSET = "FruityLang.exe"
 ENV_URL = "FRUITY_UPDATE_URL"  # a test server, instead of GitHub
-EVERY = 6 * 3600.0
+EVERY = 3600.0
+INSTALLER = f"https://github.com/{REPO}/releases/latest/download/Install.FruityLang.exe"
 _NO_WINDOW = 0x08000000
 
 
@@ -53,11 +56,13 @@ class NothingYet(UpdateError):
     """The repo has no release."""
 
 
-def _open(url: str, timeout: float = 20.0) -> Any:
+def _open(url: str, timeout: float = 20.0, start: int = 0) -> Any:
     local = bool(os.environ.get(ENV_URL))
     if not url.startswith("https://") and not (local and url.startswith("http://127.0.0.1")):
         raise UpdateError("The update has an unsafe address, so it wasn't downloaded")
     headers = {"User-Agent": "FruityLang", "Accept": "application/vnd.github+json, */*"}
+    if start:
+        headers["Range"] = f"bytes={start}-"
     return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout)
 
 
@@ -115,24 +120,80 @@ def fetch_latest() -> dict[str, Any]:
     }
 
 
+def note(text: str) -> None:
+    """A line in run/update.log, so a PC where updating fails can say why."""
+    with contextlib.suppress(OSError):
+        f = Path(home_dir()) / "run" / "update.log"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if f.is_file() and f.stat().st_size > 200_000:
+            f.unlink()
+        with open(f, "a", encoding="utf-8") as out:
+            out.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {__version__}: {text}\n")
+
+
+def _patiently(do: Callable[[], Any], seconds: float = 20.0) -> Any:
+    """Antivirus programs hold a new file for a moment to look at it: try until they let go."""
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            return do()
+        except PermissionError:
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.25)
+
+
+def place_for(target: Path) -> Path:
+    """Where the download goes: beside the program. One that got stuck may still be in use."""
+    for name in ("new", *(f"new{i}" for i in range(1, 9))):
+        spot = target.with_name(f"{target.stem}.{name}.exe")
+        try:
+            spot.unlink(missing_ok=True)
+            return spot
+        except OSError:
+            continue
+    return target.with_name(f"{target.stem}.new9.exe")
+
+
 def download(release: dict[str, Any], dest: Path, progress: Callable[[float], None]) -> Path:
+    """Get the new program and check it. A connection that breaks goes on where it was."""
     if not release["url"] or not release["sha256"]:
         raise UpdateError("That release has no verified FruityLang.exe to install")
-    sha, got = hashlib.sha256(), 0
+    sha, got, whole, tries = hashlib.sha256(), 0, int(release["size"]), 0
     try:
-        with _open(release["url"], 60) as r, open(dest, "wb") as f:
-            while chunk := r.read(1 << 18):
-                f.write(chunk)
-                sha.update(chunk)
-                got += len(chunk)
-                progress(min(1.0, got / max(1, release["size"])))
+        with open(dest, "wb") as f:
+            while True:
+                before = got
+                try:
+                    with _open(release["url"], 60, got) as r:
+                        if got and r.status != 206:  # this server only starts from the top
+                            f.seek(0)
+                            f.truncate()
+                            sha, got = hashlib.sha256(), 0
+                        while chunk := r.read(1 << 18):
+                            f.write(chunk)
+                            sha.update(chunk)
+                            got += len(chunk)
+                            progress(min(1.0, got / max(1, whole)))
+                    if got >= whole:
+                        break
+                except (urllib.error.URLError, TimeoutError, ConnectionError, HTTPException) as e:
+                    note(f"the download broke at {got} of {whole}: {e}")
+                tries = 0 if got > before else tries + 1
+                if tries >= 5:
+                    raise ConnectionError
+                time.sleep(min(8.0, 0.5 * 2**tries))
     except PermissionError:
         raise UpdateError("Windows won't let FruityLang write to its own folder") from None
-    except OSError:
-        dest.unlink(missing_ok=True)
+    except OSError as e:
+        with contextlib.suppress(OSError):
+            dest.unlink(missing_ok=True)
+        if e.errno == errno.ENOSPC:
+            raise UpdateError("There isn't enough room on this drive for the update") from None
         raise UpdateError("The download stopped early. Try again") from None
     if sha.hexdigest() != release["sha256"].lower():
-        dest.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            dest.unlink(missing_ok=True)
         raise UpdateError("The download didn't match its fingerprint, so it was thrown away")
     return dest
 
@@ -142,20 +203,51 @@ def clean_env() -> dict[str, str]:
     return {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
 
 
-def probe(exe: Path) -> str:
-    """Start the new program once: it must run and say its version."""
+BLOCKED = {  # what Windows says when something on the PC keeps a program from starting
+    225: "Your antivirus blocked the new version, so nothing was changed",
+    1260: "A rule on this PC blocks the new version, so nothing was changed",
+    4551: "Windows' Smart App Control blocked the new version, so nothing was changed",
+}
+
+
+def probe(exe: Path, patience: float = 300.0) -> str:
+    """Start the new program once: it must run and say its version. The first start of a new file
+    can take minutes on a slow PC, while it unpacks and the antivirus reads all of it."""
+    no = "The new version doesn't start here, so nothing was changed"
     try:
-        out = subprocess.run(
-            [str(exe), "version"], capture_output=True, text=True, timeout=90, check=False,
-            env=clean_env(), stdin=subprocess.DEVNULL,
-            creationflags=_NO_WINDOW if os.name == "nt" else 0,
+        p: subprocess.Popen[str] = _patiently(
+            lambda: subprocess.Popen(
+                [str(exe), "version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL, text=True, env=clean_env(),
+                creationflags=_NO_WINDOW if os.name == "nt" else 0,
+            )
         )  # fmt: skip
-    except (OSError, subprocess.TimeoutExpired):
-        raise UpdateError("The new version doesn't start here, so nothing was changed") from None
-    version = out.stdout.strip()
-    if out.returncode or not re.fullmatch(r"\d+(\.\d+)+\S*", version):
-        raise UpdateError("The new version doesn't start here, so nothing was changed")
-    return version
+    except OSError as e:
+        note(f"{exe.name} can't be started: {e}")
+        raise UpdateError(BLOCKED.get(getattr(e, "winerror", 0) or 0, no)) from None
+    try:
+        said = p.communicate(timeout=patience)[0].strip()
+    except subprocess.TimeoutExpired:
+        note(f"{exe.name} said nothing for {patience:g} s")
+        _end(p)
+        raise UpdateError(
+            "The new version took too long to start, so nothing was changed"
+        ) from None
+    if p.returncode or not re.fullmatch(r"\d+(\.\d+)+\S*", said):
+        note(f"{exe.name} ended with {p.returncode} and said {said[:200]!r}")
+        raise UpdateError(no)
+    return said
+
+
+def _end(p: subprocess.Popen[Any]) -> None:
+    """End a program and what it started: ours is two, and the second would hold on to the file."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True,
+                       check=False, creationflags=_NO_WINDOW)  # fmt: skip
+    with contextlib.suppress(OSError):
+        p.kill()
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        p.wait(5)
 
 
 def swap(target: Path, new: Path) -> Path:
@@ -168,13 +260,14 @@ def swap(target: Path, new: Path) -> Path:
         except OSError:
             old = target.with_name(f"{target.stem}.old{attempt}.exe")
     try:
-        os.replace(target, old)
+        _patiently(lambda: os.replace(target, old))
         try:
-            os.replace(new, target)
+            _patiently(lambda: os.replace(new, target))
         except OSError:
-            os.replace(old, target)
+            _patiently(lambda: os.replace(old, target))
             raise
     except OSError as e:
+        note(f"swapping failed: {e}")
         raise UpdateError(f"Windows wouldn't replace FruityLang.exe ({e.strerror})") from None
     if frozen() and target.resolve() == Path(sys.executable).resolve():
         _read_from(old)
@@ -225,10 +318,28 @@ def guard(archive: Any) -> None:
     archive.extract = careful
 
 
-def tidy(target: Path) -> None:
-    for f in target.parent.glob(target.stem + ".old*.exe"):
-        with contextlib.suppress(OSError):
-            f.unlink()
+def tidy(target: Path) -> bool:
+    """Remove what updates leave beside the program. False: something still holds a file."""
+    clean = True
+    for kind in ("old", "new"):
+        for f in target.parent.glob(f"{target.stem}.{kind}*.exe"):
+            try:
+                f.unlink()
+            except OSError:
+                clean = False
+    return clean
+
+
+def tidy_later(target: Path) -> None:
+    """The old program takes a while to be gone: keep trying, beside everything else."""
+
+    def work() -> None:
+        for _ in range(40):
+            if tidy(target):
+                return
+            time.sleep(3)
+
+    threading.Thread(target=work, name="fruity-tidy", daemon=True).start()
 
 
 def apply_file(source: Path, target: Path | None = None) -> str:
@@ -241,14 +352,15 @@ def apply_file(source: Path, target: Path | None = None) -> str:
         target = Path(sys.executable)
     if not source.is_file():
         raise UpdateError(f"There's no file at {source}")
-    new = target.with_name(target.stem + ".new.exe")
+    new = source if source.name.startswith(f"{target.stem}.new") else place_for(target)
     if source.resolve() != new.resolve():
         shutil.copyfile(source, new)
     try:
         version = probe(new)
         swap(target, new)
     finally:
-        new.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            new.unlink(missing_ok=True)
     return version
 
 
@@ -266,17 +378,17 @@ def note_window() -> None:
     f.write_text(json.dumps({"pid": os.getpid(), "exe": sys.executable}), encoding="utf-8")
 
 
-def relaunch(exe: Path) -> None:
+def relaunch(exe: Path) -> subprocess.Popen[Any]:
     """Start the new program detached; it closes the old window and daemon itself."""
     flags = 0x00000008 | 0x00000200 | 0x01000000 if os.name == "nt" else 0
     args = [str(exe), "--after-update"]
     quiet: dict[str, Any] = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL}
     quiet["stderr"] = subprocess.DEVNULL
     try:  # out of the old program's job, if Windows allows it
-        subprocess.Popen(args, env=clean_env(), close_fds=True, creationflags=flags, **quiet)
+        return subprocess.Popen(args, env=clean_env(), close_fds=True, creationflags=flags, **quiet)
     except OSError:
         flags &= ~0x01000000
-        subprocess.Popen(args, env=clean_env(), close_fds=True, creationflags=flags, **quiet)
+        return subprocess.Popen(args, env=clean_env(), close_fds=True, creationflags=flags, **quiet)
 
 
 def is_ours(pid: int, folder: Path) -> bool:
@@ -295,24 +407,53 @@ def is_ours(pid: int, folder: Path) -> bool:
     return bool(ok) and p.name.lower().startswith("fruitylang") and p.parent == folder
 
 
+def windows(folder: Path) -> list[int]:
+    """The process ids of every open Studio window of a FruityLang in this folder."""
+    if os.name != "nt":
+        return []
+    import ctypes
+
+    user, out = ctypes.WinDLL("user32"), list[int]()
+    kind = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+
+    def look(hwnd: int, _: Any) -> int:
+        text, pid = ctypes.create_unicode_buffer(64), ctypes.c_uint()
+        user.GetWindowTextW(ctypes.c_void_p(hwnd), text, 64)
+        if text.value == "FruityLang Studio":
+            user.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+            if pid.value != os.getpid() and is_ours(pid.value, folder):
+                out.append(pid.value)
+        return 1
+
+    user.EnumWindows(kind(look), None)
+    return out
+
+
 def finish() -> None:
-    """Runs in the new program: let go of the old window and daemon."""
+    """Runs in the new program: let go of the old windows and daemon."""
     from fruitylang.cli import remote
 
+    note("started after an update")
     time.sleep(0.6)  # the old window is still saving the song
     here = Path(sys.executable).resolve()
+    pids: list[int] = []
     with contextlib.suppress(OSError, ValueError, KeyError):
-        pid = int(json.loads(window_file().read_text(encoding="utf-8"))["pid"])
-        for force in ([], ["/F"]):
-            if os.name == "nt" and is_ours(pid, here.parent):
-                subprocess.run(
-                    ["taskkill", "/PID", str(pid), *force],
-                    capture_output=True,
-                    check=False,
-                    creationflags=_NO_WINDOW,
-                )
-                time.sleep(1.2)
+        pids = [int(json.loads(window_file().read_text(encoding="utf-8"))["pid"])]
+    with contextlib.suppress(Exception):  # it can be open more than once
+        pids += [p for p in windows(here.parent) if p not in pids]
+    for force in ([], ["/F"]):
+        left = [p for p in pids if os.name == "nt" and is_ours(p, here.parent)]
+        for pid in left:
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), *force],
+                capture_output=True,
+                check=False,
+                creationflags=_NO_WINDOW,
+            )
+        if left:
+            time.sleep(1.2)
     remote.stop_daemon(fake=False)
+    note("the old version is closed")
 
 
 # ── what the Studio shows ──────────────────────────────────────────────────
@@ -325,6 +466,7 @@ class Updater:
         self._release: dict[str, Any] | None = None
         self._checked = 0.0
         self._error: str | None = None
+        self._failed: str | None = None  # why the last try didn't work, until the next one
         self._busy: str | None = None
         self._progress = 0.0
 
@@ -340,10 +482,12 @@ class Updater:
             "size": r["size"] if r else 0,
             "source": not frozen(),
             "checked": self._checked or None,
-            "error": self._error,
+            "error": self._failed or self._error,
+            "failed": self._failed is not None,
             "busy": self._busy,
             "progress": round(self._progress, 3),
             "page": f"https://github.com/{REPO}/releases",
+            "installer": INSTALLER,
         }
 
     def _tell(self) -> dict[str, Any]:
@@ -372,9 +516,18 @@ class Updater:
             raise UpdateError("There's nothing newer to install")
         if not self._lock.acquire(blocking=False):
             return self.state()
-        self._busy, self._progress, self._error = "Downloading", 0.0, None
+        self._busy, self._progress, self._failed = "Downloading", 0.0, None
         threading.Thread(target=self._install, name="fruity-update", daemon=True).start()
         return self.state()
+
+    def _see(self, new: subprocess.Popen[Any], patience: float = 300.0) -> None:
+        """The new program closes this one. Still here after a while: it didn't come up."""
+        end = time.monotonic() + patience
+        while time.monotonic() < end and new.poll() is None:
+            time.sleep(0.5)
+        note(f"still the old version: the new one ended with {new.poll()}")
+        raise UpdateError("The new version is in, but it didn't open by itself. Close FruityLang "
+                          "and open it again")  # fmt: skip
 
     def _install(self) -> None:
         shown = 0.0
@@ -388,20 +541,28 @@ class Updater:
 
         try:
             assert self._release is not None
+            with contextlib.suppress(UpdateError):  # a newer one may be out since we looked
+                newest = fetch_latest()
+                if newest["url"] and newest["sha256"]:
+                    self._release = newest
             target = Path(sys.executable)
-            new = download(self._release, target.with_name(target.stem + ".new.exe"), progress)
+            note(f"getting {self._release['version']}")
+            new = download(self._release, place_for(target), progress)
             self._busy = "Installing"
             self._tell()
             apply_file(new, target)
+            note("it's in place, restarting")
             self._busy = "Restarting"
             self._tell()
             time.sleep(0.4)
-            relaunch(target)
+            self._see(relaunch(target))
         except UpdateError as e:
-            self._error, self._busy = str(e), None
+            note(str(e))
+            self._failed, self._busy = str(e), None
             self._tell()
         except Exception as e:
-            self._error, self._busy = f"The update failed: {e}", None
+            note(f"failed: {e!r}")
+            self._failed, self._busy = f"The update failed: {e}", None
             self._tell()
         finally:
             self._lock.release()

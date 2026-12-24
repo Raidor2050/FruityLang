@@ -302,7 +302,7 @@ def update_command(
             told(f"{newest['version']} is out.{how}", version=newest["version"], newer=True)
             return
         target = Path(sys.executable)
-        new = update.download(newest, target.with_name("FruityLang.new.exe"), lambda _p: None)
+        new = update.download(newest, update.place_for(target), lambda _p: None)
         update.apply_file(new, target)
         told(f"Updated to {newest['version']}. Restart FruityLang to use it.", newer=True)
     except update.UpdateError as e:

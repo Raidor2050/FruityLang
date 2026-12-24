@@ -19,7 +19,10 @@ function updateCard() {
   else card.append(el("p", "", u.checked ? "You're up to date" : "Looking for updates"));
   if (u.newer && u.notes) card.append(el("div", "notes", u.notes.replace(/[*`]/g, "")));
   if (u.newer && u.source) card.append(el("p", "", "This copy runs from source. Update it with git pull."));
-  else if (u.ready) card.append(btn("Update now", "btn hot big", async () => { await save(); takeUpdate(await api("POST", "/update/install")); }));
+  else if (u.ready) card.append(btn(u.failed ? "Try again" : "Update now", "btn hot big", async () => { await save(); takeUpdate(await api("POST", "/update/install")); }));
+  if (u.newer && !u.source && u.error) {  // the way that always works: the installer replaces this copy
+    const a = el("a", "", "Or download the installer and run it"); a.href = u.installer; a.target = "_blank"; a.rel = "noopener"; card.append(a);
+  }
   if (!u.newer) head.append(btn("Check now", "btn", async (e) => { e.target.disabled = true; e.target.textContent = "Checking"; takeUpdate(await api("POST", "/update/check")); }));
   return card;
 }
@@ -79,7 +82,7 @@ async function openSettings() {
     jogPick(), filesPick(s.files), layoutPick(),
     lookPick()], "settings-pop");
   api("GET", "/create/ears", undefined, { quiet: true }).then((e) => { CR.ears = e; voiceDraw(); }).catch(quietly);
-  if (!UPD.checked) api("POST", "/update/check", undefined, { quiet: true }).then(takeUpdate).catch(quietly);
+  if (!UPD.busy && Date.now() / 1000 - (UPD.checked || 0) > 120) api("POST", "/update/check", undefined, { quiet: true }).then(takeUpdate).catch(quietly);
 }
 
 function wireSettings() {

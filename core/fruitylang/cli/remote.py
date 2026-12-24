@@ -21,7 +21,7 @@ from fruitylang.paths import daemon_log_str, run_file_str
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-START_TIMEOUT = 20.0  # first start imports FastAPI (~2 s) and may open MIDI ports
+START_TIMEOUT = 180.0  # it ends at once if the program does; unpacking on a slow PC takes long
 
 
 class RpcError(Exception):
@@ -279,13 +279,16 @@ def call(
 
 
 def stop_daemon(*, fake: bool) -> bool:
+    """Ask it to end. One that doesn't is ended: after an update, the old one must not stay."""
     card = read_card(fake)
-    if not card or not _alive(card):
+    if not card or (not _alive(card) and pulse(card, 5.0) == "gone"):
         return False
-    with contextlib.suppress(OSError):
-        _post(int(card["port"]), str(card["token"]), b'{"method":"shutdown"}', 2.0)
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and _listening(int(card["port"])):
+    with contextlib.suppress(OSError, RpcError):
+        _post(int(card["port"]), str(card["token"]), b'{"method":"shutdown"}', 10.0)
+    deadline = time.monotonic() + 8
+    while _listening(int(card["port"])):
+        if time.monotonic() > deadline:
+            return end_stuck(card)
         time.sleep(0.05)
     return True
 
