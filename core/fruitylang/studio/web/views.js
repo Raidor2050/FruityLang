@@ -59,7 +59,7 @@ function goView(v) {
   lastView = view; view = v; document.body.dataset.view = v; localStorage.view = v;
   input.value = drafts[v] || ""; grow();
   const old = answers[v]; box.hidden = !old; if (old) { box.className = old.cls; box.replaceChildren(...old.nodes); } showPanel(); syncCollage(true);
-  movePuck(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord(); if (left === "create") leaveCreate(); if (v === "create") enterCreate(); if (left === "dj") leaveDj(); if (v === "dj") enterDj(); if (left === "space") { document.body.classList.remove("asking"); leaveSpace(); } if (v === "space") enterSpace();
+  movePuck(); renderMaster(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord(); if (left === "create") leaveCreate(); if (v === "create") enterCreate(); if (left === "dj") leaveDj(); if (v === "dj") enterDj(); if (left === "space") { document.body.classList.remove("asking"); leaveSpace(); } if (v === "space") enterSpace();
   if (!inCollage(v)) spring(viewBox(v), [{ opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)` }, { opacity: 1, transform: "none" }], { ms: 640 });
   if (!calm) spring($("#ask"), [{ transform: "scale(.94, .84)" }, { transform: "none" }]);
 }
@@ -137,6 +137,7 @@ function renderRoll() {
     b.style.setProperty("--c", hexOf(c, p)); b.oncontextmenu = (e) => openMenu(e, [...nbMenu(String(c.index)), ["Open its mixer track", () => openMixer(c)]]); box.append(b);
   }
   if (R.auto !== sel + R.ch) { R.auto = sel + R.ch; frameRoll(p); }
+  if (R.x > p.bars * STEPS - 4) R.x = Math.max(0, p.bars * STEPS - ($("#piano").clientWidth - KEYW) / R.step);  // the pattern got shorter: its end stays in view
   rollChanged(); drawRoll(); palSync();
 }
 function frameRoll(p) {
@@ -207,7 +208,7 @@ function wireRoll() {
   const onEdge = (s, n) => s.t > n[0] + n[1] - Math.min(.6, 8 / R.step, n[1] / 2);
   const snap = (t) => Math.floor(t / R.snap + 1e-6) * R.snap;
   const fit = (n) => { const s = scaleNow(); if (!R.scale || !s) return n; for (const d of [0, -1, 1]) if (inKey(n + d, s)) return n + d; return n; };
-  cv.onpointermove = (e) => { if (e.buttons) return; const s = spot(e), n = !s.vel && hit(s); cv.style.cursor = s.vel ? "ns-resize" : s.x < KEYW ? "pointer" : n ? (onEdge(s, n) ? "ew-resize" : "grab") : "crosshair"; };
+  cv.onpointermove = (e) => { if (e.buttons) return; const s = spot(e), n = !s.vel && hit(s); cv.style.cursor = s.vel ? "ns-resize" : s.x < KEYW ? "pointer" : n ? (e.shiftKey ? "copy" : onEdge(s, n) ? "ew-resize" : "grab") : "crosshair"; };
   cv.addEventListener("pointerdown", () => { R.held = true; R.turn = null; }); for (const w of ["pointerup", "pointercancel"]) addEventListener(w, () => { if (R.held) { R.held = false; R.moved = performance.now(); } });
   cv.addEventListener("wheel", (e) => { if (e.shiftKey || e.ctrlKey || e.deltaX) { R.moved = performance.now(); R.turn = null; } }, { passive: true });
   cv.onpointerdown = (e) => {
@@ -251,18 +252,26 @@ function wireRoll() {
         R.sel = new Set(notes.filter(n => kept.includes(n) || n[2] <= Math.max(s.n, q.n) && n[2] >= Math.min(s.n, q.n) && n[0] < Math.max(s.t, q.t) && n[0] + n[1] > Math.min(s.t, q.t))); drawRoll();
       }, () => { if (!boxed && !leave && s.t < len) write(); });
     }
-    let size = false;
-    { if (!R.sel.has(under)) { if (!e.shiftKey) R.sel.clear(); R.sel.add(under); } size = onEdge(s, under); }
-    const picked = [...R.sel].map(n => [n, [...n]]); let last = under[2]; drawRoll();
+    // Shift and drag copies, as in FL: the notes stay, their copies are in the hand. Shift and a click picks one more
+    let size = false, copies = null; const others = new Set(R.sel), dup = e.shiftKey;
+    { if (!R.sel.has(under)) { if (!dup) R.sel.clear(); R.sel.add(under); } size = !dup && onEdge(s, under); }
+    let hand = [...R.sel].map(n => [n, [...n]]), last = under[2]; drawRoll();
     run((ev) => {
-      const q = spot(ev), dt = snap(q.t) - snap(s.t), dn = q.n - s.n;
-      for (const [n, o] of picked) {
-        if (size) n[1] = Math.max(R.snap, o[1] + dt);
-        else { n[0] = Math.max(0, Math.min(len - R.snap, o[0] + dt)); n[2] = Math.max(0, Math.min(127, dn ? fit(o[2] + dn) : o[2])); }
-        changed = changed || n.some((v, i) => v !== o[i]);
+      const q = spot(ev); if (dup && !copies) {
+        if (Math.hypot(q.x - s.x, q.y - s.y) < 4) return; const from = others.has(under) ? [...R.sel] : [under]; copies = from.map(n => [...n]); notes.push(...copies); R.sel = new Set(copies); hand = copies.map(n => [n, [...n]]); under = copies[from.indexOf(under)]; cv.style.cursor = "copy";
       }
+      const [dt, dn] = rollBlock(hand.map(h => h[1]), snap(q.t) - snap(s.t), q.n - s.n, len), keys = hand.map(([, o]) => (dn ? fit(o[2] + dn) : o[2])), calm = new Set(hand.map(([, o], i) => o[0] + "|" + keys[i])).size === new Set(hand.map(([, o]) => o[0] + "|" + o[2])).size; let far = false;
+      hand.forEach(([n, o], i) => {
+        if (size) n[1] = Math.max(R.snap, o[1] + snap(q.t) - snap(s.t)); else { n[0] = o[0] + dt; n[2] = calm ? keys[i] : o[2] + dn; }
+        far = far || n.some((v, j) => v !== o[j]);
+      });
+      changed = far;
       if (size) R.len = under[1]; else if (under[2] !== last) { last = under[2]; if (!playing) audition(ch, last); }
       drawRoll();
+    }, () => {
+      if (copies && !changed) { for (const n of copies) notes.splice(notes.indexOf(n), 1); R.sel.clear(); }  // back where it came from: no copy
+      else if (changed && !size) p.roll[R.ch] = notes.filter(n => R.sel.has(n) || ![...R.sel].some(m => m[2] === n[2] && Math.abs(m[0] - n[0]) < .002));  // laid right on another one: that one goes
+      if (copies && changed) { rollBorn([...R.sel]); }
     });
   };
   cv.addEventListener("wheel", (e) => {
@@ -274,6 +283,18 @@ function wireRoll() {
   const pickSnap = (v) => { R.snap = v; $$("#snap button").forEach(b => b.classList.toggle("on", +b.dataset.snap === v)); }; pickSnap(1);
   $$("#snap button").forEach(b => (b.onclick = () => pickSnap(+b.dataset.snap)));
   for (const k of ["chord", "scale"]) { const b = $("#" + k); b.classList.toggle("on", R[k]); b.onclick = () => { R[k] = !R[k]; b.classList.toggle("on", R[k]); }; }
+}
+/** Notes move as one block: none past an end of the pattern or the keyboard, so a chord keeps its shape. */
+function rollBlock(notes, dt, dn, len) {
+  const lo = Math.min(...notes.map(n => n[0])), hi = Math.max(...notes.map(n => n[0])), low = Math.min(...notes.map(n => n[2])), top = Math.max(...notes.map(n => n[2]));
+  return [Math.max(-lo, Math.min(Math.max(0, len - R.snap - hi), dt)), Math.max(-low, Math.min(127 - top, dn))];
+}
+/** Ctrl+B: the picked notes once more, right after themselves. The pattern grows when they need it. */
+function rollRepeat() {
+  const p = pat(sel), k = R.ch, s = [...R.sel], a = Math.min(...s.map(n => n[0])), size = Math.max(...s.map(n => n[0] + n[1])) - a, one = s.every(n => n[0] === a), by = one ? Math.max(size, R.snap) : size <= 4 ? 4 : size <= 8 ? 8 : Math.ceil((size - 1e-6) / STEPS) * STEPS;
+  const more = s.map(n => [+(n[0] + by).toFixed(4), n[1], n[2], n[3]]), old = p.bars, bars = nbBars(old, Math.max(...more.map(n => n[0])) + 1), fit = more.filter(n => n[0] < bars * STEPS); if (!fit.length) return toast("The pattern is as long as it can be");
+  edit(() => { const mine = p.roll[k]; if (bars !== old) resize(p, bars); p.roll[k] = nbOver(mine, fit); R.sel = new Set(p.roll[k].filter(n => fit.some(m => m[0] === n[0] && m[2] === n[2]))); }); rollBorn([...R.sel]);
+  const cv = $("#piano"), wide = (cv.clientWidth - KEYW) / R.step, end = Math.max(...fit.map(n => n[0] + n[1])); if (end > R.x + wide) R.x = Math.max(0, end - wide + 1); drawRoll(); if (bars !== old) toast(`The pattern is ${bars} bars now, to fit them`);
 }
 /** Keys while the piano roll is open. Returns true when it used the key. */
 function rollKey(e) {
@@ -287,12 +308,9 @@ function rollKey(e) {
   const change = (fn) => { snapshot(); fn(p.roll[R.ch]); queueSave(); drawRoll(); return true; };
   if (k === "Delete" || k === "Backspace") return change(ns => { rollGone([...R.sel]); p.roll[R.ch] = ns.filter(n => !R.sel.has(n)); if (!p.roll[R.ch].length) delete p.roll[R.ch]; R.sel.clear(); });
   if (k === "Escape") { R.sel.clear(); drawRoll(); return true; }
-  if (k === "ArrowUp" || k === "ArrowDown") return change(() => { const d = (k === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1); for (const n of R.sel) n[2] = Math.max(0, Math.min(127, n[2] + d)); });
-  if (k === "ArrowLeft" || k === "ArrowRight") return change(() => { const d = (k === "ArrowLeft" ? -1 : 1) * R.snap; for (const n of R.sel) n[0] = Math.max(0, n[0] + d); });
-  if (ctrl && k.toLowerCase() === "d") return change(ns => {
-    const s = [...R.sel], a = Math.min(...s.map(n => n[0])), b = Math.max(...s.map(n => n[0] + n[1])), by = Math.ceil((b - a) / 4) * 4;
-    R.sel = new Set(s.map(n => [n[0] + by, n[1], n[2], n[3]]).filter(n => n[0] < p.bars * STEPS)); ns.push(...R.sel); rollBorn([...R.sel]);
-  });
+  if (k === "ArrowUp" || k === "ArrowDown") { const d = rollBlock([...R.sel], 0, (k === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1), p.bars * STEPS)[1]; return !d || change(() => { for (const n of R.sel) n[2] += d; }); }
+  if (k === "ArrowLeft" || k === "ArrowRight") { const d = rollBlock([...R.sel], (k === "ArrowLeft" ? -1 : 1) * R.snap, 0, p.bars * STEPS)[0]; return !d || change(() => { for (const n of R.sel) n[0] = +(n[0] + d).toFixed(4); }); }
+  if (ctrl && !e.shiftKey && "bd".includes(k.toLowerCase())) { rollRepeat(); return true; }
   return false;
 }
 
@@ -322,7 +340,8 @@ function renderMixer() {
     for (let k = 0; k < 10; k++) {
       const fx = (m.effects || {})[k], mix = (m.mix || {})[k]; if (!fx) continue;
       const b = btn(fx, "fx" + (mix && !mix[1] ? " off" : "") + (fxAt && fxAt[0] === i && fxAt[1] === k ? " on" : ""), () => { fxAt = [i, k]; renderMixer(); openEffect(i, k); if (DECK.on) deckTo(+i); }, fx + ". Right-click for more");
-      b.oncontextmenu = (e) => openMenu(e, [["Link on and off to a controller", () => mlLearn(`fx:${i}:${k}:on`)], ["Remove", () => mixEdit([{ do: "remove_effect", insert: +i, slot: k }]), "danger"]]); slots.append(b);
+      fxHand(b, +i, k); const near = (d) => Object.keys(m.effects || {}).map(Number).filter(x => (m.effects[x] ? (d < 0 ? x < k : x > k) : false)).sort((x, y) => (y - x) * -d)[0];
+      b.oncontextmenu = (e) => openMenu(e, [...(near(-1) !== undefined ? [["Move up", () => fxMove({ insert: +i, slot: k }, { insert: +i, slot: near(-1) })]] : []), ...(near(1) !== undefined ? [["Move down", () => fxMove({ insert: +i, slot: k }, { insert: +i, slot: near(1) + 1 })]] : []), ["Duplicate", () => fxMove({ insert: +i, slot: k }, { insert: +i, slot: k + 1 }, true)], ["Link on and off to a controller", () => mlLearn(`fx:${i}:${k}:on`)], ["Remove", () => mixEdit([{ do: "remove_effect", insert: +i, slot: k }]), "danger"]]); slots.append(b);
     }
     slots.append(btn("Add effect", "add", (e) => pickEffect(e, +i)));
     const turn = (what, on) => mixEdit([{ do: "strip", insert: +i, [what]: on }]), some = MX.some(x => x.solo), lights = el("div", "lights"), mute = btn("M", "mute" + (m.muted ? " on" : ""), () => turn("mute", !m.muted), m.muted ? "Unmute" : "Mute"), solo = btn("S", "solo" + (m.solo ? " on" : ""), () => turn("solo", !m.solo), m.solo ? "Solo off" : "Solo: hear only this");
@@ -396,7 +415,7 @@ function automate(target, name, value = .5) {
   goView("playlist"); requestAnimationFrame(() => landClips([id])); toast("Drag the points to shape it. Double-click adds one");
 }
 function autoEl(a) {
-  const box = el("div", "auto" + (a.mute ? " mute" : "") + (together() && MIXSEL !== null ? (autoInsert(a) === MIXSEL ? " linked" : " unlinked") : "")), cv = el("canvas"), grip = el("div", "grip"); box.dataset.id = a.id; box.append(cv, el("span", "", a.name), grip);
+  const box = el("div", "auto" + (isPicked(a.id) ? " sel" : "") + (a.mute ? " mute" : "") + (together() && MIXSEL !== null ? (autoInsert(a) === MIXSEL ? " linked" : " unlinked") : "")), cv = el("canvas"), grip = el("div", "grip"); box.dataset.id = a.id; box.append(cv, el("span", "", a.name), grip);
   const w = () => a.bars * barPx - 2, h = () => box.clientHeight, beats = () => a.bars * 4, X = (b) => b / beats() * w(), Y = (v) => 5 + (1 - v) * (h() - 10);
   const place = () => { box.style.left = a.start * barPx + 1 + "px"; box.style.width = w() + "px"; }; place();
   const draw = () => {
@@ -411,24 +430,21 @@ function autoEl(a) {
   requestAnimationFrame(draw);
   const at = (e) => { const r = box.getBoundingClientRect(); return [(e.clientX - r.left) / w() * beats(), Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 5) / (h() - 10))), e.clientX - r.left, e.clientY - r.top]; };
   const near = (e) => { const [, , x, y] = at(e); return a.points.findIndex(([b, v]) => Math.hypot(X(b) - x, Y(v) - y) < 10); };
-  box.title = "Drag points to shape it, double-click to add one. Right-click mutes, hold it for the menu";
+  box.title = "Drag points to shape it, double-click to add one, drag it to move it. Right-click mutes, hold it for the menu";
   box.ondblclick = (e) => { const [b, v] = at(e); if (near(e) < 0) edit(() => { a.points.push([Math.round(b * 4) / 4, v, 0]); a.points.sort((p, q) => p[0] - q[0]); }); };
-  rightClick(box, () => muteItem(a), (e) => {
-    const i = near(e); openMenu(e, [[a.mute ? "Unmute" : "Mute", () => muteItem(a)], ...(i > 0 && i < a.points.length - 1 ? [["Remove point", () => edit(() => a.points.splice(i, 1))]] : []),
+  rightClick(box, () => (isPicked(a.id) && pickedOnes().length > 1 ? muteItems(pickedOnes()) : muteItem(a)), (e) => {
+    const i = near(e), cut = cutSpot(e, a, box); openMenu(e, manyMenu(e, a) || [["Duplicate to the right", () => repeatItems([a])], ...(cut !== null ? [["Split here", () => splitItems([a], cut)]] : []), [a.mute ? "Unmute" : "Mute", () => muteItem(a)], ...(i > 0 && i < a.points.length - 1 ? [["Remove point", () => edit(() => a.points.splice(i, 1))]] : []),
       ["Flip", () => edit(() => a.points.forEach(p => (p[1] = 1 - p[1])))], ["Delete", () => edit(() => (P.automation = P.automation.filter(x => x !== a))), "danger"]]);
   });
   box.onpointerdown = (e) => {
     if (e.button) return; e.stopPropagation();
-    const size = e.target === grip, i = size ? -1 : near(e), before = JSON.stringify(P), from = { x: e.clientX, y: e.clientY, start: a.start, bars: a.bars, lane: a.lane, points: structuredClone(a.points) }, laneH = box.parentElement.offsetHeight; let moved = false;
+    const i = e.target === grip || CUT.on || e.ctrlKey || e.metaKey ? -1 : near(e); if (i < 0) return itemDown(e, a, box, { draw });
+    const before = JSON.stringify(P), x0 = e.clientX, y0 = e.clientY; let moved = false;
     const mv = (ev) => {
-      if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) > 2) moved = true; if (!moved) return;
-      if (i >= 0) { const [b, v] = at(ev), lo = i ? a.points[i - 1][0] : 0, hi = i < a.points.length - 1 ? a.points[i + 1][0] : beats(); a.points[i][0] = i ? Math.max(lo, Math.min(hi, Math.round(b * 4) / 4)) : 0; a.points[i][1] = v; draw(); return; }
-      const g = gridOf(ev), far = (ev.clientX - from.x) / barPx;
-      if (size) { a.bars = Math.max(g, 1 / 4, toGrid(from.start + from.bars + far, g) - from.start); guide(a.start + a.bars); a.points.forEach((p, n) => (p[0] = from.points[n][0] * a.bars / from.bars)); }
-      else { a.start = Math.abs(far) * barPx < 3 ? from.start : toGrid(from.start + far, g); guide(a.start); a.lane = Math.max(0, Math.min(P.lanes.length - 1, from.lane + Math.round((ev.clientY - from.y) / laneH))); box.style.transform = `translateY(${(a.lane - from.lane) * laneH}px)`; }
-      place(); if (size) draw();
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 2) moved = true; if (!moved) return;
+      const [b, v] = at(ev), lo = i ? a.points[i - 1][0] : 0, hi = i < a.points.length - 1 ? a.points[i + 1][0] : beats(); a.points[i][0] = i ? Math.max(lo, Math.min(hi, Math.round(b * 4) / 4)) : 0; a.points[i][1] = v; draw();
     };
-    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); guide(null); if (moved) { snapshot(before); queueSave(); renderPlaylist(); squash($(`.auto[data-id="${a.id}"]`)); } };
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); if (moved) { snapshot(before); queueSave(); renderPlaylist(); } };
     addEventListener("pointermove", mv); addEventListener("pointerup", up);
   };
   return box;
@@ -532,24 +548,19 @@ function openExport(p) {
   const choose = (k, all, was) => { const seg = el("div", "ex-seg"), one = all.some(([v]) => v === localStorage[k]) ? localStorage[k] : was; seg.dataset.v = one; for (const [v, t, why] of all) { const b = btn(t, v === one ? "on" : "", () => { seg.dataset.v = localStorage[k] = v; for (const x of seg.children) x.classList.toggle("on", x === b); squash(b); }, why); seg.append(b); } return seg; };
   const how = el("div", "ex-how"), loud = choose("exLoud", [["mix", "As mixed", "Exactly as you hear it"], ["stream", "Streaming", "Mastered to -14 LUFS, what Spotify and YouTube play at"], ["loud", "Loud", "Mastered to -9 LUFS, as loud as a finished record"]], "loud"), fine = choose("exFine", [["cd", "44.1 kHz", "24 bit: what music is released in"], ["video", "48 kHz", "24 bit, for video"], ["studio", "96 kHz", "The highest: WAV in 32-bit float, FLAC in 24 bit"]], "cd");
   how.append(el("span", "", "Loudness"), loud, el("span", "", "Quality"), fine);
-  const says = () => { how.hidden = !audio() || by === "fl"; stems.hidden = !audio() || by === "fl"; own.hidden = !audio() || !PROJ.fl || !!pat; note.textContent = by === "fl" ? "FL Studio renders the audio, with its own plugins. It closes for that." : "FruityLang makes it. Go on working meanwhile."; };
+  // some of it: the bars that loop, or the ones you say
+  const whole = songLen(), part = el("div", "ex-seg"), nums = el("div", "ex-bars"), from = el("input"), to = el("input"), span = P.span; let some = "all"; from.type = to.type = "number"; from.min = to.min = 1; from.max = to.max = whole; from.value = span ? span[0] + 1 : 1; to.value = span ? span[0] + span[1] : whole; from.ariaLabel = "From bar"; to.ariaLabel = "To bar"; nums.append("Bars", from, "to", to, el("small", "", `of ${whole}`)); nums.hidden = true;
+  for (const [v, t] of [["all", "All of it"], ...(span ? [["loop", `The loop, bars ${span[0] + 1} to ${span[0] + span[1]}`]] : []), ["bars", "Some bars"]]) { const b = btn(t, v === "all" ? "on" : "", () => { some = v; for (const x of part.children) x.classList.toggle("on", x === b); nums.hidden = v !== "bars"; if (v === "bars") { from.focus(); from.select(); } squash(b); }); part.append(b); }
+  const barsNow = () => { if (some === "all" || pat || by === "fl") return {}; if (some === "loop") return { bars: [span[0], span[1]] }; const a = Math.max(1, Math.min(whole, Math.round(+from.value) || 1)), b = Math.max(1, Math.min(whole, Math.round(+to.value) || whole)); return { bars: [Math.min(a, b) - 1, Math.abs(b - a) + 1] }; };
+  const says = () => { part.hidden = by === "fl" || !!pat; if (part.hidden) nums.hidden = true; how.hidden = !audio() || by === "fl"; stems.hidden = !audio() || by === "fl"; own.hidden = !audio() || !PROJ.fl || !!pat; note.textContent = by === "fl" ? "FL Studio renders the audio, with its own plugins. It closes for that." : "FruityLang makes it. Go on working meanwhile."; };
   const run = async (close) => {
     if (!picks.size) return toast("Pick a format first", true); localStorage.exports = [...picks].join();
-    await save(); let r; try { r = await api("POST", "/project/export", { formats: [...picks].filter(f => by !== "fl" || !["mid", "flp"].includes(f)), close, by, ...(pat ? { pattern: pat.id } : {}), stems: parts && !stems.hidden, loud: loud.dataset.v, quality: fine.dataset.v }); } catch { return; }
+    await save(); let r; try { r = await api("POST", "/project/export", { formats: [...picks].filter(f => by !== "fl" || !["mid", "flp"].includes(f)), close, by, ...(pat ? { pattern: pat.id } : {}), ...barsNow(), stems: parts && !stems.hidden, loud: loud.dataset.v, quality: fine.dataset.v }); } catch { return; }
     if (r.confirm) { note.textContent = r.text; act.textContent = "Close FL and export"; act.onclick = () => run(true); squash(act); } else { closePop(); job("working", "Getting ready"); }
   };
   act.onclick = () => run(false); says();
   const fl = btn("Open it in FL Studio", "btn big", () => { closePop(); openInFL(); }, "Writes the song as a new FL Studio project and opens it. The song here stays as it is"); fl.hidden = !APART || !PROJ.fl || !!pat;
-  openPop($("#export"), [el("h3", "", pat ? `Export "${pat.name}"` : "Export the song"), row, how, stems, own, note, act, fl], "export-pop");
-}
-async function openSongs() {
-  const name = el("input", "rename"); name.value = P.name; name.spellcheck = false; name.ariaLabel = "Song name";
-  name.onkeydown = (e) => { if (e.key === "Enter") name.blur(); if (e.key === "Escape") closePop(); }; name.onchange = () => { const v = name.value.trim(); if (v) edit(() => (P.name = v)); };
-  const list = el("div", "pick-list"), row = el("div", "fx-acts"); row.append(btn("New blank song", "btn", () => startSong({})), btn("Start from a genre", "btn hot", () => { closePop(); showSide("sounds"); genNew = true; showBrowser("genres"); }));
-  openPop($("#song"), [name, saveRow(name), row, list], "songs-pop"); let r; try { r = await api("GET", "/project/list"); } catch { return; }
-  const load = async (s) => { closePop(); if (!await saveFirst(`opening "${s.name}"`)) return; try { await api("POST", "/project/load", { path: s.path }); } catch { return; } arrive(); };
-  const add = (t, xs) => { if (xs.length) list.append(el("p", "", t), ...xs.map(s => btn(s.name, "", () => load(s), s.path))); };
-  add("Your songs", r.songs); add("Not saved, but kept for you", r.kept); add("FL Studio projects, brought in as a copy", r.projects);
+  openPop($("#export"), [el("h3", "", pat ? `Export "${pat.name}"` : "Export the song"), row, part, nums, how, stems, own, note, act, fl], "export-pop");
 }
 async function startSong(body) {
   tryStop(); closePop(); if (!await saveFirst("starting a new song")) return; job("working", body.genre ? "Cooking it up" : "New song");
@@ -572,7 +583,7 @@ async function pickGenre(g, from) {
   const list = r.added.length > 1 ? `${r.added.slice(0, -1).join(", ")} and ${r.added[r.added.length - 1]}` : r.added[0], [a, b] = r.tempo;
   say(`${f.sure ? `Heard ${f.key}, ${f.chords.join(" ")}. ` : ""}Added ${list} in ${g.name}.${r.kept_tempo ? " The tempo stays, because of the recording." : a !== b ? ` The tempo is now ${b}.` : ""}${r.muted ? " The last genre's beat is muted, not deleted." : ""}`, [["Undo", () => { dismiss(); timeTravel(undo, redo); }], fresh]);
 }
-async function arrive() { selClip = null; sel = null; R.auto = ""; await pullSong().catch(quietly); goView("playlist"); landClips([...P.clips, ...P.automation].map(c => c.id)); await loadChannels(); loadProject(); if (libKind === "genres" && GEN) renderLibrary(); }
+async function arrive() { clearTimeout(saveT); dirty = false; selClip = null; sel = null; R.auto = ""; await pullSong().catch(quietly); goView("playlist"); landClips([...P.clips, ...P.automation].map(c => c.id)); await loadChannels(); loadProject(); if (libKind === "genres" && GEN) renderLibrary(); }
 
 // ── browser: genres, sounds, synths, effects ─────────────────────────────
 let GEN = null, lookT, genNew = false;  // genNew: the next genre starts a song of its own

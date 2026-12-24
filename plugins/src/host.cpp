@@ -100,6 +100,7 @@ struct Live {
     bool once = false;
     std::atomic<bool> go{false}, works{false}, aside{false};  // aside: a file is being made, not sound
     std::atomic<float> gain{.9f}, load{0}, wait{0};  // how much of the time it takes, and ms to the speakers
+    std::atomic<float> click{1.f};                     // how loud the metronome is
     std::atomic<bool> metro{false}, again{false};     // again: other speakers were chosen
     std::mutex which;
     std::wstring want;  // the speakers that were picked, or none: Windows' own choice
@@ -378,7 +379,7 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
         int from = (int)((beat - was) * spb);
         if (from < n) {
             bool one = std::fmod(beat, 4.) == 0;
-            k.tick.ph = 0, k.tick.step = 6.283185307 * (one ? 1760 : 1175) / live.rate, k.tick.amp = one ? .5f : .3f, k.tick.fall = (float)std::exp(-1 / (live.rate * .011));
+            k.tick.ph = 0, k.tick.step = 6.283185307 * (one ? 1760 : 1175) / live.rate, k.tick.amp = (one ? .5f : .3f) * live.click, k.tick.fall = (float)std::exp(-1 / (live.rate * .011));
         } else from = 0;
         for (int i = std::max(0, from); i < n && k.tick.amp > .0005f; i++) {
             float v = k.tick.amp * (float)std::sin(k.tick.ph);
@@ -710,6 +711,7 @@ API void lang_speaker(const wchar_t* id) {  // play on these, or (none) on what 
 API void lang_health(float* to) { to[0] = live.works ? live.load.load() : 0, to[1] = live.works ? live.wait.load() : 0; }
 API void lang_crew(int hands) { crew.size = hands; }  // before the first sound: how many cores beside this one
 API void lang_metro(int on) { live.metro = on != 0; }
+API void lang_click(float loud) { live.click = std::fmin(3.f, std::fmax(0.f, loud)); }
 API int lang_lag() {  // samples the song comes late, because of plugins that look ahead
     std::lock_guard hold(live.lock);
     line_up(live.rack);

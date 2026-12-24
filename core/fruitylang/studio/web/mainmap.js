@@ -20,7 +20,7 @@ async function mnDo(cmd, small) {
   if (plan.act === "?") return crSay("What should it do on the main playlist?", small, mnIdeas());
   if (plan.act === "stop") { if (playing) stop(); CR.staged = CR.playingMine = false; crFacts(); return crSay("Stopped", small); }
   let r; const before = mnShot();
-  try { await save(); r = await api("POST", "/create/main", { plan, last: MN.last, selected: selClip ? [selClip] : [] }, { quiet: true }); } catch (e) { return crFail(e, small); }
+  try { await save(); r = await api("POST", "/create/main", { plan, last: MN.last, selected: P.clips.filter(c => isPicked(c.id)).map(c => c.id) }, { quiet: true }); } catch (e) { return crFail(e, small); }
   if (plan.act === "play") { mnOpen(before, []); await mnPlay(r.bar); return crSay(r.said, small, [["Stop", () => crDo({ do: "stop" })], ["Show it", () => mnShow([], r.bar)]]); }
   if (plan.act === "show") return mnShow([], r.bar);
   if (!r.changed) { mnOpen(before, []); return crSay(r.said, small, mnIdeas()); }

@@ -88,6 +88,12 @@ def fingerprint(p: model.Project) -> str:
     for lane in [*doc["lanes"], *(x for a in doc["arrangements"] for x in a["lanes"])]:
         if not lane["solo"]:  # newer than 0.9.4
             lane.pop("solo")
+        lane.pop("color")  # only how it looks here
+    for ins in doc["rack"]:
+        ins.pop("solo")
+        ins.pop("held")  # what it silences is in "mute"
+    if not doc["swing"]:  # newer than 0.26
+        doc.pop("swing")
     for strip in doc["mixer"].values():
         for fx in strip["effects"].values():
             if fx:

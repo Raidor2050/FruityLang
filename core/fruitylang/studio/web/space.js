@@ -102,7 +102,7 @@ function spMake() {
   const bornOf = (c) => { const id = c.id; if (!id) return -99; ids.add(id); if (fresh && !fresh.has(id) && !SP.born.has(id)) SP.born.set(id, T + Math.min(.6, SP.born.size * .02)); return SP.born.get(id) ?? -99; };
   for (const c of sc.clips) {
     const born = bornOf(c); if (c.start > hi || c.start + c.bars < lo) continue; const p = pat(c.pattern); if (!p) continue;
-    const col = spRgb(c.color || p.color), off = c.mute || (!c.only && laneOff(c.lane)), flag = off ? -1 : c.id && c.id === selClip ? 1 : 0, len = p.bars * STEPS, skip = (c.offset || 0) * STEPS, n = c.bars * STEPS; panel(c, col, flag, born);
+    const col = spRgb(c.color || p.color), off = c.mute || (!c.only && laneOff(c.lane)), flag = off ? -1 : c.id && isPicked(c.id) ? 1 : 0, len = p.bars * STEPS, skip = (c.offset || 0) * STEPS, n = c.bars * STEPS; panel(c, col, flag, born);
     if (spWave(p, c, col, flag, born, put, lo, hi)) continue;
     const keys = c.only ? [c.only] : [...new Set([...Object.keys(p.rows || {}), ...Object.keys(p.roll || {})])], drums = keys.filter(k => (p.rows || {})[k] && !(p.notes || {})[k] && !(p.roll || {})[k]), all = keys.flatMap(k => notesOf(p, k).map(x => [x[0], x[1], x[2], x[3], drums.indexOf(k), +k])), tune = all.filter(x => x[4] < 0), down = Math.min(...tune.map(x => x[2])), up = Math.max(...tune.map(x => x[2]));
     const from = Math.max(0, Math.floor(((lo - c.start) * STEPS + skip) / len)), more = drums.length;
@@ -113,7 +113,7 @@ function spMake() {
     }
   }
   for (const a of sc.autos || []) {
-    const born = bornOf(a); if (a.start > hi || a.start + a.bars < lo) continue; const col = spRgb("#b0a899"), flag = laneOff(a.lane) || a.mute ? -1 : a.id === selClip ? 1 : 0, pts = a.points || []; panel(a, col, flag, born); if (!pts.length) continue;
+    const born = bornOf(a); if (a.start > hi || a.start + a.bars < lo) continue; const col = spRgb("#b0a899"), flag = laneOff(a.lane) || a.mute ? -1 : isPicked(a.id) ? 1 : 0, pts = a.points || []; panel(a, col, flag, born); if (!pts.length) continue;
     for (let b = Math.max(a.start, lo); b < Math.min(a.start + a.bars, hi); b += .125) { const x = b - a.start; let i = pts.findIndex(q => q[0] > x); if (i < 0) i = pts.length; const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i)], k = p1[0] > p0[0] ? Math.max(0, Math.min(1, (x - p0[0]) / (p1[0] - p0[0]))) : 0, v = Math.max(0, Math.min(1, p0[1] + (p1[1] - p0[1]) * k)); put(b, .11, a.lane, 0, .12 + v * .7, .06, .012, .6, [1, .95, .85], flag, born); }
   }
   for (const o of sc.outside || []) if (o.start < hi && o.start + o.bars > lo) panel(o, spRgb(o.color || "#b0a899"), o.mute ? -1 : 0, -99);
@@ -346,7 +346,7 @@ function spHeld(move, end) {
 }
 function spMenu(e) {
   const c = SP.press; if (!c || !c.id) return openMenu(e, [LK.on ? ["Set it straight", () => lkStraight()] : ["Back to now", () => { SP.off = 0; }], ["Fit the whole song", spFit], ...(sel && mode === "song" ? [[`Place ${pat(sel).name} here`, () => { const at = spPick(e); if (at) placeClip(sel, at.lane, Math.floor(at.bar)); }]] : [])]);
-  openMenu(e, [[c.mute ? "Unmute" : "Mute", () => edit(() => (c.mute = !c.mute))], ...(c.pattern ? [["Edit steps", () => { sel = c.pattern; goView("rack"); }], ["Edit notes", () => { sel = c.pattern; goView("roll"); }], ["Duplicate", () => duplicate(c)], ["Delete", () => removeClip(c.id), "danger"]] : [])]);
+  openMenu(e, [[c.mute ? "Unmute" : "Mute", () => edit(() => (c.mute = !c.mute))], ...(c.pattern ? [["Edit steps", () => { sel = c.pattern; goView("rack"); }], ["Edit notes", () => { sel = c.pattern; goView("roll"); }], ["Duplicate", () => repeatItems([c])], ["Delete", () => removeItems([c]), "danger"]] : [])]);
 }
 function spFit() { if (LK.on) { SP.wide = 1; LK.far = 1; return; } SP.ang = Math.max(.03, Math.min(.42, 2.3 / Math.max(4, songLen()))); localStorage.spZoom = SP.ang; SP.off = songLen() / 2 - SP.now; SP.offT = performance.now(); SP.dirty = true; }
 /** Track names, clip names and bar numbers: flat text, put where the wheel is. */

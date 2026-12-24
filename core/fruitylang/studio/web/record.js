@@ -134,7 +134,7 @@ async function playSamples(from, most) {
 }
 function click(at, strong) {
   const c = RC.ctx, o = c.createOscillator(), g = c.createGain(); o.type = "triangle"; o.frequency.value = strong ? 1760 : 1175;
-  g.gain.setValueAtTime(strong ? .5 : .3, at); g.gain.exponentialRampToValueAtTime(.0008, at + .055); o.connect(g).connect(RC.bus); o.start(at); o.stop(at + .07);
+  g.gain.setValueAtTime(Math.max(.0008, (strong ? .5 : .3) * metroGain()), at); g.gain.exponentialRampToValueAtTime(.0008, at + .055); o.connect(g).connect(RC.bus); o.start(at); o.stop(at + .07);
 }
 
 // ── keys: the computer's, a MIDI keyboard's, or the mouse ────────────────

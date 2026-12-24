@@ -15,7 +15,7 @@ const shows = (v) => v === view || (inCollage(v) && inCollage(view)) || (v === "
 const together = () => shows("mixer") && shows("playlist");
 /** How wide a step is in the channel rack: in a pane, one bar of steps fits beside the names. */
 function rackCell(n) {
-  if (!inCollage(view)) return Math.max(18, Math.min(46, Math.floor((mainWide() - 494) / Math.min(n, 32))));
+  if (!inCollage(view)) return Math.max(18, Math.min(46, Math.floor((mainWide() - 520) / Math.min(n, 32))));
   return Math.max(14, Math.min(40, Math.floor((viewBox("rack").clientWidth - 236) / Math.min(n, 16))));
 }
 const clampTo = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

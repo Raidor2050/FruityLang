@@ -67,7 +67,7 @@ def test_channels_are_the_songs_own(alone: Engine, tmp_path: Path) -> None:
     s.channel(1, {"solo": True})
     assert [r.mute for r in s.project.rack] == [True, False]
     s.channel(1, {"solo": False})
-    assert not any(r.mute for r in s.project.rack)
+    assert [r.mute for r in s.project.rack] == [True, False]  # as it was before the solo
     s.channel(1, {"volume": 0.25})
     assert s.project.rack[1].volume == 0.25 and not s.channel(9, {"mute": True})
 

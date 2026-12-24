@@ -308,11 +308,14 @@ def build(
 
     @api.post("/transport/metronome")
     def metronome(body: JsonBody) -> Any:
-        """{"on": true|false}: a click on every beat."""
+        """{"on": true|false, "loud"?: 0 to 1}: a click on every beat."""
 
         def click() -> Any:
             try:
-                return engine.studio.metronome(bool(body["on"]))
+                loud = body.get("loud")
+                return engine.studio.metronome(
+                    bool(body["on"]), None if loud is None else float(loud)
+                )
             except Unsupported:
                 raise ValueError("Restart FL Studio once, then the metronome works") from None
 
@@ -353,16 +356,19 @@ def build(
 
     @api.patch("/channels/{index}")
     def channel(index: int, body: JsonBody) -> Any:
-        """Change name/color/volume/pan/mute/solo/insert of a channel (undoable)."""
+        """Change name/color/volume/pan/mute/solo/insert of a channel (undoable). With "solo",
+        "also": true leaves the ones already soloed on."""
 
         def apply() -> list[Any]:
             out: list[Any] = []
             for key in body:
-                if key not in CHANNEL_FIELDS:
+                if key not in CHANNEL_FIELDS and key != "also":
                     raise ValueError(f"unknown channel field '{key}'")
             if engine.studio.channel(index, body):
                 return out
             for key, value in body.items():
+                if key == "also":
+                    continue
                 op_name, arg = CHANNEL_FIELDS[key]
                 out.append(engine.op(op_name, {"index": index, arg: value}))
             return out
@@ -488,9 +494,17 @@ def build(
     def studio_get() -> Any:
         return wrap(engine.studio.get)
 
+    @api.get("/studio/look")
+    def studio_look() -> Any:
+        """{"song", "base", "opened"}: the song, and what to call this copy when saving."""
+        return wrap(engine.studio.look)
+
     @api.put("/studio")
-    def studio_put(body: JsonBody) -> Any:
-        return wrap(lambda: engine.studio.put(body))
+    def studio_put(body: JsonBody, base: str = "") -> Any:
+        """The whole song. `base`: the copy it was made from (see /studio/look), so what changed
+        meanwhile isn't lost."""
+        s = engine.studio
+        return wrap(lambda: s.save(body, base) if base else s.put(body))
 
     @api.post("/studio/edit")
     def studio_edit(body: JsonBody) -> Any:
@@ -1182,6 +1196,16 @@ def build(
             )
         )
 
+    @api.post("/project/file")
+    def project_file(body: JsonBody) -> Any:
+        """{"path", "do": "rename"|"copy"|"delete"|"restore", "name"?}: one of the songs in
+        ~/FruityLang/Songs. A deleted one is put in Songs/Deleted, and can come back."""
+        return wrap(
+            lambda: engine.studio.songbox.file(
+                str(body["path"]), str(body["do"]), str(body.get("name") or "")
+            )
+        )
+
     @api.post("/project/load")
     def project_load(body: JsonBody) -> Any:
         """{"path"}: open a saved or kept song, or read an .flp, which is never changed."""
@@ -1198,7 +1222,8 @@ def build(
         """{"formats": ["mp3", "wav", "flac", "ogg", "mid", "flp"], "stems"?: true,
         "pattern"?: "id of one pattern instead of the song", "quality"?: "cd" (44.1 kHz, 24 bit),
         "video" (48 kHz) or "studio" (96 kHz, 32-bit float WAV), "loud"?: "mix" (as you hear it),
-        "stream" (-14 LUFS) or "loud" (-9 LUFS), peaks under -1 dBTP}: made by
+        "stream" (-14 LUFS) or "loud" (-9 LUFS), peaks under -1 dBTP, "bars"?: [first, how many]
+        for a part of the song, counted from 0}: made by
         FruityLang, in ~/FruityLang/Exports. {"by": "fl", "close": true} has FL Studio render the
         sound instead, which has to be closed for it. Progress comes as ``job`` events."""
         fmts = [str(f) for f in body.get("formats") or ["mp3"]]
@@ -1206,11 +1231,14 @@ def build(
         if str(body.get("by") or "here") != "fl" and s.here.able:
             only = str(body.get("pattern") or "")
             quality, loud = str(body.get("quality") or "cd"), str(body.get("loud") or "mix")
+            span = body.get("bars")
+            some = (int(span[0]), int(span[1])) if span else None
             return wrap(
                 lambda: s.exporter.start(
-                    fmts, parts=bool(body.get("stems")), pattern=only, quality=quality, loud=loud
+                    fmts, parts=bool(body.get("stems")), pattern=only, quality=quality, loud=loud,
+                    bars=some,
                 )
-            )
+            )  # fmt: skip
         return wrap(lambda: s.files.export(fmts, close=bool(body.get("close"))))
 
     @api.post("/project/show")

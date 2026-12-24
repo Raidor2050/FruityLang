@@ -9,6 +9,7 @@ while it is made, and a VST3 that crashes there takes nothing with it. That proc
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import logging
 import os
@@ -146,6 +147,8 @@ def _write(path: Path, sound: Any, rate: int = RATE, bits: str = "PCM_24") -> No
 def work(job_file: Path) -> int:
     """The other process: what the job says, into files. Its parts are [name, channel], or no
     channel for all of the song."""
+    import numpy
+
     from fruitylang.studio import suite
     from fruitylang.studio.here import Here
 
@@ -173,7 +176,12 @@ def work(job_file: Path) -> int:
             def tell(done: float, n: int = n) -> None:
                 say(done=(n + done) / len(parts))
 
-            sound = here.render(song, float(p.tempo or 130), rate, tell)
+            tempo = float(p.tempo or 130)
+            sound = here.render(song, tempo, rate, tell)
+            if job.get("from"):  # a part: what was sounding already comes along
+                sound = sound[round(job["from"] * 240 / tempo * rate) :].copy()
+                n_in = min(len(sound), round(0.004 * rate))
+                sound[:n_in] *= numpy.linspace(0, 1, n_in, dtype=sound.dtype)[:, None]
             if only is not None and abs(sound).max(initial=0.0) < QUIET:
                 continue
             if only is None:
@@ -191,6 +199,106 @@ def work(job_file: Path) -> int:
     except Exception as e:
         say(done=1.0, error=str(e)[:300] or type(e).__name__)
         return 1
+
+
+def until(p: model.Project, end: int) -> model.Project:
+    """The song up to that bar. What is held across it ends there."""
+    out = p.model_copy(deep=True)
+    for k in ("clips", "automation", "outside"):
+        some = [x for x in getattr(out, k) if x.start < end]
+        for x in some:
+            x.bars = min(x.bars, end - x.start)
+        setattr(out, k, some)
+    return out
+
+
+def part(p: model.Project, first: int, count: int) -> model.Project:
+    """Some bars of the song as a song of their own."""
+    out = until(p, first + count)
+    lengths = {x.id: x.bars for x in p.patterns}
+    clips: list[model.Clip] = []
+    for c in out.clips:
+        if c.start + c.bars <= first + 1e-6 or c.pattern not in lengths:
+            continue
+        gone = max(0.0, first - c.start)
+        c.offset = (c.offset + gone) % lengths[c.pattern]
+        c.start, c.bars = max(0.0, c.start - first), c.bars - gone
+        clips.append(c)
+    out.clips = clips
+    lying: list[model.Outside] = []
+    for o in out.outside:
+        gone = max(0.0, first - o.start)
+        if o.bars > gone + 1e-6:
+            o.offset += gone
+            o.start, o.bars = max(0.0, o.start - first), o.bars - gone
+            lying.append(o)
+    out.outside = lying
+    out.automation = _curves(out.automation, first)
+    out.sections = [
+        s.model_copy(update={"start": max(0.0, s.start - first)})
+        for s in p.sections
+        if first <= s.start < first + count
+    ]
+    out.span = None
+    return out
+
+
+def _curves(some: list[model.Automation], first: int) -> list[model.Automation]:
+    """Automation from that bar on. A knob starts where it had got to by then."""
+    from fruitylang.studio.here import bend
+
+    out: list[model.Automation] = []
+    rest: dict[str, model.Automation] = {}  # what a knob was left at, by which it is
+    for a in sorted(some, key=lambda a: a.start):
+        if a.start >= first:
+            a.start -= first
+            out.append(a)
+            continue
+        beat = min(first - a.start, a.bars) * 4
+        dots = sorted(a.points)
+        value = dots[0][1]
+        for (b0, v0, _), (b1, v1, t) in itertools.pairwise(dots):
+            if beat >= b1:
+                value = v1
+            elif beat > b0:
+                value = v0 + (v1 - v0) * bend(t, (beat - b0) / (b1 - b0))
+        left = a.start + a.bars - first
+        points = [(0.0, value, 0.0), *((b - beat, v, t) for b, v, t in dots if b > beat)]
+        now = a.model_copy(update={"start": 0.0, "bars": left, "points": points})
+        if left > 1e-6:
+            rest.pop(a.target.model_dump_json(), None)
+            out.append(now)
+        elif not a.mute:
+            flat = [(0.0, value, 0.0), (0.25, value, 0.0)]
+            rest[a.target.model_dump_json()] = now.model_copy(
+                update={"bars": 1 / 16, "points": flat}
+            )
+    began = {a.target.model_dump_json() for a in out if a.start <= 0 and not a.mute}
+    return [*(a for k, a in rest.items() if k not in began), *out]
+
+
+def baked(p: model.Project) -> model.Project:
+    """The song with its swing written into the notes, for FL Studio."""
+    if not p.swing:
+        return p
+    out = p.model_copy(deep=True)
+    out.swing = 0
+    for pat in out.patterns:
+        for key, row in pat.rows.items():
+            pitch, notes = pat.notes.get(key, []), pat.roll.setdefault(key, [])
+            for s, v in enumerate(row[: pat.steps()]):
+                if v > 0:
+                    note = (pitch[s] if s < len(pitch) else 0) or model.ROOT
+                    notes.append((float(s), 1.0, note, v))
+        pat.rows, pat.notes = {}, {}
+        for key, notes in pat.roll.items():
+            pat.roll[key] = [
+                (at + p.swing / 2, max(0.12, n - p.swing / 2), note, v)
+                if round(at) % 2 and abs(at - round(at)) < 0.02
+                else (at, n, note, v)
+                for at, n, note, v in notes
+            ]
+    return out
 
 
 def alone(p: model.Project, channel: int) -> model.Project:
@@ -222,10 +330,14 @@ def stems(p: model.Project) -> list[tuple[int, str]]:
     from fruitylang.studio.files import safe_name
     from fruitylang.studio.here import events
 
-    names = [r.name for r in p.rack] + [o.name for o in audio_of(p)]
+    lying = audio_of(p)
+    names = [r.name for r in p.rack] + [o.name for o in lying]
     out: list[tuple[int, str]] = []
     taken: set[str] = set()
-    for ch in sorted({e[2] for e in events(p)[0]}):
+    # a piece of a recording is its channel's, not a part of its own
+    own = {len(p.rack) + n: getattr(o, "channel", -1) for n, o in enumerate(lying)}
+    heard = {e[2] for e in events(p)[0]}
+    for ch in sorted({own[ch] if own.get(ch, -1) >= 0 else ch for ch in heard}):
         if ch >= len(names) or (ch < len(p.rack) and p.rack[ch].mute):
             continue
         name = base = safe_name(names[ch])
@@ -254,9 +366,10 @@ class Exporter:
         pattern: str = "",
         quality: str = "cd",
         loud: str = "mix",
+        bars: tuple[int, int] | None = None,
     ) -> dict[str, Any]:
-        """Make these files in ~/FruityLang/Exports, of the song or of one pattern. Progress
-        comes as ``job`` events."""
+        """Make these files in ~/FruityLang/Exports, of the song, of one pattern, or of some of
+        its `bars` (first, how many). Progress comes as ``job`` events."""
         files, song = self.studio.files, self.studio.project.model_copy(deep=True)
         if bad := [f for f in formats if f not in ALL]:
             raise ValueError(f"FruityLang can't write {bad[0]}. It writes {', '.join(ALL)}")
@@ -273,12 +386,22 @@ class Exporter:
             song.name = f"{song.name} - {pat.name}"
         if not song.clips and not song.outside:
             raise ValueError("The playlist is empty, so there's nothing to export yet")
+        if bars and not pattern:
+            first, count = max(0, bars[0]), bars[1]
+            if count < 1 or first >= song.length():
+                raise ValueError("There's nothing in those bars")
+            count = min(count, song.length() - first)
+            bars = (first, count) if (first, count) != (0, song.length()) else None
+            if bars:
+                song.name += f" - bars {first + 1} to {first + count}"
+        else:
+            bars = None
         if files.busy:
             raise ValueError("still busy with the last job")
         files.busy = "Exporting"
         threading.Thread(
             target=self._go,
-            args=(song, formats, parts, quality, loud),
+            args=(song, formats, parts, quality, loud, bars),
             name="fruity-export",
             daemon=True,
         ).start()
@@ -290,12 +413,13 @@ class Exporter:
                 p.kill()
 
     def _go(
-        self, song: model.Project, formats: list[str], parts: bool, quality: str, loud: str
-    ) -> None:
+        self, song: model.Project, formats: list[str], parts: bool, quality: str, loud: str,
+        bars: tuple[int, int] | None,
+    ) -> None:  # fmt: skip
         files = self.studio.files
         try:
             say = files._say  # pyright: ignore[reportPrivateUsage]
-            out = self.make(song, formats, parts, say, quality, loud)
+            out = self.make(song, formats, parts, say, quality, loud, bars)
             text = f"Exported {len(out)} file{'s'[: len(out) != 1]}"
             if "loud" in self.met:
                 text += f". {self.met['loud']:g} LUFS, peaks at {self.met['peak']:g} dB"
@@ -314,6 +438,7 @@ class Exporter:
         say: Callable[..., None],
         quality: str = "cd",
         loud: str = "mix",
+        bars: tuple[int, int] | None = None,
     ) -> list[str]:
         from fruitylang.studio.files import safe_name
 
@@ -329,20 +454,26 @@ class Exporter:
         folder.mkdir(parents=True, exist_ok=True)
         out: list[str] = []
         self.met = {}
+        whole = song
+        if bars:
+            song = part(whole, *bars)
         if "mid" in formats:
             path = folder / f"{name}.mid"
             path.write_bytes(midi(song, float(song.tempo or 130)))
             out.append(str(path))
         if "flp" in formats:
-            out.append(str(self.studio.files.write(song, folder / f"{name}.flp")[0]))
+            out.append(str(self.studio.files.write(baked(song), folder / f"{name}.flp")[0]))
         sound = [f for f in formats if f in AUDIO]
         if sound:
-            out += self._sound(song, sound, parts, folder, name, say, quality, loud)
+            if bars:
+                song = until(whole, sum(bars))
+            first = bars[0] if bars else 0
+            out += self._sound(song, sound, parts, folder, name, say, quality, loud, first)
         return out
 
     def _sound(
         self, song: model.Project, formats: list[str], parts: bool, folder: Path, name: str,
-        say: Callable[..., None], quality: str, loud: str,
+        say: Callable[..., None], quality: str, loud: str, first: int = 0,
     ) -> list[str]:  # fmt: skip
         work_in = fruity_home() / "cache" / "export"
         work_in.mkdir(parents=True, exist_ok=True)
@@ -362,7 +493,7 @@ class Exporter:
             job = work_in / f"{time.time_ns()}-{n}.json"
             doc = {"song": song.model_dump(mode="json"), "formats": formats, "parts": share,
                    "folder": str(folder), "shared": bool(rest), "quality": quality,
-                   "loud": loud}  # fmt: skip
+                   "loud": loud, "from": first}  # fmt: skip
             job.write_text(json.dumps(doc), encoding="utf-8")
             jobs.append(job)
             self.procs.append(

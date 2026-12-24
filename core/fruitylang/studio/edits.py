@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from fruitylang.studio import arrange, catalog
+from fruitylang.studio import arrange, catalog, racks
 from fruitylang.studio.model import (
     Automation,
     Clip,
@@ -381,6 +381,18 @@ def _one(proj: Project, e: dict[str, Any]) -> None:
             proj.lanes[i].name = str(e.get("name") or proj.lanes[i].name)
             proj.lanes[i].mute = bool(e.get("mute", proj.lanes[i].mute))
             proj.lanes[i].solo = bool(e.get("solo", proj.lanes[i].solo))
+            proj.lanes[i].color = str(e.get("color", proj.lanes[i].color))
+        case "remove_channel":
+            racks.remove(proj, int(e.get("index", -1)))
+        case "move_channel":
+            racks.move(proj, int(e.get("index", -1)), int(e["to"]))
+        case "copy_channel":
+            racks.duplicate(proj, int(e.get("index", -1)))
+        case "move_effect" | "copy_effect":
+            slot = e.get("to_slot")
+            to = int(e.get("to_insert", e["insert"])), None if slot is None else int(slot)
+            at = int(e["insert"]), int(e["slot"])
+            racks.effect(proj, at, to, copy=e["do"] == "copy_effect")
         case "loop":
             proj.loop = bool(e.get("on", True))
             if "bars" in e:  # 0 bars: the whole song again
@@ -403,13 +415,15 @@ def _one(proj: Project, e: dict[str, Any]) -> None:
             proj.name = str(e.get("name") or proj.name)
             proj.tempo = float(e["tempo"]) if e.get("tempo") else proj.tempo
             proj.key = str(e.get("key") or proj.key)
+            proj.swing = float(e.get("swing", proj.swing))
             proj.genre = str(e.get("genre") or proj.genre)
         case "arrange":
             arrange.act(proj, e, lambda: {str(i): r.name for i, r in enumerate(proj.rack)})
         case other:
             raise ValueError(
                 f"unknown edit '{other}': use pattern, delete_pattern, clip, delete_clip, "
-                "clear_clips, lane, loop, song, instrument, strip, effect, remove_effect, "
+                "clear_clips, lane, loop, song, instrument, remove_channel, move_channel, "
+                "copy_channel, strip, effect, remove_effect, move_effect, copy_effect, "
                 "automation, delete_automation or arrange"
             )
 

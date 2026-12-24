@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
+import functools
 import io
 import itertools
 import logging
@@ -83,7 +84,8 @@ def events(p: model.Project, pattern: str | None = None) -> tuple[list[Event], f
     """What sounds, by when it starts, and how many beats there are."""
     if pattern is not None:
         pat = p.pattern(pattern)
-        return (sorted(_pattern_events(pat)), pat.bars * 4.0) if pat else ([], 4.0)
+        some = swung(sorted(_pattern_events(pat)), p.swing) if pat else []
+        return some, pat.bars * 4.0 if pat else 4.0
     off = model.silent_lanes(p.lanes)
     ready = {x.id: _pattern_events(x) for x in p.patterns}
     out: list[Event] = []
@@ -92,14 +94,90 @@ def events(p: model.Project, pattern: str | None = None) -> tuple[list[Event], f
         if pat is None or c.mute or c.lane in off:
             continue
         at, end, skip = c.start, c.start + c.bars, c.offset % pat.bars
+        taken = recording(p, pat) is not None
         while at < end - 1e-6:  # a clip longer than its pattern plays it again
             n = min(pat.bars - skip, end - at)
+            if taken and n < pat.bars - 1e-6:  # cut: it goes on from there (`pieces`)
+                at, skip = at + n, 0.0
+                continue
             for b, length, ch, key, vel in ready[pat.id]:
                 if skip * 4 - 1e-6 <= b < (skip + n) * 4 - 1e-6:
                     room = (skip + n) * 4 - b
                     out.append((at * 4 + b - skip * 4, min(length, room), ch, key, vel))
             at, skip = at + n, 0.0
-    return sorted(out + _audio_events(p, off)), p.length() * 4.0
+    return sorted(swung(out, p.swing) + _audio_events(p, off)), p.length() * 4.0
+
+
+def swung(some: list[Event], swing: float) -> list[Event]:
+    """Every second 16th comes late, by half a 16th when `swing` is all the way up."""
+    if swing <= 0:
+        return some
+    out: list[Event] = []
+    for at, length, ch, key, vel in some:
+        s = at * 4
+        if round(s) % 2 and abs(s - round(s)) < 0.02:
+            late = swing * 0.125
+            out.append((at + late, max(0.03, length - late), ch, key, vel))
+        else:
+            out.append((at, length, ch, key, vel))
+    return out
+
+
+@functools.lru_cache(maxsize=512)
+def _seconds(sound: str) -> float:
+    """How long a sample is; 0 when it can't be told."""
+    import soundfile  # pyright: ignore[reportMissingTypeStubs]
+
+    try:
+        return float(soundfile.info(str(assets.real_path(sound))).duration)  # pyright: ignore
+    except Exception:
+        return 0.0
+
+
+def recording(p: model.Project, pat: model.Pattern) -> int | None:
+    """The channel of a pattern that is one long recording, started once: a take, a sung line."""
+    if len(pat.rows) + len(pat.roll) != 1:
+        return None
+    notes = _pattern_events(pat)
+    if len(notes) != 1:
+        return None
+    at, _, ch, key, _ = notes[0]
+    if at > 1e-6 or key != model.ROOT or ch >= len(p.rack):
+        return None
+    sound = p.rack[ch].sound
+    if not sound.lower().endswith(SAMPLES):
+        return None
+    bars = _seconds(sound) * (p.tempo or 130) / 240
+    return ch if bars > max(1.0, pat.bars * 0.6) else None
+
+
+class Piece(model.Outside):
+    channel: int = -1  # the rack's channel it is a part of
+
+
+def pieces(p: model.Project) -> list[Piece]:
+    """Clips that show only a part of a recording: split, or trimmed at either end. Those begin
+    in the middle of the sound and stop with the clip, so they play as audio does."""
+    out: list[Piece] = []
+    for c in p.clips:
+        pat = p.pattern(c.pattern)
+        ch = recording(p, pat) if pat else None
+        if pat is None or ch is None:
+            continue
+        r = p.rack[ch]
+        at, end, skip = c.start, c.start + c.bars, c.offset % pat.bars
+        while at < end - 1e-6:
+            n = min(pat.bars - skip, end - at)
+            if n < pat.bars - 1e-6:
+                out.append(
+                    Piece(
+                        name=pat.name, lane=c.lane, start=at, bars=n, mute=c.mute or r.mute,
+                        sound=r.sound, offset=skip, volume=0.78 if r.volume is None else r.volume,
+                        pan=r.pan or 0.0, insert=r.insert or 0, channel=ch,
+                    )
+                )  # fmt: skip
+            at, skip = at + n, 0.0
+    return out
 
 
 def bend(tension: float, x: float) -> float:
@@ -152,7 +230,7 @@ def curve(some: list[model.Automation]) -> list[float]:
 
 def audio_clips(p: model.Project) -> list[model.Outside]:
     """Audio that lies on the playlist itself, as FL's projects have it."""
-    return [o for o in p.outside if o.sound and not o.automation]
+    return [*(o for o in p.outside if o.sound and not o.automation), *pieces(p)]
 
 
 def _audio_events(p: model.Project, off: set[int]) -> list[Event]:
@@ -592,7 +670,9 @@ class Here:
 
     # ── the sound card, the metronome, keyboards ──────────────────────────
 
-    def metro(self, on: bool) -> None:
+    def metro(self, on: bool, loud: float = 0.7) -> None:
+        """`loud`: 0 to 1, 0.7 as it always was."""
+        suite.dll().lang_click((loud / 0.7) ** 2)
         suite.dll().lang_metro(int(on))
 
     @staticmethod

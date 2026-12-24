@@ -16,11 +16,14 @@ POST  /api/v1/undo                   undo FruityLang's last change
 POST  /api/v1/transport/play         {"mode": "song"|"pattern", "start": bar, "pattern": id}
 POST  /api/v1/transport/stop
 POST  /api/v1/transport/tempo        {"bpm": 128}
-PATCH /api/v1/channels/{i}           {"name","color","volume","pan","mute","solo","insert"} (undoable)
+PATCH /api/v1/channels/{i}           {"name","color","volume","pan","mute","solo","insert"} (undoable); "also": true with solo keeps the others soloed
 POST  /api/v1/channels/{i}/editor    open the channel's plugin window in FL
 POST  /api/v1/channels/{i}/preview   {"note": 60}: play a note on it
 GET   /api/v1/studio                 the Studio arrangement (below)
+GET   /api/v1/studio/look            {"song","base","opened"}: the song, the name of this copy, and how many songs were opened
 PUT   /api/v1/studio                 replace it; FL updates live if playing; returns {"rev"}
+PUT   /api/v1/studio?base=COPY       the same from a copy that may be old: what changed since is kept beside it ("merged"),
+                                     and a song that isn't open any more is left alone ("other"). Answers the next "base"
 GET   /api/v1/library                FL's synths, channel presets, samples, VSTs
 POST  /api/v1/library/load           {"path"}: add a sound to FL's channel rack (new channel)
 POST  /api/v1/create/say             {"text"}: what was said, as commands ("then": the rest of the sentence)
@@ -117,8 +120,11 @@ and an open Studio window updates live.
 
 Edits: `{"do": "pattern", "id", "name", "color", "bars", "rows", "notes"}`, `delete_pattern`,
 `{"do": "clip", "id", "pattern", "lane", "start", "bars"}`, `delete_clip`, `clear_clips`,
-`{"do": "lane", "index", "name", "mute", "solo"}`, `{"do": "loop", "on"}`. Rows are velocities or text
+`{"do": "lane", "index", "name", "mute", "solo", "color"}`, `{"do": "loop", "on"}`. Rows are velocities or text
 (`x` 100, `X` 120, `o` 60, `.` rest). Notes are MIDI numbers or FL names (`C5` = 60). Short rows repeat.
+For the rack: `{"do": "remove_channel", "index"}`, `copy_channel`, `{"do": "move_channel", "index", "to"}`: its notes
+and links go along. For the mixer: `{"do": "move_effect", "insert", "slot", "to_insert", "to_slot"}` and
+`copy_effect`. `{"do": "song", "swing": 0.3}`: every second 16th late.
 
 ```json
 {"edits": [
@@ -141,7 +147,8 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 | `POST /project/save` | `{"name"?, "replace"?}`: saves the song as `~/FruityLang/Songs/<name>.flang`. Another name makes a file of its own; `exists` in the answer means another song is called that and nothing was written. `GET /project` has `song`: `{"path", "changed"}`. |
 | `POST /project/load` | `{"path"}`: a saved or kept song or an `.flp`, which is read and never changed. |
 | `POST /project/open` | Writes a new `.flp` and opens it in FL. |
-| `POST /project/export` | `{"formats": ["mp3", "wav", "ogg", "flac", "mid", "flp"], "stems": false}`: files in `~/FruityLang/Exports`, made by FruityLang. `"pattern"`: the id of one pattern instead of the song. `"quality"`: `cd` (44.1 kHz, 24 bit), `video` (48 kHz) or `studio` (96 kHz, WAV in 32-bit float). `"loud"`: `mix` (as you hear it), `stream` (-14 LUFS) or `loud` (-9 LUFS), true peaks under -1 dB. `"by": "fl"` has FL render the audio instead: it closes for that, and without `"close": true` it refuses while FL is open. |
+| `POST /project/file` | `{"path", "do": "rename" \| "copy" \| "delete" \| "restore", "name"?}`: a saved song's file. A deleted one is kept in `Songs/Deleted`. |
+| `POST /project/export` | `{"formats": ["mp3", "wav", "ogg", "flac", "mid", "flp"], "stems": false}`: files in `~/FruityLang/Exports`, made by FruityLang. `"pattern"`: the id of one pattern instead of the song. `"quality"`: `cd` (44.1 kHz, 24 bit), `video` (48 kHz) or `studio` (96 kHz, WAV in 32-bit float). `"loud"`: `mix` (as you hear it), `stream` (-14 LUFS) or `loud` (-9 LUFS), true peaks under -1 dB. `"by": "fl"` has FL render the audio instead: it closes for that, and without `"close": true` it refuses while FL is open. `"bars": [4, 8]`: only 8 bars, from bar 5. |
 | `GET /keyboards` | `{"native", "names"}`: MIDI keyboards the sound engine listens to. Over the live socket, `{"do": "midi", "to": <channel>, "away": false}` says what they play, and `{"event": "midi", "to", "rows": [[ms ago, status, note, velocity]]}` tells what was played. |
 | `GET /controllers`, `PUT /controllers` | `{"links": [...], "devices": {name: {"auto", "take"}}}`: MIDI controller links that work in every song. A link is `{"id", "dev", "kind": "cc"\|"note"\|"bend"\|"prog"\|"start", "ch", "n", "to", "lo", "hi", "curve", "smooth", "take", "turns", "press"}`. `to` is what it moves: `mix:1:volume`, `ch:0:pan`, `knob:ch:0:<id>`, `knob:fx:1:0:<id>`, `sel:1` (first main knob of the lit sound), `do:play`. Links of one song are `links` in the song itself. |
 | Live socket | `{"do": "level", "to": "mix:3:volume", "v"}` is heard at once and not saved. `{"do": "midi-own", "ports": [{"still", "rows": [[status, number]]}]}` keeps linked controls from playing notes. `{"do": "light", "port", "rows"}` lights a controller's buttons. |
@@ -248,7 +255,7 @@ what was done to FL (tempo, levels, scripts). Edits to the song are undone in th
 | `POST /transport/play` | Also takes `"loop"`: how many bars to repeat from the start bar. |
 | `POST /transport/play` | Also takes `"into"`: how far into the first bar to start, 0 to 1, when FL plays its own playlist. |
 | `POST /transport/seek` | `{"bar"}`: carry on from there while it plays. `"moved": false` means play from there instead. |
-| `POST /transport/metronome` | `{"on": true}` or `false`: a click on every beat. |
+| `POST /transport/metronome` | `{"on": true}` or `false`: a click on every beat. `"loud"`: 0 to 1, how loud it is. |
 | `GET /faces/{window}` | Also takes `band=1`: a third number, the first row, then only the rows that changed since `seen`. |
 | `POST /faces` | Also takes `"name"`: the channel's or insert's name, so FL needn't be asked for it. |
 | `POST /studio/edit` | `{"do": "loop", "on", "start", "bars"}` sets the playlist loop (4, 8, 16, 32 or 64 bars). |

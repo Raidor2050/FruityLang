@@ -86,12 +86,12 @@ function stopSong() {
   if (DR.on) { squash($("#stop")); return drumHush(); } const on = playing || TRY.playing || LS.on; if (on) stop(); else if (!paused) { startBar = P.span && P.loop && startBar !== P.span[0] ? P.span[0] : 0; $("#stage").scrollTo({ left: Math.max(0, startBar * barPx - 120), behavior: "smooth" }); }
   paused = null; squash($("#stop")); renderNums(); movePlayhead();
 }
-function showMetro(on) { if (on === undefined) return; METRO = !!on; const m = $("#metro"); m.classList.toggle("on", METRO); m.ariaPressed = METRO; m.title = METRO ? "Metronome is on (M)" : "Metronome (M)"; }
-async function setMetro(on) { const was = METRO; showMetro(on); squash($("#metro")); try { await api("POST", "/transport/metronome", { on }); } catch { showMetro(was); } }
+function showMetro(on) { if (on === undefined) return; METRO = !!on; const m = $("#metro"); m.classList.toggle("on", METRO); m.ariaPressed = METRO; m.title = `${METRO ? "Metronome is on (M)" : "Metronome (M)"}. Right-click for how loud`; }
+async function setMetro(on) { const was = METRO; showMetro(on); squash($("#metro")); try { await api("POST", "/transport/metronome", { on, loud: metroLoud() }); } catch { showMetro(was); } }
 /** The top bar tightens a step at a time until everything on it fits, whatever the key or status says. */
 function fitTop() {
   const t = $("#top"), last = $("#full"), say = $("#sys span"); for (let i = 0; i < 4; i++) { t.dataset.fit = i; if (last.getBoundingClientRect().right <= innerWidth - 6 && (i || say.scrollWidth <= say.clientWidth + 1)) break; }
-  movePuck();
+  movePuck(); $("#views .on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 function wireCue() {
   const ro = new ResizeObserver(() => fitTop()); ro.observe($("#top")); for (const e of $("#top").children) if (!e.matches("#views, .grow")) ro.observe(e);

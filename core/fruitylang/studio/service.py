@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import json
 import logging
 import os
 import re
+import secrets
 import threading
 import time
 from pathlib import Path
@@ -28,6 +30,7 @@ from fruitylang.studio import (
     model,
     natives,
     pools,
+    racks,
     skins,
     suite,
 )
@@ -40,6 +43,7 @@ from fruitylang.studio.faces import Faces
 from fruitylang.studio.files import Files, fill
 from fruitylang.studio.here import Here
 from fruitylang.studio.keyboard import Keyboard
+from fruitylang.studio.merge import Copies, merge
 from fruitylang.studio.mirror import Mirror
 from fruitylang.studio.mixing import Mixing
 from fruitylang.studio.natives import Natives
@@ -102,6 +106,7 @@ def first_kit() -> str:
 
 class Studio:
     clicks = False  # the metronome
+    click_loud = 0.7  # and how loud it is
 
     def __init__(self, engine: Engine, path: Path | None = None) -> None:
         self.engine = engine
@@ -111,6 +116,9 @@ class Studio:
         self._library: list[assets.Sound] | None = None
         self.lock = threading.RLock()
         self.rev = 0
+        self._run = secrets.token_hex(3)  # copies of an earlier run mean nothing to this one
+        self.song = 0  # counts the songs opened: an edit of the last one isn't for this one
+        self.copies = Copies()
         self._ours_at: tuple[float, bool] = (0.0, False)
         self._last_form: dict[str, str] = {}  # so a genre's next song is laid out differently
         self.files = Files(self)
@@ -173,6 +181,38 @@ class Studio:
     def get(self) -> dict[str, Any]:
         return model.as_json(self.project)
 
+    def look(self) -> dict[str, Any]:
+        """The song for a page that will save it: `base` goes along with what it saves."""
+        with self.lock:
+            doc = json.loads(self.project.model_dump_json())
+            return {"song": doc, "opened": self.song, "base": self._base(doc)}
+
+    def _base(self, doc: dict[str, Any]) -> str:
+        return self.copies.keep(f"{self._run}.{self.rev}", self.song, doc)
+
+    def save(self, doc: dict[str, Any], base: str) -> dict[str, Any]:
+        """The song as a page has it, that started from `base`. What changed here since then
+        stays. ``merged``: so there's more in the song now than the page knows of. ``other``:
+        another song was opened meanwhile, and nothing was written."""
+        with self.lock:
+            had = self.copies.get(base)
+            if had is not None and had[0] != self.song:
+                return {"other": True, "base": base}
+            if had is None or base == f"{self._run}.{self.rev}":
+                out = self.put(doc)
+                return {**out, "base": self._base(json.loads(self.project.model_dump_json()))}
+            mine = json.loads(model.Project.model_validate(doc).model_dump_json())
+            now = json.loads(self.project.model_dump_json())
+            both = merge(had[1], now, mine)
+            if both == now:
+                out: dict[str, Any] = {"saved": True, "rev": self.rev}
+            else:
+                out = self.put(both)
+            if both == mine:
+                return {**out, "base": self._base(mine)}
+            name = self.copies.keep(f"{self._run}.{self.rev}m", self.song, mine)
+            return {**out, "base": name, "merged": True}
+
     def put(self, doc: dict[str, Any], *, follow: bool = True) -> dict[str, Any]:
         project = model.Project.model_validate(doc)
         self.mirror.touched = time.monotonic()
@@ -201,9 +241,11 @@ class Studio:
                 self.hand.follow(old, project, calls)
         return out
 
-    def adopt(self, project: model.Project) -> None:
-        """Take a project the file engine just wrote out, without marking changes."""
+    def adopt(self, project: model.Project, *, other: bool = False) -> None:
+        """Take a project the file engine just wrote out, without marking changes. `other`: it's
+        another song than the one that was open."""
         with self.lock:
+            self.song += other
             self.project = project
             model.save(project, self.path)
             self.rev += 1
@@ -456,7 +498,7 @@ class Studio:
             song.name = str(how["name"]).strip()[:120] or song.name
         self.player.stop()
         self.keep()
-        self.adopt(song)
+        self.adopt(song, other=True)
         self.songbox.belongs(None, same=not genre)
         return {"name": song.name, "length": song.length()}
 
@@ -506,10 +548,10 @@ class Studio:
         self.keep()
         if p.resolve().parent == songs_folder().resolve():
             song.name = song.name if file_for(song.name) == p else p.stem  # renamed in Explorer
-            self.adopt(song)
+            self.adopt(song, other=True)
             self.songbox.belongs(p, same=True)
         else:
-            self.adopt(song)
+            self.adopt(song, other=True)
             self.songbox.belongs(None, same=True)
         return {"name": song.name, "patterns": len(song.patterns), "clips": len(song.clips),
                 "channels": len(song.rack)}  # fmt: skip
@@ -833,7 +875,7 @@ class Studio:
                 midi.place(song, cells, roll, label, 0, lane)
         self.player.stop()
         self.keep()
-        self.adopt(model.Project.model_validate(song.model_dump()))
+        self.adopt(model.Project.model_validate(song.model_dump()), other=True)
         self.songbox.belongs(None, same=False)
         self.emit({"event": "job", "phase": "done", "text": "Written out"})
         return {"name": title, "tempo": heard.tempo, "key": heard.key, "bars": heard.bars,
@@ -879,23 +921,28 @@ class Studio:
                 return live
         return [
             {"index": i, "name": r.name, "hex": r.color, "mixer": r.insert or 0, "muted": r.mute,
+             "solo": r.solo,
              "volume": 0.78 if r.volume is None else r.volume, "away": True}
             for i, r in enumerate(p.rack)
         ]  # fmt: skip
 
     def channel(self, index: int, want: dict[str, Any]) -> bool:
         """Change a channel in the song itself. False when it's one only FL has."""
-        p = self.project
-        if not 0 <= index < len(p.rack) or (not self.engine.apart and self.files.ours()):
+        if not self.engine.apart and self.files.ours():
             return False
-        song = p.model_copy(deep=True)
-        if "solo" in want:  # on: only this one is heard. Off: all of them are
-            for i, r in enumerate(song.rack):
-                r.mute = bool(want["solo"]) and i != index
-        for k, v in want.items():
-            if k != "solo":
-                setattr(song.rack[index], k, v)
-        self.put(song.model_dump())
+        with self.lock:
+            p = self.project
+            if not 0 <= index < len(p.rack):
+                return False
+            song = p.model_copy(deep=True)
+            if "solo" in want:
+                racks.solo(song, index, bool(want["solo"]), also=bool(want.get("also")))
+            for k, v in want.items():
+                if k == "mute":
+                    song.rack[index].mute = song.rack[index].held = bool(v)
+                elif k not in ("solo", "also"):
+                    setattr(song.rack[index], k, v)
+            self.put(song.model_dump())
         return True
 
     def _fill(self) -> None:
@@ -918,10 +965,13 @@ class Studio:
         load, ms = self.here.health() if self.here.able else (0.0, 0.0)
         return {"load": round(load, 3), "ms": round(ms, 1), "keyboards": self.keyboard.names}
 
-    def metronome(self, on: bool) -> dict[str, Any]:
-        """A click on every beat, from FruityLang's own player and from FL's when that's linked."""
+    def metronome(self, on: bool, loud: float | None = None) -> dict[str, Any]:
+        """A click on every beat, from FruityLang's own player and from FL's when that's linked.
+        `loud`: 0 to 1, for FruityLang's own."""
+        if loud is not None:
+            self.click_loud = max(0.0, min(1.0, loud))
         if self.here.able:
-            self.here.metro(on)
+            self.here.metro(on, self.click_loud)
         self.clicks = on
         if self.engine.apart or not (self.engine.fake or self.engine.link()):
             return {"on": on}

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/studio/cue.css">
 <link rel="stylesheet" href="/studio/collage.css">
 <link rel="stylesheet" href="/studio/reference.css"><link rel="stylesheet" href="/studio/hum.css">
-<link rel="stylesheet" href="/studio/suite.css"><link rel="stylesheet" href="/studio/hosted.css"><link rel="stylesheet" href="/studio/classic.css"><link rel="stylesheet" href="/studio/skin.css"><link rel="stylesheet" href="/studio/crt.css"><link rel="stylesheet" href="/studio/kb.css"><link rel="stylesheet" href="/studio/keyrec.css"><link rel="stylesheet" href="/studio/saving.css"><link rel="stylesheet" href="/studio/head.css"><link rel="stylesheet" href="/studio/create.css"><link rel="stylesheet" href="/studio/space.css"><link rel="stylesheet" href="/studio/dj.css"><link rel="stylesheet" href="/studio/learn.css">
+<link rel="stylesheet" href="/studio/suite.css"><link rel="stylesheet" href="/studio/hosted.css"><link rel="stylesheet" href="/studio/classic.css"><link rel="stylesheet" href="/studio/skin.css"><link rel="stylesheet" href="/studio/crt.css"><link rel="stylesheet" href="/studio/kb.css"><link rel="stylesheet" href="/studio/keyrec.css"><link rel="stylesheet" href="/studio/saving.css"><link rel="stylesheet" href="/studio/head.css"><link rel="stylesheet" href="/studio/create.css"><link rel="stylesheet" href="/studio/space.css"><link rel="stylesheet" href="/studio/dj.css"><link rel="stylesheet" href="/studio/learn.css"><link rel="stylesheet" href="/studio/picks.css">
 </head>
 <body data-view="playlist">
 <header id="top">
@@ -21,7 +21,7 @@
   <div id="pos" title="Bar and beat">1.1</div>
   <label id="tempo" title="Click for the dial, or drag or scroll here (T)"><input id="bpm" value="130" inputmode="decimal" aria-label="Tempo"><span>BPM</span></label>
   <button id="key" title="Change the key (Y)">Key</button>
-  <nav id="views" aria-label="Views" title="Ctrl+Tab, or 1 to 9"><i id="puck"></i><button data-view="playlist">Playlist</button><button data-view="rack">Channel rack</button><button data-view="roll">Piano roll</button><button data-view="mixer">Mixer</button><button data-view="plugins">Plugins/VSTs</button><button data-view="record">Record</button><button data-view="create">Create</button><button data-view="dj">Mix/DJ</button><button data-view="space">3D</button></nav>
+  <nav id="views" aria-label="Views" title="Ctrl+Tab, or 1 to 9"><i id="puck"></i><button data-view="playlist">Playlist</button><button data-view="rack" data-s="Rack">Channel rack</button><button data-view="roll" data-s="Roll">Piano roll</button><button data-view="mixer">Mixer</button><button data-view="plugins" data-s="Plugins">Plugins/VSTs</button><button data-view="record">Record</button><button data-view="create">Create</button><button data-view="dj">Mix/DJ</button><button data-view="space">3D</button></nav>
   <span class="grow"></span>
   <div id="sys"><i></i><span>Connecting</span><button hidden></button></div>
   <button id="open-fl" class="btn" data-sync="closed"><i></i><span>Open in FL</span></button>
@@ -31,11 +31,11 @@
 
 <main id="main">
   <section id="stage" class="view" aria-label="Playlist">
-    <div id="ruler-row"><div class="corner"><button id="loop" class="text on" title="Loop on or off" aria-label="Loop"><svg viewBox="0 0 16 16"><path d="M11 2l2.5 2.5L11 7M13 4.5H5.5A3.5 3.5 0 0 0 2 8M5 14l-2.5-2.5L5 9M3 11.5h7.5A3.5 3.5 0 0 0 14 8"/></svg></button><button id="loop-len" class="text"></button><span class="grow"></span><button id="magnet" aria-label="Snap to grid"><svg viewBox="0 0 16 16"><path d="M3 2v6a5 5 0 0 0 10 0V2M3 5h3M10 5h3M6 2v6a2 2 0 0 0 4 0V2M3 2h3M10 2h3"/></svg></button><button id="grid-size" class="text" title="Grid size"></button></div><div id="ruler"><i id="cue" title="Drag to choose where the playlist starts"><svg viewBox="0 0 20 18"><path d="M3 1.5h14a1.5 1.5 0 0 1 1.3 2.3l-7 11.8a1.5 1.5 0 0 1-2.6 0l-7-11.8A1.5 1.5 0 0 1 3 1.5z"/></svg><b></b></i><i id="now" hidden></i><canvas id="energy"></canvas><div id="marks"></div><div id="nums"></div></div></div>
+    <div id="ruler-row"><div class="corner"><button id="loop" class="text on" title="Loop on or off" aria-label="Loop"><svg viewBox="0 0 16 16"><path d="M11 2l2.5 2.5L11 7M13 4.5H5.5A3.5 3.5 0 0 0 2 8M5 14l-2.5-2.5L5 9M3 11.5h7.5A3.5 3.5 0 0 0 14 8"/></svg></button><button id="loop-len" class="text"></button><span class="grow"></span><button id="cut-tool" title="Scissors: click a clip to cut it in two (S)" aria-label="Scissors" aria-pressed="false"><svg viewBox="0 0 16 16"><circle cx="4" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><path d="M5.6 5.2 14 12M5.6 10.8 14 4"/></svg></button><button id="magnet" aria-label="Snap to grid"><svg viewBox="0 0 16 16"><path d="M3 2v6a5 5 0 0 0 10 0V2M3 5h3M10 5h3M6 2v6a2 2 0 0 0 4 0V2M3 2h3M10 2h3"/></svg></button><button id="grid-size" class="text" title="Grid size"></button></div><div id="ruler"><i id="cue" title="Drag to choose where the playlist starts"><svg viewBox="0 0 20 18"><path d="M3 1.5h14a1.5 1.5 0 0 1 1.3 2.3l-7 11.8a1.5 1.5 0 0 1-2.6 0l-7-11.8A1.5 1.5 0 0 1 3 1.5z"/></svg><b></b></i><i id="now" hidden></i><canvas id="energy"></canvas><div id="marks"></div><div id="nums"></div></div></div>
     <div id="lanes"></div>
   </section>
   <section id="rack" class="view" aria-label="Channel rack">
-    <div class="bar-head"><b class="pat-name"></b><div class="seg" id="bars" title="Pattern length in bars"><button data-bars="1">1</button><button data-bars="2">2</button><button data-bars="4">4</button><button data-bars="8">8</button></div><span>bars</span><span class="grow"></span><button id="nb-copy" class="text" disabled>Copy notes</button><button id="nb-paste" class="text" disabled>Paste notes</button><button id="rack-rec" class="text" title="Record what your keys play. Right-click to choose the track" hidden><i></i><span></span></button><button class="text" data-hear>Play pattern</button></div>
+    <div class="bar-head"><b class="pat-name"></b><div class="seg" id="bars" title="Pattern length in bars"><button data-bars="1">1</button><button data-bars="2">2</button><button data-bars="4">4</button><button data-bars="8">8</button></div><span>bars</span><div id="swing" title="Swing: every second 16th comes late. Drag or scroll, double-click for none"><div class="dial"></div><span>Swing</span><small></small></div><span class="grow"></span><button id="nb-copy" class="text" disabled>Copy notes</button><button id="nb-paste" class="text" disabled>Paste notes</button><button id="rack-rec" class="text" title="Record what your keys play. Right-click to choose the track" hidden><i></i><span></span></button><button class="text" data-hear>Play pattern</button></div>
     <div id="rows"></div>
   </section>
   <section id="roll" class="view" aria-label="Piano roll">
@@ -115,6 +115,7 @@
 </div></section>
 
 <section id="strip">
+  <div id="master"><div class="dial" role="slider" tabindex="0" aria-label="Master volume" aria-valuemin="0" aria-valuemax="100"></div><div><span>Master</span><small></small></div></div>
   <button id="new-pattern" class="text" title="New pattern (N)">New pattern</button>
   <div id="patterns"></div>
   <button id="import" class="text" title="MIDI, a recording or a sound. Or drop it anywhere">Import</button>
@@ -162,6 +163,7 @@
 <script src="/studio/collage.js"></script>
 <script src="/studio/reference.js"></script><script src="/studio/tunes.js"></script><script src="/studio/glow.js"></script>
 <script src="/studio/midi-map.js"></script><script src="/studio/learn.js"></script>
+<script src="/studio/hands.js"></script><script src="/studio/picks.js"></script><script src="/studio/racks.js"></script><script src="/studio/dials.js"></script><script src="/studio/shelf.js"></script>
 <script src="/studio/views.js"></script>
 </body>
 </html>

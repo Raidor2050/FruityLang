@@ -98,6 +98,7 @@ class Lane(BaseModel):
     name: str = "Track"
     mute: bool = False
     solo: bool = False
+    color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$")
 
 
 def silent_lanes(lanes: list[Lane]) -> set[int]:
@@ -129,6 +130,8 @@ class Instrument(BaseModel):
     pitch: int = Field(default=0, ge=-24, le=24)
     cut: bool = False  # a new note stops the last one (808s, hats)
     mute: bool = False
+    solo: bool = False
+    held: bool = False  # was it muted before another one was soloed?
     knobs: dict[str, float] = Field(
         default_factory=dict
     )  # one of our plugins: moved from its preset; another maker's VST3: by param id
@@ -265,6 +268,7 @@ class Project(BaseModel):
     loop: bool = True
     span: tuple[int, int] | None = None  # the bars that loop: (first, how many). None: all
     tempo: float | None = Field(default=None, ge=10, le=522)
+    swing: float = Field(default=0.0, ge=0, le=1)  # every second 16th late, all the way up by half
     key: str = ""
     original_key: str = ""  # the key it was in before it was moved
     rack: list[Instrument] = Field(default_factory=list[Instrument])
@@ -385,7 +389,7 @@ def _mark(was: Instrument | Effect | None, now: Instrument | Effect) -> None:
     in the file we write; those are turned in FL by hand, so to say (`late`, natives.py)."""
     from fruitylang.studio import stock
 
-    skip = {"fresh", "late"}
+    skip = {"fresh", "late", "solo", "held"}
     if was is None or was.model_dump(exclude={*skip, "knobs"}) != now.model_dump(
         exclude={*skip, "knobs"}
     ):

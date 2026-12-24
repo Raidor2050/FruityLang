@@ -2,6 +2,43 @@
 
 ## [Unreleased]
 
+### 0.27.0 · Many hands (25 December 2026)
+
+**Playlist**
+
+- Pick several clips: Ctrl+drag a box, Ctrl+click, or Ctrl+A. Move, copy, paste, cut, stretch and delete them together, and move them with the arrow keys.
+- Ctrl+B duplicates the clip, or everything you picked, to the right, as in FL Studio. A copy never lands on top of the next clip.
+- Scissors (S) cut a clip in two where you click. Drag a clip's left edge to trim its start. Recordings can be cut and trimmed too.
+- Tracks can be dragged into another order, coloured and deleted. Right-click the strip at a track's left.
+
+**Piano roll**
+
+- Shift+drag on a note duplicates it, as in FL Studio. Ctrl+B duplicates the picked notes to the right, and the pattern grows to fit them.
+- Moving notes against either end keeps their shape: chords aren't squashed, and nothing is pushed past the end.
+
+**Channel rack and mixer**
+
+- Rename, duplicate, reorder and remove channels. Solo a sound right on its row, and choose its mixer track there.
+- Drag a mixer effect to another place or another track. With Ctrl it's copied.
+- A swing knob on the channel rack.
+
+**Everywhere**
+
+- A master volume knob at the bottom left. On Mix/DJ it works the decks.
+- Ctrl+Z says what it undid, and never brings back another song. Mutes, volumes and the tempo show the right thing after it, also while the song plays.
+- Two changes at the same moment are both kept: yours, and Claude's, a controller's or FL Studio's. A clip you're dragging or a name you're typing stays yours while it happens.
+- Saved songs show when they were saved, can be searched, renamed and duplicated, and a deleted one can be brought back.
+- Export only some bars, or only the loop.
+- Right-click the metronome to choose how loud it clicks.
+- Keys like Delete only touch clips when you can see the playlist, and clicking out of a menu no longer adds a clip or a step.
+- In small windows every tab, side tab and shortcut can be reached. The shortcuts page includes everything new.
+
+**Mix/DJ**
+
+- The decks have their songs again after a restart, and the master and headphone levels stay as you left them.
+- Type a song's exact BPM, or slide its beats until they sit on the drums: right-click it in the crate.
+- Ctrl+Z brings back a hot cue you removed. No deck button is cut off any more.
+
 ### 0.26.1 · Only leaving (25 December 2026)
 
 - Clicking out of something no longer writes a note in the piano roll: a menu, a pop-up, the chord box, a box you were typing in, or another window. The next click writes as usual.

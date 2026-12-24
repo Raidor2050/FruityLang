@@ -100,9 +100,11 @@ function djEnded(d) { if (DM.auto) dmEnded(d); }
 
 // ── a value anything can turn: the screen, a controller, the director ─────
 const DEF = { hi: .5, mid: .5, low: .5, filter: .5, fader: 1, trim: .5, tempo: .5, phones: 0, x: .5, master: .8, phonesMix: 0, phonesLevel: .8, fxLevel: .5 };
+// how loud things were stays from one time to the next
+const DJ_KEEP = ["master", "phonesMix", "phonesLevel"]; try { const was = JSON.parse(localStorage.djLevels || "{}"); for (const k of DJ_KEEP) if (typeof was[k] === "number") DJ.c[k] = Math.max(0, Math.min(1, was[k])); } catch { /* as they come */ }
 const eqGain = (v) => (v <= .5 ? Math.pow(v * 2, 1.7) : Math.pow(10, (v - .5) * 2 * 6 / 20));
 function djSet(name, v, by = "hand") {
-  v = djClamp(v, 0, 1); if (by !== "dream" && by !== "init") dmGrabbed(name); if (DJ.c[name] === v) return; if (name.endsWith(".tempo") && DK[+name[0]].tied) { if (!DJ.toldTempo || performance.now() - DJ.toldTempo > 20000) { DJ.toldTempo = performance.now(); toast(`It follows deck ${2 - +name[0]}. Press Sync to let it go`); } return; } DJ.c[name] = v; djApply(name); for (const f of DJ.watch[name] || []) f(v, by);
+  v = djClamp(v, 0, 1); if (by !== "dream" && by !== "init") dmGrabbed(name); if (DJ.c[name] === v) return; if (name.endsWith(".tempo") && DK[+name[0]].tied) { if (!DJ.toldTempo || performance.now() - DJ.toldTempo > 20000) { DJ.toldTempo = performance.now(); toast(`It follows deck ${2 - +name[0]}. Press Sync to let it go`); } return; } DJ.c[name] = v; djApply(name); if (DJ_KEEP.includes(name)) localStorage.djLevels = JSON.stringify(Object.fromEntries(DJ_KEEP.map(k => [k, djGet(k)]))); for (const f of DJ.watch[name] || []) f(v, by);
 }
 const djGet = (name) => (DJ.c[name] === undefined ? DEF[name.split(".").pop()] ?? 0 : DJ.c[name]);
 function djApply(name) {
@@ -157,7 +159,7 @@ async function djLoad(n, id, { quiet = false, cueAt = null } = {}) {
     Object.assign(d, { id, row, wave: new Uint8Array(wave), beats: beats0, voice: null, on: false, over: false, loop: null, away: null, semis: 0, stems: {}, est: 0, pos: 0, spin: 0, phrase: -1, cue: 0, v: 0, slip: false, fxOn: false, burst: 0, over2: null });
     d.est = d.pos = d.cue = first; const main = new Int16Array((row.frames || Math.round(row.seconds * SR)) * 2); djSend({ k: "load", d: n, id, main, beats: Float64Array.from(d.beats), parts: {}, cue: d.cue, auto: autoGain(row) }, [main.buffer]); pour.onto(n, () => d.loading === turn && d.id === id).catch((e) => toast(e.message, true));
     if (DJ.lead === n && DK[1 - n].row) djLeadTo(1 - n); djSend({ k: "sync", d: n, on: d.sync, rate: d.rate || 0 }); djSend({ k: "set", d: n, v: { quant: DJ.quant, slip: false, lock: d.lock, semis: 0 } }); djSend({ k: "slip", d: n, on: false }); djSend({ k: "fx", d: n, v: { kind: d.fx, on: false, beats: d.fxBeats } }); djLead();
-    djLanded(n); djCrate(); dmPlanSoon(); setTimeout(() => { const x = DK.some(d => d.on) && djNext(); if (x) djSoon(x.id); }, 5000); if (Object.keys(row.parts || {}).length) djParts(d, turn).catch(quietly); return true;
+    djLanded(n); djKeepDecks(); djCrate(); dmPlanSoon(); setTimeout(() => { const x = DK.some(d => d.on) && djNext(); if (x) djSoon(x.id); }, 5000); if (Object.keys(row.parts || {}).length) djParts(d, turn).catch(quietly); return true;
   } catch (e) { toast(e.message, true); return false; } finally { if (turn === d.loading) djWait(n, false); }
 }
 async function djParts(d, turn = d.loading) {
@@ -219,12 +221,24 @@ const DO = {
     const cues = d.row.cues = d.row.cues || Array(8).fill(null), c = cues[i]; if (c) { await djSound(); djSend({ k: "leap", d: d.n, at: c.at * SR, play: true }); return; }
     const at = snapBeat(d, d.est), p = partAt(d, at); cues[i] = { at: at / SR, name: p ? kindOf(p.p.kind)[0] : `Cue ${i + 1}`, kind: p ? p.p.kind : "verse" }; djKeepCues(d); djPads(d.n); popIn($(`#dj [data-pad="${d.n}.${i}"]`));
   },
-  forget(d, i) { if (!d.row.cues || !d.row.cues[i]) return; DJ.gone = [{ id: d.id, i, cue: d.row.cues[i] }]; d.row.cues[i] = null; djKeepCues(d); djPads(d.n); toast("Hot cue removed"); },
+  forget(d, i) { if (!d.row.cues || !d.row.cues[i]) return; DJ.gone.push({ id: d.id, i, cue: d.row.cues[i] }); d.row.cues[i] = null; djKeepCues(d); djPads(d.n); toast("Hot cue removed. Ctrl+Z brings it back"); },
   browse(d, by) { const rows = djShown(); if (!rows.length) return; DJ.chosen = djClamp(DJ.chosen + by, 0, rows.length - 1); DJ.sel.clear(); DJ.sel.add(rows[DJ.chosen].id); djSoon(rows[DJ.chosen].id); djMarkRow(true); },
   load(d, down) { if (!down) return; const r = djShown()[DJ.chosen] || djNext(); if (r) djLoad(d.n, r.id); },
   loadFree(d, down) { if (down) DO.load(DK[DK[0].on && !DK[1].on ? 1 : DK[0].row && !DK[1].row ? 1 : 0], true); },
   again(d, down) { if (down) djAgain(16); }, tape(d, down) { if (down) djTape(); }, shotAt(d, i, down) { if (down) djShot(i); },
 };
+/** Ctrl+Z on Mix/DJ: the hot cue removed last, back on its pad. */
+function djUndo() {
+  const g = DJ.gone.pop(); if (!g) return toast("No hot cue to bring back"); const d = DK.find(x => x.id === g.id), row = d ? d.row : DJ.rows.find(r => r.id === g.id); if (!row) return djUndo();
+  const cues = row.cues = row.cues || Array(8).fill(null), i = cues[g.i] ? cues.indexOf(null) : g.i; if (i < 0) return toast("All eight pads are taken"); cues[i] = g.cue;
+  if (d) { djKeepCues(d); djPads(d.n); popIn($(`#dj [data-pad="${d.n}.${i}"]`)); } else api("PATCH", `/dj/track/${g.id}`, { cues }).catch(quietly); toast(`${g.cue.name || "The hot cue"} is back on pad ${i + 1}`);
+}
+/** The songs on the decks are there again after a restart, at their start and not playing. */
+function djKeepDecks() { localStorage.djDecks = JSON.stringify(DK.map(d => (d.row && !d.row.live ? d.id : ""))); }
+async function djComeBack() {
+  if (DJ.cameBack) return; DJ.cameBack = true; let ids; try { ids = JSON.parse(localStorage.djDecks || "[]"); } catch { return; }
+  for (const n of [0, 1]) { const r = ids[n] && DJ.rows.find(x => x.id === ids[n]); if (r && r.state === "ready" && r.there !== false && !DK[n].row) await djLoad(n, r.id, { quiet: true }).catch(quietly); }
+}
 function djStems(d) { const v = {}; for (const s of STEMS) v[s] = d.stems[s] === false ? 0 : 1; djSend({ k: "set", d: d.n, v }); djInfo(d.n); djPads(d.n); }
 function djKeepCues(d) { if (d.row.live) return; const row = DJ.rows.find(r => r.id === d.id); if (row) row.cues = d.row.cues; api("PATCH", `/dj/track/${d.id}`, { cues: d.row.cues }).catch(quietly); }
 /** Take the mix back so many bars, both decks together, and every knob to where it was then. */
@@ -234,7 +248,7 @@ function djAgain(bars) {
   const old = DJ.log.findLast(x => x.t <= then) || DJ.log[0]; if (old) { for (const k in old.c) djSet(k, old.c[k], "dream"); DJ.log = DJ.log.filter(x => x.t <= then).map(x => ({ ...x, t: x.t + secs * 1000 })); }
   toast(`Back ${bars} bars. Try it again`); DJ.back = performance.now();
 }
-setInterval(() => { if (djHere() && DK.some(d => d.on)) { DJ.log.push({ t: performance.now(), c: { ...DJ.c } }); if (DJ.log.length > 900) DJ.log.splice(0, 200); } }, 250);
+setInterval(() => { if (DJ.on && djHere() && DK.some(d => d.on)) { DJ.log.push({ t: performance.now(), c: { ...DJ.c } }); if (DJ.log.length > 900) DJ.log.splice(0, 200); } }, 250);
 
 // ── shots: eight sounds made here, in time with what plays ────────────────
 const SHOTS = ["Horn", "Siren", "Boom", "Riser", "Claps", "Zap", "Fall", "Bell"];

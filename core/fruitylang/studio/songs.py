@@ -61,6 +61,17 @@ def music(p: model.Project) -> bool:
 def mark(p: model.Project) -> str:
     """What the song is. How it stands with FL, and what was selected, are not part of it."""
     doc = p.model_dump(exclude={"version", "linked", "built", "base", "span"})
+    if not doc["swing"]:  # newer than the marks of songs saved before it: only when it's used
+        doc.pop("swing")
+    for holder in (doc, *doc["arrangements"]):
+        for lane in holder["lanes"]:
+            if not lane["color"]:
+                lane.pop("color")
+    for ins in doc["rack"]:
+        if not ins["solo"]:
+            ins.pop("solo")
+        if not ins["held"]:
+            ins.pop("held")
     for item in [*doc["rack"], *doc["mixer"].values()]:
         item.pop("fresh", None)
         item.pop("late", None)
@@ -128,10 +139,61 @@ class Songs:
         s.emit({"event": "saved", "name": name})
         return {"saved": True, "name": name, "path": str(path)}
 
-    def rows(self, where: Path, kind: str, most: int) -> list[dict[str, str]]:
+    def rows(self, where: Path, kind: str, most: int) -> list[dict[str, Any]]:
         found: list[tuple[float, Path]] = []
         for p in where.glob(f"*{kind}"):
             with contextlib.suppress(OSError):
                 found.append((p.stat().st_mtime, p))
         found.sort(reverse=True)
-        return [{"name": p.stem, "path": str(p)} for _, p in found[:most]]
+        return [{"name": p.stem, "path": str(p), "when": round(at)} for at, p in found[:most]]
+
+    def file(self, path: str, do: str, name: str = "") -> dict[str, Any]:
+        """Rename, copy or delete a saved song. A deleted one waits in Songs/Deleted: "restore"
+        puts it back."""
+        p, home = Path(path).resolve(), folder().resolve()
+        gone = home / "Deleted"
+        at = gone if do == "restore" else home
+        if p.suffix.lower() != KIND or p.parent != at:
+            raise ValueError("that isn't one of the songs you saved")
+        if not p.is_file():
+            raise ValueError(f"{p.name} isn't there any more")
+        mine = bool(self.path) and Path(self.path).resolve() == p
+
+        def free(where: Path, stem: str) -> Path:
+            to, n = where / f"{stem}{KIND}", 2
+            while to.exists():
+                to, n = where / f"{stem} {n}{KIND}", n + 1
+            return to
+
+        if do == "rename":
+            if not (name := " ".join(name.split())[:120]):
+                raise ValueError("Give it a name")
+            to = file_for(name).resolve()
+            if to != p and to.exists() and not to.samefile(p):
+                raise ValueError(f'There is already a song called "{to.stem}"')
+            changed = self.changed() if mine else False
+            song = read(p)
+            song.name = name
+            back = home / "Backup"
+            back.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, back / p.name)
+            model.save(song, p)
+            p.replace(to)
+            if mine:
+                with self.studio.lock:
+                    self.studio.adopt(self.studio.project.model_copy(update={"name": name}))
+                    self.belongs(to, same=not changed)
+        elif do == "copy":
+            to = free(home, re.sub(r" copy( \d+)?$", "", p.stem) + " copy")
+            song = read(p)
+            song.name = to.stem
+            model.save(song, to)
+        elif do in ("delete", "restore"):
+            gone.mkdir(parents=True, exist_ok=True)
+            to = free(gone if do == "delete" else home, p.stem)
+            p.replace(to)
+            if mine:  # it's still open, as a song that isn't saved
+                self.belongs(None, same=False)
+        else:
+            raise ValueError("rename, copy, delete or restore")
+        return {"path": str(to), "name": to.stem}
