@@ -134,7 +134,7 @@ function renderRoll() {
   if (R.ch === null) { const c = CH.find(c => isTune(c) && notesOf(p, c.index).length) || CH.find(isTune) || CH[0]; R.ch = c ? String(c.index) : null; }
   for (const c of CH.filter(c => isTune(c) || String(c.index) === R.ch || notesOf(p, c.index).length)) {
     const b = btn(c.name, "pick" + (String(c.index) === R.ch ? " on" : "") + (notesOf(p, c.index).length ? " has" : ""), () => { R.ch = String(c.index); R.sel.clear(); playWith(c.index); renderRoll(); });
-    b.style.setProperty("--c", hexOf(c, p)); box.append(b);
+    b.style.setProperty("--c", hexOf(c, p)); b.oncontextmenu = (e) => openMenu(e, [...nbMenu(String(c.index)), ["Open its mixer track", () => openMixer(c)]]); box.append(b);
   }
   if (R.auto !== sel + R.ch) { R.auto = sel + R.ch; frameRoll(p); }
   rollChanged(); drawRoll(); palSync();

@@ -44,6 +44,6 @@ function qtMenu(e, chords) {
   const ends = btn("Ends too", localStorage.quantEnds === "1" ? "on" : "", () => { const on = localStorage.quantEnds !== "1"; localStorage.quantEnds = on ? "1" : "0"; ends.classList.toggle("on", on); ends.ariaPressed = on; });
   ends.title = "Lengths land on the grid as well, not only the starts"; ends.ariaPressed = localStorage.quantEnds === "1"; const last = row(QUANT.slice(4)); last.append(ends);
   box.append(el("small", "", `Quantize ${n} ${n === 1 ? "note" : "notes"}`), row(QUANT.slice(0, 4)), last);
-  openMenu(e, [box, ["Chords", chords]]);
+  openMenu(e, [box, ["Copy", () => nbCopy(R.ch)], ["Cut", () => nbCopy(R.ch, true)], ["Chords", chords]]);
 }
 if (typeof module !== "undefined") module.exports = { qtNotes };

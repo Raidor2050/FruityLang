@@ -246,7 +246,7 @@ function playWith(index) {
 }
 function markPlayed() {
   const now = playNow(), c = CH.find(x => x.index === now); $$(".row").forEach(r => r.classList.toggle("keys", +r.dataset.ch === now)); $$(".dock").forEach(d => d.classList.toggle("on", d.dataset.ch !== "" && +d.dataset.ch === now)); $$(".pad").forEach(d => d.classList.toggle("on", +d.dataset.ch === now));
-  const t = $("#typing"); t.style.setProperty("--c", c ? hexOf(c, null) : "#ff8a3d"); t.title = (typing ? `Your keys play ${c ? c.name : "a sound"}. Click to turn it off` : "Play sounds with your computer's keys") + ". Right-click: scales, chords, drum pads"; krButton();
+  const t = $("#typing"); t.style.setProperty("--c", c ? hexOf(c, null) : "#ff8a3d"); t.title = (typing ? `Your keys play ${c ? c.name : "a sound"}. Click to turn it off` : "Play sounds with your computer's keys") + ". Right-click: scales, chords, drum pads"; krButton(); nbMark();
 }
 function setTyping(on, quiet_) {
   if (typing === on) { markPlayed(); return; } typing = on; localStorage.typing = on ? "on" : "off"; if (!on) letGo(); const t = $("#typing"); t.classList.toggle("on", on); t.ariaPressed = on; squash(t); markPlayed(); if (on) { ctx(); findKeyboards(); }

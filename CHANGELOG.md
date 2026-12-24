@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### 0.26.0 · Copy that (25 December 2026)
+
+- Copy notes from one sound in the channel rack to another: point at a row and press Ctrl+C, point at another and press Ctrl+V. Or right-click a row, or use Copy notes and Paste notes at the top.
+- In the piano roll, Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste the notes you picked, or all of them.
+- What you copied goes to other patterns too. A pattern that's too short grows to fit.
+- A mixer button on every channel opens the mixer at the track its sound plays through.
+- In the collage view, the channel rack has room for the names again.
+
 ### 0.25.2 · Two players (24 December 2026)
 
 - Mix/DJ and the playlist are independent. Each keeps its own place, and neither loses it when the other plays.

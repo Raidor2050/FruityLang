@@ -125,7 +125,10 @@ canvas.face.ghost { filter: saturate(.75) brightness(.8); }
 .tap { padding: 0 8px; box-shadow: inset 0 0 0 1px #2b2721; } .tap-note { min-width: 32px; padding: 0 4px; margin-left: -4px; color: var(--faint); }
 .tap:hover, .tap-note:hover { color: var(--ink); background: #1c1915; } .tap-note.own { color: var(--peel); }
 .tap.on { color: #1d0d00; background: var(--peel); box-shadow: 0 0 18px #ff8a3d66; }
-.row-head { width: 432px; } #rows .add-row { width: 400px; }
+.row-head { width: 478px; } #rows .add-row { width: 446px; }
+.to-mix { flex: none; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px 0 5px; border-radius: 8px; color: var(--faint); font-size: 12px; box-shadow: inset 0 0 0 1px #2b2721; transition: color .15s, background .15s; }
+.to-mix svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; } .to-mix .cap { stroke-width: 2.6; } .to-mix span { min-width: 1.2em; text-align: center; } .to-mix:hover { color: var(--c); background: #1c1915; }
+#nb-copy:disabled, #nb-paste:disabled { opacity: .4; pointer-events: none; }
 .tap-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 10px 0; } .tap-keys button { height: 34px; border-radius: 10px; background: #14120f; color: var(--faint); }
 .tap-keys button.in { color: var(--ink); background: #2b2721; } .tap-keys button.on { color: #1d0d00; background: var(--peel); }
 .lane-add { height: 40px; } #add-track { position: sticky; left: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(var(--head) - 20px); height: 30px; margin: 6px 0 0 10px; border-radius: 10px; color: var(--dim); background: #14120f; font-size: 13px; transition: color .15s, background .15s; }
