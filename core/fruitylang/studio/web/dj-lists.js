@@ -2,12 +2,19 @@
 // order is kept, and everything is saved the moment it changes (djlists.py).
 "use strict";
 const djList = () => DJ.lists.find(l => l.id === DJ.list) || null;
+/** The songs of the crate, without what lies on the open song's playlist: that has a name of its own above them. */
+const HERE = "here", djSongs = () => DJ.rows.filter(r => r.kind !== "clip"), djClips = () => DJ.rows.filter(r => r.kind === "clip" && r.here).sort((a, b) => a.place - b.place);
 const djSorted = () => !!djList() && DJ.sort === "order" && !DJ.find;   // the playlist as it was put together
 const djMany = (n) => `${n} ${n === 1 ? "song" : "songs"}`;
 function djOpen(id) {
-  DJ.list = id; localStorage.djList = id; DJ.sort = id ? "order" : DJ.sort === "order" ? "match" : DJ.sort; DJ.chosen = -1; DJ.sel.clear(); const b = $("#dj-rows"); if (b) b.scrollTop = 0; djCrate();
+  DJ.list = id; localStorage.djList = id; DJ.sort = id && id !== HERE ? "order" : id ? "place" : DJ.sort === "order" || DJ.sort === "place" ? "match" : DJ.sort; DJ.chosen = -1; DJ.sel.clear(); const b = $("#dj-rows"); if (b) b.scrollTop = 0; djCrate();
+  djClipsReady();
 }
-function djTook(lists) { DJ.lists = lists; if (DJ.list && !djList()) djOpen(""); else if (DJ.on) djCrateSoon(); }
+/** Clips are made ready before a deck wants them, one after another. */
+function djClipsReady() {
+  if (DJ.list === HERE) for (const r of djClips().slice(0, 12)) if (r.state === "clip" && !r.busy) api("POST", `/dj/soon/${r.id}`, undefined, { quiet: true }).catch(quietly);   // ready before they are wanted
+}
+function djTook(lists) { DJ.lists = lists; if (DJ.list && DJ.list !== HERE && !djList()) djOpen(""); else if (djHere()) djCrateSoon(); }
 /** A change to one playlist, shown at once. */
 async function djListTo(id, body) { const r = await api("PATCH", `/dj/lists/${id}`, body), i = DJ.lists.findIndex(l => l.id === id); if (i >= 0) DJ.lists[i] = r; djCrate(); return r; }
 async function djListNew(name, tracks = [], { open = true, write = true } = {}) {
@@ -33,10 +40,10 @@ function djSaid(text, back) {
 
 // ── the names ────────────────────────────────────────────────────────────
 function djTabs() {
-  const box = $("#dj-tabs"); if (!box || $("input", box)) return; const sig = JSON.stringify([DJ.list, DJ.rows.length, DJ.lists.map(l => [l.id, l.name, l.tracks.length])]); if (box.sig === sig) return; box.sig = sig; const had = new Set([...box.children].map(e => e.dataset.list));
-  const tab = (id, name, n) => { const b = btn("", "dj-tab" + (DJ.list === id ? " on" : ""), () => { if (DJ.list !== id) { djOpen(id); squash($(`#dj-tabs [data-list="${id}"]`)); } }, id ? "Click to open, double-click to rename, right-click for more" : "Every song in the crate"); b.append(el("b", "", name), el("i", "", String(n))); b.dataset.list = id; return b; };
-  const all = tab("", "All songs", DJ.rows.length), more = btn("+", "dj-tab new", (e) => djListMenu(e.currentTarget), "A new playlist. Drop songs here to start one with them"); more.dataset.list = "+"; more.setAttribute("aria-label", "New playlist");
-  box.replaceChildren(all, ...DJ.lists.map((l) => {
+  const box = $("#dj-tabs"); if (!box || $("input", box)) return; const songs = djSongs().length, clips = djClips().length, sig = JSON.stringify([DJ.list, songs, clips, DJ.lists.map(l => [l.id, l.name, l.tracks.length])]); if (box.sig === sig) return; box.sig = sig; const had = new Set([...box.children].map(e => e.dataset.list));
+  const tab = (id, name, n) => { const b = btn("", "dj-tab" + (DJ.list === id ? " on" : ""), () => { if (DJ.list !== id) { djOpen(id); squash($(`#dj-tabs [data-list="${id}"]`)); } }, id === HERE ? "Every clip on your playlist: what you recorded and what you wrote. Put them on a deck and mix with them" : id ? "Click to open, double-click to rename, right-click for more" : "Every song in the crate"); b.append(el("b", "", name), el("i", "", String(n))); b.dataset.list = id; return b; };
+  const all = tab("", "All songs", songs), here = tab(HERE, "This song", clips), more = btn("+", "dj-tab new", (e) => djListMenu(e.currentTarget), "A new playlist. Drop songs here to start one with them"); more.dataset.list = "+"; more.setAttribute("aria-label", "New playlist");
+  box.replaceChildren(all, here, ...DJ.lists.map((l) => {
     const b = tab(l.id, l.name, l.tracks.length); b.draggable = true; b.ondblclick = () => djNaming(l.id); b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); djTabMenu(l, e); };
     b.ondragstart = (e) => { e.dataTransfer.setData("text/djlist", l.id); e.dataTransfer.effectAllowed = "move"; }; djDrops(b, (ids) => djListAdd(l.id, ids), (other) => { if (other !== l.id) api("PATCH", `/dj/lists/${other}`, { place: DJ.lists.findIndex(x => x.id === l.id) }).catch(quietly); }); return b;
   }), more);
@@ -74,8 +81,8 @@ function djPick(i, e = {}) {
 }
 /** Ctrl+A: every song shown. Delete: out of this playlist. */
 function djListKeys(e) {
-  if (view !== "dj" || !DJ.built || DJ.look !== "list" || e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") { eat(); djShown().forEach(r => DJ.sel.add(r.id)); djMarkRow(); } else if (e.key === "Delete" && !e.ctrlKey) { eat(); const ids = djPicked(); if (!ids.length) return; djList() ? djListTake(ids).catch(quietly) : djOut(ids); }
+  if (!djHere() || !DJ.built || DJ.look !== "list" || e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") { eat(); djShown().forEach(r => DJ.sel.add(r.id)); djMarkRow(); } else if (e.key === "Delete" && !e.ctrlKey) { eat(); const ids = djPicked(); if (!ids.length || DJ.list === HERE) return; djList() ? djListTake(ids).catch(quietly) : djOut(ids); }
 }
 addEventListener("keydown", djListKeys, true);
 /** Out of the crate altogether, once that is what was meant. */

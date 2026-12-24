@@ -23,6 +23,8 @@ function landClips(ids) {
 
 // ── views ────────────────────────────────────────────────────────────────
 const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins", "record", "create", "dj", "space"];
+/** The decks are on the screen, flat or in 3D: their keys and their controller work. */
+const djHere = () => view === "dj" || (view === "space" && document.body.dataset.space === "decks");
 const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs", record: "Record", create: "Create", dj: "Mix/DJ", space: "3D" };
 const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer", record: "playlist", create: "playlist", dj: "playlist", space: "playlist" };
 const ASK = {

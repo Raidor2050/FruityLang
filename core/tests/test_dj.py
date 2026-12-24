@@ -19,7 +19,7 @@ from fruitylang.bridge.client import BridgeClient, FakeTransport
 from fruitylang.bridge.fakefl import FakeFL
 from fruitylang.daemon.engine import Engine
 from fruitylang.daemon.server import create_app
-from fruitylang.studio import djbox, djlists, djlook, model
+from fruitylang.studio import djbox, djlists, djlook, model, suite
 
 RATE = 44100
 H = {"X-Fruity-Token": "tok"}
@@ -315,3 +315,51 @@ def test_sync_goes_on_the_beat_at_once_and_stays() -> None:
     assert abs(got["moved"]) > 20 and not got["beat"]  # a hand moved it: only the tempo is kept
     assert got["kept"] == pytest.approx(126, abs=0.02)
     assert got["after"] == pytest.approx(126, abs=0.02)  # off, and the tempo stays
+
+
+def test_what_lies_on_the_playlist_goes_onto_a_deck(api: TestClient, tmp_path: Path) -> None:
+    at = tmp_path / "home" / "Samples" / "Recordings"
+    at.mkdir(parents=True)
+    wav = save(at / "Recording 1.wav", beat(120, 2))
+    song = model.Project(
+        name="Mine", tempo=120, key="A minor",
+        rack=[model.Instrument(name="Recording 1", sound=str(wav), mute=True)],
+        patterns=[
+            model.Pattern(id="p1", name="Recording 1", bars=2, rows={"0": [100] + [0] * 31}),
+            model.Pattern(id="p2", name="Empty", bars=1),
+        ],
+        clips=[
+            model.Clip(id="a", pattern="p1", lane=0, start=4, bars=2),
+            model.Clip(id="b", pattern="p1", lane=0, start=6, bars=2),
+            model.Clip(id="c", pattern="p2", lane=1, start=0, bars=1),
+        ],
+        outside=[model.Outside(name="Loop", lane=2, start=1, bars=2, sound=str(wav))],
+    )  # fmt: skip
+    r = api.put("/api/v1/studio", headers=H, json=song.model_dump(mode="json"))
+    assert r.status_code == 200, r.text
+    rows = {t["title"]: t for t in ask(api, "GET", "/crate")["tracks"]}
+    assert set(rows) == {"Recording 1", "Loop"}  # each once, and nothing that is silent
+    one = rows["Recording 1"]
+    assert one["state"] == "clip" and one["here"] and one["tempo"] == 120
+    assert one["camelot"] == "8A" and one["artist"].startswith("Recording")
+    assert rows["Loop"]["place"] < one["place"]  # as they come
+    if not suite.dll():
+        pytest.skip("no sound engine")
+
+    ask(api, "POST", f"/first/{one['id']}")
+    end = time.monotonic() + 90
+    while (got := ask(api, "GET", f"/track/{one['id']}"))["state"] != "ready":
+        assert got["state"] != "error" and time.monotonic() < end, got
+        time.sleep(0.1)
+    assert got["tempo"] == 120 and got["first"] == 0 and got["key"] == "A minor"
+    assert got["seconds"] == pytest.approx(128, abs=0.1)  # round and round for 64 bars
+    x = np.frombuffer(api.get(f"/api/v1/dj/sound/{one['id']}", headers=H).content, "<i2")
+    x = x.reshape(-1, 2).astype(np.float32)
+    lap = 4 * RATE
+    assert np.abs(x[lap : 2 * lap]).max() > 3000
+    assert np.abs(x[lap : 2 * lap] - x[2 * lap : 3 * lap]).max() < 40  # each lap is the same
+
+    song.clips = []
+    api.put("/api/v1/studio", headers=H, json=song.model_dump(mode="json"))
+    left = {t["title"]: t for t in ask(api, "GET", "/crate")["tracks"]}
+    assert not left["Recording 1"]["here"] and left["Loop"]["here"]

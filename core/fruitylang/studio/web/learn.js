@@ -169,7 +169,7 @@ function mlHear(d, src, v, x, t) {
   }
   if (!s) ML.seen.set(key, (s = { src, hist: [], n: 0 })); s.was = s.v; s.v = v; s.x = x; s.t = t; s.n++; if (src.kind === "cc") { s.hist.push(v); if (s.hist.length > 16) s.hist.shift(); if ((v > 12 && v < 52) || (v > 76 && v < 116)) s.plain = true; } mlFlash(src, x);
   if (src.kind !== "note" || v) { ML.last = { src, t: performance.now() }; }
-  if (ML.learn) return mlTaught(d, src, s); if (view === "dj" && (DP.edit || d.deck || (src.kind !== "start" && DP.map.has(hx({ note: 144, cc: 176, bend: 224, prog: 192 }[src.kind] | src.ch, src.n))))) return false;
+  if (ML.learn) return mlTaught(d, src, s); if (djHere() && (DP.edit || d.deck || (src.kind !== "start" && DP.map.has(hx({ note: 144, cc: 176, bend: 224, prog: 192 }[src.kind] | src.ch, src.n))))) return false;
   return mlMove(d, src, s, v, x);
 }
 function mlMove(d, src, s, v, x) {

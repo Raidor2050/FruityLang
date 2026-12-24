@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fruitylang.paths import fruity_home
-from fruitylang.studio import model
+from fruitylang.studio import djclips, model
 from fruitylang.studio.djears import STAY, Ear, crew, fingerprint
 from fruitylang.studio.djears import put as _put
 from fruitylang.studio.djlists import Lists, read_m3u
@@ -39,6 +39,7 @@ RATE = 44100
 KINDS = (".wav", ".mp3", ".flac", ".ogg", ".aif", ".aiff", ".opus")
 PARTS = ("drums", "bass", "vocals")  # the rest is what is left when these are taken away
 READY = 200_000_000  # bytes of sound kept in memory for the decks
+CLIPS = 40  # clips of songs that are closed which stay ready for the decks
 MOST = 5000  # files from one folder at a time
 PADS = 8
 MINE = ("title", "artist", "genre", "cues", "stars", "plays", "last")  # what the user made of it
@@ -266,6 +267,8 @@ class Box:
         self._procs: list[subprocess.Popen[bytes]] = []
         self._over = False
         self.making: dict[str, Any] = {}  # {"what", "text", "done"} while a song is being made
+        self._press: list[str] = []  # clips of the playlist that a deck wants, to be made
+        self._pressing = False
         self._tape: Any = None
         self._tape_at = Path()
 
@@ -313,7 +316,8 @@ class Box:
             return
         self._saved = now
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        _put(self.path, {"version": 1, "tracks": list(self.rows.values())})
+        rows = [r for r in self.rows.values() if r["kind"] != "clip" or r["state"] == "ready"]
+        _put(self.path, {"version": 1, "tracks": rows})
 
     def say(self, what: str, **data: Any) -> None:
         self.studio.emit({"event": "dj", "what": what, **data})
@@ -321,6 +325,7 @@ class Box:
     def crate(self) -> dict[str, Any]:
         with self.lock:
             self._load()
+            self._clips()
             self._again()
             return {"tracks": [self._short(r) for r in self.rows.values()], "making": self.making,
                     "lists": self.lists.all(), "layouts": self.layouts(),
@@ -330,8 +335,10 @@ class Box:
         from fruitylang.studio.reference import camelot
 
         out = {k: v for k, v in r.items() if k not in ("beats", "path", "print", "frames", "v")}
-        out["camelot"] = camelot(r.get("key") or "")
-        out["there"] = Path(r["path"]).is_file()
+        out["there"] = r["state"] == "clip" or Path(r["path"]).is_file()
+        if r["state"] == "clip":  # known before it is made
+            out.update({k: v for k, v in r["known"].items() if k != "first"})
+        out["camelot"] = camelot(out.get("key") or "")
         out["parts"] = {k: v[0] for k, v in (r.get("parts") or {}).items()}
         return out
 
@@ -488,6 +495,136 @@ class Box:
                 _put(at, {"v": VERSION, **doc, **known, "mine": mine})
         return {"removed": which}
 
+    # ── what lies on the playlist ─────────────────────────────────────────
+
+    def _clips(self) -> None:
+        """The clips of the open song stand in the crate, as they are now. One is made into sound
+        when a deck wants it."""
+        p = self.studio.project
+        now = {c["id"]: c for c in djclips.clips_of(p)}
+        known: dict[str, Any] = {"tempo": float(p.tempo or 120), "first": 0.0}
+        if re.match(r"\w#? (major|minor)$", p.key or ""):
+            known["key"] = p.key
+        for r in self.rows.values():
+            if r["kind"] == "clip":
+                r["here"] = r["id"] in now
+        for n, (i, c) in enumerate(now.items()):
+            r = self.rows.get(i)
+            if r is None:
+                r = self.rows[i] = {
+                    "id": i, "path": "", "kind": "clip", "state": "clip", "mark": "",
+                    "added": round(time.time()), "cues": [None] * PADS,
+                }  # fmt: skip
+            if r["mark"] != c["mark"]:
+                if r.get("bars") != c["bars"] or r["known"]["tempo"] != known["tempo"]:
+                    r["cues"] = [None] * PADS
+                for k in (*HEARD, "error"):
+                    r.pop(k, None)
+                r.update(state="clip", known=known, busy=False)
+            r.update(here=True, place=n, mark=c["mark"], bars=c["bars"], title=c["title"],
+                     artist=f"{c['what']}  ·  {c['says']}", color=c["color"],
+                     genre=p.genre)  # fmt: skip
+        listed = {t for one in self.lists.all() for t in one["tracks"]}
+        gone = [r for r in self.rows.values()
+                if r["kind"] == "clip" and not r["here"] and r["id"] not in listed]  # fmt: skip
+        old = sorted((r for r in gone if r["state"] == "ready"), key=lambda r: -r["added"])[CLIPS:]
+        for r in [r for r in gone if r["state"] != "ready"] + old:
+            del self.rows[r["id"]]
+            self._unmake(r)
+
+    def _unmake(self, r: dict[str, Any]) -> None:
+        """The sound FruityLang made of a clip that has changed or gone."""
+        self._sounds.pop(r["id"], None)
+        at = Path(r["path"]) if r["path"] else None
+        if at is not None and at.parent == folder() / "Clips":
+            with contextlib.suppress(OSError):
+                at.unlink()
+            for f in kept().glob(f"{r.get('print') or '-'}.*"):
+                with contextlib.suppress(OSError):
+                    f.unlink()
+
+    def make(self, which: str, first: bool = True) -> None:
+        """A clip of the playlist is wanted: made into sound, one after another."""
+        with self.lock:
+            r = self._row(which)
+            if r["state"] != "clip" or self._over:
+                return
+            if which in self._press:
+                self._press.remove(which)
+            self._press.insert(0 if first else len(self._press), which)
+            r["busy"] = True
+            if self._pressing:
+                return
+            self._pressing = True
+        threading.Thread(target=self._made, name="fruity-dj-clips", daemon=True).start()
+
+    def _made(self) -> None:
+        while True:
+            with self.lock:
+                if not self._press or self._over:
+                    self._pressing = False
+                    return
+                which = self._press.pop(0)
+                r = self.rows.get(which)
+                if r is None or r["state"] != "clip":
+                    continue
+                mark, short = r["mark"], self._short(r)
+                song = self.studio.project.model_copy(deep=True)
+            self.say("track", track=short, left=0)
+            try:
+                path, why = self._clip(song, which, mark), ""
+            except Exception as e:
+                log.exception("making a clip for the decks")
+                path, why = None, str(e)[:200] or "FruityLang couldn't play that clip"
+            with self.lock:
+                r = self.rows.get(which)
+                if r is None or r["mark"] != mark:  # it changed meanwhile: from the start
+                    if path is not None:
+                        path.unlink(missing_ok=True)
+                    if r is not None and r["state"] == "clip":
+                        self._press.append(which)
+                    continue
+                r["busy"] = False
+                if path is None:
+                    r.update(state="error", error=why)
+                    if not self._over:
+                        self.say("track", track=self._short(r), left=0)
+                    continue
+                self._unmake(r)
+                r.update(path=str(path), state="waiting")
+                self._todo.insert(0, which)
+            self.go()
+
+    def _clip(self, p: model.Project, which: str, mark: str) -> Path:
+        import numpy as np
+        import soundfile
+
+        one, chans, bars = djclips.alone(p, which)
+        to = ready() / f"part-{time.time_ns()}.npy"
+        doc = {"do": "render", "song": one.model_dump(mode="json"), "channels": chans,
+               "clips": True, "to": str(to)}  # fmt: skip
+        proc, job = _start(doc)
+        self._procs.append(proc)
+        try:
+            proc.wait(600)
+            said = json.loads(job.with_suffix(".said").read_text(encoding="utf-8"))
+            if not said.get("ok"):
+                raise ValueError(said.get("error") or "A plugin in it stopped")
+            x = np.load(to)
+        finally:
+            self._procs.remove(proc)
+            _done_with(job)
+            with contextlib.suppress(OSError):
+                to.unlink()
+        if float(np.abs(x).max(initial=0.0)) < 1e-4:
+            raise ValueError("That clip makes no sound")
+        at = folder() / "Clips"
+        at.mkdir(parents=True, exist_ok=True)
+        path = at / f"{which}-{mark[:8]}.flac"
+        sound = djclips.round_and_round(x, float(one.tempo or 120), bars, RATE)
+        soundfile.write(str(path), sound, RATE, subtype="PCM_16")
+        return path
+
     # ── listening to them ─────────────────────────────────────────────────
 
     def _again(self) -> None:
@@ -503,7 +640,7 @@ class Box:
         with self.lock:
             for i in ids:
                 r = self._row(i)
-                if i in self._now:
+                if i in self._now or r["state"] == "clip":
                     continue
                 for k in ("tempo", "beats", "first", "known"):
                     if k != "known" or r["kind"] == "file":
@@ -521,6 +658,8 @@ class Box:
             if which in self._todo:
                 self._todo.remove(which)
                 self._todo.insert(0, which)
+        if r["state"] == "clip":
+            self.make(which)
         if r["state"] == "waiting":
             self.go()
         return self._short(r)
@@ -619,7 +758,8 @@ class Box:
                 return
             twin = None
             for o in self.rows.values():
-                if mark and o.get("print") == mark and o is not r and o["kind"] == r["kind"]:
+                same = mark and o.get("print") == mark and o["kind"] == r["kind"]
+                if same and o is not r and r["kind"] != "clip":
                     twin = o
             if twin is not None and twin["state"] == "ready":  # the same song from another place
                 if not Path(twin["path"]).is_file():
@@ -647,6 +787,9 @@ class Box:
                         r["title"] = names.get("title") or r["title"]
                         r["artist"] = names.get("artist") or r["artist"]
                         r["genre"] = names.get("genre") or r.get("genre", "")
+                    if r["kind"] == "clip":
+                        r["phrases"], made = djclips.marks(r["bars"], r["tempo"])
+                        r["cues"] = r["cues"] if any(r["cues"]) else made
                     if not any(r["cues"]):
                         r["cues"] = suggest(r)
                     r.update(mine)
@@ -734,6 +877,8 @@ class Box:
     def soon(self, which: str) -> dict[str, Any]:
         """It may go onto a deck in a moment: its sound is read already."""
         r = self._row(which)
+        if r["state"] == "clip":
+            self.make(which, first=False)
         if r["state"] == "ready" and Path(r["path"]).is_file():
             threading.Thread(target=self._quietly, args=(r,), daemon=True).start()
         return {"id": which}

@@ -169,7 +169,7 @@ class Tables extends AudioWorkletProcessor {
       case "setcue": d.cue = m.at; break;
       case "seek": d.jump(m.at); if (d.playing) d.snap = o.snap = true; d.loop = null; break;
       // like the button on a player: the tempo and the beat jump to the other deck's at once
-      case "sync": d.sync = m.on; if (m.rate !== undefined) d.rate = m.rate; if (m.on) { d.beatOn = this.beatSync; if (this.lead !== d.n && d.beats && o.beats) { d.gear(o); d.snap = true; } } else if (d.follows) { d.pitch = d.ratio; d.follows = false; } break;
+      case "sync": d.sync = m.on; if (m.rate !== undefined) d.rate = m.rate; if (m.on) { d.judge = false; d.beatOn = this.beatSync; if (this.lead !== d.n && d.beats && o.beats) { d.gear(o); d.snap = true; } } else if (d.follows) { d.pitch = d.ratio; d.follows = false; } break;
       case "syncs": this.beatSync = m.beat; for (const x of this.d) { x.beatOn = m.beat; x.snap = m.beat; } break;
       case "leap": { if (d.slip && d.away === null) d.away = d.cur.pos; const was = d.playing; d.leap(m.at); if (d.loop && (m.at < d.loop.a || m.at >= d.loop.b)) d.loop = null; if (m.play && !was) { d.playing = true; d.motor = 1; } if (d.playing) { if (this.lead !== d.n) d.snap = true; else o.snap = true; } break; }
       case "skip": { if (!d.beats) break; const to = d.at(clamp(d.beat() + m.beats, 0, d.beats.length - 1)); if (d.loop && d.loop.on) { const by = to - d.cur.pos; d.loop.a += by; d.loop.b += by; } d.jump(to); break; }

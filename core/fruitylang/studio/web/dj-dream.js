@@ -31,7 +31,7 @@ function dmPress() {
 }
 function dmStyle() { const all = Object.keys(WAYS), now = DM.plan ? DM.plan.way : DM.way || "swap"; if (DM.run) return; DM.way = all[(all.indexOf(now) + 1) % all.length]; toast(`Dream Mix: ${WAYS[DM.way].toLowerCase()}`); const p = dmThink(); if (p) dmArm(p); }
 function dmDrop(text) { DM.plan = null; DM.run = false; DM.held.clear(); dmShow(); dpMarks(); if (text) toast(text); }
-function dmGrabbed(name) { if (!DM.run || DM.held.has(name)) return; DM.held.add(name); for (const e of $$("#dj-stage .dreaming")) if (nameOf(e.part) === name) e.classList.remove("dreaming"); }
+function dmGrabbed(name) { if (!DM.run || DM.held.has(name)) return; DM.held.add(name); for (const e of $$("#dj-stage .dreaming")) if (nameOf(e.piece) === name) e.classList.remove("dreaming"); }
 function dmTurn(name, v) { if (DM.held.has(name)) return; djSet(name, v, "dream"); const [d, k] = name.includes(".") ? name.split(".") : ["", name]; for (const e of DP.els[k + d] || []) e.classList.add("dreaming"); }
 const glides = new Map();
 function djGlide(name, to, ms = 700) { glides.set(name, { from: djGet(name), to, t: performance.now(), ms }); }
@@ -89,7 +89,7 @@ function dmEnded(d) { const o = DK[1 - d.n]; if (o.row && !o.on) { djSet("x", o.
 // ── keys ─────────────────────────────────────────────────────────────────
 const DKEY = { a: [0, "cue"], s: [0, "play"], d: [0, "sync"], j: [1, "cue"], k: [1, "play"], l: [1, "sync"], z: [0, "pad", 0], x: [0, "pad", 1], c: [0, "pad", 2], v: [0, "pad", 3], n: [1, "pad", 0], m: [1, "pad", 1], ",": [1, "pad", 2], ".": [1, "pad", 3], "[": [0, "load"], "]": [1, "load"] };
 function djKeys(e) {
-  if (view !== "dj" || e.ctrlKey || e.metaKey || e.altKey || !DJ.built) return; const t = e.target; if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) { if (e.key === "Escape" && t.id === "dj-find") t.blur(); return; } const down = e.type === "keydown", key = e.key.length === 1 ? e.key.toLowerCase() : e.key, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (!djHere() || e.ctrlKey || e.metaKey || e.altKey || !DJ.built) return; const t = e.target; if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) { if (e.key === "Escape" && t.id === "dj-find") t.blur(); return; } const down = e.type === "keydown", key = e.key.length === 1 ? e.key.toLowerCase() : e.key, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (key === "Shift") { DO.shift(null, down); return; } const m = DKEY[key]; if (m) { eat(); if (e.repeat) return; const d = DK[m[0]]; m[1] === "pad" ? DO.pad(d, m[2], down) : dpDo({ do: m[1], deck: d.n }, down); for (const el_ of DP.els[m[1] + d.n] || []) if (m[1] !== "pad" || el_.part.arg === m[2]) el_.firstChild.classList.toggle("down", down); return; }
   if (key === " ") { eat(); if (down && !e.repeat) { const d = DK[DJ.lead || 0].row ? DK[DJ.lead || 0] : DK.find(x => x.row); d ? DO.play(d, true) : toast("Drag a song onto a deck first"); } return; } if (!down) return;
   if (key === "Enter" && !(t && t.closest && t.closest("button"))) { eat(); if (!e.repeat) dmPress(); } else if (key === "Backspace") { eat(); if (!e.repeat) DO.again(null, true); } else if (key === "ArrowLeft" || key === "ArrowRight") { eat(); djSet("x", djGet("x") + (key === "ArrowLeft" ? -.05 : .05)); } else if (key === "ArrowUp" || key === "ArrowDown") { eat(); DO.browse(null, key === "ArrowUp" ? -1 : 1); }

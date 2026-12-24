@@ -35,7 +35,8 @@ needed for natural language.
   velocity, stays in key), Mixer (effects, every plugin control, automation), Plugins/VSTs and Record.
 - **PAT / SONG** (left of Play, or L): the playlist, or round and round the pattern you picked.
 - **Mix/DJ**: two decks for your own songs, set up for the Pioneer DDJ-200 or any controller. Songs are
-  analysed on your PC in about a second each, kept in playlists, and Sync and the jog wheels work as in rekordbox
+  analysed on your PC in about a second each, kept in playlists, and Sync and the jog wheels work as in rekordbox.
+  Your own clips and recordings are in the crate too. The 3D tab shows the decks in 3D, with a night sea, a rave or only stars around them.
 - **MIDI controllers**: plug one in and it is set up. Ctrl+L links any knob to any other, and Write automation
   draws what you turn into the playlist.
 - **Record**: your microphone, or an instrument played with your keys or a MIDI keyboard. Pick a

@@ -519,7 +519,7 @@ function connect() {
     else if (e.event === "keyboards") { keyboardsAre(e); djPorts(e); mlPorts(e); }
     else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); if (MIXING && e.phase !== "working") { mixEnds(); if (e.phase === "done") pullSong().then(loadMixer).catch(quietly); } }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); showMetro(e.data.metronome); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
-    else if (e.event === "project") setTimeout(() => { if (!myRevs.has(e.rev)) followSong(); }, 80);  // let our own save's answer land first
+    else if (e.event === "project") setTimeout(() => { djClipsSoon(); if (!myRevs.has(e.rev)) followSong(); }, 80);  // let our own save's answer land first
     else if (e.event === "linked" || e.event === "fl_stopped") loadChannels();
   };
   ws.onclose = () => { showSystem({ next: { text: "Reconnecting to FruityLang" }, checks: [] }); setTimeout(connect, 1500); };

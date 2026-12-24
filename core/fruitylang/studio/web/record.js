@@ -170,7 +170,7 @@ const letGo = () => [...RC.held.keys()].forEach(n => noteOff(n));
 const KEYS_TO = { native: false, told: null };
 const keysOn = () => (view === "record" ? RC.src === "keys" : typing);
 // a real keyboard always plays the sound that is lit: it takes no shortcuts away, as the computer's keys do
-const midiOn = () => (view === "record" ? RC.src === "keys" : typing || (!!RC.keysName && view !== "dj" && !ML.learn));
+const midiOn = () => (view === "record" ? RC.src === "keys" : typing || (!!RC.keysName && !djHere() && !ML.learn));
 function heardKeys(e) {
   const now = performance.now(), want = midiOn();
   for (const [ago, s, n, v] of e.rows) { const kind = s & 240; if (kind === 144 && v) { if (want) noteOn(n, v, now - ago, e.to >= 0); } else if (kind === 128 || kind === 144) noteOff(n, now - ago); }

@@ -3,7 +3,7 @@
 // that can plan and play a transition dj-dream.js. Shares app.js's and views.js's names.
 "use strict";
 const DJ = {
-  built: false, on: false, ctx: null, node: null, rows: [], find: "", sort: localStorage.djList ? "order" : "match", look: "list", chosen: -1, shift: false, mode: "smooth", range: .08, zoom: 105, making: null, splitting: null, stemsAsk: null,
+  built: false, on: false, ctx: null, node: null, rows: [], find: "", sort: !localStorage.djList ? "match" : localStorage.djList === "here" ? "place" : "order", look: "list", chosen: -1, shift: false, mode: "smooth", range: .08, zoom: 105, making: null, splitting: null, stemsAsk: null,
   c: {}, watch: {}, quant: true, phones: { mix: 0, level: .8, master: false, split: false }, tape: null, log: [], set: [], played: new Set(), vu: [0, 0], gone: [], layouts: null,
   lists: [], list: localStorage.djList || "", sel: new Set(), ver: 0, memo: null, fits: new Map(), hear: null, wait: null,
 };
@@ -130,7 +130,7 @@ const autoGain = (r) => djClamp(Math.pow(10, (-11 - (r.loud ?? -11)) / 20), .2, 
 async function djLoad(n, id, { quiet = false, cueAt = null } = {}) {
   const d = DK[n], r0 = DJ.rows.find(r => r.id === id); if (!r0) return false; if (r0.state === "error") { toast(r0.error); return false; }
   if (d.on) { toast(`Deck ${n + 1} is playing. Stop it first`); squash($(`#dj-info${n}`)); return false; }
-  if (r0.state !== "ready") { if (DJ.wait) djWait(DJ.wait.n, false); DJ.wait = { n, id }; djWait(n, true); toast(`Listening to it first. It goes onto deck ${n + 1} in a moment`); api("POST", `/dj/first/${id}`, undefined, { quiet: true }).catch(quietly); return false; } if (DJ.wait && DJ.wait.n === n) DJ.wait = null;
+  if (r0.state !== "ready") { if (DJ.wait) djWait(DJ.wait.n, false); DJ.wait = { n, id }; djWait(n, true); toast(`${r0.kind === "clip" ? "Getting it ready" : "Listening to it first"}. It goes onto deck ${n + 1} in a moment`); api("POST", `/dj/first/${id}`, undefined, { quiet: true }).catch(quietly); return false; } if (DJ.wait && DJ.wait.n === n) DJ.wait = null;
   const turn = ++d.loading; await djSound(); djWait(n, true);
   try {
     const pour = djPour(id), [row, wave] = await Promise.all([api("GET", `/dj/track/${id}`, undefined, { quiet: true }), djBytes(`/dj/wave/${id}`)]), beats0 = gridOf2(row), first = Math.max(0, cueAt !== null ? cueAt : row.cues && row.cues[0] ? row.cues[0].at * SR : beats0[row.down] || 0); await pour.until((first / SR + 8) * SR * 4); if (turn !== d.loading) return false;
@@ -173,6 +173,8 @@ const DO = {
   semis(d, by) { d.semis = djClamp(d.semis + by, -12, 12); djSend({ k: "set", d: d.n, v: { semis: d.semis } }); djInfo(d.n); djCrate(); },
   /** Its key moved to fit the other deck, by as little as it takes. */
   fit(d, down) { if (!down || !d.row) return; const o = DK[1 - d.n], want = heardKey(o); if (!want || !camOf(d.row)) return toast("Load a song on the other deck first"); let best = null; for (let n = -6; n <= 6; n++) { const c = camOf(d.row), k = { n: ((c.n - 1 + n * 7) % 12 + 12) % 12 + 1, a: c.a }, s = keyGap(want, k) * 10 + Math.abs(n); if (!best || s < best.s) best = { n, s }; } d.semis = best.n; if (!d.lock) DO.lock(d, true); djSend({ k: "set", d: d.n, v: { semis: d.semis } }); djInfo(d.n); djCrate(); toast(best.n ? `Moved ${best.n > 0 ? "up" : "down"} ${Math.abs(best.n)} ${Math.abs(best.n) === 1 ? "semitone" : "semitones"}: both in key now` : "They are in key already"); },
+  /** Key Sync: both songs in keys that fit. Again: its own key. */
+  keySync(d, down) { if (!down || !need(d)) return; if (d.semis && d.keyed === d.id) { d.semis = 0; d.keyed = ""; djSend({ k: "set", d: d.n, v: { semis: 0 } }); djInfo(d.n); djCrate(); return toast(`Deck ${d.n + 1} is in its own key`); } DO.fit(d, true); d.keyed = d.id; },
   loopIn(d, down) { if (down && d.row) { d.inAt = snapBeat(d, d.est); toast("Loop in"); } },
   loopOut(d, down) { if (!down || !d.row) return; if (d.loop && d.loop.on) return djSend({ k: "loop", d: d.n, off: 1 }); if (d.inAt === undefined) return DO.beatLoop(d, 4); const b = snapBeat(d, d.est); if (b > d.inAt) djSend({ k: "loop", d: d.n, a: d.inAt, b, beats: Math.round(beatAt(d, b) - beatAt(d, d.inAt)), go: true }); },
   reloop(d, down) { if (down) djSend({ k: "loop", d: d.n, again: 1 }); },
@@ -212,7 +214,7 @@ function djAgain(bars) {
   const old = DJ.log.findLast(x => x.t <= then) || DJ.log[0]; if (old) { for (const k in old.c) djSet(k, old.c[k], "dream"); DJ.log = DJ.log.filter(x => x.t <= then).map(x => ({ ...x, t: x.t + secs * 1000 })); }
   toast(`Back ${bars} bars. Try it again`); DJ.back = performance.now();
 }
-setInterval(() => { if (DJ.on && DK.some(d => d.on)) { DJ.log.push({ t: performance.now(), c: { ...DJ.c } }); if (DJ.log.length > 900) DJ.log.splice(0, 200); } }, 250);
+setInterval(() => { if (djHere() && DK.some(d => d.on)) { DJ.log.push({ t: performance.now(), c: { ...DJ.c } }); if (DJ.log.length > 900) DJ.log.splice(0, 200); } }, 250);
 
 // ── shots: eight sounds made here, in time with what plays ────────────────
 const SHOTS = ["Horn", "Siren", "Boom", "Riser", "Claps", "Zap", "Fall", "Bell"];
@@ -244,29 +246,31 @@ function djReel(b) { const t = DJ.tape; if (!t) return; t.seconds += b.length / 
 function djTapeText() { const b = $("#dj-tape span"); if (b) b.textContent = DJ.tape ? say2(DJ.tape.seconds) : "Record"; }
 
 // ── the crate ────────────────────────────────────────────────────────────
-async function djFetchCrate() { const r = await api("GET", "/dj/crate", undefined, { quiet: true }); DJ.rows = r.tracks; DJ.lists = r.lists || []; if (DJ.list && !djList()) { DJ.list = ""; DJ.sort = "match"; } DJ.ver++; DJ.stems = r.stems; if (r.making && r.making.text) DJ.making = r.making; if (!DJ.layouts) { DJ.layouts = r.layouts; } return r; }
+async function djFetchCrate() { const r = await api("GET", "/dj/crate", undefined, { quiet: true }); DJ.rows = r.tracks; DJ.lists = r.lists || []; if (DJ.list && DJ.list !== HERE && !djList()) { DJ.list = ""; DJ.sort = "match"; } djClipsReady(); DJ.ver++; DJ.stems = r.stems; if (r.making && r.making.text) DJ.making = r.making; if (!DJ.layouts) { DJ.layouts = r.layouts; } return r; }
 /** A song that may go onto a deck in a moment: FruityLang reads it ahead. */
 let soonT = 0, soonId = "";
 function djSoon(id, now) { if (id === soonId && !now) return; soonId = id; clearTimeout(soonT); soonT = setTimeout(() => { if (!DK.some(d => d.id === id)) api("POST", `/dj/soon/${id}`, undefined, { quiet: true }).catch(quietly); }, now ? 0 : 160); }
-let crateT = 0;
-const djCrateSoon = () => { if (!crateT) crateT = setTimeout(() => { crateT = 0; if (DJ.on) { djCrate(); djMaking(); } }, 160); };
+let crateT = 0, clipT = 0;
+/** The playlist changed while the crate is in view: what was just recorded is in it at once. */
+const djClipsSoon = () => { if (!djHere() || !DJ.built) return; clearTimeout(clipT); clipT = setTimeout(() => djFetchCrate().then(() => { djCrate(); djMaking(); }).catch(quietly), 500); };
+const djCrateSoon = () => { if (!crateT) crateT = setTimeout(() => { crateT = 0; if (djHere()) { djCrate(); djMaking(); } }, 160); };
 function djEvent(e) {
   if (e.what === "lists") return djTook(e.lists);
   if (e.what === "same") { DJ.rows = DJ.rows.filter(r => r.id !== e.id); const i = DJ.rows.findIndex(r => r.id === e.now.id); if (i >= 0) DJ.rows[i] = e.now; if (DJ.wait && DJ.wait.id === e.id) DJ.wait.id = e.now.id; e = { what: "track", track: e.now }; }
-  if (e.what === "track") { const i = DJ.rows.findIndex(r => r.id === e.track.id), fresh = i < 0; if (fresh) DJ.rows.push(e.track); else DJ.rows[i] = e.track; for (const d of DK) if (d.id === e.track.id) { const had = Object.keys(d.row.parts || {}).length; Object.assign(d.row, { parts: e.track.parts }); if (!had && Object.keys(e.track.parts || {}).length) djParts(d).catch(quietly); } if (DJ.on) { djCrateSoon(); for (const d of DK) if (d.id === e.track.id) djInfo(d.n); } if (DJ.wait && DJ.wait.id === e.track.id && e.track.state !== "waiting") { const n = DJ.wait.n; DJ.wait = null; djWait(n, false); if (e.track.state === "ready") djLoad(n, e.track.id); } if (DJ.want === e.track.id && e.track.state === "ready") { DJ.want = null; const n = DK[0].on || DK[0].row && !DK[1].row ? 1 : 0; if (!DK[n].on) djLoad(n, e.track.id); } if (e.track.state === "error") toast(e.track.error, true); }
+  if (e.what === "track") { const i = DJ.rows.findIndex(r => r.id === e.track.id), fresh = i < 0; if (fresh) DJ.rows.push(e.track); else DJ.rows[i] = e.track; for (const d of DK) if (d.id === e.track.id) { const had = Object.keys(d.row.parts || {}).length; Object.assign(d.row, { parts: e.track.parts }); if (!had && Object.keys(e.track.parts || {}).length) djParts(d).catch(quietly); } if (DJ.on) { djCrateSoon(); for (const d of DK) if (d.id === e.track.id) djInfo(d.n); } if (DJ.wait && DJ.wait.id === e.track.id && !/^(waiting|clip)$/.test(e.track.state)) { const n = DJ.wait.n; DJ.wait = null; djWait(n, false); if (e.track.state === "ready") djLoad(n, e.track.id); } if (DJ.want === e.track.id && e.track.state === "ready") { DJ.want = null; const n = DK[0].on || DK[0].row && !DK[1].row ? 1 : 0; if (!DK[n].on) djLoad(n, e.track.id); } if (e.track.state === "error") toast(e.track.error, true); }
   else if (e.what === "making") { DJ.making = e.bad ? null : { text: e.text, done: e.done }; if (e.bad) toast(e.text, true); djMaking(); }
-  else if (e.what === "made") { DJ.making = null; DJ.want = e.id; djMaking(); djFetchCrate().then(djCrate).catch(quietly); if (view !== "dj") toast("Your next track is in the Mix/DJ crate"); }
+  else if (e.what === "made") { DJ.making = null; DJ.want = e.id; djMaking(); djFetchCrate().then(djCrate).catch(quietly); if (!djHere()) toast("Your next track is in the Mix/DJ crate"); }
   else if (e.what === "split") { DJ.splitting = e.phase === "working" || e.phase === "model" ? e : null; if (e.phase === "error") toast(e.text || "The song couldn't be taken apart", true); if (e.phase === "done") toast("Vocals, drums, bass and music are apart now"); djMaking(); }
 }
 /** How well a song goes on from the one that plays: 0 to 1. */
 function djMatch(r) {
-  const d = DK[DJ.lead || 0].row ? DK[DJ.lead || 0] : DK.find(x => x.row); if (!d || !d.row || r.state !== "ready" || r.id === d.id) return null;
+  const d = DK[DJ.lead || 0].row ? DK[DJ.lead || 0] : DK.find(x => x.row); if (!d || !d.row || r.state !== "ready" && r.state !== "clip" || r.id === d.id) return null;
   const k = keyGap(heardKey(d), camOf(r)), t = tempoGap(bpmNow(d), r.tempo), e = Math.abs((r.energy || 5) - (d.row.energy || 5) - .5); return djClamp(1 - [0, .12, .22, .42][k] - Math.min(.45, Math.max(0, t - .01) * 5) - e * .035 - (DJ.played.has(r.id) ? .3 : 0), 0, 1);
 }
 function djShown() {
   const d = DK[DJ.lead || 0].row ? DK[DJ.lead || 0] : DK.find(x => x.row), key = [DJ.ver, DJ.find, DJ.sort, DJ.list, d ? d.id + camText(heardKey(d)) + Math.round(bpmNow(d) * 4) : "", DK[0].id, DK[1].id, DJ.played.size].join("|"); if (DJ.memo && DJ.memo.key === key && DJ.memo.from === DJ.rows) return DJ.memo.out;
-  const L = djList(), at = L && new Map(L.tracks.map((id, i) => [id, i])), f = DJ.find.toLowerCase().split(/\s+/).filter(Boolean), rows = DJ.rows.filter(r => (!L || at.has(r.id)) && (!f.length || f.every(w => `${r.title} ${r.artist} ${r.genre || ""} ${r.camelot} ${Math.round(r.tempo || 0)}`.toLowerCase().includes(w))));
-  const fits = (DJ.fits = new Map(rows.map(r => [r.id, djMatch(r)]))), by = { order: (r) => (at ? at.get(r.id) : 0), match: (r) => -(fits.get(r.id) ?? (DK.some(x => x.id === r.id) ? 2 : -1)), tempo: (r) => r.tempo || 999, key: (r) => { const c = camOf(r); return c ? c.n * 2 + (c.a ? 0 : 1) : 99; }, energy: (r) => -(r.energy || 0), title: () => 0, added: (r) => -(r.added || 0) }[DJ.sort] || (() => 0);
+  const L = djList(), at = L && new Map(L.tracks.map((id, i) => [id, i])), f = DJ.find.toLowerCase().split(/\s+/).filter(Boolean), rows = (DJ.list === HERE ? djClips() : L ? DJ.rows : djSongs()).filter(r => (!L || at.has(r.id)) && (!f.length || f.every(w => `${r.title} ${r.artist} ${r.genre || ""} ${r.camelot} ${Math.round(r.tempo || 0)}`.toLowerCase().includes(w))));
+  const fits = (DJ.fits = new Map(rows.map(r => [r.id, djMatch(r)]))), by = { place: (r) => r.place, order: (r) => (at ? at.get(r.id) : 0), match: (r) => -(fits.get(r.id) ?? (DK.some(x => x.id === r.id) ? 2 : -1)), tempo: (r) => r.tempo || 999, key: (r) => { const c = camOf(r); return c ? c.n * 2 + (c.a ? 0 : 1) : 99; }, energy: (r) => -(r.energy || 0), title: () => 0, added: (r) => -(r.added || 0) }[DJ.sort] || (() => 0);
   const out = rows.map(r => [by(r), r]).sort((a, b) => a[0] - b[0] || a[1].title.localeCompare(b[1].title)).map(x => x[1]); DJ.memo = { key, from: DJ.rows, out }; return out;
 }
 const DJ_FILE = /\.(wav|mp3|flac|ogg|opus|aiff?|m4a|aac|mp4|m3u8?)$/i;

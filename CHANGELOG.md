@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### 0.23.0 · Under the sky (24 December 2026)
+
+- **Decks in 3D.** The 3D tab has a small switch: Playlist or Decks. Your controller floats in front of you, and every
+  knob, fader, pad and jog wheel on it works. Both songs are ribbons of light across the sky that flow into the jog
+  wheels. Drag one to scratch, or let it go near the beat and it lands on the grid.
+- **Three places to play.** Night sea; Rave, a dark hall with a programmed light rig that knows the drop, the build and
+  the break; and Zen, only stars that listen quietly. When one song hands over to the next on the beat, the world turns
+  gently with it.
+- **Sync, Key Sync and Grid** are beside the songs in 3D, and it says how far apart the beats are. Key Sync can be put on
+  any controller too.
+- **Two songs that hold together get a mark** on the line in the middle, in 3D and in Mix/DJ: blue when the beats match,
+  orange when the keys do, one green when both do.
+- **What is on your playlist is in the crate.** "This song" lists every MIDI clip and recording of the open song. Put one
+  on a deck and it goes round in time, with a pad for each slice of it. Record something and it is there at once.
+- **Play the 3D controller by touch.** On a touchscreen every finger holds its own control, so you can scratch with one hand
+  and move a fader with the other.
+- **Look around.** The playlist or the controller stands still as an object, and you see it from every side by moving your
+  head or dragging.
+- The crate stands on the right in 3D and takes songs dropped from your PC. The little arrow on its edge slides it away.
+- Fixed: controls on the screen didn't light up when pressed on a real controller.
+
 ### 0.22.0 · Drop the needle (24 December 2026)
 
 - **Songs are analysed about nine times faster, on your PC.** Beats, key, phrases and the waveform of a four-minute song
