@@ -54,3 +54,35 @@ def test_pasting_twice_adds_nothing_and_patterns_grow_by_doubling() -> None:
         [4, 1, 60, 50],
     ]
     assert run("[nbBars(1, 16), nbBars(1, 40), nbBars(2, 33), nbBars(64, 2000)]") == [1, 4, 4, 64]
+
+
+LEAVING = """
+let shut = { "#menu": true, "#pop": true, "#help": true }, tile = null;
+const $ = (q) => (q in shut ? { hidden: shut[q] } : tile), R = { sel: new Set(), wrote: new Set() };
+const document = { activeElement: null }, addEventListener = () => {};
+BLOCK
+const field = (tagName, type) => { document.activeElement = { tagName, type }; };
+const out = [leaving(9e3)];
+for (const q of Object.keys(shut)) { shut[q] = false; out.push(leaving(9e3)); shut[q] = true; }
+field("INPUT", "text"); out.push(leaving(9e3)); field("INPUT", "range"); out.push(leaving(9e3));
+field("BUTTON"); LEAVE.back = 8900; out.push(leaving(9e3), leaving(9900));
+const a = [0], b = [1], gone = [2], held = (sel, wrote) => {
+  R.sel = new Set(sel); R.wrote = new Set(wrote); return rollHeld([a, b]);
+};
+out.push(held([], []), held([a], []), held([a, b], []), held([a, b], [a, b]), held([a, gone], []));
+console.log(JSON.stringify(out));
+"""
+
+
+def test_a_click_that_only_leaves_something_writes_no_note() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node isn't here")
+    text = (JS.parent / "views.js").read_text(encoding="utf-8")
+    block = text[text.index("const LEAVE =") : text.index("function wireRoll()")]
+    out = subprocess.run([node, "-e", LEAVING.replace("BLOCK", block)], capture_output=True,
+                         text=True, timeout=30, encoding="utf-8", check=True)  # fmt: skip
+    # nothing open; the menu, a pop-up, the help; typing, a slider; just back in the window, later
+    assert json.loads(out.stdout)[:8] == [False, True, True, True, True, False, True, False]
+    # picked: none, one, two; two just written; one of two that is gone
+    assert json.loads(out.stdout)[8:] == [False, False, True, False, False]

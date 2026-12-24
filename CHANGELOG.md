@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 0.26.1 · Only leaving (25 December 2026)
+
+- Clicking out of something no longer writes a note in the piano roll: a menu, a pop-up, the chord box, a box you were typing in, or another window. The next click writes as usual.
+- With several notes picked, a click beside them only lets them go.
+- Clicking out onto the velocity strip no longer changes how hard notes play.
+
 ### 0.26.0 · Copy that (25 December 2026)
 
 - Copy notes from one sound in the channel rack to another: point at a row and press Ctrl+C, point at another and press Ctrl+V. Or right-click a row, or use Copy notes and Paste notes at the top.

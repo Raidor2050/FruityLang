@@ -107,7 +107,7 @@ function audition(ch, note = ROOT) {
 }
 
 // ── piano roll ───────────────────────────────────────────────────────────
-const R = { ch: null, x: 0, top: 84, step: 26, row: 16, snap: 1, len: 2, chord: false, scale: true, sel: new Set(), auto: "", now: 0 };
+const R = { ch: null, x: 0, top: 84, step: 26, row: 16, snap: 1, len: 2, chord: false, scale: true, sel: new Set(), wrote: new Set(), auto: "", now: 0 };
 const KEYW = 58, VELH = 74;
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], mixolydian: [0, 2, 4, 5, 7, 9, 10] };
 const songKey = () => P.key || AN.key || "";
@@ -189,6 +189,17 @@ function drawRoll() {
   g.fillStyle = "#0a0908"; g.fillRect(0, body, w, VELH); g.fillStyle = "#b0a899"; g.fillText("Velocity", 6, body + 14);
   for (const n of mine) { const x = X(n[0]), v = (VELH - 12) * n[3] / 127; if (x < KEYW - 2) continue; g.fillStyle = R.sel.has(n) ? "#fbf5ea" : color; block(x, h - v - 4, Math.max(4, Math.min(8, R.step - 2)), v, 3); }
 }
+/** A press that only leaves something writes no note: a menu, a pop-up or the help that was open, a
+ *  box you were typing in, or another window. Asked before anything has closed itself. */
+const LEAVE = { now: false, back: -1e9 };
+function leaving(t = performance.now()) {
+  const open = ["#menu", "#pop", "#help"].some(q => !$(q).hidden) || !!$(".ref-menu, .ref-pop"), a = document.activeElement;
+  return open || t - LEAVE.back < 350 || !!a && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || a.tagName === "INPUT" && !["range", "checkbox", "button"].includes(a.type));
+}
+addEventListener("focus", (e) => { if (e.target === window) LEAVE.back = performance.now(); });
+addEventListener("pointerdown", () => (LEAVE.now = leaving()), true);
+/** Picked notes, a box of them say: a press beside them only lets them go. What was just written is no such pick. */
+const rollHeld = (notes) => { const held = [...R.sel].filter(n => notes.includes(n)); return held.length > 1 && held.some(n => !R.wrote.has(n)); };
 function wireRoll() {
   const cv = $("#piano");
   const spot = (e) => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; return { x, y, t: R.x + (x - KEYW) / R.step, n: R.top - Math.floor(y / R.row), vel: y > b.height - VELH }; };
@@ -203,7 +214,8 @@ function wireRoll() {
     const p = pat(sel), ch = CH.find(c => String(c.index) === R.ch); cv.focus(); if (!p || !ch) return; e.preventDefault();
     const s = spot(e), before = JSON.stringify(P); let changed = false;
     if (s.x < KEYW) return audition(ch, s.n);
-    let under = hit(s); const notes = rollReady(p), len = p.bars * STEPS;
+    let under = hit(s); const notes = rollReady(p), len = p.bars * STEPS, leave = LEAVE.now || rollHeld(notes); R.wrote.clear();
+    if (LEAVE.now && s.vel && e.button !== 2) return;
     if (under) under = notes.find(n => n.every((v, i) => v === under[i]));
     const run = (move, end) => {
       const up = () => {
@@ -217,7 +229,7 @@ function wireRoll() {
       const key = scaleNow(), stack = [fit(s.n)];
       if (R.chord && key) for (let n = stack[0] + 1, d = 0; stack.length < 3 && n < 127; n++) if (inKey(n, key) && ++d % 2 === 0) stack.push(n);
       for (const n of stack) { const note = [snap(s.t), R.len, n, 100]; notes.push(note); R.sel.add(note); }
-      changed = true; audition(ch, stack[0]); rollBorn([...R.sel]);
+      changed = true; R.wrote = new Set(R.sel); audition(ch, stack[0]); rollBorn([...R.sel]);
     };
     if (s.vel) {
       const set = (ev) => {
@@ -237,7 +249,7 @@ function wireRoll() {
       return run((ev) => {
         const q = spot(ev); if (!boxed && Math.hypot(q.x - s.x, q.y - s.y) < 6) return; boxed = true; R.band = { x: Math.min(s.x, q.x), y: Math.min(s.y, q.y), w: Math.abs(q.x - s.x), h: Math.abs(q.y - s.y) };
         R.sel = new Set(notes.filter(n => kept.includes(n) || n[2] <= Math.max(s.n, q.n) && n[2] >= Math.min(s.n, q.n) && n[0] < Math.max(s.t, q.t) && n[0] + n[1] > Math.min(s.t, q.t))); drawRoll();
-      }, () => { if (!boxed && s.t < len) write(); });
+      }, () => { if (!boxed && !leave && s.t < len) write(); });
     }
     let size = false;
     { if (!R.sel.has(under)) { if (!e.shiftKey) R.sel.clear(); R.sel.add(under); } size = onEdge(s, under); }
