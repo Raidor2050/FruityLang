@@ -20,13 +20,13 @@ function dmThink(soon) {
 let planT = 0;
 function dmPlanSoon() { clearTimeout(planT); planT = setTimeout(() => { if (DM.plan && !DM.run) { const p = dmThink(); if (p) dmArm(p); } if (DM.auto) dmPilot(); }, 400); }
 function dmArm(p) {
-  DM.plan = p; DM.held.clear(); const a = DK[p.a], b = DK[p.b]; if (p.way !== "echo" && !b.sync) DO.sync(b, true); if (p.way !== "echo" && p.k >= 2 && b.semis === 0) { const want = heardKey(a), c = camOf(b.row); for (const n of [-1, 1]) if (c && want && keyGap(want, { n: ((c.n - 1 + n * 7) % 12 + 12) % 12 + 1, a: c.a }) === 0) { DO.semis(b, n); break; } }
+  DM.plan = p; DM.held.clear(); const a = DK[p.a], b = DK[p.b]; if (p.way !== "echo" && !b.sync) djSync(b, true); if (p.way !== "echo" && p.k >= 2 && b.semis === 0) { const want = heardKey(a), c = camOf(b.row); for (const n of [-1, 1]) if (c && want && keyGap(want, { n: ((c.n - 1 + n * 7) % 12 + 12) % 12 + 1, a: c.a }) === 0) { DO.semis(b, n); break; } }
   djSend({ k: "seek", d: b.n, at: posAt(b, b.row.down + p.enter * 4) }); djSend({ k: "setcue", d: b.n, at: posAt(b, b.row.down + p.enter * 4) }); const side = p.a ? 1 : 0; if (Math.abs(djGet("x") - side) > .02 && !b.on) djGlide("x", side, 500); djSet(`${b.n}.fader`, 1, "dream"); dmShow(); dpMarks();
 }
 /** Dream Mix pressed: get ready; pressed again: now; while it mixes: leave it to me. */
 function dmPress() {
   if (DM.run) return dmDrop("It's yours. Everything stays where it is"); const [a, b] = dmPair(); if (!a) { const d = DK.find(x => x.row); if (!d) return toast("Drag two songs onto the decks first"); return DO.play(d, true); }
-  if (!b.row) { const r = djShown().find(x => djMatch(x) !== null && !DK.some(d => d.id === x.id)); if (!r) return toast("Add another song to the crate first"); toast(`${r.title} goes well with this`); djLoad(b.n, r.id).then(ok => ok && dmPress()); return; }
+  if (!b.row) { const r = djNext(); if (!r) return toast("Add another song to the crate first"); toast(`${r.title} goes well with this`); djLoad(b.n, r.id).then(ok => ok && dmPress()); return; }
   if (!DM.plan) { const p = dmThink(); if (p) dmArm(p); return; } const p = DM.plan; if (p.way === "echo") p.go = Math.ceil(djBar(a) + .2); else { p.go = Math.ceil(djBar(a) + .15); } dmShow();
 }
 function dmStyle() { const all = Object.keys(WAYS), now = DM.plan ? DM.plan.way : DM.way || "swap"; if (DM.run) return; DM.way = all[(all.indexOf(now) + 1) % all.length]; toast(`Dream Mix: ${WAYS[DM.way].toLowerCase()}`); const p = dmThink(); if (p) dmArm(p); }
@@ -79,8 +79,8 @@ function dmClash(ms) {
 function dmAuto() { DM.auto = !DM.auto; dpMarks(); if (DM.auto) { toast("Autopilot: grab any knob whenever you like"); DM.next = 0; dmPilot(); } else { if (DM.plan && !DM.run) dmDrop(); toast("Autopilot is off"); } }
 async function dmPilot() {
   if (!DM.auto || DM.picking || DM.run) return; DM.picking = true; try {
-    const ready = () => djShown().filter(r => r.state === "ready" && !DK.some(d => d.id === r.id)), best = () => ready().map(r => [djMatch(r) ?? .5, r]).sort((x, y) => y[0] - x[0])[0]; if (!DK.some(d => d.on)) { let d = DK.find(x => x.row); if (!d) { const r = ready().sort((x, y) => (x.energy || 5) - (y.energy || 5))[0]; if (!r) { DM.auto = false; dpMarks(); return toast("Add some music first"); } await djLoad(0, r.id); d = DK[0]; } djSet("x", d.n, "dream"); djSet(`${d.n}.fader`, 1, "dream"); await djSound(); djSend({ k: "play", d: d.n, on: true }); return; }
-    const [a, b] = dmPair(); if (!a) return; if (!b.row || DJ.played.has(b.id) && !b.on) { const r = best(); if (!r) { if (!DM.dry) { DM.dry = true; toast("The crate has nothing new. FruityLang can dream up the next track"); } return; } DM.dry = false; await djLoad(b.n, r[1].id, { quiet: true }); return; }
+    const best = djNext; if (!DK.some(d => d.on)) { let d = DK.find(x => x.row); if (!d) { const r = best(); if (!r) { DM.auto = false; dpMarks(); return toast("Add some music first"); } await djLoad(0, r.id); d = DK[0]; } djSet("x", d.n, "dream"); djSet(`${d.n}.fader`, 1, "dream"); await djSound(); djSend({ k: "play", d: d.n, on: true }); return; }
+    const [a, b] = dmPair(); if (!a) return; if (!b.row || DJ.played.has(b.id) && !b.on) { const r = best(); if (!r) { if (!DM.dry) { DM.dry = true; toast("The crate has nothing new. FruityLang can dream up the next track"); } return; } DM.dry = false; await djLoad(b.n, r.id, { quiet: true }); return; }
     if (!DM.plan && !b.on) { const p = dmThink(); if (p) dmArm(p); }
   } finally { DM.picking = false; }
 }

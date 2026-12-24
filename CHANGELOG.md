@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### 0.22.0 · Drop the needle (24 December 2026)
+
+- **Songs are analysed about nine times faster, on your PC.** Beats, key, phrases and the waveform of a four-minute song
+  take a bit over a second, and several songs are listened to at once. Nothing is sent anywhere. What was found is kept,
+  so a song that comes back, or was moved or renamed, is known at once.
+- **Playlists in the crate.** Make them from picked songs, a folder, an .m3u8 or the set you just played. Drag songs in
+  and up and down, rename, copy, undo, save as .m3u8 for other DJ software, or let Autopilot play one.
+- **Sync works like rekordbox.** Press it and the deck is on the beat of the master at once, at its tempo, and stays there.
+  Press again and it lets go, and the tempo stays. A nudge is yours: only the tempo is kept until you press Sync again.
+  Hold Sync, or press Master, to choose the master. Right-click for BPM sync and half or double time.
+- **Jog wheels follow your hand.** The sound is twice as close behind it, and the picture is right there with it.
+- **Jog wheel speed is in Settings.** 33 RPM as in rekordbox, or 45, with a finer speed from 25% to 300% and the strength
+  of a nudge.
+- **Songs land on a deck at once.** It plays while the rest is still being read.
+- **A lighter Mix/DJ tab.** Waveforms and the crate cost a fraction of what they did, and with nothing playing the
+  computer rests.
+- **The line in the piano roll glides.** It moved once per step; now it moves with every picture on the screen, and the
+  view turns its page when a pattern is longer than the screen.
+- Fixed: some songs with a drifting tempo said they can't be read. They are listened to again by themselves.
+
 ### 0.21.0 · Say it your way (23 December 2026)
 
 - **Create understands far more ways of saying things.** "Can you take the hats out", "no drums", "I can't hear the bass",

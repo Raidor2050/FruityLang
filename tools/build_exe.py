@@ -117,8 +117,9 @@ def main() -> int:
     version_file = write_version_file(WORK / "version_info.txt", __version__)
     fl_dir = ROOT / "fl" / "Hardware" / "FruityLang"
     sound = ROOT / "build" / "plugins" / "FruityLangSound.dll"
-    if not sound.is_file():
-        print("build the plugins first: python tools/build_plugins.py")
+    ears = sound.with_name("FruityLangEars.dll")
+    if not (sound.is_file() and ears.is_file()):
+        print("build the plugins first: python tools/build_plugins.py, and again with: ears")
         return 1
     speech = CORE / ".venv" / "Lib" / "site-packages" / "sherpa_onnx" / "lib"
     args = [
@@ -167,6 +168,8 @@ def main() -> int:
         # FruityLang's own plugins, played in the app (tools/build_plugins.py makes it)
         "--add-binary",
         f"{sound}{SEP}fruitylang/studio/sound",
+        "--add-binary",  # what listens to songs for the Mix/DJ tab (build_plugins.py ears)
+        f"{ears}{SEP}fruitylang/studio/sound",
         "--collect-all",
         "soundfile",
         # live speech: its two files side by side, or Windows' own, older onnxruntime is taken.

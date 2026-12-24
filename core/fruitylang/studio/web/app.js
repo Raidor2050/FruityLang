@@ -222,8 +222,9 @@ function outsideEl(o) {
 function duplicate(c) { const id = uid("c"); selClip = id; edit(() => P.clips.push({ ...c, id, start: c.start + c.bars })); }
 function removeClip(id) { selClip = null; edit(() => (P.clips = P.clips.filter(x => x.id !== id))); }
 function sizeCanvas(cv, w, h) {
-  const r = devicePixelRatio || 1; cv.width = Math.max(1, Math.min(16000, w * r)); cv.height = Math.max(1, h * r);
-  const g = cv.getContext("2d"); g.scale(cv.width / w, cv.height / h); return g;
+  const r = devicePixelRatio || 1, W = Math.floor(Math.max(1, Math.min(16000, w * r))), H = Math.floor(Math.max(1, h * r)), g = cv.getContext("2d");
+  if (g.reset && cv.width === W && cv.height === H) g.reset(); else { cv.width = W; cv.height = H; }
+  g.scale(cv.width / w, cv.height / h); return g;
 }
 function drawClip(cv, p, c) {
   const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || drawWave(cv, p, c)) return;
@@ -244,21 +245,41 @@ function drawEnergy() {
   const grad = g.createLinearGradient(0, h, 0, 0); grad.addColorStop(0, "#ff8a3d08"); grad.addColorStop(1, "#ff8a3d"); g.fillStyle = grad;
   e.forEach((v, b) => g.fillRect(b * barPx, h - v * h * .8, barPx - 1, v * h * .8));
 }
-/** FL says where it is 25 times a second. In between the playhead goes on by itself, so it glides
- *  and FL is asked less. It never leaves the bar by itself: a loop may turn back there. */
-const GLIDE = { at: 0, frac: 0, on: 0 };
+/** Where the music is comes in 25 times a second. In between, a clock of our own runs on at the
+ *  song's tempo and leans gently towards what it hears, so the lines glide and never stutter.
+ *  `at`: bars at the moment `t`; `n`: how often it was told, so that it settles quickly. */
+const GLIDE = { at: 0, t: 0, n: 0, on: 0, last: 0 };
+const glideRound = () => (mode === "song" ? 0 : (pat(sel) || {}).bars || 0);
+function glideAt(now) { const at = GLIDE.at + Math.min(260, Math.max(0, now - GLIDE.t)) / 1000 / barLen(), round = glideRound(); return round ? at % round : at; }
 function tock(e) {
-  const ahead = bar === e.bar && frac > e.frac && frac - e.frac < .06; bar = e.bar; if (!ahead) frac = e.frac; GLIDE.at = performance.now(); GLIDE.frac = e.frac; if (!GLIDE.on && playing) GLIDE.on = requestAnimationFrame(glide);
+  const now = performance.now(), told = e.bar + e.frac, round = glideRound(); let at = glideAt(now), off = told - at; if (round) off -= Math.round(off / round) * round;
+  if (!GLIDE.n || Math.abs(off) > .14 || now - GLIDE.t > 400) { at = told; GLIDE.n = 1; GLIDE.last = 0; } else { GLIDE.n++; at += off * Math.max(.07, 1 / GLIDE.n); if (round) at = (at + round) % round; }
+  GLIDE.at = at; GLIDE.t = now; glidePut(at); if (!GLIDE.on && playing) GLIDE.on = requestAnimationFrame(glide);
 }
+function glidePut(at) { if (at < GLIDE.last && GLIDE.last - at < .05) at = GLIDE.last; GLIDE.last = at; bar = Math.floor(at); frac = at - bar; }
 function glide(now) {
-  GLIDE.on = 0; const late = now - GLIDE.at; if (!playing || late > 200) return; const to = Math.min(.999, GLIDE.frac + Math.max(0, late) / 1000 / barLen());
-  if (to > frac) { frac = to; const ph = $("#playhead"); if (ph && !ph.hidden) ph.style.left = HEAD + (bar + frac) * barPx + "px"; } GLIDE.on = requestAnimationFrame(glide);
+  GLIDE.on = 0; if (!playing) { GLIDE.n = 0; return; } if (GLIDE.n && now - GLIDE.t < 400) { glidePut(glideAt(now)); const ph = $("#playhead"); if (ph && !ph.hidden) ph.style.transform = `translateX(${HEAD + (bar + frac) * barPx}px)`; onStep(); rollLine(); }
+  GLIDE.on = requestAnimationFrame(glide);
+}
+/** Where the open pattern is, in steps, or null while it isn't heard. */
+function patStep() { const p = pat(sel); if (!playing || !p) return null; const c = mode === "song" ? P.clips.find(c => c.pattern === sel && c.start <= bar && bar < c.start + c.bars) : { start: 0 }; return c ? ((bar - c.start + (c.offset || 0)) % p.bars + frac) * STEPS : null; }
+/** A pattern wider than the view turns its page as the line reaches the edge, unless a hand is on it. */
+function rollFollow(cv) {
+  const now = performance.now(), wide = (cv.clientWidth - KEYW) / R.step, p = pat(sel); if (R.now === null || R.ch === null || !p) { R.turn = null; return; }
+  if (!R.turn && !R.held && now - (R.moved || 0) > 4000 && (R.now < R.x - .5 || R.now > R.x + wide - 1)) { const to = Math.max(0, Math.min(R.now - 1, p.bars * STEPS - wide + 1)); if (Math.abs(to - R.x) > .5) R.turn = { from: R.x, to, t: now }; }
+  if (R.turn) { const u = still.matches ? 1 : Math.min(1, (now - R.turn.t) / 340); R.x = R.turn.from + (R.turn.to - R.turn.from) * (1 - Math.pow(1 - u, 3)); if (u >= 1) R.turn = null; drawRoll(); }
+}
+/** The line over the piano roll moves by itself, every frame; the notes are drawn again only when others sound. */
+function rollLine() {
+  if (!shows("roll")) return; const line = $("#roll-line"), cv = $("#piano"); R.now = patStep(); rollFollow(cv); const x = R.now === null ? -1 : KEYW + (R.now - R.x) * R.step, show = R.now !== null && R.ch !== null && x >= KEYW && x <= cv.clientWidth; if (line.hidden === show) line.hidden = !show;
+  if (show) { line.style.transform = `translate(${cv.offsetLeft + x}px, ${cv.offsetTop}px)`; const h = cv.clientHeight - VELH + "px"; if (line.style.height !== h) line.style.height = h; }
+  const p = pat(sel); let sig = ""; if (R.now !== null && R.ch !== null && p) for (const n of notesOf(p, R.ch)) if (rollSounds(n)) sig += n[0] + "," + n[2] + ";"; if (sig !== R.sig) { R.sig = sig; drawRoll(); }
 }
 function movePlayhead() {
   const ph = $("#playhead"); settleMode();
   const at = mode === "song";
   const still_ = !playing && at ? paused : null, b = playing ? bar : still_ ? still_.bar : at ? startBar : 0, f = playing ? frac : still_ ? still_.frac : 0;
-  if (ph) { ph.hidden = !((playing || still_) && at); ph.classList.toggle("paused", !!still_); ph.style.left = HEAD + (b + f) * barPx + "px"; }  // the playlist may not have been drawn yet
+  if (ph) { ph.hidden = !((playing || still_) && at); ph.classList.toggle("paused", !!still_); ph.style.transform = `translateX(${HEAD + (b + f) * barPx}px)`; }  // the playlist may not have been drawn yet
   $("#pos").textContent = `${b + 1}.${Math.floor(f * 4) + 1}`; placeCue();
 }
 
@@ -614,9 +635,7 @@ function onStep() {
   if (!playing) return;
   if (s % 4 === 0) spring($("#play"), [{ transform: s ? "scale(1.07)" : "scale(1.16)" }, { transform: "none" }], { ms: 380 });
   const p = pat(sel); if (!p) return;
-  const c = mode === "song" ? P.clips.find(c => c.pattern === sel && c.start <= bar && bar < c.start + c.bars) : { start: 0 };
-  R.now = c ? ((bar - c.start) % p.bars + frac) * STEPS : null; if (shows("roll")) drawRoll();
-  if (c) $$(`.cell[data-i="${(bar - c.start) % p.bars * STEPS + s}"]`).forEach(x => x.classList.add("now"));
+  const at = patStep(); if (at !== null) $$(`.cell[data-i="${Math.floor(at + 1e-6)}"]`).forEach(x => x.classList.add("now"));
 }
 function meters(levels) {
   $$("#deck .wire, .pad[data-insert]").forEach(l => l.style.setProperty("--lv", Math.min(1, levels[l.dataset.insert] || 0)));
@@ -630,7 +649,7 @@ function setPlaying() {
   renderSpace();
   if (playing && DR.on) drumHush();
   const on = playing || TRY.playing || LS.on; $("#play").classList.toggle("on", on); $("#play").title = !on ? "Play or pause (Space)" : BY === "fl" ? `Playing in FL Studio${WHY ? `: ${WHY}` : ""}. Click to pause (Space)` : BY === "here" && !APART ? "Playing in FruityLang, FL Studio is quiet. Click to pause (Space)" : "Pause (Space)"; document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
-  if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); R.now = null; if (shows("roll")) drawRoll(); meters({}); analyzeSoon(0); }
+  if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); R.now = null; GLIDE.n = 0; if (shows("roll")) { rollLine(); drawRoll(); } meters({}); analyzeSoon(0); }
 }
 
 // ── menus, help ──────────────────────────────────────────────────────────

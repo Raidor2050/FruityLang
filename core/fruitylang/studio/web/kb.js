@@ -175,8 +175,8 @@ function litNow(mine, color) {
   const out = new Map(); if (playing && R.now !== null) for (const n of mine) if (rollSounds(n)) out.set(n[2], { c: color, a: 1 });
   const now = performance.now(); for (const [n, l] of LIT) out.set(n, { c: l.c, a: l.off ? Math.max(0, 1 - (now - l.off) / LIT_FADE) : 1, mine: true }); return out;
 }
-/** The picture comes a step at a time, so a note counts for every step it touches. */
-const rollSounds = (n) => { const s = Math.floor(R.now + 1e-6); return n[0] < s + 1 && n[0] + n[1] > s; };
+/** Is a note under the line now? The very short ones stay lit for half a step, or nobody saw them. */
+const rollSounds = (n) => R.now >= n[0] - .02 && R.now < n[0] + Math.max(n[1], .5);
 
 // ── the menu: right-click the keyboard button ────────────────────────────
 function kbMenu(from = $("#typing")) { openPop(from, kbMenuItems(), "kb-pop"); }

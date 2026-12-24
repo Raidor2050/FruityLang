@@ -1,7 +1,7 @@
 // The controller on the table: drawn from a layout, the same one that says what its messages mean.
 // The DDJ-200 is the one it starts with. Numbers are from the makers' published MIDI lists.
 "use strict";
-const DP = { els: {}, map: new Map(), hi: {}, lit: new Map(), moons: [], edit: null, names: [], decks: [], jogT: [0, 0], turn: [128, 128], pick: null, relax: [0, 0] };
+const DP = { els: {}, map: new Map(), hi: {}, lit: new Map(), moons: [], edit: null, names: [], decks: [], turns: [{ by: 0, t: 0 }, { by: 0, t: 0 }], pick: null, relax: [0, 0] };
 const WIDE = 1000, TALL = 392;
 const hx = (s, n) => s << 8 | n;
 
@@ -32,7 +32,7 @@ Object.assign(DO, {
   padIn(d, down, [mode, i]) { if (d.pads !== mode) DO.mode(d, mode); DO.pad(d, i, down); }, auto(d, down) { if (down) dmAuto(); }, quant(d, down) { if (down) dpQuant(); },
 });
 /** Everything a control can be, for the layout maker: [what, its name, needs a deck, turns or is pressed]. */
-const CAN = [["play", "Play", 1], ["cue", "Cue", 1], ["sync", "Beat sync", 1], ["shift", "Shift", 0], ["pad", "Pad", 1], ["phones", "Headphones", 1], ["loopIn", "Loop in", 1], ["loopOut", "Loop out", 1], ["reloop", "Loop again", 1], ["loopHalf", "Loop half as long", 1], ["loopTwice", "Loop twice as long", 1], ["slip", "Slip", 1], ["lock", "Key lock", 1], ["fit", "Fit the key", 1], ["fx", "Effect on", 1], ["fxNext", "Next effect", 0], ["dream", "Dream Mix", 0], ["again", "Back 16 bars", 0], ["load", "Load", 1], ["loadFree", "Load on the free deck", 0], ["masterCue", "Master in the headphones", 0], ["tape", "Record", 0], ["auto", "Autopilot", 0], ["shotAt", "Shot", 0],
+const CAN = [["play", "Play", 1], ["cue", "Cue", 1], ["sync", "Beat sync", 1], ["lead", "Sync master", 1], ["shift", "Shift", 0], ["pad", "Pad", 1], ["phones", "Headphones", 1], ["loopIn", "Loop in", 1], ["loopOut", "Loop out", 1], ["reloop", "Loop again", 1], ["loopHalf", "Loop half as long", 1], ["loopTwice", "Loop twice as long", 1], ["slip", "Slip", 1], ["lock", "Key lock", 1], ["fit", "Fit the key", 1], ["fx", "Effect on", 1], ["fxNext", "Next effect", 0], ["dream", "Dream Mix", 0], ["again", "Back 16 bars", 0], ["load", "Load", 1], ["loadFree", "Load on the free deck", 0], ["masterCue", "Master in the headphones", 0], ["tape", "Record", 0], ["auto", "Autopilot", 0], ["shotAt", "Shot", 0],
   ["jog", "Jog wheel", 1, 2], ["tempo", "Tempo", 1, 1], ["fader", "Volume", 1, 1], ["hi", "High", 1, 1], ["mid", "Mid", 1, 1], ["low", "Low", 1, 1], ["filter", "Filter", 1, 1], ["trim", "Trim", 1, 1], ["x", "Crossfader", 0, 1], ["master", "Master volume", 0, 1], ["phonesMix", "Headphones mix", 0, 1], ["phonesLevel", "Headphones volume", 0, 1], ["fxLevel", "Effect amount", 0, 1], ["browse", "Browse", 0, 1]];
 const canOf = (k) => CAN.find(c => c[0] === k);
 const dpAll = () => [...LAYOUTS, ...((DJ.layouts && DJ.layouts.own) || [])];
@@ -70,7 +70,7 @@ function dpPart(p) {
     const b = el("button"); b.type = "button"; e.append(b); if (p.as === "pad") { b.append(el("b"), el("span")); b.dataset.pad = `${p.deck}.${p.arg}`; } else if (p.as === "dream") b.innerHTML = '<svg viewBox="0 0 40 40"><path d="M27.5 24.6A11.6 11.6 0 1 1 18 8.4a9.4 9.4 0 0 0 9.5 16.2Z"/><path class="st" d="m29 8 1.1 3 3 1.1-3 1.1L29 16.200l-1.100-3-3-1.100 3-1.100Z"/></svg><span></span>'; else b.textContent = p.label || what;
     b.title = p.as === "dream" ? "FruityLang plans the mix into the other song and plays it (Enter). Right-click for another way" : p.as === "pad" ? "" : what; const go = (down, ev) => { if (DP.edit) return; const shift = ev && ev.shiftKey && !DJ.shift; if (shift) DJ.shift = true; dpDo(p, down); if (shift) DJ.shift = false; b.classList.toggle("down", down); };
     b.onpointerdown = (ev) => { if (ev.button) return; b.setPointerCapture(ev.pointerId); go(true, ev); }; b.onpointerup = b.onpointercancel = (ev) => go(false, ev); b.onkeydown = (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !ev.repeat) { ev.preventDefault(); ev.stopPropagation(); go(true, ev); } }; b.onkeyup = (ev) => { if (ev.key === "Enter" || ev.key === " ") go(false, ev); };
-    b.oncontextmenu = (ev) => { ev.preventDefault(); ev.stopPropagation(); if (p.do === "dream") dmStyle(); else if (p.do === "pad" && d.pads === "cue" && d.row && d.row.cues[p.arg]) djMenu(ev, [["Remove this cue", () => DO.forget(d, p.arg)], ["Move it here", () => { d.row.cues[p.arg] = null; DO.hot(d, p.arg); }]]); };
+    b.oncontextmenu = (ev) => { ev.preventDefault(); ev.stopPropagation(); if (p.do === "dream") dmStyle(); else if (p.do === "sync") djSyncMenu(d, ev); else if (p.do === "pad" && d.pads === "cue" && d.row && d.row.cues[p.arg]) djMenu(ev, [["Remove this cue", () => DO.forget(d, p.arg)], ["Move it here", () => { d.row.cues[p.arg] = null; DO.hot(d, p.arg); }]]); };
   }
   if (DP.edit) dpHold(e, p); return e;
 }
@@ -84,10 +84,30 @@ function dpSlider(e, name, flat, up) {
     const go = (m) => { const v = djClamp(((flat ? m.clientX - r.left : m.clientY - r.top) - off) / len, 0, 1); djSet(name, up ? 1 - v : v); }; if (!on) go(ev); e.onpointermove = go; e.onpointerup = e.onpointercancel = () => { e.onpointermove = null; e.classList.remove("held"); }; };
   e.ondblclick = () => !DP.edit && djSet(name, name === "x" || name.endsWith("tempo") ? .5 : 1); e.onwheel = (ev) => { ev.preventDefault(); if (!DP.edit) djSet(name, djGet(name) + (ev.deltaY < 0 ? 1 : -1) * (name.endsWith("tempo") ? -.004 : .04)); };
 }
-const TURN = SR * 1.8;                     // samples in one turn, as on a record
+/** The jog wheel, as Settings has it. A turn is as much of the song as one turn of a record: 33 a minute, as in rekordbox. */
+const JOG = { rpm: localStorage.djRpm === "45" ? 45 : 33, speed: djClamp(+localStorage.djJog || 1, .25, 3), nudge: djClamp(+localStorage.djNudge || 1, .25, 3) };
+const djTurn = () => SR * 60 / (JOG.rpm === 45 ? 45 : 100 / 3) * JOG.speed;     // samples in one turn
+function djJog(v) { Object.assign(JOG, v); localStorage.djRpm = JOG.rpm; localStorage.djJog = JOG.speed; localStorage.djNudge = JOG.nudge; djJogSend(); }
+const djJogSend = () => djSend({ k: "jog", nudge: JOG.nudge * SR * 1.8 / djTurn() });     // a nudge is as strong at any speed
+/** For Settings. */
+function jogPick() {
+  const box = el("div", "jog-pick"), seg = el("div", "jog-seg"), says = el("small"), picks = []; box.id = "jog-pick";
+  const say = () => { says.textContent = `One turn moves ${(djTurn() / SR).toFixed(2)} s of the song${JOG.rpm === 33 && JOG.speed === 1 ? ", rekordbox's default" : ""}`; };
+  for (const [rpm, text] of [[33, "33 RPM"], [45, "45 RPM"]]) {
+    const b = btn(text, JOG.rpm === rpm ? "on" : "", () => { djJog({ rpm }); for (const x of picks) x.classList.toggle("on", x === b); squash(b); say(); }, rpm === 33 ? "As a record, and as in rekordbox" : "One turn moves less of the song"); picks.push(b); seg.append(b);
+  }
+  const slide = (name, key, tip) => {
+    const r = el("label", "jog-row"), i = el("input"), n = el("small"); i.type = "range"; i.min = 25; i.max = 300; i.step = 5; i.title = tip; i.ariaLabel = `Jog wheel: ${name.toLowerCase()}`;
+    const put = () => { i.value = Math.round(JOG[key] * 100); n.textContent = `${i.value}%`; i.style.setProperty("--p", .05 + (i.value - 25) / 275 * .9); say(); };
+    i.oninput = () => { djJog({ [key]: Math.abs(i.value - 100) < 6 ? 1 : i.value / 100 }); put(); }; i.ondblclick = () => { djJog({ [key]: 1 }); put(); }; put(); r.append(el("span", "", name), i, n); return r;
+  };
+  const head = el("div", "jog-row"); head.append(el("span", "", "Jog wheel"), seg);
+  box.append(head, slide("Speed", "speed", "How far the song moves under your hand. Double-click for 100%"), slide("Nudge", "nudge", "How much the edge of the wheel speeds a song up or slows it down. Double-click for 100%"), says); return box;
+}
+function djJogShow() { openSettings().then(() => { const j = $("#jog-pick"); if (j) { j.scrollIntoView({ block: "center" }); spring(j, [{ transform: "scale(.95)" }, { transform: "none" }]); } }).catch(quietly); }
 function dpJogHand(cv, p) {
   const d = DK[p.deck]; cv.onpointerdown = (e) => { if (DP.edit || e.button) return; if (!d.row) return need(d); const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, ang = (m) => Math.atan2(m.clientY - cy, m.clientX - cx), out = Math.hypot(e.clientX - cx, e.clientY - cy) > r.width * .42; let a = ang(e); cv.setPointerCapture(e.pointerId); if (!out) djSend({ k: "touch", d: d.n, on: true }); cv.classList.add("held");
-    cv.onpointermove = (m) => { let b = ang(m), by = b - a; if (by > Math.PI) by -= 2 * Math.PI; if (by < -Math.PI) by += 2 * Math.PI; a = b; djSend({ k: "turn", d: d.n, by: by / (2 * Math.PI) * TURN }); }; cv.onpointerup = cv.onpointercancel = () => { if (!out) djSend({ k: "touch", d: d.n, on: false }); cv.onpointermove = null; cv.classList.remove("held"); }; };
+    cv[HAND] = (m) => { let b = ang(m), by = b - a; if (by > Math.PI) by -= 2 * Math.PI; if (by < -Math.PI) by += 2 * Math.PI; a = b; djSend({ k: "turn", d: d.n, by: by / (2 * Math.PI) * djTurn(), t: m.timeStamp }); }; cv.onpointerup = cv.onpointercancel = () => { if (!out) djSend({ k: "touch", d: d.n, on: false }); cv[HAND] = null; cv.classList.remove("held"); }; };
 }
 function dpMoonAt(n) { const cv = DP.moons[n], box = $("#dj"); if (!cv || !cv.isConnected) return null; if (!cv.at || cv.at.k !== DP.k || cv.at.w !== box.clientWidth || cv.at.h !== box.clientHeight) { const r = cv.getBoundingClientRect(), b = box.getBoundingClientRect(); if (!r.width) return null; cv.at = { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height / 2, r: r.width / 2, k: DP.k, w: box.clientWidth, h: box.clientHeight }; } return cv.at; }
 
@@ -106,7 +126,7 @@ function djPads(n) {
   }
 }
 function dpMarks() {
-  if (!DJ.built) return; const on = (k, v) => (DP.els[k] || []).forEach(e => e.classList.toggle("on", !!v)); for (const d of DK) { on("play" + d.n, d.on); on("cue" + d.n, d.row && !d.on); on("sync" + d.n, d.sync); on("phones" + d.n, djGet(`${d.n}.phones`) > .5); on("slip" + d.n, d.slip); on("lock" + d.n, d.lock); on("reloop" + d.n, d.loop && d.loop.on); on("loopOut" + d.n, d.loop && d.loop.on); on("fx" + d.n, d.fxOn); }
+  if (!DJ.built) return; const on = (k, v) => (DP.els[k] || []).forEach(e => e.classList.toggle("on", !!v)); for (const d of DK) { on("play" + d.n, d.on); on("cue" + d.n, d.row && !d.on); on("sync" + d.n, d.sync); for (const e of DP.els["sync" + d.n] || []) e.classList.toggle("bpm", !!d.sync && !!d.tied && d.beatOn === false); on("phones" + d.n, djGet(`${d.n}.phones`) > .5); on("slip" + d.n, d.slip); on("lock" + d.n, d.lock); on("reloop" + d.n, d.loop && d.loop.on); on("loopOut" + d.n, d.loop && d.loop.on); on("fx" + d.n, d.fxOn); }
   on("masterCue", DJ.phones.master); on("dream", DM.plan); on("tape", DJ.tape); $("#dj-quant").classList.toggle("on", DJ.quant); $("#dj-auto").classList.toggle("on", !!DM.auto);
 }
 
@@ -145,7 +165,9 @@ function dpMoon(n, ms) {
 
 // ── a real controller ────────────────────────────────────────────────────
 /** Messages from FruityLang's own MIDI ear, for the decks. Gives back what is for the keyboard. */
-function djMidi(e) { if (!DJ.built) return e.rows; const rest = []; for (const row of e.rows) { const [ago, s, n, v] = row, port = s >> 8, deck = !!DP.decks[port]; if (deck || (view === "dj" && (DP.edit || DP.map.has(hx(s & 255, n))))) dpTold(s & 255, n, v, performance.now() - ago, port); else rest.push(row); } return rest; }
+function djMidi(e) { if (!DJ.built) return e.rows; const rest = []; for (const row of e.rows) { const [ago, s, n, v] = row, port = s >> 8, deck = !!DP.decks[port]; if (deck || (view === "dj" && (DP.edit || DP.map.has(hx((s & 0xF0) === 0x80 ? s & 255 | 0x10 : s & 255, n))))) dpTold(s & 255, n, v, performance.now() - ago, port); else rest.push(row); } dpTurnNow(); return rest; }
+/** All a wheel said since last time, in one go. */
+function dpTurnNow() { for (let n = 0; n < 2; n++) { const x = DP.turns[n]; if (x.by) { djSend({ k: "turn", d: n, by: x.by, t: x.t }); x.by = 0; } } }
 function djPorts(e) { const had = DP.names.join(); DP.names = e.names || []; DP.decks = e.decks || DP.names.map(n => /ddj|xdj|cdj|\bdj|traktor|mixtrack|inpulse/i.test(n)); if (DP.names.join() !== had) dpFound(); }
 function dpFound() {
   const i = DP.decks.indexOf(true); if (i < 0) { if (DJ.built) $("#dj-which").classList.remove("here"); return; } const name = DP.names[i], known = dpAll().find(l => (l.match && new RegExp(l.match, "i").test(name)) || l.port === name);
@@ -155,13 +177,13 @@ function dpFound() {
 const hold = {};
 function dpTold(s, n, v, when) {
   if (DP.edit && dpLearn(s, n, v)) return; const kind = s & 0xF0, off = kind === 0x80, code = hx(off ? s | 0x10 : s, n), at = DP.map.get(code); if (!at) return; const { p, how } = at, d = DK[p.deck ?? 0], down = !off && v > 0;
-  if (p.do === "jog") { const per = TURN / (DJ.ticks || dpNow().ticks || 128); if (how === "touch") { djSend({ k: "touch", d: d.n, on: down }); return; } const by = v - 64; if (!by) return; if (DP.tune) { if (how === "turn") DP.tune.n += by; return; } if (how === "far") return djSend({ k: "skip", d: d.n, beats: by > 0 ? 1 : -1 }); djSend({ k: "turn", d: d.n, by: by * per }); return; }
+  if (p.do === "jog") { const per = djTurn() / (DJ.ticks || dpNow().ticks || 128); if (how === "touch") { dpTurnNow(); djSend({ k: "touch", d: d.n, on: down }); return; } const by = v - 64; if (!by) return; if (DP.tune) { if (how === "turn") DP.tune.n += by; return; } if (how === "far") return djSend({ k: "skip", d: d.n, beats: by > 0 ? 1 : -1 }); const x = DP.turns[d.n]; x.by += by * per; x.t = when; return; }
   if (kind === 0xB0) { if (p.rel) { const by = v > 64 ? v - 128 : v; if (p.do === "browse") DO.browse(d, Math.sign(by)); return; } const name = nameOf(p); if (how === "fine") { const m = hold[code - 32]; if (m === undefined) return; v = (m * 128 + v) / 16383; } else { hold[code] = v; v = v / 127; } if (p.flip) v = 1 - v; if (canOf(p.do) && canOf(p.do)[3] === 1) dpTurned(name, v); else dpDo(p, v > .5); return; }
   if (how === "shift") { if (p.do === "pad") { const was = DJ.shift; DJ.shift = true; DO.pad(d, p.arg, down); DJ.shift = was; } else if (DO[p.sdo || p.do]) DO[p.sdo || p.do](d, down, p.arg); } else dpDo(p, down); if (down) dpBlink(p);
 }
 /** A tempo slider takes hold once it passes where the deck is, so the tempo never leaps. */
 function dpTurned(name, v) {
-  if (name.endsWith(".tempo")) { const d = DK[+name[0]], had = DP.relax[d.n]; if (d.on && (!had || !had.on)) { const now = djGet(name), was = had ? had.v : v; DP.relax[d.n] = { v, on: Math.abs(now - v) < .02 || (was - now) * (v - now) <= 0 }; if (!DP.relax[d.n].on) return; } else DP.relax[d.n] = { v, on: true }; }
+  if (name.endsWith(".tempo")) { const d = DK[+name[0]], had = DP.relax[d.n]; if (d.tied) { DP.relax[d.n] = { v, on: false }; return; } if (d.on && (!had || !had.on)) { const now = djGet(name), was = had ? had.v : v; DP.relax[d.n] = { v, on: Math.abs(now - v) < .02 || (was - now) * (v - now) <= 0 }; if (!DP.relax[d.n].on) return; } else DP.relax[d.n] = { v, on: true }; }
   djSet(name, v, "midi");
 }
 function dpBlink(p) { for (const e of DP.els[p.do + (p.deck ?? "")] || []) if (e.part === p) squash(e.firstChild || e); }
@@ -171,7 +193,7 @@ let litT = 0;
 /** The lights of the controller, as the screen has them. Only what changed goes out. */
 function djLights() {
   const now = performance.now(); if (now - litT < 55 || !DP.decks.includes(true)) return; litT = now; const rows = [], wink = Math.floor(now / 260) % 2; for (const p of dpNow().parts) {
-    if (!p.light || !p.m) continue; const d = DK[p.deck ?? 0]; let on = 0; if (p.do === "play") on = d.on ? 1 : d.row ? wink : 0; else if (p.do === "cue") on = d.row && (!d.on || d.hold) ? 1 : 0; else if (p.do === "sync") on = d.sync; else if (p.do === "phones") on = djGet(`${d.n}.phones`) > .5; else if (p.do === "masterCue") on = DJ.phones.master; else if (p.do === "dream") on = DM.run ? wink : DM.plan ? 1 : 0; else if (p.do === "pad") on = d.pads === "cue" ? d.row && d.row.cues && d.row.cues[p.arg] : d.pads === "loop" ? d.loop && d.loop.on && Math.abs(d.loop.beats - LOOPS[p.arg]) < .01 : d.pads === "stems" ? p.arg < 4 && d.stems[STEMS[p.arg]] !== false && d.row : !!d.row; else if (/loop/.test(p.do)) on = d.loop && d.loop.on; else if (p.do === "fxAll") on = DK.some(x => x.fxOn);
+    if (!p.light || !p.m) continue; const d = DK[p.deck ?? 0]; let on = 0; if (p.do === "play") on = d.on ? 1 : d.row ? wink : 0; else if (p.do === "cue") on = d.row && (!d.on || d.hold) ? 1 : 0; else if (p.do === "sync") on = d.sync && (d.tied && d.beatOn === false ? wink : 1); else if (p.do === "phones") on = djGet(`${d.n}.phones`) > .5; else if (p.do === "masterCue") on = DJ.phones.master; else if (p.do === "dream") on = DM.run ? wink : DM.plan ? 1 : 0; else if (p.do === "pad") on = d.pads === "cue" ? d.row && d.row.cues && d.row.cues[p.arg] : d.pads === "loop" ? d.loop && d.loop.on && Math.abs(d.loop.beats - LOOPS[p.arg]) < .01 : d.pads === "stems" ? p.arg < 4 && d.stems[STEMS[p.arg]] !== false && d.row : !!d.row; else if (/loop/.test(p.do)) on = d.loop && d.loop.on; else if (p.do === "fxAll") on = DK.some(x => x.fxOn);
     const v = on ? 0x7F : 0; if (DP.lit.get(p.m) !== v) { DP.lit.set(p.m, v); rows.push([p.m >> 8, p.m & 255, v]); }
   } if (rows.length) dpSend(rows);
 }
@@ -184,7 +206,7 @@ async function dpWeb() {                  // without FruityLang's own MIDI ear, 
 function dpKeep() { api("PUT", "/dj/layouts", DJ.layouts).catch(quietly); }
 function dpMenu(at) {
   const now = dpNow(), rows = dpAll().map(l => [l.name, () => { DJ.layouts.chosen = l.id; dpKeep(); dpLay(); dpHello(); }, l === now ? "on" : ""]); rows.push(["Make a new layout", () => dpEdit(null), "act"]); if (!LAYOUTS.includes(now)) rows.push([`Change ${now.name}`, () => dpEdit(now), "act"], [`Delete ${now.name}`, () => { DJ.layouts.own = DJ.layouts.own.filter(l => l !== now); DJ.layouts.chosen = "ddj-200"; dpKeep(); dpLay(); toast("Layout deleted"); }, "act"]); else rows.push([`Start one from the ${now.name.replace(/^\S+ (DJ )?/, "")}`, () => dpEdit({ ...structuredClone(now), id: "", name: `My ${now.name.replace(/^\S+ (DJ )?/, "")}` }), "act"]);
-  rows.push([`Tempo range: ${Math.round(DJ.range * 100)}%`, () => djMenu(at, [6, 8, 10, 16, 50].map(r => [`${r}% up and down`, () => { DJ.range = r / 100; localStorage.djRange = r; for (const d of DK) djApply(`${d.n}.tempo`); }])), "act"], ["Tune the jog wheel", () => dpTune(), "act"]); djMenu(at, rows);
+  rows.push([`Tempo range: ${Math.round(DJ.range * 100)}%`, () => djMenu(at, [6, 8, 10, 16, 50].map(r => [`${r}% up and down`, () => { DJ.range = r / 100; localStorage.djRange = r; for (const d of DK) djApply(`${d.n}.tempo`); }])), "act"], [`Jog wheel speed: ${JOG.rpm} RPM${JOG.speed === 1 ? "" : `, ${Math.round(JOG.speed * 100)}%`}`, djJogShow, "act"], ["Tune the jog wheel", () => dpTune(), "act"]); djMenu(at, rows);
 }
 async function dpSoundMenu(at) {
   await djSound().catch(quietly); let outs = []; try { outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audiooutput" && d.deviceId !== "communications"); } catch { /* none to choose */ } const ear = localStorage.djEar || "", P = DJ.phones;

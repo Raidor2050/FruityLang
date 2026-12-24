@@ -1,17 +1,21 @@
 """What a DJ needs to know about a song, worked out from its sound: every beat, where the bars and
 the phrases are, its key, how loud and how full it is, and the waveform in three colours.
 
-Signal processing only (numpy), on this computer. The beat is found as a turning phase that is
-followed through the song, so a drummer who drifts gets a grid that drifts with them, and a
-produced track gets a perfectly even one.
+Signal processing only, on this computer: numpy, and plugins/ears for what takes the longest. The
+beat is found as a turning phase that is followed through the song, so a drummer who drifts gets a
+grid that drifts with them, and a produced track gets a perfectly even one.
 """
 
 # pyright: basic
 from __future__ import annotations
 
 import cmath
+import ctypes
 import math
 import struct
+import sys
+from collections.abc import Iterator
+from functools import cache
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -30,6 +34,40 @@ MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
 CLUB_MAJOR = [1.0, 0.13, 0.5, 0.14, 0.72, 0.55, 0.17, 0.92, 0.13, 0.55, 0.2, 0.42]
 CLUB_MINOR = [1.0, 0.18, 0.45, 0.86, 0.17, 0.55, 0.13, 0.88, 0.5, 0.15, 0.6, 0.2]
 LONGEST = 20 * 60  # seconds: a mix or a podcast isn't a track
+VERSION = 2  # of what is written down about a song
+
+
+@cache
+def _ears() -> Any:
+    """The quick way to do the long sums, or None: then numpy does them."""
+    name = "FruityLangEars.dll"
+    here = Path(__file__).parent / "sound" / name
+    made = Path(__file__).resolve().parents[3] / "build" / "plugins" / name
+    at = next((p for p in (here, made) if p.is_file()), None)
+    if at is None or sys.platform != "win32":
+        return None
+    try:
+        lib = ctypes.CDLL(str(at))
+        if lib.ears_version() != 1:
+            return None
+    except (OSError, AttributeError):
+        return None
+    at_, big, n, real = ctypes.c_void_p, ctypes.c_int64, ctypes.c_int, ctypes.c_float
+    for f, takes in (
+        ("half", (at_, big, at_)),
+        ("looks", (at_, big, n, n, n, at_)),
+        ("strikes", (at_, big, n, n, at_, real, at_)),
+        ("power", (at_, n, n, big, at_, at_)),
+        ("picture", (at_, big, n, n, n, at_, at_, big, at_)),
+    ):
+        fn = getattr(lib, f"ears_{f}")
+        fn.argtypes, fn.restype = takes, None
+    return lib
+
+
+def _at(x: Any) -> Any:
+    assert x.flags.c_contiguous
+    return x.ctypes.data
 
 
 def sound(path: Path) -> Any:
@@ -41,36 +79,84 @@ def sound(path: Path) -> Any:
     try:
         with soundfile.SoundFile(str(path)) as f:
             rate = f.samplerate
-            x = f.read(int(rate * LONGEST), dtype="float32", always_2d=True)
+            x = f.read(int(rate * LONGEST), dtype="int16", always_2d=True)
     except Exception:
         raise ValueError(f"{path.name} can't be read. Try WAV, MP3, FLAC or OGG") from None
-    x = np.repeat(x, 2, axis=1) if x.shape[1] == 1 else x[:, :2]
-    if len(x) < rate * 4 or float(np.abs(x).max()) < 1e-3:
+    if len(x) < rate * 4 or max(int(x.max()), -int(x.min())) < 33:
         raise ValueError(f"{path.name} is too short or too quiet to mix")
+    x = np.repeat(x, 2, axis=1) if x.shape[1] == 1 else x[:, :2]
     if rate != RATE:
-        x = stems.resample(x.T, rate, RATE).T
-    return np.round(np.clip(x, -1, 1) * 32767).astype("<i2")
+        y = stems.resample(x.T, rate, RATE).T
+        x = np.rint(np.clip(y, -32767, 32767, out=y), out=y).astype(np.int16)
+    return np.ascontiguousarray(x, dtype="<i2")
+
+
+def pieces(path: Path) -> Iterator[bytes]:
+    """The same as `sound`, a few seconds at a time: a deck can start before all of it is here."""
+    import soundfile
+
+    try:
+        with soundfile.SoundFile(str(path)) as f:
+            if f.samplerate == RATE and f.channels <= 2:
+                left = int(RATE * LONGEST)
+                while left > 0 and len(x := f.read(min(left, 1 << 17), "int16", always_2d=True)):
+                    left -= len(x)
+                    yield (np.repeat(x, 2, axis=1) if f.channels == 1 else x).tobytes()
+                return
+    except Exception:
+        raise ValueError(f"{path.name} can't be read. Try WAV, MP3, FLAC or OGG") from None
+    yield sound(path).tobytes()
 
 
 def half(x: Any) -> Any:
     """(samples, 2) 16-bit at 44.1 kHz -> one channel at 22 kHz, -1 to 1."""
-    one = x.astype(np.float32).sum(axis=1) / 65534
-    n = len(one) // 2 * 2
-    return np.convolve(one[:n], np.array([0.25, 0.5, 0.25], np.float32), "same")[::2]
+    n = len(x) // 2 * 2
+    if lib := _ears():
+        x = np.ascontiguousarray(x, np.int16)
+        out = np.empty(n // 2, np.float32)
+        lib.ears_half(_at(x), n, _at(out))
+        return out
+    one = x[:n, 0].astype(np.float32)
+    one += x[:n, 1]
+    out = one[::2] * np.float32(0.5 / 65534)
+    side = one[1::2] * np.float32(0.25 / 65534)
+    out += side
+    out[1:] += side[:-1]
+    return out
 
 
-def _frames(x: Any, size: int, hop: int, top: int) -> Any:
-    """Loudness of each frequency at each look."""
+def _looks(x: Any, size: int, hop: int) -> Any:
+    """Loudness of each frequency at each look, some thousand looks at a time: (from, them)."""
     window = np.hanning(size).astype(np.float32)
     n = 1 + len(x) // hop
     x = np.pad(x, (size // 2, size))
-    out = np.empty((n, top), np.float32)
-    for a in range(0, n, 2048):
-        rows = np.arange(a, min(n, a + 2048))
-        out[rows] = np.abs(np.fft.rfft(x[rows[:, None] * hop + np.arange(size)] * window, axis=1))[
-            :, :top
-        ]
+    every = np.lib.stride_tricks.sliding_window_view(x, size)[::hop]
+    many = max(16, (1 << 19) // size)  # what fits the processor's own memory
+    for a in range(0, n, many):
+        z = np.fft.rfft(every[a : min(n, a + many)] * window, axis=1)
+        yield a, np.sqrt(z.real**2 + z.imag**2)  # np.abs takes care nobody needs, and time
+
+
+def _frames(x: Any, size: int, hop: int, top: int) -> Any:
+    out = np.empty((1 + len(x) // hop, top), np.float32)
+    if lib := _ears():
+        x = np.ascontiguousarray(x, np.float32)
+        lib.ears_looks(_at(x), len(x), size, hop, top, _at(out))
+        return out
+    for a, mag in _looks(x, size, hop):
+        out[a : a + len(mag)] = mag[:, :top]
     return out
+
+
+def _smooth(x: Any, win: Any) -> Any:
+    """np.convolve(x, win, "same"), quick for a long window."""
+    n = 1 << math.ceil(math.log2(len(x) + len(win)))
+    if np.iscomplexobj(x):
+        full = np.fft.ifft(np.fft.fft(x, n) * np.fft.fft(win, n))
+    else:
+        full = np.fft.irfft(np.fft.rfft(x, n) * np.fft.rfft(win, n), n)
+    a = (len(win) - 1) // 2
+    return full[a : a + len(x)]
 
 
 # ── the beat ──────────────────────────────────────────────────────────────
@@ -78,12 +164,28 @@ def _frames(x: Any, size: int, hop: int, top: int) -> Any:
 
 def strikes(x: Any) -> tuple[Any, Any, Any]:
     """How hard something is struck at each look: low, middle and high."""
-    mag = _frames(x, 512, HOP, 257)
-    mag = np.log1p(mag * (60 / (float(np.percentile(mag, 99.5)) or 1)))
-    up = np.maximum(0, mag - np.concatenate([mag[:2] * 0, mag[:-2]]))
+    zones = ((0, 4), (18, 90), (120, 256))  # under 170 Hz, 0.8 to 4 kHz, over 5 kHz
+    n = 1 + len(x) // HOP
+    # how loud it gets, from a look in every sixteen
+    some = _frames(x, 512, HOP * 16, 257).ravel()
+    k = int(len(some) * 0.995)
+    much = np.float32(60 / (float(np.partition(some, k)[k]) or 1))
+    raw = np.zeros((3, n), np.float32)
+    lib = _ears()
+    if lib:
+        x, them = np.ascontiguousarray(x, np.float32), np.array(zones, np.int32)
+        lib.ears_strikes(_at(x), len(x), 512, HOP, _at(them), much, _at(raw))
+    was = [np.zeros((2, hi - lo), np.float32) for lo, hi in zones]
+    for a, mag in () if lib else _looks(x, 512, HOP):
+        mag *= much
+        for i, (lo, hi) in enumerate(zones):
+            now = np.concatenate([was[i], np.log(1 + mag[:, lo:hi])])
+            was[i] = now[-2:]
+            up = now[2:] - now[:-2]
+            raw[i, a : a + len(mag)] = np.maximum(up, 0, out=up).mean(axis=1)
+    raw[:, :2] = 0
     out = []
-    for lo, hi in ((0, 4), (18, 90), (120, 256)):  # under 170 Hz, 0.8 to 4 kHz, over 5 kHz
-        band = up[:, lo:hi].mean(axis=1)
+    for band in raw:
         k = FPS // 3
         band = np.maximum(0, band - np.convolve(band, np.ones(k) / k, "same"))
         out.append((band / (float(np.percentile(band, 99)) or 1)).clip(0, 1.5).astype(np.float32))
@@ -128,12 +230,20 @@ def _turn(on: Any, bpm: float, t: Any) -> complex:
 
 
 def _steady(on: Any, bpm: float) -> float:
-    """The one tempo that fits all of the song best: beats, halves and quarters together."""
-    t = np.arange(len(on)) / FPS
+    """The one tempo that fits all of the song best: beats, halves and quarters together. The
+    song is turned back at `bpm` first and summed up in short pieces, so that trying a tempo near
+    it takes a few thousand steps and not all of them."""
+    size = FPS // 10
+    n = len(on) // size * size
+    t = np.arange(n) / FPS
+    mid = (np.arange(n // size) * size + (size - 1) / 2) / FPS
+    ways = [((on[:n] * np.exp(-2j * np.pi * t * bpm * k / 60)).reshape(-1, size).sum(axis=1), k, w)
+            for k, w in ((1, 1), (2, 0.8), (4, 0.6))]  # fmt: skip
+    base = bpm
     for width, step in ((0.012, 0.0003), (0.0003, 0.00002)):
         some = bpm * (1 + np.arange(-width, width + step, step))
-        fit = [sum(abs(_turn(on, b * k, t)) * w for k, w in ((1, 1), (2, 0.8), (4, 0.6)))
-               for b in some]  # fmt: skip
+        away = np.outer(some - base, mid) * (-2j * np.pi / 60)
+        fit = sum(np.abs(np.exp(away * k) @ z) * w for z, k, w in ways)
         bpm = float(some[int(np.argmax(fit))])
     return bpm
 
@@ -146,8 +256,8 @@ def _drift(on: Any, bpm: float) -> Any:
     beats = 16
     k = max(3, round(beats * 60 / bpm * FPS))
     win = np.hanning(k)
-    z = np.convolve(spin, win, "same")[::FPS]
-    z2 = np.convolve(twice, win, "same")[::FPS]
+    z = _smooth(spin, win)[::FPS]
+    z2 = _smooth(twice, win)[::FPS]
     weight = np.abs(z) + 0.5 * np.abs(z2)
     phase = np.unwrap(-np.angle(z)) / (2 * np.pi)
     return phase, weight
@@ -171,7 +281,7 @@ def grid(x: Any, tempo: float | None = None) -> dict[str, Any]:
     t = np.arange(len(on)) / FPS
     # how much of what turns with the beat turns with one that never changes
     k = max(3, round(16 * 60 / bpm * FPS))
-    spin = np.convolve(on * np.exp(-2j * np.pi * t * bpm / 60), np.hanning(k), "same")[:: k // 4]
+    spin = _smooth(on * np.exp(-2j * np.pi * t * bpm / 60), np.hanning(k))[:: k // 4]
     one = abs(spin.sum()) / (float(np.abs(spin).sum()) or 1)
     whole = round(bpm * 2) / 2  # made with a computer: a round number, and it stays there
     even = tempo is not None or wander < 0.07 or (
@@ -197,7 +307,7 @@ def grid(x: Any, tempo: float | None = None) -> dict[str, Any]:
         whole = np.arange(math.ceil(count[0]), math.floor(count[-1]) + 1)
         beats = np.interp(whole, count, t)
         bpm = float(60 / np.median(np.diff(beats)))
-    return {"tempo": round(bpm, 3), "beats": beats, "even": even, "low": low, "mid": mid}
+    return {"tempo": round(bpm, 3), "beats": beats, "even": bool(even), "low": low, "mid": mid}
 
 
 def _where(low: Any, mid: Any, high: Any, count: Any) -> float:
@@ -384,7 +494,7 @@ def key_of(x: Any) -> tuple[str, float]:
     """("A minor", how sure 0 to 1), from which notes sound the most. A peak counts for the note
     it is, and less for each note it could be an overtone of."""
     size = 8192
-    y = np.convolve(x, np.ones(4, np.float32) / 4, "same")[::4]  # 5.5 kHz is plenty
+    y = np.pad(x, (2, 2))[: (len(x) + 4) // 4 * 4].reshape(-1, 4).mean(axis=1)  # 5.5 kHz is plenty
     rate = LOW / 4
     mag = _frames(y, size, 2048, size // 2)
     f = np.arange(1, size // 2 - 1) * rate / size
@@ -411,62 +521,95 @@ def key_of(x: Any) -> tuple[str, float]:
     )
 
 
-def loudness(x: Any) -> tuple[float, float]:
-    """(LUFS or close to it, peak dB) of the 16-bit sound."""
-    from fruitylang.studio import suite
+def _ear(f: Any) -> Any:
+    """How much of each frequency counts for loudness (ITU-R BS.1770), as power."""
+    z = np.exp(-2j * np.pi * f / 48000)
+    shelf = (1.53512485958697 - 2.69169618940638 * z + 1.19839281085285 * z**2) / (
+        1 - 1.69065929318241 * z + 0.73248077421585 * z**2
+    )
+    low = (1 - 2 * z + z**2) / (1 - 1.99004745483398 * z + 0.99007225036621 * z**2)
+    return np.abs(shelf * low) ** 2
 
-    y = x.astype(np.float32) / 32768
-    peak = 20 * math.log10(max(1e-6, float(np.abs(y).max())))
-    try:
-        got = suite.measure(np.ascontiguousarray(y[:, 0]), np.ascontiguousarray(y[:, 1]), RATE)
-        if math.isfinite(got[0]) and got[0] > -70:
-            return round(float(got[0]), 2), round(peak, 2)
-    except Exception:
-        pass
-    blocks = (y[: len(y) // RATE * RATE] ** 2).reshape(-1, RATE * 2).mean(axis=1)
-    loud = blocks[blocks > blocks.max() * 0.05].mean() if len(blocks) else 1e-6
-    return round(10 * math.log10(max(1e-7, float(loud))) + 2, 2), round(peak, 2)
+
+def loudness(x: Any) -> tuple[float, float]:
+    """(LUFS, peak dB) of the 16-bit sound. Read from its spectrum, both sides in one go."""
+    top = max(int(x.max()), -int(x.min()), 1) / 32768
+    size, hop = 4096, 6144  # a look, and how far to the next: two of three moments will do
+    if len(x) < size:
+        x = np.pad(x, ((0, size - len(x)), (0, 0)))
+    n = 1 + (len(x) - size) // hop
+    at = np.arange(size)
+    win = np.hanning(size).astype(np.float32)
+    f = np.abs(np.fft.fftfreq(size, 1 / RATE))
+    ear = (_ear(np.minimum(f, 21000)) / (size * float((win**2).sum()) * 32768**2)).astype(
+        np.float32
+    )
+    power = np.empty(n)
+    lib = _ears()
+    if lib:
+        x = np.ascontiguousarray(x, np.int16)
+        lib.ears_power(_at(x), size, hop, n, _at(ear), _at(power))
+    for a in () if lib else range(0, n, 64):
+        y = x[np.arange(a, min(n, a + 64))[:, None] * hop + at].astype(np.float32)
+        z = np.fft.fft(y.view(np.complex64)[..., 0] * win, axis=1)
+        power[a : a + 64] = (z.real**2 + z.imag**2) @ ear
+    if n >= 3:  # stretches of 0.4 seconds
+        power = np.convolve(power, np.ones(3) / 3, "valid")
+    kept = power[power > 10 ** ((-70 + 0.691) / 10)]
+    kept = kept[kept > kept.mean() / 10] if len(kept) else np.array([1e-7])
+    loud = -0.691 + 10 * math.log10(float(kept.mean()))
+    return round(loud, 2), round(20 * math.log10(top), 2)
 
 
 def picture(x: Any) -> bytes:
     """The waveform: low, middle and high at each point, one byte each, 150 points a second."""
     step = LOW // WAVE
     n = len(x) // step
-    x = np.concatenate([x, np.zeros(step * 2, np.float32)])
-    size = 1 << 16
-    pad = 2048
+    lib = _ears()
+    size, pad = (1 << 13, 1024) if lib else (1 << 16, 2048)
     f = np.fft.rfftfreq(size, 1 / LOW)
 
     def slope(a: float, b: float) -> Any:  # a filter that opens from a to b Hz
-        return np.clip(np.log2(np.maximum(f, 1) / a) / math.log2(b / a), 0, 1) ** 2 * (
-            3 - 2 * np.clip(np.log2(np.maximum(f, 1) / a) / math.log2(b / a), 0, 1)
-        )
+        up = np.clip(np.log2(np.maximum(f, 1) / a) / math.log2(b / a), 0, 1)
+        return (up**2 * (3 - 2 * up)).astype(np.float32)
 
     lo, hi = slope(120, 260), slope(1800, 3600)
-    shapes = [1 - lo, lo * (1 - hi), hi]
-    bands = [np.zeros(len(x), np.float32) for _ in shapes]
-    body = size - 2 * pad
+    shapes = np.stack([1 - lo, hi])  # the middle is what they leave
+    body = (size - 2 * pad) // step * step
     long = np.pad(x, (pad, size))
-    for a in range(0, len(x), body):
+    level = np.zeros((3, n), np.float32)
+    if lib:
+        x = np.ascontiguousarray(x, np.float32)
+        low, high = np.ascontiguousarray(shapes[0]), np.ascontiguousarray(shapes[1])
+        lib.ears_picture(_at(x), len(x), size, pad, step, _at(low), _at(high), n, _at(level))
+    for a in () if lib else range(0, n * step, body):
         spec = np.fft.rfft(long[a : a + size])
-        for k, s in enumerate(shapes):
-            got = np.fft.irfft(spec * s, size)[pad : pad + body]
-            z = min(body, len(x) - a)
-            bands[k][a : a + z] = got[:z]
+        k = min(body, n * step - a) // step
+        low, high = np.fft.irfft(spec * shapes, size, axis=1)[:, pad : pad + k * step]
+        rows = np.stack([low, long[a + pad : a + pad + k * step] - low - high, high])
+        rows = np.abs(rows, out=rows).reshape(3, k, step)
+        power = np.einsum("ijk,ijk->ij", rows, rows) / step
+        level[:, a // step : a // step + k] = 0.6 * rows.max(axis=2) + 0.64 * np.sqrt(power)
     out = np.zeros((n, 3), np.uint8)
-    for k, b in enumerate(bands):
-        rows = np.abs(b[: n * step]).reshape(n, step)
-        level = 0.6 * rows.max(axis=1) + 0.4 * np.sqrt((rows**2).mean(axis=1)) * 1.6
-        ref = float(np.percentile(level, 99.6)) or 1
-        gain = (1.0, 0.86, 0.72)[k]
-        out[:, k] = np.clip((level / ref) ** 0.8 * gain * 255, 0, 255).astype(np.uint8)
+    for k, gain in enumerate((1.0, 0.86, 0.72)):
+        ref = float(np.percentile(level[k], 99.6)) or 1
+        out[:, k] = np.clip((level[k] / ref) ** 0.8 * gain * 255, 0, 255).astype(np.uint8)
     return out.tobytes()
 
 
 def look(x: Any, tempo: float | None = None, first: float | None = None) -> dict[str, Any]:
     """Everything, from the 16-bit sound. `tempo` and `first` (a bar line, in seconds) when they
     are known, as for a song FruityLang made itself."""
+    return _all(x, half(x), tempo, first)
+
+
+def whole(x: Any, tempo: float | None = None, first: float | None = None) -> tuple[Any, bytes]:
+    """`look` and `picture` together."""
     one = half(x)
+    return _all(x, one, tempo, first), picture(one)
+
+
+def _all(x: Any, one: Any, tempo: float | None, first: float | None) -> dict[str, Any]:
     g = grid(one, tempo)
     beats = g["beats"]
     bands, pitch, fps = _bands(one)
@@ -483,7 +626,8 @@ def look(x: Any, tempo: float | None = None, first: float | None = None) -> dict
     name, sure = key_of(one)
     loud, peak = loudness(x)
     out: dict[str, Any] = {
-        "seconds": round(len(x) / RATE, 3), "tempo": round(float(g["tempo"]), 2), "even": g["even"],
+        "seconds": round(len(x) / RATE, 3), "frames": len(x),
+        "tempo": round(float(g["tempo"]), 2), "even": g["even"],
         "down": down, "key": name, "sure": sure, "loud": loud, "peak": peak, "phrases": parts,
     }  # fmt: skip
     if g["even"]:

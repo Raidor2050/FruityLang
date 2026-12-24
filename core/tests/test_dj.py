@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import shutil
 import struct
+import subprocess
 import time
 import wave
 from collections.abc import Iterator
@@ -17,7 +19,7 @@ from fruitylang.bridge.client import BridgeClient, FakeTransport
 from fruitylang.bridge.fakefl import FakeFL
 from fruitylang.daemon.engine import Engine
 from fruitylang.daemon.server import create_app
-from fruitylang.studio import djbox, djlook, model
+from fruitylang.studio import djbox, djlists, djlook, model
 
 RATE = 44100
 H = {"X-Fruity-Token": "tok"}
@@ -208,3 +210,108 @@ def test_a_song_that_was_split_plays_in_parts(
     )
     assert len(drums) == pytest.approx(len(whole), abs=8)
     assert np.abs(drums[:80000] - whole[:80000] * 0.3).max() < 4  # nothing in front of it any more
+
+
+def heard(api: TestClient, many: int) -> list[dict]:
+    end = time.time() + 60
+    while time.time() < end:
+        rows = ask(api, "GET", "/crate")["tracks"]
+        if len(rows) == many and all(r["state"] != "waiting" for r in rows):
+            return rows
+        time.sleep(0.1)
+    raise AssertionError(rows)
+
+
+def test_a_song_that_comes_back_is_known(api: TestClient, tmp_path: Path) -> None:
+    here = save(tmp_path / "One.wav", beat(124, 8))
+    ask(api, "POST", "/add", {"paths": [str(here)]})
+    r = heard(api, 1)[0]
+    kept = list((tmp_path / "home" / "DJ" / "Analysis").iterdir())
+    assert {p.suffix for p in kept} >= {".json", ".wave"}
+    before = {p: p.stat().st_mtime_ns for p in kept if p.suffix == ".wave"}
+    ask(api, "DELETE", f"/track/{r['id']}")
+    there = here.rename(tmp_path / "Another name.wav")
+    ask(api, "POST", "/add", {"paths": [str(there)]})
+    again = heard(api, 1)[0]
+    assert again["tempo"] == r["tempo"] and again["key"] == r["key"]
+    assert before == {p: p.stat().st_mtime_ns for p in before}  # not listened to again
+
+
+def test_playlists(api: TestClient, tmp_path: Path) -> None:
+    songs = [save(tmp_path / f"{n}.wav", beat(118 + 4 * i, 8)) for i, n in enumerate("abc")]
+    ask(api, "POST", "/add", {"paths": [str(s) for s in songs]})
+    ids = {r["title"]: r["id"] for r in heard(api, 3)}
+    a, b, c = (ids[n] for n in "abc")
+    mine = ask(api, "POST", "/lists", {"name": "Friday", "tracks": [a, b, "nope", a]})
+    assert mine["tracks"] == [a, b]
+    at = f"/lists/{mine['id']}"
+    assert ask(api, "POST", "/lists", {"name": "friday"})["name"] == "friday 2"
+    assert ask(api, "PATCH", at, {"add": [c, a]})["tracks"] == [a, b, c]
+    assert ask(api, "PATCH", at, {"add": [c], "before": a})["tracks"] == [c, a, b]
+    assert ask(api, "PATCH", at, {"add": [c], "before": ""})["tracks"] == [a, b, c]
+    assert ask(api, "PATCH", at, {"remove": [b], "name": "Saturday"})["tracks"] == [a, c]
+
+    text = Path(ask(api, "POST", at + "/file")["path"]).read_text(encoding="utf-8")
+    assert "#PLAYLIST:Saturday" in text and str(songs[0]) in text and str(songs[1]) not in text
+    assert [p.name for p in djlists.read_m3u(text)] == ["a.wav", "c.wav"]
+
+    doc = json.loads((tmp_path / "home" / "DJ" / "playlists.json").read_text(encoding="utf-8"))
+    assert [r["name"] for r in doc["lists"]] == ["Saturday", "friday 2"]
+    ask(api, "DELETE", f"/track/{a}")
+    assert ask(api, "GET", "/crate")["lists"][0]["tracks"] == [c]
+    gone = ask(api, "DELETE", at)
+    assert len(ask(api, "GET", "/crate")["tracks"]) == 2  # its songs stay
+    assert ask(api, "POST", "/lists", gone)["id"] == mine["id"]
+    assert ask(api, "GET", "/crate")["lists"][0]["name"] == "Saturday"
+
+
+def test_the_sound_comes_in_pieces(tmp_path: Path) -> None:
+    f = save(tmp_path / "x.wav", beat(120, 8))
+    some = list(djlook.pieces(f))
+    assert len(some) > 1
+    assert b"".join(some) == djlook.sound(f).tobytes()
+    (tmp_path / "bad.mp3").write_bytes(b"not music" * 100)
+    with pytest.raises(ValueError, match="can't be read"):
+        list(djlook.pieces(tmp_path / "bad.mp3"))
+
+
+SYNC = """
+const fs = require("fs"); let P, last; globalThis.sampleRate = 44100; globalThis.currentTime = 0;
+globalThis.AudioWorkletProcessor = class {
+  constructor() { this.port = { postMessage: (m) => { if (m.d) last = m; } }; } };
+globalThis.registerProcessor = (n, c) => (globalThis.C = c);
+eval(fs.readFileSync(FILE, "utf8")); P = new C(); const T = (m) => P.told(m), out = {};
+const two = () => [new Float32Array(128), new Float32Array(128)];
+const run = (sec) => { for (let i = 0; i < sec * 44100 / 128; i++) {
+  P.process([], [two(), two()]); globalThis.currentTime += 128 / 44100; } };
+const song = (bpm) => { const n = 40 * 44100, per = 60 / bpm * 44100;
+  return { main: new Int16Array(n * 2), id: "s" + bpm, cue: 0, auto: 1, parts: {},
+    beats: Float64Array.from({ length: Math.floor(n / per) }, (_, i) => i * per) }; };
+const off = () => { const [a, b] = P.d; return b.apart(a, b.gear(a)) * 500; };
+T({ k: "load", d: 0, ...song(120) }); T({ k: "load", d: 1, ...song(126) });
+T({ k: "play", d: 0 }); run(1.23); T({ k: "play", d: 1 }); run(.7); out.before = off();
+T({ k: "sync", d: 1, on: true }); run(.05); out.once = off(); run(3); out.later = off();
+out.tempo = last.d[1].speed * 126;
+T({ k: "set", d: 0, v: { pitch: 1.05 } }); run(2); out.follows = last.d[1].speed * 126;
+out.still = off(); T({ k: "touch", d: 1, on: true }); run(.33); T({ k: "touch", d: 1, on: false });
+run(1); out.moved = off(); out.beat = last.d[1].beatOn; out.kept = last.d[1].speed * 126;
+T({ k: "sync", d: 1, on: true }); run(.05); out.again = off(); T({ k: "sync", d: 1, on: false });
+T({ k: "set", d: 0, v: { pitch: 1 } }); run(1); out.after = last.d[1].speed * 126;
+console.log(JSON.stringify(out));
+"""
+
+
+def test_sync_goes_on_the_beat_at_once_and_stays() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node isn't here")
+    text = SYNC.replace("FILE", json.dumps(str(Path(djbox.__file__).parent / "web/dj-worklet.js")))
+    out = subprocess.run([node, "-e", text], capture_output=True, text=True, timeout=60, check=True)
+    got = json.loads(out.stdout)
+    assert abs(got["before"]) > 20
+    assert max(abs(got[k]) for k in ("once", "later", "still", "again")) < 4  # ms
+    assert got["tempo"] == pytest.approx(120, abs=0.02)
+    assert got["follows"] == pytest.approx(126, abs=0.02)
+    assert abs(got["moved"]) > 20 and not got["beat"]  # a hand moved it: only the tempo is kept
+    assert got["kept"] == pytest.approx(126, abs=0.02)
+    assert got["after"] == pytest.approx(126, abs=0.02)  # off, and the tempo stays

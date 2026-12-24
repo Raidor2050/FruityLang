@@ -1,8 +1,9 @@
 """The Mix/DJ tab's crate: songs, what is known of them, their parts, and mixes on tape.
 
-A song goes in as a file of the user's, or as a song FruityLang made. It is read and listened to
-(djlook.py) in a process of its own, so what plays goes on playing. Its sound is kept ready for
-the decks as plain 16-bit samples in the cache, made again from the file when they are gone.
+A song goes in as a file of the user's, or as a song FruityLang made. It is listened to once
+(djlook.py), several at a time and in processes of their own (djears.py), so what plays goes on
+playing. What was found is kept for good in DJ/Analysis, so a song that comes back is known at
+once. Its sound is read from the file when a deck wants it, which takes under a second.
 """
 
 # pyright: basic
@@ -17,12 +18,16 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections import OrderedDict
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fruitylang.paths import fruity_home
 from fruitylang.studio import model
+from fruitylang.studio.djears import STAY, Ear, crew, fingerprint
+from fruitylang.studio.djears import put as _put
+from fruitylang.studio.djlists import Lists, read_m3u
 from fruitylang.studio.roles import DRUMS
 
 if TYPE_CHECKING:
@@ -33,9 +38,12 @@ log = logging.getLogger("fruitylang.dj")
 RATE = 44100
 KINDS = (".wav", ".mp3", ".flac", ".ogg", ".aif", ".aiff", ".opus")
 PARTS = ("drums", "bass", "vocals")  # the rest is what is left when these are taken away
-ROOM = 6_000_000_000  # bytes of sound kept ready
-MOST = 400  # files from one folder at a time
+READY = 200_000_000  # bytes of sound kept in memory for the decks
+MOST = 5000  # files from one folder at a time
 PADS = 8
+MINE = ("title", "artist", "genre", "cues", "stars", "plays", "last")  # what the user made of it
+HEARD = ("seconds", "frames", "tempo", "even", "first", "beats", "down", "key", "sure", "loud",
+         "peak", "phrases", "energy", "cover")  # fmt: skip
 SAYS = {"intro": "Intro", "verse": "Groove", "build": "Build", "drop": "Drop", "chorus": "Peak",
         "break": "Break", "outro": "Outro"}  # fmt: skip
 
@@ -52,61 +60,77 @@ def ready() -> Path:
     return at
 
 
+def kept() -> Path:
+    """What is known of each song: its waveform, cover and all that was heard."""
+    at = folder() / "Analysis"
+    at.mkdir(parents=True, exist_ok=True)
+    return at
+
+
 def clean(name: str) -> str:
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", name).strip(" .")[:100] or "Song"
+
+
+class Pour:
+    """A song's sound while it is read: whoever wants it gets each piece as soon as it is there."""
+
+    def __init__(self) -> None:
+        self.parts: list[bytes] = []
+        self.size = 0
+        self.over = False
+        self.error = ""
+        self.more = threading.Condition()
+
+    def add(self, some: bytes) -> None:
+        with self.more:
+            self.parts.append(some)
+            self.size += len(some)
+            self.more.notify_all()
+
+    def end(self, error: str = "") -> None:
+        with self.more:
+            self.over, self.error = True, error
+            self.more.notify_all()
+
+    def first(self) -> None:
+        """Waits for the first piece, so that a song that can't be read says so at once."""
+        with self.more:
+            self.more.wait_for(lambda: self.parts or self.over)
+            if self.error:
+                raise ValueError(self.error)
+
+    def __iter__(self) -> Iterator[bytes]:
+        i = 0
+        while True:
+            with self.more:
+                self.more.wait_for(lambda at=i: at < len(self.parts) or self.over)
+                if i >= len(self.parts):
+                    if self.error:
+                        raise ValueError(self.error)
+                    return
+                some = self.parts[i]
+            i += 1
+            yield some
 
 
 # ── the other process ─────────────────────────────────────────────────────
 
 
 def work(job_file: Path) -> int:
-    """{"do": "look", "items": [{"id", "path", "tempo"?, "first"?}]} or {"do": "render", ...}.
-    What came of each is a file beside the sound."""
+    """{"do": "stay", ...}: a listener (djears.py). {"do": "render", ...}: a part of a song, and
+    how far it is stands in a file beside the job."""
     job = json.loads(job_file.read_text(encoding="utf-8"))
     try:
-        if job["do"] == "render":
-            _render(job, job_file.with_suffix(".said"))
-        else:
-            for item in job["items"]:
-                _look(item)
+        if job["do"] == "stay":
+            from fruitylang.studio.djears import stay
+
+            return stay(job)
+        _render(job, job_file.with_suffix(".said"))
         return 0
     except Exception as e:
         log.exception("dj")
         _put(job_file.with_suffix(".said"), {"error": str(e)[:200] or type(e).__name__})
         return 1
-
-
-def _put(path: Path, row: Any) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(row), encoding="utf-8")
-    for _ in range(20):  # someone may be reading it this very moment
-        try:
-            tmp.replace(path)
-            return
-        except OSError:
-            time.sleep(0.02)
-
-
-def _look(item: dict[str, Any]) -> None:
-    from fruitylang.studio import djlook
-
-    at, path = ready(), Path(item["path"])
-    try:
-        names, cover = djlook.tags(path)
-        x = djlook.sound(path)
-        row = djlook.look(x, item.get("tempo"), item.get("first"))
-        (at / f"{item['id']}.wave").write_bytes(djlook.picture(djlook.half(x)))
-        x.tofile(at / f"{item['id']}.pcm")
-        if cover:
-            (at / f"{item['id']}.cover").write_bytes(cover)
-        _put(at / f"{item['id']}.json", {**row, "tags": names, "cover": bool(cover)})
-    except ValueError as e:
-        _put(at / f"{item['id']}.json", {"error": str(e)})
-    except Exception as e:
-        log.exception("looking at %s", path.name)
-        _put(
-            at / f"{item['id']}.json", {"error": f"{path.name} can't be read ({type(e).__name__})"}
-        )
 
 
 def _render(job: dict[str, Any], said: Path) -> None:
@@ -140,6 +164,15 @@ def _render(job: dict[str, Any], said: Path) -> None:
     _put(said, {"done": 1.0, "ok": True})
 
 
+def _music(p: Path) -> bool:
+    return p.suffix.lower() in KINDS and p.is_file()
+
+
+def _order(p: Path) -> list[Any]:
+    """As people count: 2 before 10."""
+    return [(int(t), "") if t.isdigit() else (0, t) for t in re.split(r"(\d+)", str(p).lower())]
+
+
 def _start(job: dict[str, Any]) -> tuple[subprocess.Popen[bytes], Path]:
     at = ready() / f"job-{time.time_ns()}.json"
     at.write_text(json.dumps(job), encoding="utf-8")
@@ -147,8 +180,6 @@ def _start(job: dict[str, Any]) -> tuple[subprocess.Popen[bytes], Path]:
     quiet = 0
     if sys.platform == "win32":
         quiet = subprocess.CREATE_NO_WINDOW
-        if job["do"] == "look":
-            quiet |= subprocess.BELOW_NORMAL_PRIORITY_CLASS
     p = subprocess.Popen(
         [sys.executable, *me, "--dj", str(at)], creationflags=quiet, close_fds=True,
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -223,10 +254,15 @@ class Box:
         self.studio = studio
         self.path = fruity_home() / "DJ" / "crate.json"
         self.lock = threading.RLock()
+        self.wake = threading.Condition(self.lock)
         self.rows: dict[str, dict[str, Any]] = {}
+        self.lists = Lists(self, fruity_home() / "DJ" / "playlists.json")
         self._read = False
-        self._todo: list[str] = []
-        self._busy = False
+        self._todo: list[str] = []  # what waits, the next one first
+        self._now: set[str] = set()  # what is being listened to
+        self._ears = 0
+        self._saved = 0.0
+        self._sounds: OrderedDict[str, Pour] = OrderedDict()
         self._procs: list[subprocess.Popen[bytes]] = []
         self._over = False
         self.making: dict[str, Any] = {}  # {"what", "text", "done"} while a song is being made
@@ -242,8 +278,40 @@ class Box:
         with contextlib.suppress(OSError, ValueError, AttributeError):
             doc = json.loads(self.path.read_text(encoding="utf-8"))
             self.rows = {str(r["id"]): r for r in doc["tracks"]}
+        from fruitylang.studio.djlook import VERSION
 
-    def _save(self) -> None:
+        for r in self.rows.values():  # an older FruityLang couldn't read it: this one may
+            if r["state"] == "error" and r.get("v", 1) < VERSION and Path(r["path"]).is_file():
+                r["state"] = "waiting"
+        if any("print" not in r for r in self.rows.values() if r["state"] == "ready"):
+            threading.Thread(target=self._move_in, name="fruity-dj-move", daemon=True).start()
+
+    def _move_in(self) -> None:
+        """What FruityLang before 0.22 knew of its songs lay in the cache, beside their sound."""
+        with self.lock:
+            rows = [r for r in self.rows.values() if "print" not in r and r["state"] == "ready"]
+        for r in rows:
+            with contextlib.suppress(OSError):
+                mark = fingerprint(Path(r["path"]))
+                for end in (".wave", ".cover"):
+                    old, new = ready() / f"{r['id']}{end}", kept() / f"{mark}{end}"
+                    if old.is_file() and not new.is_file():
+                        old.replace(new)
+                with self.lock:
+                    r["print"] = mark
+        with self.lock:
+            self._save()
+        for f in ready().glob("t*.*"):
+            if re.fullmatch(r"t[0-9a-f]+\.(pcm|json|wave|cover)", f.name):
+                with contextlib.suppress(OSError):
+                    f.unlink()
+
+    def _save(self, soon: bool = False) -> None:
+        """`soon`: there is more to come, so not each time."""
+        now = time.monotonic()
+        if soon and (self._todo or self._now) and now - self._saved < 2:
+            return
+        self._saved = now
         self.path.parent.mkdir(parents=True, exist_ok=True)
         _put(self.path, {"version": 1, "tracks": list(self.rows.values())})
 
@@ -255,12 +323,13 @@ class Box:
             self._load()
             self._again()
             return {"tracks": [self._short(r) for r in self.rows.values()], "making": self.making,
-                    "layouts": self.layouts(), "stems": self.studio.splitter.state()}  # fmt: skip
+                    "lists": self.lists.all(), "layouts": self.layouts(),
+                    "stems": self.studio.splitter.state()}  # fmt: skip
 
     def _short(self, r: dict[str, Any]) -> dict[str, Any]:
         from fruitylang.studio.reference import camelot
 
-        out = {k: v for k, v in r.items() if k not in ("beats", "path")}
+        out = {k: v for k, v in r.items() if k not in ("beats", "path", "print", "frames", "v")}
         out["camelot"] = camelot(r.get("key") or "")
         out["there"] = Path(r["path"]).is_file()
         out["parts"] = {k: v[0] for k, v in (r.get("parts") or {}).items()}
@@ -277,30 +346,55 @@ class Box:
             r = self._row(which)
             return {**self._short(r), "beats": r.get("beats")}
 
-    def add(self, paths: list[str]) -> dict[str, Any]:
-        """Files, or folders of them (looked through to the bottom)."""
+    def add(self, paths: list[str], into: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Files, folders of them (looked through to the bottom) and .m3u8 playlists. `into`:
+        {"id"} a playlist they go in, or {"name"} a new one for them."""
         found: list[Path] = []
         for p in map(Path, paths):
             if p.is_dir():
                 some = (f for f in p.rglob("*") if f.suffix.lower() in KINDS and f.is_file())
-                found += [f for f, _ in zip(some, range(MOST), strict=False)]
-            elif p.is_file() and p.suffix.lower() in KINDS:
+                found += sorted((f for f, _ in zip(some, range(MOST), strict=False)), key=_order)
+            elif p.suffix.lower() in (".m3u", ".m3u8") and p.is_file():
+                text = p.read_bytes().decode("utf-8", "replace")
+                found += [f for f in read_m3u(text, p.parent) if _music(f)]
+                into = into or {"name": p.stem}
+            elif _music(p):
                 found.append(p)
         if not found:
             raise ValueError("No music there. The decks take WAV, MP3, FLAC and OGG files")
         with self.lock:
             self._load()
             have = {str(r["path"]).lower(): r["id"] for r in self.rows.values()}
-            new = [f for f in found if str(f).lower() not in have]
-            ids = [self._new(f)["id"] for f in new]
-            ids += [have[str(f).lower()] for f in found if str(f).lower() in have]
+            was = len(have)
+            ids = []
+            for f in found:
+                if (low := str(f).lower()) not in have:
+                    have[low] = self._new(f)["id"]
+                ids.append(have[low])
             self._save()
+            out: dict[str, Any] = {"ids": ids, "new": len(have) - was}
+            if into and into.get("id"):
+                out["list"] = self.lists.change(str(into["id"]), {"add": ids})
+            elif into:
+                out["list"] = self.lists.make({"name": into.get("name"), "tracks": ids})
         self.go()
-        return {"ids": ids, "new": len(new)}
+        return out
 
-    def bring(self, data: bytes, name: str) -> dict[str, Any]:
-        """A file dropped on the page: kept in FruityLang's own folder."""
+    def folder(self) -> dict[str, Any]:
+        """The user points at a folder. Its songs stay where they are, and make a playlist."""
+        from fruitylang.studio import picker
+
+        at = picker.folder("Choose a folder of music")
+        return self.add([at], {"name": Path(at).name}) if at else {"ids": [], "new": 0}
+
+    def bring(self, data: bytes, name: str, into: str = "") -> dict[str, Any]:
+        """A file dropped on the page: kept in FruityLang's own folder. An .m3u8: what it names."""
         name = clean(name)
+        if Path(name).suffix.lower() in (".m3u", ".m3u8"):
+            files = [str(f) for f in read_m3u(data.decode("utf-8", "replace")) if _music(f)]
+            if not files:
+                raise ValueError(f"None of the songs in {name} are on this PC")
+            return self.add(files, {"name": Path(name).stem})
         if Path(name).suffix.lower() not in KINDS:
             raise ValueError("The decks take WAV, MP3, FLAC and OGG files")
         at = folder() / "Files"
@@ -311,7 +405,7 @@ class Box:
             while path.exists():
                 path, n = at / f"{Path(name).stem} {n}{Path(name).suffix}", n + 1
             path.write_bytes(data)
-        return self.add([str(path)])
+        return self.add([str(path)], {"id": into} if into else None)
 
     def _new(self, path: Path, **more: Any) -> dict[str, Any]:
         n = int(time.time() * 1000)
@@ -373,158 +467,292 @@ class Box:
         return out
 
     def drop(self, which: str) -> dict[str, Any]:
-        """Out of the crate. The file itself stays where it is."""
+        """Out of the crate and its playlists. The file itself stays where it is, and so does
+        what is known of the song, with its cues, for when it comes back."""
         with self.lock:
-            self._row(which)
+            r = self._row(which)
             del self.rows[which]
             self._todo = [i for i in self._todo if i != which]
+            self._sounds.pop(which, None)
             self._save()
-        self._forget(which)
-        return {"removed": which}
+            self.lists.forget(which)
+        from fruitylang.studio.djlook import VERSION
 
-    @staticmethod
-    def _forget(which: str) -> None:
-        for f in ready().glob(f"{which}.*"):
-            with contextlib.suppress(OSError):
-                f.unlink()
+        at = kept() / f"{r.get('print', '-')}.json"
+        if r["state"] == "ready" and "print" in r:
+            with contextlib.suppress(OSError, ValueError):
+                doc = json.loads(at.read_text(encoding="utf-8")) if at.is_file() else {}
+                mine = {k: r[k] for k in MINE if k in r}
+                doc = {k: v for k, v in doc.items() if k not in HEARD}  # its grid as it is now
+                known = {k: r[k] for k in HEARD if k in r}
+                _put(at, {"v": VERSION, **doc, **known, "mine": mine})
+        return {"removed": which}
 
     # ── listening to them ─────────────────────────────────────────────────
 
     def _again(self) -> None:
         """What was still waiting when FruityLang closed."""
-        waiting = [r["id"] for r in self.rows.values()
-                   if r["state"] == "waiting" and r["id"] not in self._todo]  # fmt: skip
-        if waiting and not self._busy:
+        waiting = [r["id"] for r in self.rows.values() if r["state"] == "waiting"
+                   and r["id"] not in self._todo and r["id"] not in self._now]  # fmt: skip
+        if waiting:
             self._todo += waiting
             self.go()
 
+    def anew(self, ids: list[str]) -> dict[str, Any]:
+        """Listened to again from the start. Its cues stay."""
+        with self.lock:
+            for i in ids:
+                r = self._row(i)
+                if i in self._now:
+                    continue
+                for k in ("tempo", "beats", "first", "known"):
+                    if k != "known" or r["kind"] == "file":
+                        r.pop(k, None)
+                r.update(state="waiting", anew=True)
+                self._todo = [i, *(t for t in self._todo if t != i)]
+            self._save()
+        self.go()
+        return {"ids": ids}
+
+    def sooner(self, which: str) -> dict[str, Any]:
+        """The user wants this one: it is listened to next."""
+        with self.lock:
+            r = self._row(which)
+            if which in self._todo:
+                self._todo.remove(which)
+                self._todo.insert(0, which)
+        if r["state"] == "waiting":
+            self.go()
+        return self._short(r)
+
+    def warm(self) -> None:
+        """The Mix/DJ tab is open: a listener stands by."""
+        with self.lock:
+            if not self._ears and not self._over:
+                self._more(True)
+
     def go(self) -> None:
         with self.lock:
-            if self._busy or not self._todo or self._over:
+            if self._over:
                 return
-            self._busy = True
-        threading.Thread(target=self._run, name="fruity-dj", daemon=True).start()
+            self.wake.notify_all()
+            while self._ears < min(crew(), len(self._todo) + len(self._now)):
+                self._more(False)
 
-    def _run(self) -> None:
-        many = 2 if (os.cpu_count() or 2) >= 6 else 1
-        try:
+    def _more(self, early: bool) -> None:
+        self._ears += 1
+        threading.Thread(target=self._run, args=(early,), name="fruity-dj", daemon=True).start()
+
+    def _next(self) -> str | None:
+        """The next song, or None when there has been none for a while."""
+        with self.wake:
+            end = time.monotonic() + STAY
             while not self._over:
-                with self.lock:
-                    now, self._todo = self._todo[:60], self._todo[60:]
-                    items = [{"id": i, "path": r["path"], **r.get("known", {})}
-                             for i in now if (r := self.rows.get(i))]  # fmt: skip
-                    if not items:
-                        self._busy = False
-                        return
-                jobs = [_start({"do": "look", "items": items[n::many]})
-                        for n in range(many) if items[n::many]]  # fmt: skip
-                self._procs += [p for p, _ in jobs]
-                left = {i["id"] for i in items}
-                for i in left:  # an old answer isn't this one
-                    with contextlib.suppress(OSError):
-                        (ready() / f"{i}.json").unlink()
-                while left:
-                    over = all(p.poll() is not None for p, _ in jobs)
-                    for i in list(left):
-                        with contextlib.suppress(OSError, ValueError):
-                            got = json.loads((ready() / f"{i}.json").read_text(encoding="utf-8"))
-                            left.discard(i)
-                            self._heard(i, got)
-                    if over:
-                        break
-                    time.sleep(0.12)
-                for i in left:
-                    self._heard(i, {"error": "FruityLang couldn't listen to it"})
-                for p, job in jobs:
-                    self._procs.remove(p)
-                    _done_with(job)
-                self._tidy()
-        except Exception:
-            log.exception("the crate")
-            self._busy = False
+                while self._todo:
+                    i = self._todo.pop(0)
+                    if i in self.rows:
+                        self._now.add(i)
+                        return i
+                left = end - time.monotonic()
+                if left <= 0:
+                    break
+                self.wake.wait(left)
+            self._ears -= 1
+            return None
 
-    def _heard(self, which: str, got: dict[str, Any]) -> None:
+    def _run(self, early: bool) -> None:
+        ear: Ear | None = None
+        try:
+            if early:
+                with contextlib.suppress(Exception):
+                    ear = Ear(ready(), kept())
+            while (which := self._next()) is not None:
+                try:
+                    with self.lock:
+                        r = self.rows.get(which)
+                    if r is None:
+                        continue
+                    mark, got = self._known(r)
+                    if got is None:
+                        ear = ear or Ear(ready(), kept())
+                        ask = {"path": r["path"], "print": mark, **r.get("known", {})}
+                        got = ear.ask(ask, lambda: self._over)
+                    if not self._over:
+                        self._heard(which, got, mark)
+                except Exception as e:
+                    if ear is not None:
+                        ear.proc.kill()
+                        ear = None
+                    if not self._over:
+                        log.exception("listening to a song")
+                        why = str(e) if isinstance(e, (ValueError, FileNotFoundError)) else ""
+                        self._heard(which, {"error": why or "FruityLang couldn't listen to it"})
+                finally:
+                    with self.lock:
+                        self._now.discard(which)
+                        self._save(soon=True)
+        finally:
+            if ear is not None:
+                ear.close()
+
+    def _known(self, r: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+        """Its fingerprint, and what is known if it was listened to before."""
+        from fruitylang.studio.djlook import VERSION
+
+        path = Path(r["path"])
+        if not path.is_file():
+            raise ValueError(f"{path.name} isn't where it was")
+        mark = fingerprint(path)
+        at = kept() / f"{mark}.json"
+        if r.get("known") or r.get("anew") or not at.with_suffix(".wave").is_file():
+            return mark, None
+        with contextlib.suppress(OSError, ValueError):
+            got = json.loads(at.read_text(encoding="utf-8"))
+            if got.get("v", 0) >= VERSION and "tempo" in got and "phrases" in got:
+                return mark, got
+        return mark, None
+
+    def _heard(self, which: str, got: dict[str, Any], mark: str = "") -> None:
         with self.lock:
             r = self.rows.get(which)
             if r is None:
                 return
+            twin = None
+            for o in self.rows.values():
+                if mark and o.get("print") == mark and o is not r and o["kind"] == r["kind"]:
+                    twin = o
+            if twin is not None and twin["state"] == "ready":  # the same song from another place
+                if not Path(twin["path"]).is_file():
+                    twin["path"] = r["path"]
+                del self.rows[which]
+                self.lists.forget(which, twin["id"])
+                self._now.discard(which)
+                left = len(self._todo) + len(self._now)
+                self.say("same", id=which, now=self._short(twin), left=left)
+                return
+            anew = r.pop("anew", False)
+            r["v"] = got.get("v", r.get("v", 1))
             if "error" in got:
                 r.update(state="error", error=got["error"])
             else:
-                names = got.pop("tags", {})
-                fresh = r["state"] == "waiting" and "tempo" not in r
+                got = dict(got)
+                names, mine = got.pop("tags", {}), got.pop("mine", {})
                 r.pop("error", None)
-                if fresh:
+                if "tempo" not in r:
                     known = r.get("known", {})
                     r.update(got)
                     if known.get("key"):
                         r["key"], r["sure"] = known["key"], 1.0
-                    if r["kind"] == "file":
+                    if r["kind"] == "file" and not anew:
                         r["title"] = names.get("title") or r["title"]
                         r["artist"] = names.get("artist") or r["artist"]
                         r["genre"] = names.get("genre") or r.get("genre", "")
-                    r["cues"] = suggest(r)
-                r["state"] = "ready"
-            self._save()
+                    if not any(r["cues"]):
+                        r["cues"] = suggest(r)
+                    r.update(mine)
+                r["state"], r["print"] = "ready", mark
+            self._now.discard(which)
             short = self._short(r)
-        self.say("track", track=short, left=len(self._todo))
-
-    def _tidy(self) -> None:
-        """The cache stays under its size: the sounds not used the longest go first."""
-        files = []
-        for f in ready().glob("*.pcm"):
-            with contextlib.suppress(OSError):
-                s = f.stat()
-                files.append((s.st_mtime, s.st_size, f))
-        total = sum(s for _, s, _ in files)
-        for _, size, f in sorted(files, key=lambda r: r[0]):
-            if total < ROOM:
-                break
-            with contextlib.suppress(OSError):
-                f.unlink()
-                total -= size
+            left = len(self._todo) + len(self._now)
+        self.say("track", track=short, left=left)
 
     # ── what the decks take ───────────────────────────────────────────────
 
+    def _file(self, r: dict[str, Any], end: str) -> Path:
+        """What is kept of a song, or where an older FruityLang kept it."""
+        f = kept() / f"{r.get('print') or '-'}{end}"
+        return f if f.is_file() else ready() / f"{r['id']}{end}"
+
     def wave(self, which: str) -> bytes:
         r = self._row(which)
-        f = ready() / f"{which}.wave"
-        if not f.is_file():
-            self._make(r)
-        return f.read_bytes()
-
-    def cover(self, which: str) -> bytes:
-        self._row(which)
         with contextlib.suppress(OSError):
-            return (ready() / f"{which}.cover").read_bytes()
-        return b""
+            return self._file(r, ".wave").read_bytes()
+        import numpy as np
 
-    def _make(self, r: dict[str, Any]) -> None:
         from fruitylang.studio import djlook
 
-        path = Path(r["path"])
-        if not path.is_file():
-            raise ValueError(f"{path.name} isn't where it was. Add it again from where it is now")
-        x = djlook.sound(path)
-        (ready() / f"{r['id']}.wave").write_bytes(djlook.picture(djlook.half(x)))
-        x.tofile(ready() / f"{r['id']}.pcm")
+        x = np.frombuffer(self._sound(r), "<i2").reshape(-1, 2)
+        got = djlook.picture(djlook.half(x))
+        if r.get("print"):
+            (kept() / f"{r['print']}.wave").write_bytes(got)
+        return got
+
+    def cover(self, which: str) -> bytes:
+        r = self._row(which)
+        with contextlib.suppress(OSError):
+            return self._file(r, ".cover").read_bytes()
+        return b""
+
+    def _pour(self, r: dict[str, Any]) -> Pour:
+        """Read from its file, and kept in memory for the few songs that were wanted last."""
+        which = r["id"]
+        with self.lock:
+            if (had := self._sounds.get(which)) is not None:
+                self._sounds.move_to_end(which)
+                return had
+            path = Path(r["path"])
+            if not path.is_file():
+                raise ValueError(
+                    f"{path.name} isn't where it was. Add it again from where it is now"
+                )
+            got = self._sounds[which] = Pour()
+        threading.Thread(target=self._filling, args=(which, path, got), daemon=True).start()
+        return got
+
+    def _filling(self, which: str, path: Path, into: Pour) -> None:
+        from fruitylang.studio import djlook
+
+        try:
+            for some in djlook.pieces(path):
+                into.add(some)
+            into.end()
+        except Exception as e:
+            into.end(str(e))
+        with self.lock:
+            if into.error and self._sounds.get(which) is into:
+                del self._sounds[which]
+            while sum(p.size for p in self._sounds.values()) > READY and len(self._sounds) > 1:
+                self._sounds.popitem(last=False)
+        t = threading.Timer(240, self._let_go, (which, into))
+        t.daemon = True
+        t.start()
+
+    def _sound(self, r: dict[str, Any]) -> bytes:
+        return b"".join(self._pour(r))
+
+    def _let_go(self, which: str, was: Pour) -> None:
+        with self.lock:
+            if self._sounds.get(which) is was:
+                del self._sounds[which]
+
+    def pour(self, which: str) -> Iterator[bytes]:
+        """The song's sound from the start on, as fast as it can be read."""
+        got = self._pour(self._row(which))
+        got.first()
+        return iter(got)
+
+    def soon(self, which: str) -> dict[str, Any]:
+        """It may go onto a deck in a moment: its sound is read already."""
+        r = self._row(which)
+        if r["state"] == "ready" and Path(r["path"]).is_file():
+            threading.Thread(target=self._quietly, args=(r,), daemon=True).start()
+        return {"id": which}
+
+    def _quietly(self, r: dict[str, Any]) -> None:
+        with contextlib.suppress(Exception):
+            self._sound(r)
 
     def sound(self, which: str, part: str = "") -> bytes:
         """16-bit stereo at 44.1 kHz: all of it, or one part, exactly as long."""
         r = self._row(which)
-        f = ready() / f"{which}.pcm"
-        if not f.is_file():
-            self._make(r)
-        with contextlib.suppress(OSError):
-            os.utime(f)
         if not part:
-            return f.read_bytes()
+            return self._sound(r)
         if part not in (r.get("parts") or {}):
             raise ValueError("That song hasn't been taken apart")
         import numpy as np
         import soundfile
 
-        long = f.stat().st_size // 4
+        long = int(r.get("frames") or len(self._sound(r)) // 4)
         path = Path(r["parts"][part][1])
         if not path.is_file():
             raise ValueError("That song's parts aren't there any more. Take it apart again")
@@ -574,7 +802,11 @@ class Box:
             if r is None:
                 return None
             some = next(iter(files.values()))
-            r["front"] = max(0, soundfile.info(str(some)).frames - round(r["seconds"] * RATE))
+            r["front"] = max(
+                0,
+                soundfile.info(str(some)).frames
+                - int(r.get("frames") or round(r["seconds"] * RATE)),
+            )
             r["parts"] = {k: [names[k], files[k]] for k in PARTS if k in files}
             self._save()
             short = self._short(r)
@@ -642,7 +874,6 @@ class Box:
                 had = [i for i, r in self.rows.items() if r["path"] == str(path)]
                 for i in had:
                     del self.rows[i]
-                    self._forget(i)
                 known = {"tempo": float(p.tempo or 120), "first": 0.0}
                 if re.match(r"\w#? (major|minor)$", p.key or ""):
                     known["key"] = p.key  # pyright: ignore[reportArgumentType]
@@ -815,7 +1046,11 @@ class Box:
         return {"chosen": "ddj-200", "own": []}
 
     def close(self) -> None:
-        self._over = True
+        with self.wake:
+            self._over = True
+            self.wake.notify_all()
+            if self._read and (self._todo or self._now):
+                self._save()
         self._cut()
         for p in list(self._procs):
             if p.poll() is None:
@@ -825,7 +1060,7 @@ class Box:
 def routes(api: Any, studio: Callable[[], Studio], wrap: Callable[..., Any], upload: Any) -> None:
     """The Mix/DJ part of the API."""
     from fastapi import Body
-    from fastapi.responses import Response
+    from fastapi.responses import Response, StreamingResponse
 
     raw = {"Cache-Control": "no-store"}
 
@@ -837,18 +1072,66 @@ def routes(api: Any, studio: Callable[[], Studio], wrap: Callable[..., Any], upl
 
     @api.get("/dj/crate")
     def dj_crate() -> Any:
-        """The Mix/DJ tab's songs with tempo, key, energy, phrases and cues, and the layouts."""
+        """The Mix/DJ tab's songs with tempo, key, energy, phrases and cues, the playlists and the
+        layouts."""
         return wrap(lambda: studio().dj.crate())
+
+    @api.post("/dj/open")
+    def dj_open() -> Any:
+        """The tab is open: a listener stands by, so the first song needn't wait for one."""
+        return wrap(lambda: studio().dj.warm())
 
     @api.post("/dj/add")
     def dj_add(body: dict[str, Any] = Body()) -> Any:  # noqa: B008
-        """{"paths": files or folders}: into the crate, and listened to."""
-        return wrap(lambda: studio().dj.add([str(p) for p in body["paths"]]))
+        """{"paths": files, folders or .m3u8, "into"?: {"id"} a playlist or {"name"} a new one}:
+        into the crate, and listened to. The files stay where they are."""
+        return wrap(lambda: studio().dj.add([str(p) for p in body["paths"]], body.get("into")))
+
+    @api.post("/dj/folder")
+    def dj_folder() -> Any:
+        """Opens Windows' box to choose a folder. Its songs make a playlist."""
+        return wrap(lambda: studio().dj.folder())
+
+    @api.post("/dj/again")
+    def dj_again(body: dict[str, Any] = Body()) -> Any:  # noqa: B008
+        """{"ids"}: listened to once more. Their cues stay."""
+        return wrap(lambda: studio().dj.anew([str(i) for i in body["ids"]]))
+
+    @api.post("/dj/first/{which}")
+    def dj_first(which: str) -> Any:
+        """A song that waits is listened to next."""
+        return wrap(lambda: studio().dj.sooner(which))
+
+    @api.post("/dj/soon/{which}")
+    def dj_soon(which: str) -> Any:
+        """Its sound is read ahead, because it may go onto a deck."""
+        return wrap(lambda: studio().dj.soon(which))
+
+    @api.post("/dj/lists")
+    def dj_list_new(body: dict[str, Any] = Body()) -> Any:  # noqa: B008
+        """{"name"?, "tracks"?}: a playlist of the crate, saved."""
+        return wrap(lambda: studio().dj.lists.make(body))
+
+    @api.patch("/dj/lists/{which}")
+    def dj_list_change(which: str, body: dict[str, Any] = Body()) -> Any:  # noqa: B008
+        """{"name"?, "tracks"?, "add"?, "before"?, "remove"?, "place"?}"""
+        return wrap(lambda: studio().dj.lists.change(which, body))
+
+    @api.delete("/dj/lists/{which}")
+    def dj_list_drop(which: str) -> Any:
+        """The playlist only: its songs stay in the crate."""
+        return wrap(lambda: studio().dj.lists.drop(which))
+
+    @api.post("/dj/lists/{which}/file")
+    def dj_list_file(which: str) -> Any:
+        """As .m3u8, in FruityLang's DJ/Playlists folder."""
+        return wrap(lambda: studio().dj.lists.write(which, folder() / "Playlists"))
 
     @api.post("/dj/file")
-    def dj_file(name: str, data: bytes = upload) -> Any:
-        """The body is a song from the user's PC: kept in FruityLang's folder and the crate."""
-        return wrap(lambda: studio().dj.bring(data, name))
+    def dj_file(name: str, into: str = "", data: bytes = upload) -> Any:
+        """The body is a song from the user's PC: kept in FruityLang's folder and the crate, and
+        in the playlist `into`."""
+        return wrap(lambda: studio().dj.bring(data, name, into))
 
     @api.get("/dj/songs")
     def dj_songs() -> Any:
@@ -893,7 +1176,13 @@ def routes(api: Any, studio: Callable[[], Studio], wrap: Callable[..., Any], upl
     @api.get("/dj/sound/{which}")
     def dj_sound(which: str, part: str = "") -> Any:
         """16-bit stereo at 44.1 kHz. `part`: drums, bass or vocals, once taken apart."""
-        return out(lambda: studio().dj.sound(which, part))
+        if part:
+            return out(lambda: studio().dj.sound(which, part))
+        got = wrap(lambda: studio().dj.pour(which))
+        if isinstance(got, dict):
+            kind = "application/octet-stream"
+            return StreamingResponse(got["result"], media_type=kind, headers=raw)
+        return got
 
     @api.post("/dj/split/{which}")
     def dj_split(which: str, body: dict[str, Any] = Body()) -> Any:  # noqa: B008

@@ -183,7 +183,6 @@ function drawRoll() {
   }
   drawChords(g, block, X, Y); palGhost(g, block, X, Y);
   if (R.band) { const b = R.band; g.fillStyle = "#ff8a3d22"; g.strokeStyle = "#ff8a3d"; g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h); }
-  if (playing && R.now !== null) { g.fillStyle = "#fbf5ea"; g.fillRect(X(R.now), 0, 2, body); }
   g.restore();
   g.fillStyle = "#0a0908"; g.fillRect(0, body, w, VELH); g.fillStyle = "#b0a899"; g.fillText("Velocity", 6, body + 14);
   for (const n of mine) { const x = X(n[0]), v = (VELH - 12) * n[3] / 127; if (x < KEYW - 2) continue; g.fillStyle = R.sel.has(n) ? "#fbf5ea" : color; block(x, h - v - 4, Math.max(4, Math.min(8, R.step - 2)), v, 3); }
@@ -196,6 +195,8 @@ function wireRoll() {
   const snap = (t) => Math.floor(t / R.snap + 1e-6) * R.snap;
   const fit = (n) => { const s = scaleNow(); if (!R.scale || !s) return n; for (const d of [0, -1, 1]) if (inKey(n + d, s)) return n + d; return n; };
   cv.onpointermove = (e) => { if (e.buttons) return; const s = spot(e), n = !s.vel && hit(s); cv.style.cursor = s.vel ? "ns-resize" : s.x < KEYW ? "pointer" : n ? (onEdge(s, n) ? "ew-resize" : "grab") : "crosshair"; };
+  cv.addEventListener("pointerdown", () => { R.held = true; R.turn = null; }); for (const w of ["pointerup", "pointercancel"]) addEventListener(w, () => { if (R.held) { R.held = false; R.moved = performance.now(); } });
+  cv.addEventListener("wheel", (e) => { if (e.shiftKey || e.ctrlKey || e.deltaX) { R.moved = performance.now(); R.turn = null; } }, { passive: true });
   cv.onpointerdown = (e) => {
     const p = pat(sel), ch = CH.find(c => String(c.index) === R.ch); cv.focus(); if (!p || !ch) return; e.preventDefault();
     const s = spot(e), before = JSON.stringify(P); let changed = false;

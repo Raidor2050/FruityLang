@@ -76,7 +76,7 @@ async function openSettings() {
     toggle("Live link with FL Studio", s.live, (v, box) => api("PATCH", "/settings", { live: v }).then(() => { toast(v ? "FL Studio follows what you do here" : "FruityLang works by itself"); loadProject(); loadChannels(); openSettings().catch(quietly); }).catch(() => (box.checked = !v))),
     ...(!s.live ? [] : [toggle("Play songs in FL, with its own sound", s.sound === "fl", (v, box) => api("PATCH", "/settings", { sound: v ? "fl" : "here" }).then(() => toast(v ? "FL plays the songs it has open" : "FruityLang plays, and FL follows")).catch(() => (box.checked = !v)))]),
     toggle("Dial clicks", localStorage.clicks !== "0", (v) => { localStorage.clicks = v ? "1" : "0"; detent(120); }),
-    filesPick(s.files), layoutPick(),
+    jogPick(), filesPick(s.files), layoutPick(),
     lookPick()], "settings-pop");
   api("GET", "/create/ears", undefined, { quiet: true }).then((e) => { CR.ears = e; voiceDraw(); }).catch(quietly);
   if (!UPD.checked) api("POST", "/update/check", undefined, { quiet: true }).then(takeUpdate).catch(quietly);

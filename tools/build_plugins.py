@@ -96,6 +96,27 @@ def build(sources: list[Path] | None = None, dll: Path = DLL) -> Path:
     return dll
 
 
+def build_ears() -> Path:
+    """The listeners' own small library (plugins/ears), beside the other one."""
+    env, src = tools(), ROOT / "plugins" / "ears" / "ears.cpp"
+    out = OUT / "ears"
+    out.mkdir(parents=True, exist_ok=True)
+    dll = OUT / "FruityLangEars.dll"
+    path = env.get("Path") or env.get("PATH", "")
+    cl = next(Path(d) / "cl.exe" for d in path.split(";") if (Path(d) / "cl.exe").is_file())
+    flags = [f for f in CL.split() if f != "/c"]
+    done = subprocess.run(
+        [str(cl), *flags, "/LD", str(src), f"/Fo{out}\\", "/link", "/LTCG", f"/OUT:{dll}"],
+        env=env, cwd=out, capture_output=True, text=True,
+    )  # fmt: skip
+    if done.returncode:
+        raise SystemExit(done.stdout + done.stderr)
+    return dll
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["ears"]:
+        print(build_ears())
+        raise SystemExit
     made = build([Path(a).resolve() for a in sys.argv[1:]] or None)
     print(f"{made} ({made.stat().st_size / 1024:.0f} KB)")
