@@ -1441,6 +1441,52 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
             stop.set()
             pumping.cancel()
 
+    @app.websocket("/api/v1/dj/live")
+    async def deck_live(
+        socket: WebSocket, token_q: str | None = Query(default=None, alias="token"),
+        source: str = "pc", dim: int = 1,
+    ) -> None:  # fmt: skip
+        """The sound of a program (`source`: "app:<pid>", see GET /dj/sources) or of all of them
+        ("pc") for a deck: 16-bit stereo at 44.1 kHz as it plays, and as JSON its beat and key
+        once they are known, or why it is over. `dim`: the program itself isn't heard meanwhile."""
+        if token_q is None or not secrets.compare_digest(token_q, token):
+            await socket.close(code=4401)
+            return
+        from fruitylang.studio import djlive
+
+        await socket.accept()
+        loop, stop = asyncio.get_running_loop(), threading.Event()
+        q: asyncio.Queue[bytes | dict[str, Any]] = asyncio.Queue(400)
+
+        def put(x: bytes | dict[str, Any]) -> None:
+            if not q.full():
+                q.put_nowait(x)
+
+        def send(x: bytes | dict[str, Any]) -> None:
+            with contextlib.suppress(RuntimeError):  # the loop is closing
+                loop.call_soon_threadsafe(put, x)
+
+        threading.Thread(
+            target=djlive.listen, args=(source, bool(dim), send, send, stop),
+            name="fruity-dj-live", daemon=True,
+        ).start()  # fmt: skip
+
+        async def pump() -> None:
+            while True:
+                x = await q.get()
+                await (socket.send_bytes(x) if isinstance(x, bytes) else socket.send_json(x))
+
+        pumping = asyncio.create_task(pump())
+        try:
+            while True:  # nothing is expected from the page: this ends when it goes
+                if (await socket.receive())["type"] == "websocket.disconnect":
+                    break
+        except Exception:
+            pass
+        finally:
+            stop.set()
+            pumping.cancel()
+
     @app.get("/studio", include_in_schema=False)
     def studio_page() -> Any:
         return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-store"})

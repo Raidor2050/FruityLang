@@ -9,7 +9,7 @@ const dmPair = () => { const a = DK[DJ.lead || 0].on ? DK[DJ.lead || 0] : DK.fin
 
 /** Where the next song should land, how long the two run together, and by which way. */
 function dmThink(soon) {
-  const [a, b] = dmPair(); if (!a || !b || !a.row || !b.row || b.on && !DM.run) return null; const has = (d) => Object.keys(d.row.parts || {}).length > 1, k = keyGap(heardKey(a), heardKey(b)), t = tempoGap(bpmNow(a), b.row.tempo);
+  const [a, b] = dmPair(); if (!a || !b || !a.row || !b.row || a.row.live || b.row.live || b.on && !DM.run) return null; const has = (d) => Object.keys(d.row.parts || {}).length > 1, k = keyGap(heardKey(a), heardKey(b)), t = tempoGap(bpmNow(a), b.row.tempo);
   const way = DM.way || (t > .1 ? "echo" : has(a) && has(b) && k < 3 ? "stems" : k >= 3 ? "drop" : "swap"), ps = b.row.phrases || [], first = ps.findIndex((p, i) => i && ["drop", "chorus"].includes(p.kind)), land = ps[first > 0 ? first : Math.min(1, ps.length - 1)] || { bar: 8 };
   let long = way === "echo" ? 0 : way === "drop" ? 4 : 32; const room = Math.max(0, land.bar); while (long > 4 && long > room) long /= 2; if (way !== "echo" && room < 4) long = 8; const enter = way === "echo" ? (ps[first > 0 ? first : 0] || { bar: 0 }).bar : Math.max(0, land.bar - long);
   const bar = djBar(a), end = Math.floor((a.beats.length - 1 - a.row.down) / 4), as = a.row.phrases || [], spots = [...as.map((p, i) => ({ bar: p.bar, next: p.kind, was: i ? as[i - 1].kind : "" })), { bar: end, next: "end", was: as.length ? as[as.length - 1].kind : "" }]; let best = null;

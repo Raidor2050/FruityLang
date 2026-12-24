@@ -20,14 +20,14 @@ function djBuild() {
   box.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); $("#dj-drop").hidden = false; } }); box.addEventListener("dragleave", (e) => { if (!e.relatedTarget) $("#dj-drop").hidden = true; });
   box.addEventListener("drop", (e) => { $("#dj-drop").hidden = true; if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); djDropped([...e.dataTransfer.items]).catch(quietly); } });
   for (const d of DK) {
-    const at = $(`#dj-info${d.n}`), over = $(".dj-over", at); over.onpointerdown = (e) => { if (!d.row) return; over.setPointerCapture(e.pointerId); const go = (x) => { const r = over.getBoundingClientRect(), p = djClamp((x.clientX - r.left) / r.width, 0, 1) * d.row.seconds * SR; d.on ? djSend({ k: "leap", d: d.n, at: p }) : djSend({ k: "seek", d: d.n, at: snapBeat(d, p) }); }; go(e); over.onpointermove = go; over.onpointerup = () => (over.onpointermove = null); };
+    const at = $(`#dj-info${d.n}`), over = $(".dj-over", at); over.onpointerdown = (e) => { if (!d.row) return; over.setPointerCapture(e.pointerId); const go = (x) => { const r = over.getBoundingClientRect(), u = djClamp((x.clientX - r.left) / r.width, 0, 1); if (d.row.live && u > .985) return djSend({ k: "now", d: d.n }); const p = d.row.live ? Math.max(0, d.came - (1 - u) * BACK * SR) : u * d.row.seconds * SR; d.on ? djSend({ k: "leap", d: d.n, at: p }) : djSend({ k: "seek", d: d.n, at: snapBeat(d, p) }); }; go(e); over.onpointermove = go; over.onpointerup = () => (over.onpointermove = null); };
     $(".dj-key", at).onclick = () => DO.fit(d, true); $(".dj-lead", at).onclick = () => DO.lead(d, true); $(".dj-time", at).onclick = () => { d.gone = !d.gone; }; const bpm = $(".dj-bpm", at); bpm.ondblclick = () => djSet(`${d.n}.tempo`, .5);
     bpm.onpointerdown = (e) => { bpm.setPointerCapture(e.pointerId); const y = e.clientY, v = djGet(`${d.n}.tempo`); bpm.onpointermove = (m) => djSet(`${d.n}.tempo`, v + (y - m.clientY) / 900); bpm.onpointerup = () => (bpm.onpointermove = null); };
     djTakes(at, d.n);
   }
   const lanes = $("#dj-waves"); lanes.onwheel = (e) => { e.preventDefault(); DJ.zoom = djClamp(DJ.zoom * (e.deltaY < 0 ? 1.15 : .87), 28, 420); localStorage.djZoom = DJ.zoom; };
   lanes.onpointerdown = (e) => { const r = lanes.getBoundingClientRect(), d = DK[e.clientY - r.top < r.height / 2 ? 0 : 1]; if (!d.row) return; lanes.setPointerCapture(e.pointerId); let x = e.clientX; djSend({ k: "touch", d: d.n, on: true }); lanes[HAND] = (m) => { if (m.clientX === x) return; djSend({ k: "turn", d: d.n, by: (x - m.clientX) / DJ.zoom * SR * (d.speed || 1), t: m.timeStamp }); x = m.clientX; }; lanes.onpointerup = lanes.onpointercancel = () => { djSend({ k: "touch", d: d.n, on: false }); lanes[HAND] = lanes.onpointerup = null; }; };
-  DJ.zoom = +localStorage.djZoom || DJ.zoom; DJ.look = localStorage.djLook || "list"; new ResizeObserver(() => { DV.w = 0; djFit(); djRowsNow(); }).observe(box); dpBuild(); djStarsReady(); djLookNow(); djHints();
+  DJ.zoom = +localStorage.djZoom || DJ.zoom; DJ.look = localStorage.djLook || "list"; new ResizeObserver(() => { DV.w = 0; djFit(); djRowsNow(); }).observe(box); dpBuild(); djStarsReady(); djLookNow(); djHints(); $("#dj-lanes").append(lvButton("dj-chip"));
 }
 function djTakes(node, n) { node.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("text/dj")) { e.preventDefault(); node.classList.add("take"); } }); node.addEventListener("dragleave", () => node.classList.remove("take")); node.addEventListener("drop", (e) => { node.classList.remove("take"); const id = e.dataTransfer.getData("text/dj"); if (id) { e.preventDefault(); e.stopPropagation(); djLoad(n, id); } }); }
 function enterDj() {
@@ -49,8 +49,9 @@ function djInfo(n) {
   const k = $(".dj-key", at), c = r && heardKey(d); k.textContent = c ? camText(c) : ""; k.style.setProperty("--k", c ? `hsl(${keyHue(c)} 90% 70%)` : "transparent"); const o = heardKey(DK[1 - n]); k.dataset.gap = c && o ? keyGap(c, o) : "";
   const has = r && Object.keys(r.parts || {}).length, chips = $(".dj-chips", at), L = d.loop && d.loop.on;
   const group = (...x) => { const g = el("span", "dj-group"); g.append(...x); return g; };
+  at.classList.toggle("live", !!(r && r.live));
   chips.replaceChildren(
-    group(...STEMS.map(s => { const name = r && r.parts && r.parts[s] || STEM_NAME[s], b = chip(name, has && d.stems[s] !== false, () => DO.stem(d, s), has ? `${name}: click to mute, right-click for only that` : "Take the song apart, to mute or keep its voice, drums, bass and music", "stem" + (has ? "" : " no")); b.dataset.s = s; b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); DO.onlyStem(d, s); }; return b; })),
+    r && r.live ? group(chip(d.near ? "Live now" : "Back to live", d.near, () => djSend({ k: "now", d: n }), "As it plays right now. Jump back, loop or scratch and it stays behind; this returns to now", "now"), chip("Take off", false, () => djLiveOff(n), "Ends the live sound on this deck")) : group(...STEMS.map(s => { const name = r && r.parts && r.parts[s] || STEM_NAME[s], b = chip(name, has && d.stems[s] !== false, () => DO.stem(d, s), has ? `${name}: click to mute, right-click for only that` : "Take the song apart, to mute or keep its voice, drums, bass and music", "stem" + (has ? "" : " no")); b.dataset.s = s; b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); DO.onlyStem(d, s); }; return b; })),
     group(chip("−", false, () => DO.loopHalf(d, true), "Loop half as long"), chip(L ? `Loop ${djFrac(d.loop.beats || 4)}` : "Loop 4", L, () => (L ? djSend({ k: "loop", d: n, off: 1 }) : DO.beatLoop(d, 4)), "Loop the next four beats"), chip("+", false, () => DO.loopTwice(d, true), "Loop twice as long")),
     group(chip("◂", false, () => DO.fxPick(d, -1), "Another effect"), chip(`${FXS[d.fx]} ${djFrac(d.fxBeats)}`, d.fxOn, () => DO.fx(d, true), "The effect, in time. Scroll to change its beats"), chip("▸", false, () => DO.fxPick(d, 1), "Another effect")),
     group(chip("♭", false, () => DO.semis(d, -1), "A semitone down"), chip(d.semis ? `Key ${d.semis > 0 ? "+" : ""}${d.semis}` : "Key lock", d.lock, () => DO.lock(d, true), "Key lock: the tempo moves, the key stays"), chip("♯", false, () => DO.semis(d, 1), "A semitone up")),
@@ -82,7 +83,7 @@ function djStep(ms, dt) {
 const LOCK = { beat: "#3f8cff", key: "#ff9a3d", both: "#5fe06a" };
 /** Whether both songs hold together: their beats, and their keys. Each has a mark on the line in the middle. */
 function djLock(dt) {
-  const L = DJ.lock || (DJ.lock = { beat: false, key: false, b: 0, k: 0, one: 0 }), [a, b] = DK, both = a.row && b.row && a.beats && b.beats, go = (v, want, fast) => { const x = v + (want - v) * Math.min(1, dt * fast); return Math.abs(x - want) < .004 ? want : x; };
+  const L = DJ.lock || (DJ.lock = { beat: false, key: false, b: 0, k: 0, one: 0 }), [a, b] = DK, both = hasBeat(a) && hasBeat(b) && a.beats && b.beats, go = (v, want, fast) => { const x = v + (want - v) * Math.min(1, dt * fast); return Math.abs(x - want) < .004 ? want : x; };
   const far = both ? Math.abs(((beatAt(a) % 1) - (beatAt(b) % 1) + 1.5) % 1 - .5) : 1, fold = both ? bpmNow(a) / bpmNow(b) : 0; L.beat = !!both && a.on && b.on && far < (L.beat ? .05 : .03) && Math.abs(fold / Math.pow(2, Math.round(Math.log2(fold))) - 1) < .0015; L.key = !!both && keyGap(heardKey(a), heardKey(b)) === 0;
   L.b = go(L.b, L.beat ? 1 : 0, 9); L.k = go(L.k, L.key ? 1 : 0, 9); L.one = go(L.one, L.beat && L.key ? 1 : 0, 7);
 }
@@ -98,8 +99,8 @@ function djNumbers(ms) {
   if (ms - (DV.num || 0) < 90) return; DV.num = ms;
   for (const d of DK) {
     const at = $(`#dj-info${d.n}`), r = d.row, t = $(".dj-time", at), b = $(".dj-bpm u", at), s = $(".dj-bpm small", at); if (!r) { b.textContent = "--.-"; s.textContent = t.textContent = ""; continue; }
-    b.textContent = bpmNow(d).toFixed(1); const pc = ((d.speed || 1) - 1) * 100; s.textContent = d.tied ? (d.beatOn === false ? "BPM sync" : "beat sync") : Math.abs(pc) < .005 ? "" : `${pc > 0 ? "+" : ""}${pc.toFixed(2)}%`; at.classList.toggle("locked", !!d.tied && d.locked && d.on);
-    const gone = d.est / SR, left = (r.seconds - gone) / (d.speed || 1); t.textContent = d.gone ? say2(gone) : "-" + say2(left); t.classList.toggle("soon", d.on && left < 30);
+    b.textContent = hasBeat(d) ? bpmNow(d).toFixed(1) : "--.-"; const pc = ((d.speed || 1) - 1) * 100; s.textContent = d.tied ? (d.beatOn === false ? "BPM sync" : "beat sync") : r.live && !d.sure ? (r.live === "mic" ? "" : "finding it") : Math.abs(pc) < .005 ? "" : `${pc > 0 ? "+" : ""}${pc.toFixed(2)}%`; at.classList.toggle("locked", !!d.tied && d.locked && d.on);
+    if (r.live) { t.textContent = lvText(d); t.classList.toggle("soon", d.on && d.near); const L = d.loop && d.loop.on ? djFrac(d.loop.beats || 4) : ""; if (d.loopSaid !== L) { d.loopSaid = L; djInfo(d.n); } continue; } const gone = d.est / SR, left = (r.seconds - gone) / (d.speed || 1); t.textContent = d.gone ? say2(gone) : "-" + say2(left); t.classList.toggle("soon", d.on && left < 30);
     const L = d.loop && d.loop.on ? djFrac(d.loop.beats || 4) : ""; if (d.loopSaid !== L) { d.loopSaid = L; djInfo(d.n); }
   }
 }
@@ -109,16 +110,16 @@ function djWaves(ms) {
   const cv = $("#dj-waves"), [w, h, k] = sizeOf(cv), g = cv.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); const mid = Math.round(w * .42), half = h / 2;
   for (const d of DK) djLane(g, d, w, half, mid, ms);
   // where the beats of both meet: a line from one to the other, bright when they are one
-  const [a, b] = DK, both = a.row && b.row; if (both) { const close = Math.abs(((beatAt(a) % 1) - (beatAt(b) % 1) + 1.5) % 1 - .5), one = a.on && b.on && close < .03; g.fillStyle = one ? "#a6f04f" : "#857d70"; g.globalAlpha = one ? .8 : .35; g.fillRect(0, half - .5, w, 1); g.globalAlpha = 1; }
+  const [a, b] = DK, both = hasBeat(a) && hasBeat(b); if (both) { const close = Math.abs(((beatAt(a) % 1) - (beatAt(b) % 1) + 1.5) % 1 - .5), one = a.on && b.on && close < .03; g.fillStyle = one ? "#a6f04f" : "#857d70"; g.globalAlpha = one ? .8 : .35; g.fillRect(0, half - .5, w, 1); g.globalAlpha = 1; }
   const pulse = Math.max(...DK.map(d => (d.on ? Math.exp(-(beatAt(d) % 1) * 5) : 0))), grad = g.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, "#fbf5ea00"); grad.addColorStop(.12, "#fbf5ea"); grad.addColorStop(.88, "#fbf5ea"); grad.addColorStop(1, "#fbf5ea00"); g.fillStyle = grad; g.fillRect(mid - 1, 0, 2, h);
   g.globalAlpha = .1 + pulse * .22; const glow = g.createLinearGradient(mid - 34, 0, mid + 34, 0); glow.addColorStop(0, "#fbf5ea00"); glow.addColorStop(.5, "#fbf5ea"); glow.addColorStop(1, "#fbf5ea00"); g.fillStyle = glow; g.fillRect(mid - 34, 0, 68, h); g.globalAlpha = 1; djLockMark(g, mid, half, 6);
 }
 const TILE = 512, TILES = 40;             // pixels wide, and how many a deck keeps
 /** A piece of a song's wave, its three bands under each other. Drawn once, then only moved. */
 function djTile(d, i, T, h, k) {
-  const sig = `${d.id}|${DJ.zoom}|${h}|${k}`; if (!d.tiles || d.tileSig !== sig || d.tileOf !== d.wave) { d.tiles = new Map(); d.tileSig = sig; d.tileOf = d.wave; } let cv = d.tiles.get(i); if (cv) { d.tiles.delete(i); d.tiles.set(i, cv); return cv; }
-  if (d.tiles.size >= TILES) { const old = d.tiles.keys().next().value; cv = d.tiles.get(old); d.tiles.delete(old); } else cv = document.createElement("canvas"); cv.width = Math.ceil((TILE + 2) * k); cv.height = h * 3 * k; d.tiles.set(i, cv);
-  const g = cv.getContext("2d"), W = d.wave, N = W.length / 3, cols = d.n ? ["#1583b8", "#4fd8ff", "#eafcff"] : ["#d4541a", "#ffa04d", "#fff3df"], step = Math.max(1, 150 / DJ.zoom / 1.2), a = Math.floor(((i * T - 2 / DJ.zoom) * 150) / step) * step, b = ((i + 1) * T + 2 / DJ.zoom) * 150, half = h / 2 - 2; g.setTransform(k, 0, 0, k, k, 0);
+  const sig = `${d.id}|${DJ.zoom}|${h}|${k}`; if (!d.tiles || d.tileSig !== sig || d.tileOf !== d.wave) { d.tiles = new Map(); d.tileSig = sig; d.tileOf = d.wave; } let cv = d.tiles.get(i); const end = Math.min(waveLen(d), ((i + 1) * T + 2 / DJ.zoom) * 150), part = cv && d.row.live && cv.upTo < end - 1; if (cv && !part) { d.tiles.delete(i); d.tiles.set(i, cv); return cv; }
+  if (part) { /* more of it came in: drawn anew */ } else if (d.tiles.size >= TILES) { const old = d.tiles.keys().next().value; cv = d.tiles.get(old); d.tiles.delete(old); } else cv = document.createElement("canvas"); cv.width = Math.ceil((TILE + 2) * k); cv.height = h * 3 * k; cv.upTo = end; d.tiles.set(i, cv);
+  const g = cv.getContext("2d"), W = d.wave, N = waveLen(d), cols = d.n ? ["#1583b8", "#4fd8ff", "#eafcff"] : ["#d4541a", "#ffa04d", "#fff3df"], step = Math.max(1, 150 / DJ.zoom / 1.2), a = Math.floor(((i * T - 2 / DJ.zoom) * 150) / step) * step, b = ((i + 1) * T + 2 / DJ.zoom) * 150, half = h / 2 - 2; g.setTransform(k, 0, 0, k, k, 0);
   for (let q = 0; q < 3; q++) {
     const cy = h * q + h / 2, ys = []; g.beginPath(); for (let p = a; p <= b + step; p += step) { let v = 0; for (let j = Math.max(0, Math.floor(p)); j < p + step && j < N; j++) { const y = W[j * 3 + q]; if (y > v) v = y; } const x = (p / 150 - i * T) * DJ.zoom, y = p < 0 || p >= N ? 0 : Math.max(.6, v / 255 * half); ys.length ? g.lineTo(x, cy - y) : g.moveTo(x, cy - y); ys.push(x, y); }
     for (let p = ys.length - 2; p >= 0; p -= 2) g.lineTo(ys[p], cy + ys[p + 1]); g.closePath(); g.fillStyle = cols[q]; g.fill();
@@ -127,7 +128,7 @@ function djTile(d, i, T, h, k) {
 }
 function djLane(g, d, w, h, mid, ms) {
   const top = d.n ? h : 0, edge = 17, y0 = d.n ? h + 4 : edge + 3, tall = h - edge - 7, cy = y0 + tall / 2, c = DCOL[d.n]; if (!d.row) { g.fillStyle = "#857d70"; g.textAlign = "center"; g.font = "15px Bahnschrift, 'Segoe UI', sans-serif"; g.fillText(d.loading && $(`#dj-info${d.n}`).classList.contains("wait") ? "Loading" : `Deck ${d.n + 1}: drag a song here`, w / 2, top + h / 2 + 5); return; }
-  const z = DJ.zoom / (d.speed || 1), pos = d.est / SR, at = (sec) => mid + (sec - pos) * z, from = pos - mid / z, to = pos + (w - mid) / z, W = d.wave, N = W.length / 3, level = djGet(`${d.n}.fader`) * (1 - .75 * djClamp((d.n ? 1 - djGet("x") : djGet("x")) * 2 - 1, 0, 1)), lit = d.on ? .55 + .45 * level : .62;
+  const z = DJ.zoom / (d.speed || 1), pos = d.est / SR, at = (sec) => mid + (sec - pos) * z, from = pos - mid / z, to = pos + (w - mid) / z, W = d.wave, N = waveLen(d), level = djGet(`${d.n}.fader`) * (1 - .75 * djClamp((d.n ? 1 - djGet("x") : djGet("x")) * 2 - 1, 0, 1)), lit = d.on ? .55 + .45 * level : .62;
   // parts of the song: a coloured floor under the wave and a name where each one starts
   const ps = d.row.phrases || [], strip = d.n ? top + h - edge + 1 : top + 1, ph = edge - 3; const secOf = (bar) => posAt(d, d.row.down + bar * 4) / SR; g.textAlign = "left"; g.font = "600 11px Bahnschrift, 'Segoe UI', sans-serif";
   for (let i = 0; i < ps.length; i++) {
@@ -139,7 +140,7 @@ function djLane(g, d, w, h, mid, ms) {
   // the wave: low, middle and high laid over each other, put together from pieces drawn before
   const lo = djGet(`${d.n}.low`), md = djGet(`${d.n}.mid`), hi = djGet(`${d.n}.hi`), much = [Math.min(1, lo * 2), Math.min(1, md * 2), Math.min(1, hi * 2)], k = Math.min(2, devicePixelRatio || 1), T = TILE / DJ.zoom, box = Math.ceil(tall);
   for (let i = Math.max(0, Math.floor(from / T)); i * T < to && i * T * 150 < N; i++) {
-    const x1 = Math.max(0, Math.round(at(i * T) * k)), x2 = Math.min(Math.round(w * k), Math.round(at((i + 1) * T) * k)); if (x2 <= x1) continue; const pic = djTile(d, i, T, box, k), sx = (t) => ((t - i * T) * DJ.zoom + 1) * k, s1 = sx(from + x1 / k / z), s2 = sx(from + x2 / k / z);
+    const x1 = Math.max(0, Math.round(at(i * T) * k)), x2 = Math.min(Math.round((d.row.live && d.near && d.on ? mid : w) * k), Math.round(at((i + 1) * T) * k)); if (x2 <= x1) continue; const pic = djTile(d, i, T, box, k), sx = (t) => ((t - i * T) * DJ.zoom + 1) * k, s1 = sx(from + x1 / k / z), s2 = sx(from + x2 / k / z);
     for (let q = 0; q < 3; q++) { const tallNow = box * (.35 + .65 * much[q]); g.globalAlpha = lit * [.95, .9, .95][q] * (.3 + .7 * much[q]); g.drawImage(pic, s1, q * box * k, s2 - s1, box * k, x1 / k, cy - tallNow / 2, (x2 - x1) / k, tallNow); }
   }
   // what has been played is behind you: a veil over it
@@ -156,7 +157,7 @@ function djLane(g, d, w, h, mid, ms) {
 }
 function roundBar(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); g.fill(); }
 function djOver(n) {
-  const d = DK[n], cv = $(`#dj-info${n} .dj-over`), [w, h, k] = sizeOf(cv), g = cv.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); if (!d.row || w < 20) return;
+  const d = DK[n], cv = $(`#dj-info${n} .dj-over`), [w, h, k] = sizeOf(cv), g = cv.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); if (!d.row || w < 20) return; if (d.row.live) return lvOver(d, g, w, h, k);
   if (!d.over2 || d.over2.w !== w * k) {   // the still part is drawn once
     const o = (d.over2 = { w: w * k, cv: document.createElement("canvas") }); o.cv.width = Math.round(w * k); o.cv.height = Math.round(h * k); const q = o.cv.getContext("2d"); q.scale(k, k); const N = d.wave.length / 3, cols = n ? ["#1583b8", "#4fd8ff", "#eafcff"] : ["#d4541a", "#ffa04d", "#fff3df"], base = h - 6;
     for (const [i, p] of (d.row.phrases || []).entries()) { const s = posAt(d, d.row.down + p.bar * 4) / SR / d.row.seconds, nx = d.row.phrases[i + 1], e = nx ? posAt(d, d.row.down + nx.bar * 4) / SR / d.row.seconds : 1; q.fillStyle = kindOf(p.kind)[1]; q.globalAlpha = .9; roundBar(q, s * w + .5, h - 5, Math.max(1, (e - s) * w - 1), 4, 2); q.globalAlpha = .07; q.fillRect(s * w, 0, (e - s) * w, base); }
@@ -264,7 +265,7 @@ function djAsk(text, acts) { const a = $("#dj-ask"); a.hidden = false; a.replace
 // ── the arc of the night ─────────────────────────────────────────────────
 function djArc() {
   const cv = $("#dj-arc"); if (!cv) return; const [w, h, k] = sizeOf(cv), g = cv.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); const pts = DJ.set.slice(-9).map(s => s.energy), next = djShown().find(r => djMatch(r) > .6); if (!pts.length) { g.fillStyle = "#857d70"; g.font = "11px Bahnschrift, 'Segoe UI', sans-serif"; g.textAlign = "center"; g.fillText("The arc of your set", w / 2, h / 2 + 4); return; }
-  const all = next ? [...pts, next.energy] : pts, X = (i) => 10 + i * (w - 20) / Math.max(1, all.length - 1), Y = (e) => h - 7 - (e - 1) / 9 * (h - 14); g.lineWidth = 2; g.lineCap = "round"; for (let i = 1; i < all.length; i++) { const last = i === all.length - 1 && next; g.setLineDash(last ? [2, 5] : []); const c = g.createLinearGradient(X(i - 1), 0, X(i), 0); c.addColorStop(0, `hsl(${40 - all[i - 1] * 4} 100% ${50 + all[i - 1] * 2}%)`); c.addColorStop(1, `hsl(${40 - all[i] * 4} 100% ${50 + all[i] * 2}%)`); g.strokeStyle = c; g.beginPath(); g.moveTo(X(i - 1), Y(all[i - 1])); const mx = (X(i - 1) + X(i)) / 2; g.bezierCurveTo(mx, Y(all[i - 1]), mx, Y(all[i]), X(i), Y(all[i])); g.stroke(); } g.setLineDash([]);
+  const all = next ? [...pts, next.energy || 5] : pts, X = (i) => 10 + i * (w - 20) / Math.max(1, all.length - 1), Y = (e) => h - 7 - (e - 1) / 9 * (h - 14); g.lineWidth = 2; g.lineCap = "round"; for (let i = 1; i < all.length; i++) { const last = i === all.length - 1 && next; g.setLineDash(last ? [2, 5] : []); const c = g.createLinearGradient(X(i - 1), 0, X(i), 0); c.addColorStop(0, `hsl(${40 - all[i - 1] * 4} 100% ${50 + all[i - 1] * 2}%)`); c.addColorStop(1, `hsl(${40 - all[i] * 4} 100% ${50 + all[i] * 2}%)`); g.strokeStyle = c; g.beginPath(); g.moveTo(X(i - 1), Y(all[i - 1])); const mx = (X(i - 1) + X(i)) / 2; g.bezierCurveTo(mx, Y(all[i - 1]), mx, Y(all[i]), X(i), Y(all[i])); g.stroke(); } g.setLineDash([]);
   all.forEach((e, i) => { const last = i === all.length - 1 && next; g.fillStyle = last ? "#857d70" : i === pts.length - 1 ? "#fbf5ea" : "#ff8a3d"; g.beginPath(); g.arc(X(i), Y(e), i === pts.length - 1 ? 4 : 2.6, 0, 7); g.fill(); });
 }
 

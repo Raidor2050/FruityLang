@@ -24,7 +24,7 @@ function sdBuild() {
   const mid = el("div"); mid.id = "sd-grid"; const say = el("span"), grid = btn("Grid", "dj-chip", () => { dpQuant(); toast(DJ.quant ? "Grid on: tracks, cues and loops land on the beat" : "Grid off: everything goes exactly where you put it"); }, "Tracks you let go of, cues and loops land on the beat"); grid.id = "sd-quant"; mid.append(say, grid); hud.insertBefore(mid, hud.lastChild);
   for (const b of $$("[data-do]", hud)) { const d = DK[+b.closest(".sd-song").dataset.deck], go = (down) => { if (down === !!b.down) return; b.down = down; dpDo({ do: b.dataset.do, deck: d.n }, down); if (down) squash(b); }; b.onpointerdown = (e) => { if (!e.button) { b.setPointerCapture(e.pointerId); go(true); } }; b.onpointerup = b.onpointercancel = () => go(false); b.onclick = (e) => { if (!e.detail) { go(true); go(false); } }; if (b.dataset.do === "sync") b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); djSyncMenu(d, e); }; }
   const side = el("div"); side.id = "sd-side"; const fold = btn("", "", () => { SD.folded = !SD.folded; localStorage.sdFold = SD.folded ? "1" : "0"; sdFold(); spring($("svg", fold), [{ transform: `translateX(${SD.folded ? 9 : -9}px) scale(1.35, .8)` }, { transform: "none" }], { ms: 800 }); }); fold.id = "sd-fold"; fold.innerHTML = '<svg viewBox="0 0 12 12"><path d="m4.500 2.500 3.500 3.500-3.500 3.500"/></svg>'; box.append(hud, side, fold); const scene = el("div", "seg"); scene.id = "sd-scene"; for (const [k, t] of [["sea", "Night sea"], ["rave", "Rave"], ["zen", "Zen"]]) { const b = btn(t, SD.scene === k ? "on" : "", () => { if (SD.scene === k) return; SD.scene = localStorage.sdScene = k; SD.felt = performance.now(); DV.felt = SD.felt; SP.stirred = SD.felt; $$("button", scene).forEach(x => x.classList.toggle("on", x === b)); spring($("#sp-view"), [{ opacity: 0, transform: "scale(1.05)" }, { opacity: 1, transform: "none" }], { ms: 900 }); }); scene.append(b); }
-  const auto = btn("Autopilot", "dj-chip", () => { dmAuto(); auto.classList.toggle("on", DM.auto); }, "FruityLang picks the next songs and mixes them. Grab any knob whenever you like"); auto.id = "sd-auto"; $("#sp-look").after(scene, auto);
+  const auto = btn("Autopilot", "dj-chip", () => { dmAuto(); auto.classList.toggle("on", DM.auto); }, "FruityLang picks the next songs and mixes them. Grab any knob whenever you like"); auto.id = "sd-auto"; $("#sp-look").after(scene, auto, lvButton("dj-chip"));
   box.addEventListener("dragover", (e) => { if (!SD.on) return; const t = [...e.dataTransfer.types]; if (t.includes("Files")) { e.preventDefault(); $("#dj-drop").hidden = false; } else if (t.includes("text/dj") && !e.target.closest("#sd-side")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; SD.drop = sdSideOf(e); } });
   box.addEventListener("dragleave", (e) => { if (!e.relatedTarget || !box.contains(e.relatedTarget)) { SD.drop = -1; if (SD.on) $("#dj-drop").hidden = true; } });
   box.addEventListener("drop", (e) => { if (!SD.on) return; $("#dj-drop").hidden = true; const n = SD.drop, id = e.dataTransfer.getData("text/dj"); SD.drop = -1; if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); djDropped([...e.dataTransfer.items]).catch(quietly); } else if (id && n >= 0) { e.preventDefault(); e.stopPropagation(); djLoad(n, id); } });
@@ -132,7 +132,7 @@ function sdLights(ms, dt) {
 /** A song in two pictures: how loud its three bands are, and the colours of its parts and where
  *  it sings. The shader reads them, so nothing is sent while it plays. */
 function sdSong(d) {
-  const gl = SP.gl, had = SD.tex[d.n], key = d.row && d.wave && d.beats ? `${d.id}|${d.beats.length}|${d.row.down}|${(d.row.phrases || []).length}` : ""; if (had && had.key === key && had.gl === gl && had.wave === d.wave) return had.n ? had : null;
+  if (d.row && d.row.live && d.wave) return sdLive(d); const gl = SP.gl, had = SD.tex[d.n], key = d.row && d.wave && d.beats ? `${d.id}|${d.beats.length}|${d.row.down}|${(d.row.phrases || []).length}` : ""; if (had && had.key === key && had.gl === gl && had.wave === d.wave) return had.n ? had : null;
   if (had && had.gl === gl) for (const t of had.t || []) gl.deleteTexture(t); if (!key) { SD.tex[d.n] = { key, gl, n: 0, wave: d.wave }; return null; }
   const W = d.wave, N = Math.floor(W.length / 6), H = Math.ceil(N / 1024), a = new Uint8Array(1024 * H * 4), b = new Uint8Array(1024 * H * 4), ps = d.row.phrases || []; let ph = -1, col = [0, 0, 0]; const secOf = (i) => posAt(d, d.row.down + ps[i].bar * 4) / SR;
   for (let i = 0; i < N; i++) {
@@ -141,6 +141,17 @@ function sdSong(d) {
   }
   const tex = (kind, fmt, type, data) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, kind, 1024, H, 0, fmt, type, data); for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x); return t; };
   return (SD.tex[d.n] = { key, gl, n: N, wave: d.wave, born: performance.now(), t: [tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, a), tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, b)] });
+}
+/** Live sound: its picture grows, so only the new bit of it is sent. */
+function sdLive(d) {
+  const gl = SP.gl, W = d.wave, cap = Math.floor(W.length / 6), H = Math.ceil(cap / 1024), key = d.id + "|" + H, N = Math.floor(d.waveN / 2); let t = SD.tex[d.n];
+  if (!t || t.key !== key || t.gl !== gl) {
+    if (t && t.gl === gl) for (const x of t.t || []) gl.deleteTexture(x); const c = sdHex(DCOL[d.n]).map(x => x * 255), b = new Uint8Array(1024 * H * 4); for (let i = 0; i < b.length; i += 4) { b[i] = c[0]; b[i + 1] = c[1]; b[i + 2] = c[2]; b[i + 3] = 150; }
+    const tex = (data) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1024, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return x; };
+    t = SD.tex[d.n] = { key, gl, n: 0, up: 0, wave: W, born: performance.now(), a: new Uint8Array(1024 * H * 4), t: [null, null] }; t.t = [tex(t.a), tex(b)];
+  }
+  if (N > t.up) { for (let i = t.up; i < N; i++) for (let k = 0; k < 3; k++) t.a[i * 4 + k] = Math.max(W[i * 6 + k], W[i * 6 + 3 + k]); const r0 = t.up >> 10, r1 = (N - 1) >> 10; gl.bindTexture(gl.TEXTURE_2D, t.t[0]); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, 1024, r1 - r0 + 1, gl.RGBA, gl.UNSIGNED_BYTE, t.a.subarray(r0 * 4096, (r1 + 1) * 4096)); t.n = t.up = N; }
+  return t.n ? t : null;
 }
 const sdPace = () => SD.pace;
 const sdJog = (n) => { const p = dpNow().parts.find(q => q.as === "jog" && q.deck === n) || { x: n ? 672 : 56, y: 6, w: 252, h: 252 }; return [p.x + p.w / 2, p.y + p.h / 2, p.w / 2]; };
@@ -204,11 +215,11 @@ void main(){
   if (layer < 4.5) { float in_ = fresh * (ROUND * R0 + .6) - .3; vk *= 1. - smoothstep(in_, in_ + .4, abs(s) * pace); } if (layer < 3.5 || layer > 4.5) vx = v; vs = s; vc = texelFetch(tp, at(first), 0).rgb; gl_Position = see(q); if (ok < .5 || layer < 4.5 && abs(th) > ROUND + .05) gl_Position = vec4(0., 0., 9., 1.);
 }`;
 const SD_LFS = `#version 300 es
-precision highp float; precision highp sampler2D; in vec3 vc, vb; in float vx, vs, vk; out vec4 o; uniform sampler2D tw; uniform vec3 hot, warm, much; uniform float level, layer, glass, on, kick, la, lb, pos, speed, count, T, pace, side, calm;
+precision highp float; precision highp sampler2D; in vec3 vc, vb; in float vx, vs, vk; out vec4 o; uniform sampler2D tw; uniform vec3 hot, warm, much; uniform float live, level, layer, glass, on, kick, la, lb, pos, speed, count, T, pace, side, calm;
 vec4 song(float i){ int k = int(clamp(i, 0., count - 1.)); return texelFetch(tw, ivec2(k & 1023, k >> 10), 0); }
 float h1(float n){ return fract(sin(n * 91.7) * 4375.85); } float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); }
 void main(){
-  float e = abs(vx), aa = max(fwidth(vx), .004); if (layer < .5) { o = vec4(0., 0., 0., glass * vk * (1. - e * e * e)); return; }
+  float e = abs(vx), aa = max(fwidth(vx), .004); if (live > .5 && layer < 4.5 && vs > 0.) discard; if (layer < .5) { o = vec4(0., 0., 0., glass * vk * (1. - e * e * e)); return; }
   float t = pos + vs * speed, dim = (.4 + .6 * level) * vk;
   if (layer > 4.5) { float a = exp(-vx * vx * 4.5) * (.06 + vb.r * 1.1 + vb.b * .25) * on; vec3 c = mix(hot, warm, vb.g * .8 + exp(-vx * vx * 30.) * .4) * a * (.35 + .65 * level) * vk; o = vec4(c, a * .3 * vk); return; }
   if (layer > 3.5) { float ray = .35 + .65 * n1(t * 9. + 3.) * (.5 + .5 * n1(t * 31. - T * .8)), a = pow(1. - vx, 1.7) * smoothstep(0., .08, vx) * ray * (vb.r * .7 + vb.g * .5); vec3 c = mix(mix(hot, warm, .4), vc, smoothstep(.1, .9, vx)) * a * dim * (.45 + .3 * on); o = vec4(c, a * .12 * dim); return; }
@@ -364,7 +375,7 @@ function sdDraw(eye, x0, W, H, eyeIs) {
   gl.bindVertexArray(G.rug.v); for (const layer of [0, 4, 5, 1, 2, 3]) {
     if (!layer) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE); gl.blendEquation(layer && layer < 4 ? gl.MAX : gl.FUNC_ADD);  // dark glass first, so that it reads against any sky
     for (const d of DK) {
-      const t = SD.tex[d.n]; if (!t || !t.n) continue; u = use(G.lane); const g = (k) => Math.min(1.15, djGet(`${d.n}.${k}`) * 2), L = d.loop && d.loop.on ? d.loop : null, v = d.speed || 1; u({ ...ways(d), layer, glass: rave ? .6 : zen ? .3 : .5, pos: d.est / SR, speed: v, count: t.n, level: SD.lv[d.n], on: d.on ? 1 : .3, much: [g("low"), g("mid"), g("hi")], stride: Math.max(1, Math.ceil(SDW.round * 2 * SDW.r / SD.pace * v * 75 / (SD_ROWS - 3))), fresh: Math.min(1, (performance.now() - t.born) / (still.matches ? 1 : 1500)), hot: d.n ? [.04, .42, .82] : [.9, .27, .04], warm: d.n ? [.3, .85, 1] : [1, .62, .26], la: L ? L.a / SR : 0, lb: L ? L.b / SR : 0, kick: SD.beat[d.n] });
+      const t = SD.tex[d.n]; if (!t || !t.n) continue; u = use(G.lane); const g = (k) => Math.min(1.15, djGet(`${d.n}.${k}`) * 2), L = d.loop && d.loop.on ? d.loop : null, v = d.speed || 1; u({ ...ways(d), layer, glass: rave ? .6 : zen ? .3 : .5, pos: d.est / SR, speed: v, count: t.n, live: d.row.live && d.near && d.on ? 1 : 0, level: SD.lv[d.n], on: d.on ? 1 : .3, much: [g("low"), g("mid"), g("hi")], stride: Math.max(1, Math.ceil(SDW.round * 2 * SDW.r / SD.pace * v * 75 / (SD_ROWS - 3))), fresh: Math.min(1, (performance.now() - t.born) / (still.matches ? 1 : 1500)), hot: d.n ? [.04, .42, .82] : [.9, .27, .04], warm: d.n ? [.3, .85, 1] : [1, .62, .26], la: L ? L.a / SR : 0, lb: L ? L.b / SR : 0, kick: SD.beat[d.n] });
       t.t.forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); }); gl.uniform1i(G.lane.u.tw, 0); gl.uniform1i(G.lane.u.tp, 1); gl.drawElements(gl.TRIANGLES, G.rug.n, gl.UNSIGNED_SHORT, 0);
     }
   } gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); gl.activeTexture(gl.TEXTURE0);
@@ -408,7 +419,7 @@ function sdTurn(n, ms) {
 function sdHud(ms) {
   if (ms - (SD.hud || 0) < 120) return; SD.hud = ms; for (const d of DK) {
     const at = $(`.sd-song[data-deck="${d.n}"]`), r = d.row, p = r && partAt(d); at.classList.toggle("on", d.on); at.classList.toggle("take", SD.drop === d.n); if (at.dataset.id !== d.id) { at.dataset.id = d.id; if (d.id) spring(at, [{ opacity: 0, transform: `translateX(${d.n ? 40 : -40}px)` }, { opacity: 1, transform: "none" }], { ms: 700 }); }
-    const put = (q, t) => { const e = $(q, at); if (e.textContent !== t) e.textContent = t; }; put("b", r ? r.title : "Drag a song here"); put("span", r ? [`${bpmNow(d).toFixed(1)} BPM`, camText(heardKey(d)), "-" + say2((r.seconds - d.est / SR) / (d.speed || 1)), d.tied ? (d.beatOn === false ? "BPM sync" : "synced") : ""].filter(Boolean).join("  ·  ") : ""); put("small", p ? (p.next ? `${kindOf(p.next.kind)[0]} in ${Math.ceil(p.left)} ${Math.ceil(p.left) === 1 ? "beat" : "beats"}` : `${Math.ceil(p.left)} beats left`) : "");
+    const put = (q, t) => { const e = $(q, at); if (e.textContent !== t) e.textContent = t; }; put("b", r ? r.title : "Drag a song here"); put("span", r ? [hasBeat(d) ? `${bpmNow(d).toFixed(1)} BPM` : "", camText(heardKey(d)), r.live ? lvText(d) : "-" + say2((r.seconds - d.est / SR) / (d.speed || 1)), d.tied ? (d.beatOn === false ? "BPM sync" : "synced") : ""].filter(Boolean).join("  ·  ") : ""); put("small", p ? (p.next ? `${kindOf(p.next.kind)[0]} in ${Math.ceil(p.left)} ${Math.ceil(p.left) === 1 ? "beat" : "beats"}` : `${Math.ceil(p.left)} beats left`) : "");
   }
   const a = $("#sd-auto"); a.classList.toggle("on", !!DM.auto); $("#sd-quant").classList.toggle("on", !!DJ.quant); const both = DK.every(d => d.row), inKey = both && keyGap(heardKey(DK[0]), heardKey(DK[1])) === 0;
   for (const b of $$("#sd-hud [data-do]")) { const d = DK[+b.closest(".sd-song").dataset.deck], sync = b.dataset.do === "sync"; b.classList.toggle("on", sync ? !!d.sync : inKey && d.keyed === d.id); b.classList.toggle("bpm", sync && !!d.sync && !!d.tied && d.beatOn === false); b.classList.toggle("lead", sync && both && DJ.lead === d.n); }
@@ -416,7 +427,7 @@ function sdHud(ms) {
   const g = $("#sd-grid span"), [t, how] = sdApart(); if (g.textContent !== t) g.textContent = t; g.className = how;
 }
 function sdApart() {
-  const f = DK[DJ.lead === 1 ? 0 : 1], o = DK[1 - f.n]; if (!f.row || !o.row || !f.beats || !o.beats || f.on !== o.on && f.sync) return ["", ""]; const a = bpmNow(f), fold = a / bpmNow(o), gap = Math.abs(fold / Math.pow(2, Math.round(Math.log2(fold))) - 1);
+  const f = DK[DJ.lead === 1 ? 0 : 1], o = DK[1 - f.n]; if (!hasBeat(f) || !hasBeat(o) || !f.beats || !o.beats || f.on !== o.on && f.sync) return ["", ""]; const a = bpmNow(f), fold = a / bpmNow(o), gap = Math.abs(fold / Math.pow(2, Math.round(Math.log2(fold))) - 1);
   if (gap > .0012) return [`${a.toFixed(1)} against ${bpmNow(o).toFixed(1)} BPM`, "off"]; if (SD.close < .025) return [f.on && o.on ? "Together on the grid" : "Lined up on the grid", "one"]; const by = ((beatAt(f) % 1) - (beatAt(o) % 1) + 1.5) % 1 - .5, ms = Math.round(Math.abs(by) * beatSecs(f) / (f.speed || 1) * 1000); return [`Deck ${f.n + 1} is ${ms} ms ${by > 0 ? "early" : "late"}`, "off"];
 }
 function sdSee(p, eye, x0, W, H) { p = lkSee(p); const t = eye.z / (eye.z - p[2]); return [x0 + W / 2 + SD.shift * W / 2 + (eye.x + (p[0] - eye.x) * t) * H / 2, H / 2 - (eye.y + (p[1] - eye.y) * t) * H / 2, t]; }

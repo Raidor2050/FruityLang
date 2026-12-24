@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### 0.24.0 · Passthrough (24 December 2026)
+
+- **Any sound on a deck, live.** Passthrough, at the top right of Mix/DJ, lists what plays on your PC. Put one app on a
+  deck, or everything at once, and scratch it, loop it, filter it, change its key, or jump back in it while it goes on.
+  "Back to live" catches up. The last minute and a half stays on the deck.
+- **A microphone on the other deck.** Each deck has its own source, so you can have an app on one and your voice on the
+  other, with the same loops and effects.
+- **It finds the beat and the key** of what plays after about 15 seconds. From then on a song on the other deck can sync to
+  it.
+- **You only hear it through the deck.** The app itself is turned down in Windows meanwhile and comes back at the volume
+  it had, also if FruityLang was closed the hard way. Switch that off to hear both.
+- **Songs from the crate take over.** Drop one on a live deck and it replaces the live sound.
+- It works in the 3D decks too. Nothing is sent anywhere, and nothing is saved unless you record your set.
+- Fixed: with the crate folded away in 3D, the whole view could slide sideways.
+
 ### 0.23.0 · Under the sky (24 December 2026)
 
 - **Decks in 3D.** The 3D tab has a small switch: Playlist or Decks. Your controller floats in front of you, and every

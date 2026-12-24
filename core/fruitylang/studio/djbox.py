@@ -271,6 +271,8 @@ class Box:
         self._pressing = False
         self._tape: Any = None
         self._tape_at = Path()
+        if (fruity_home() / "DJ" / "turned-down.json").is_file():  # it ended while a deck was live
+            threading.Thread(target=_volumes_back, name="fruity-dj-back", daemon=True).start()
 
     # ── the crate ─────────────────────────────────────────────────────────
 
@@ -669,6 +671,7 @@ class Box:
         with self.lock:
             if not self._ears and not self._over:
                 self._more(True)
+        threading.Thread(target=_volumes_back, name="fruity-dj-back", daemon=True).start()
 
     def go(self) -> None:
         with self.lock:
@@ -1202,6 +1205,13 @@ class Box:
                 p.kill()
 
 
+def _volumes_back() -> None:
+    from fruitylang.studio import djlive
+
+    with contextlib.suppress(Exception):
+        djlive.down.back()
+
+
 def routes(api: Any, studio: Callable[[], Studio], wrap: Callable[..., Any], upload: Any) -> None:
     """The Mix/DJ part of the API."""
     from fastapi import Body
@@ -1225,6 +1235,14 @@ def routes(api: Any, studio: Callable[[], Studio], wrap: Callable[..., Any], upl
     def dj_open() -> Any:
         """The tab is open: a listener stands by, so the first song needn't wait for one."""
         return wrap(lambda: studio().dj.warm())
+
+    @api.get("/dj/sources")
+    def dj_sources() -> Any:
+        """Programs with sound that a deck can play live, those that play now first. Their sound
+        comes over the WebSocket /api/v1/dj/live."""
+        from fruitylang.studio import djlive
+
+        return wrap(lambda: {"programs": djlive.sources()})
 
     @api.post("/dj/add")
     def dj_add(body: dict[str, Any] = Body()) -> Any:  # noqa: B008

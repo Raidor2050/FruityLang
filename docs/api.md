@@ -39,6 +39,8 @@ POST  /api/v1/create/drums           {"pattern"?, "parts" | "groove": "house/Fou
 POST  /api/v1/create/change          {"pattern", "do": remove, louder, quieter, busier, simpler, sound, octave, mute, solo, fx, ..., "channels"}
 POST  /api/v1/create/jam             Create's own playlist: {"do": new, find, part, times, name, move, remove, ...}
 POST  /api/v1/create/send            {"start"?, "pattern"?}: one loop, or all of Create's sections onto the playlist
+GET   /api/v1/dj/sources             the programs a deck can play live
+WS    /api/v1/dj/live                ?source=app:<pid>|pc&dim=0|1: that sound as it plays, 16-bit stereo, and its beat as JSON
 GET   /api/v1/dj/crate               Mix/DJ: every song with its tempo, key, phrases and cues, layouts, what is being made
 POST  /api/v1/dj/add                 {"paths"}: music files or folders into the crate; "dj" events say when each is ready
 POST  /api/v1/dj/file?name=          a music file as the body
