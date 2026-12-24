@@ -936,7 +936,7 @@ def tune(group: str) -> list[tuple[float, float, int, float]]:
         beat += [(b, 38, 0.95) for b in range(16) if b % 2]
         beat += [(b / 2, 42, 0.8 if b % 2 else 0.55) for b in range(32)]
         return [(at, 0.2, key, vel) for at, key, vel in beat]
-    if group in ("808", "Subs", "Basses", "Log Drums"):
+    if group in ("808", "Subs", "Basses", "Log Drums", "Glides", "Growls", "Impacts"):
         steps = [(0, 1.4), (1.5, 0.4), (2.5, 0.9), (3.5, 0.4)]
         return [
             (bar * 4 + at, n, chord[0] - 24, 0.9)

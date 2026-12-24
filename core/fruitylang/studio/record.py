@@ -109,7 +109,7 @@ class Recorder:
         backing = "none" if empty else "fl" if fl else "studio"
         return {"backing": backing, "fl": fl, "tempo": tempo}
 
-    def _place(
+    def place(
         self, song: model.Project, pattern: model.Pattern, lane: int, start: float, bars: float
     ) -> dict[str, Any]:
         lane = free_lane(song, lane, start, bars)
@@ -169,7 +169,7 @@ class Recorder:
             pattern = model.Pattern(
                 id=new_id("p"), name=name, color=color, bars=whole, rows={str(index): row}
             )
-            out = self._place(song, pattern, lane, start, min(bars, whole))
+            out = self.place(song, pattern, lane, start, min(bars, whole))
             s.put(song.model_dump())
         return {**out, "channel": index, "insert": insert, "path": str(path)}
 
@@ -416,7 +416,7 @@ class Recorder:
                     "roll": {str(channel): notes, **{str(c): n for c, n in (more or {}).items()}},
                 }
             )
-            out = self._place(song, pattern, lane, start, min(bars, whole))
+            out = self.place(song, pattern, lane, start, min(bars, whole))
             s.put(song.model_dump())
         return {**out, "channel": channel, "insert": insert, "start": start}
 

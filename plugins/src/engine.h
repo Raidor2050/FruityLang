@@ -42,6 +42,7 @@ struct Engine {
     std::atomic<int> changed{0};  // goes up when knobs moved by themselves (a preset was picked)
     // for the window
     static constexpr int SCOPE = 1024;
+    int slow = 1, skipped = 0;  // the picture keeps every so many samples: a bass wave is long
     std::atomic<float> scope[SCOPE]{}, level[2]{}, extra[8]{};
     std::atomic<int> scope_at{0};
     std::atomic<uint8_t> lit[128]{};

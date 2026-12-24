@@ -41,6 +41,7 @@ struct Def {
     std::vector<Macro> macros;
     std::vector<Preset> presets;
     int find(const std::string& id) const;
+    std::string says(int i) const;  // what a knob does, in a line
     bool effect() const { return role != SYNTH && role != BEATMAKER; }
 };
 
@@ -87,7 +88,10 @@ int which();                   // which plugin this copy of the DLL is (see PICK
     KNOB(low, "Low", "dB", LIN, -12, 12, 0) KNOB(high, "High", "dB", LIN, -12, 12, 0) KNOB(locut, "Low Cut", "Hz", EXP, 10, 2000, 10) \
     PCT(chorus, "Chorus", 0) PCT(phaser, "Phaser", 0) PCT(delay, "Echo", 0) PICKS(d_time, "Echo Time", 3, ECHOES) PCT(d_fb, "Echo Repeats", .4f) PCT(d_tone, "Echo Tone", .5f) \
     PCT(rev, "Reverb", 0) PCT(rev_size, "Reverb Size", .6f) PCT(rev_tone, "Reverb Tone", .5f) PCT(shimmer, "Shimmer", 0) \
-    PCT(pump, "Pump", 0) PICKS(pump_rate, "Pump Rate", 0, "1/4,1/2,1/8,1/16") PCT(glue, "Glue", 0) PCT(width, "Width", .5f) KNOB(volume, "Volume", "dB", DB, -36, 12, 0)
+    PCT(pump, "Pump", 0) PICKS(pump_rate, "Pump Rate", 0, "1/4,1/2,1/8,1/16") PCT(glue, "Glue", 0) PCT(width, "Width", .5f) KNOB(volume, "Volume", "dB", DB, -36, 12, 0) \
+    PCT(life, "Life", 0) PCT(strike, "Strike", 0) PICKS(strike_type, "Strike With", 0, "Click,Pick,Key,Breath,Thump,Chiff") PCT(spread, "Key Spread", 0) PCT(polish, "Polish", 0) \
+    PCT(quake, "Impact", 0) KNOB(quake_len, "Impact Length", "s", CUBE, .05f, 5, .9f) KNOB(fall, "Fall Away", "st", LIN, 0, 36, 0) \
+    PCT(speakers, "Small Speakers", 0) PCT(anchor, "Solid Lows", 0)
 
 namespace K {
 enum {

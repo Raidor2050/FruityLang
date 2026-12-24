@@ -12,6 +12,7 @@ from __future__ import annotations
 import ctypes
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -22,7 +23,7 @@ from typing import Any
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-DLL = ROOT / "build" / "plugins" / "FruityLangSound.dll"
+DLL = Path(os.environ.get("FRUITY_DLL") or ROOT / "build" / "plugins" / "FruityLangSound.dll")
 TEXT = ROOT / "plugins" / "src" / "plugins.txt"
 RATE = 48000
 GOAL = -17.0  # loudness of a chord or a bass note, in dB
@@ -75,7 +76,7 @@ def loud(x: Any) -> float:
     return float(10 * math.log10(max(1e-12, float((c[w:] - c[:-w]).max()) / w)))
 
 
-LOW = ("808", "Subs", "Basses", "Log Drums")
+LOW = ("808", "Subs", "Basses", "Log Drums", "Glides", "Growls", "Impacts")
 LAYOUTS = ("Kit and bass", "Kit only", "Bass only")  # Beatmaker's: where the drums and the bass are
 
 

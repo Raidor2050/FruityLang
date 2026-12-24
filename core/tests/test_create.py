@@ -412,3 +412,24 @@ def test_play_it_all_plays_the_sections_not_the_song(app: tuple[TestClient, Engi
         _post(client, "/transport/stop", {})
     assert _post(client, "/transport/play", {"mode": "song"})["playing"] is False  # empty
     assert not p.staged
+
+
+def test_questions_and_tips_over_the_api(app: tuple[TestClient, Engine]) -> None:
+    client, _ = app
+    said = _post(client, "/create/say", {"text": "add a kick and what is sidechain"})
+    assert said["do"] == "add" and said["then"][0]["what"] == "know"
+    pid = _post(client, "/create/drums", {"parts": ["kick", "hats"]})["pattern"]
+    got = _post(client, "/create/know", {"text": "how do i make my kick punchier", "pattern": pid})
+    assert got["sure"] and got["do"][0]["say"] == "make the kick hit harder"
+    r = _post(client, "/create/tip", {"pattern": pid, "asked": True})
+    assert set(r) == {"tip", "fact"} and (r["tip"] or r["fact"])
+    guide = client.get("/api/v1/create/guide", headers=AUTH).json()["result"]
+    assert guide[-1]["name"] == "Ask about music"
+
+
+def test_a_famous_progression_is_not_a_tempo() -> None:
+    for said in ("one five six four", "play a one five six four"):
+        (c, _), = create.parse_all(said)  # fmt: skip
+        assert (c.do, c.part, c.what) == ("add", "chords", "one five six four"), said
+    (c, _), = create.parse_all("one twenty")  # fmt: skip
+    assert (c.do, c.value) == ("tempo", 120)

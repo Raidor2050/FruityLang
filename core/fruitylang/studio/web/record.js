@@ -172,6 +172,7 @@ const keysOn = () => (view === "record" ? RC.src === "keys" : typing);
 // a real keyboard always plays the sound that is lit: it takes no shortcuts away, as the computer's keys do
 const midiOn = () => (view === "record" ? RC.src === "keys" : !djHere() && (typing || (!!RC.keysName && !ML.learn)));
 function heardKeys(e) {
+  if (bgMidi(e.rows)) return;
   const now = performance.now(), want = midiOn();
   for (const [ago, s, n, v] of e.rows) { const kind = s & 240; if (kind === 144 && v) { if (want) noteOn(n, v, now - ago, e.to >= 0); } else if (kind === 128 || kind === 144) noteOff(n, now - ago); }
 }
@@ -579,12 +580,14 @@ async function readWaveNow(path) {
   for (let i = 0; i < d.length; i++) { const k = Math.min(n - 1, Math.floor(i / d.length * n)), v = Math.abs(d[i]); if (v > out[k]) out[k] = v; if (v > top) top = v; }
   return { out, top, secs: b.duration };
 }
+/** Audio clips show their sound: a take, a file that was dropped in, or notes turned into audio (one
+ *  recording for each mixer track, drawn as one). */
 function drawWave(cv, p, c) {
-  const ks = Object.keys(p.rows || {}), ins = ks.length === 1 && P.rack[+ks[0]]; if (!ins || !isTake(ins.sound) || Object.keys(p.roll || {}).length) return false;
-  if (!waves.has(ins.sound)) waves.set(ins.sound, readWave(ins.sound).catch(() => ({ out: new Float32Array(1), top: 1, secs: 1 })));
-  waves.get(ins.sound).then(s => {
-    const w = cv.clientWidth, h = cv.clientHeight; if (!cv.isConnected || !w || !h) return; const g = sizeCanvas(cv, w, h), all = c.bars * barLen(), skip = (c.offset || 0) * barLen(); g.fillStyle = cv.closest(".clip.sel") ? "#000" : p.color;
-    for (let x = 0; x < w; x += 2) { const t = x / w * all + skip; if (t >= s.secs) break; const y = Math.max(1, Math.sqrt(s.out[Math.floor(t / s.secs * s.out.length)] / s.top) * (h - 2)); g.fillRect(x, (h - y) / 2, 1.4, y); }
+  if (Object.keys(p.roll || {}).length) return false; const all = Object.entries(p.rows || {}).filter(([, r]) => r.some(Boolean)).map(([k, r]) => [P.rack[+k], r]);
+  if (!all.length || !all.every(([i, r]) => i && isSample(i.sound) && ((all.length === 1 && isTake(i.sound)) || (i.cut && r.every((v, n) => !v || !n))))) return false;
+  Promise.all(all.map(([{ sound: path }]) => { if (!waves.has(path)) waves.set(path, readWave(path).catch(() => ({ out: new Float32Array(1), top: 1, secs: 1 }))); return waves.get(path); })).then(ss => {
+    const w = cv.clientWidth, h = cv.clientHeight; if (!cv.isConnected || !w || !h) return; const g = sizeCanvas(cv, w, h), long = c.bars * barLen(), skip = (c.offset || 0) * barLen(), top = Math.max(...ss.map(s => s.top)), end = Math.max(...ss.map(s => s.secs)); g.fillStyle = cv.closest(".clip.sel") ? "#000" : p.color;
+    for (let x = 0; x < w; x += 2) { const t = x / w * long + skip; if (t >= end) break; const v = Math.max(...ss.map(s => (t < s.secs ? s.out[Math.floor(t / s.secs * s.out.length)] : 0))), y = Math.max(1, Math.sqrt(v / top) * (h - 2)); g.fillRect(x, (h - y) / 2, 1.4, y); }
   });
   return true;
 }

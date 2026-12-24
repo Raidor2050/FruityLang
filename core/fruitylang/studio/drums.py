@@ -13,7 +13,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from fruitylang.studio import genres, kits, model
+from fruitylang.studio import genres, kits, model, scores
 from fruitylang.studio.edits import new_id
 from fruitylang.studio.record import free_insert
 from fruitylang.studio.roles import role
@@ -278,6 +278,110 @@ PATTERNS: dict[str, list[tuple[str, dict[str, str]]]] = {
         ("No kick", {
             "hat": "xoxxxoxxxoxxxoxx", "perc": "..o....o..o....x", "rim": "......x...x...x."}),
     ],
+    "garage": [
+        ("Two step", {
+            "kick": "X.........X.....X......x..X.....", "clap": BACK, "hat": "..x..xx...x..xxo",
+            "rim": ".......o.......o"}),
+        ("Shuffled four", {
+            "kick": FOUR, "clap": BACK, "hat": "xoxxxoxxxoxoxoxx", "open": OFF}),
+        ("Skippy rims", {
+            "kick": "X......X..X.....", "snare": BACK, "rim": "...o..o..o.o..oo",
+            "hat": "x.x..xx.x.x..xx."}),
+        ("Broken kick", {
+            "kick": "X..x......X...x.X......X..x.....", "clap": BACK, "shaker": "x.oxx.oxx.oxx.ox",
+            "open": "......x........."}),
+        ("Tops only", {"hat": "..x..xx...x..xxo", "rim": "...o..o..o....o.", "clap": BACK}),
+    ],
+    "jersey": [
+        ("Five kicks", {
+            "kick": "X...X...X..X..X.", "clap": BACK, "hat": OFF}),
+        ("Bounce", {
+            "kick": "X...X...X..X..X.X...X.X.X..X..X.", "snare": "...x..x....x..x.",
+            "hat": "x.x.x.x.x.x.x.x."}),
+        ("Triplet kick", {
+            "kick": "X...X...X.xX..XxX...X...X..X.xX.", "clap": "....x.......x..x",
+            "shaker": "xoxoxoxoxoxoxoxo"}),
+        ("Half the kicks", {
+            "kick": "X..........X..X.", "clap": BACK, "hat": "..x...x...x..xx.", "perc": "...o..o....o...."}),  # noqa: E501
+        ("Empty corner", {
+            "kick": "X...X...X..X..X.", "perc": "..x.x...x.x.x...", "clap": "........X......."}),
+    ],
+    "phonk": [
+        ("Drift", {
+            "kick": "X..X..X.....X...", "clap": BACK, "hat": EIGHTHS, "perc": "x..x..x...x...x."}),
+        ("Four and bells", {
+            "kick": FOUR, "clap": BACK, "perc": "x.xx.xx.x.xx.x.x", "hat": OFF}),
+        ("Slow tape", {
+            "kick": "X......x..X.....", "snare": HALF, "hat": "x.x.x.r.x.x.x.t.",
+            "perc": "......x.......x."}),
+        ("Two bar bell", {
+            "kick": "X..X......X.....X..X..X...X.....", "snare": BACK,
+            "perc": "x..x..x.x..x..x.x..x..x.xx.xx.x.", "hat": "x.x.x.x.x.x.xxxx"}),
+        ("Bells alone", {"perc": "x..x..x...x.x...", "hat": "..x...x...x...xr"}),
+    ],
+    "afrohouse": [
+        ("Hand drums", {
+            "kick": FOUR, "conga": "x..xo.x..xo.x.o.", "shaker": "xoxoxxoxxoxoxxox", "open": OFF}),
+        ("Late clap", {
+            "kick": FOUR, "clap": "............x..o", "rim": "...x..x...x..x..", "hat": "xxoxxxoxxxoxxxox"}),  # noqa: E501
+        ("Tom circle", {
+            "kick": FOUR, "tom": "..x..x....x..xx...x..x..x.x..x.x", "shaker": "x.oxx.oxx.oxx.ox"}),
+        ("Six over four", {
+            "kick": FOUR, "conga": "x..x..x..x..x..x..x..x..x..x..x.", "hat": "..x...x...x...xo"}),
+        ("No kick", {
+            "conga": "x.xo.xx.o.x.xoxo", "rim": "......x...x.....", "shaker": "xoxoxxoxxoxoxxox"}),
+    ],
+    "rnb": [
+        ("Late night", {
+            "kick": "X......x..X.....X..x...x..X.....", "snare": BACK, "hat": "x.xxx.x.x.xxx.xo"}),
+        ("Snap and sub", {
+            "kick": "X.....x..x......", "clap": BACK, "hat": "x.o.x.o.x.r.x.oo", "rim": "......o........o"}),  # noqa: E501
+        ("Slow thirds", {
+            "kick": "X.........x.x...", "snare": "....X.......X..o", "hat": "x..x..x.x..x..x."}),
+        ("Swingbeat", {
+            "kick": "X..x...x..X..x..", "snare": "....X..o.o..X...", "hat": "xoxxxoxoxoxxxoxo",
+            "open": "......x........."}),
+        ("Half time", {
+            "kick": "X.....x...x....x", "clap": HALF, "hat": "x.x.x.x.x.x.x.t."}),
+    ],
+    "disco": [
+        ("Mirror ball", {
+            "kick": FOUR, "snare": BACK, "hat": "xoxxxoxxxoxxxoxx", "open": OFF}),
+        ("Conga break", {
+            "kick": FOUR, "conga": "x.xo.xx.x.xo.xxx", "open": OFF, "shaker": "xoxoxoxoxoxoxoxo"}),
+        ("Tight and dry", {
+            "kick": "X...X...X...X.x.", "clap": BACK, "hat": "xxoxxxoxxxoxxxox"}),
+        ("Tom run", {
+            "kick": FOUR, "snare": BACK, "open": OFF, "tom": "........................xxx.xxxx"}),
+        ("Cowbell", {
+            "kick": FOUR, "snare": BACK, "perc": "x.x.xx.xx.x.xx.x", "hat": EIGHTHS}),
+    ],
+    "dubstep": [
+        ("Half step", {
+            "kick": "X.........x.....", "snare": HALF, "hat": "..x..x..x..x..xx"}),
+        ("Empty room", {
+            "kick": "X...............X.....x.........", "snare": HALF, "rim": "...o.......o..o."}),
+        ("Triplet hats", {
+            "kick": "X..x............X.........x.....", "snare": HALF, "hat": "x..x..x..x..x.t."}),
+        ("Heavy feet", {
+            "kick": "X..X......X.....X.....X..X......", "snare": HALF, "clap": HALF,
+            "hat": "x.x.x.x...x.x.x.", "open": "......x........."}),
+        ("Before the drop", {
+            "snare": "X.......X.......X...X...X.X.xxxx", "kick": "X.......X.......X...X...........",
+            "hat": EIGHTHS}),
+    ],
+    "cinematic": [
+        ("War drums", {
+            "kick": "X.....x.X.......X.....x.X...x...", "tom": "..xo..x...xo..xx..xo..x...xoxxxx"}),
+        ("Heartbeat", {"kick": "X..x............X..x............", "ride": "o.......o.......o.......o...o..."}),  # noqa: E501
+        ("March", {
+            "kick": "X.......X.......", "snare": "X..xX.xxX..xX.xxX..xX.xxX.xxXxxx",
+            "ride": "X..............................."}),
+        ("Ticking clock", {
+            "rim": "x...o...x...o...", "hat": "x.o.x.o.x.o.x.o.", "kick": "X..............................."}),  # noqa: E501
+        ("Toms rising", {
+            "tom": "o...o...o.o.o.o.x.x.x.x.xxxxXXXX", "kick": "X...............X.......X...X..."}),
+    ],
 }  # fmt: skip
 
 
@@ -361,7 +465,7 @@ def _look(part: str, genre: str) -> tuple[str, float, float]:
 def listing(genre: str = "", studio: Studio | None = None, sounds: str = "kit") -> dict[str, Any]:
     """Every pattern of a genre, ready to draw and to hear."""
     genre = genre or (studio.project.genre if studio else "")
-    genre = genre if genre in PATTERNS else "house"
+    genre = scores.near(genre, PATTERNS)
     rack = studio.rack() if studio and sounds == "song" else []
     own = {i: r.sound for i, r in enumerate(studio.project.rack)} if studio else {}
     swing = genres.BY_ID[genre].swing
@@ -515,6 +619,8 @@ def channel_for(song: model.Project, part: str, genre: str) -> int:
     """The song's channel with this drum's sample: the one it has, or a new one."""
     path = str(sound(part, genre))
     same = {path.lower(), str(kits.piece(genre, part)).lower()}  # FL's, or FruityLang's own kit
+    same |= {str(kits.place(genre, part, s.kit, s.pieces.get(part, ""))).lower()
+             for s in scores.of(genre)}  # or the kit one of the genre's songs has  # fmt: skip
     have = next((i for i, r in enumerate(song.rack) if r.sound.lower() in same), None)
     if have is not None:
         return have

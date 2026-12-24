@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+### 0.29.0 · A good start (25 December 2026)
+
+**A blank song asks how you want to start.** Put down a chord, pick a VST, hum a tune, record your voice, pick a genre, or tap
+in a groove. There is a small drum machine right there to click a beat into, with eight kits. "Tap in a groove" goes step by
+step: tap the kicks, then the hats, then the claps, press Space and play a chord, and you land on the playlist with all of it
+in place. The computer's keys, the mouse and a MIDI keyboard all work.
+
+**Your PC's files, in the right panel.** The new Files tab shows your folders. Every sound shows its waveform and every MIDI
+file its notes. Click to hear one, click on its shape to hear it from there, use the arrow keys to go through a folder, then
+drag it onto the playlist or press +. MIDI files are played on the sounds they would get in your song. Pin the folders you like.
+
+**Notes into audio.** Right-click a clip and choose "Turn into audio". It keeps its place, its mixer tracks and their effects,
+and the notes stay in the pattern list. Audio clips now always show their waveform, also those you drop in.
+
+**Create knows music.** 320 facts on mixing, mastering, sound design, harmony, arrangement, drums, songwriting, the industry
+and the history of music, classical included, with sources. Ask "why is my mix muddy", and it answers with a button that does
+it. Now and then it has a tip about the song you're making.
+
+**21 genres, 55 written songs.** New: UK garage, Jersey club, phonk, Afro house, R&B, disco, dubstep and cinematic. Every
+older genre has a third song. All of them were balanced and measured part by part.
+
+**Four new instruments, 847 presets.** Sub Bass (808s, glides and impacts around one neon waveform), CutieRuti (bright, majestic
+morning sounds), Graveyard Shift (a night shift in the dark) and AppleHead (pop drums, bass and stabs). Every instrument says
+which genres it suits, and every preset shows its waveform, in a list or in 3D. Click in an instrument and the arrow keys go
+through its sounds.
+
+**A welcome.** A string is plucked, bends into the peel, and you're in. It can be switched off in Settings. Its look is now in
+small touches all over the app.
+
+Also: "one five six four" is heard as chords and not as a tempo, a new clip no longer lands on an automation track, and sounds
+the song uses load at once.
+
 ### 0.28.0 · Now on the main playlist (25 December 2026)
 
 **Two screens, by voice.** Say "now on the main playlist" and the tunnel drops away while the whole song flies in: every

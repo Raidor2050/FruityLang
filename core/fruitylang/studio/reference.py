@@ -474,18 +474,26 @@ def guess_genre(names: list[str], tempo: float | None) -> str:
     text = " ".join(names).lower()
     for genre, words in (
         ("drill", "drill"),
+        ("phonk", "phonk"),
         ("trap", "trap"),
+        ("jersey", "jersey club|baltimore club"),
+        ("garage", "uk garage|speed garage|2-?step"),
+        ("dubstep", "dubstep|brostep"),
+        ("afrohouse", "afro.?house"),
         ("boombap", "boom bap|east coast|golden age"),
         ("dnb", "drum and bass|jungle|liquid"),
         ("techno", "techno"),
         ("trance", "trance"),
         ("synthwave", "synthwave|synth-?pop|synth pop|new wave|80s"),
-        ("house", "house|disco|dance-pop|edm|electro"),
+        ("house", "house|dance-pop|edm|electro"),
+        ("disco", "disco|funk|boogie"),
         ("futurebass", "future bass"),
         ("reggaeton", "reggaeton|latin"),
         ("afrobeats", "afrobeat|afro|dancehall"),
         ("amapiano", "amapiano"),
-        ("lofi", "lo-fi|lofi|chill|r&b|soul|jazz"),
+        ("rnb", "r&b|rnb|neo.?soul"),
+        ("cinematic", "soundtrack|orchestral|cinematic|epic"),
+        ("lofi", "lo-fi|lofi|chill|soul|jazz"),
         ("trap", "hip hop|hip-hop|rap"),
     ):
         if re.search(words, text):

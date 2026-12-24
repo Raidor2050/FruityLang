@@ -140,10 +140,23 @@ def finish(sound: Any, rate: float, target: float, top: float) -> tuple[Any, lis
     return np.stack([a, b], axis=1), list(to)
 
 
+def _waves() -> dict[str, dict[str, str]]:
+    """A small outline of each preset's sound, by plugin id and preset name (tools/draw_waves.py).
+    Only for the page's sound picker: without it the page draws a calm one itself."""
+    try:
+        return json.loads((Path(__file__).parent / "waves.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 @cache
 def plugins() -> list[dict[str, Any]]:
     d = dll()
-    return json.loads(d.lang_describe().decode("utf-8"))["plugins"] if d else []
+    found: list[dict[str, Any]] = (
+        json.loads(d.lang_describe().decode("utf-8"))["plugins"] if d else []
+    )
+    waves = _waves() if found else {}
+    return [{**p, "waves": waves.get(p["id"], {})} for p in found]
 
 
 @cache

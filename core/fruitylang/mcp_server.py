@@ -170,9 +170,9 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
     (
         "song_new",
         "Start a new song (the old one is kept). genre: trap, drill, house, trance, techno, dnb, "
-        "lofi, boombap, futurebass, synthwave, reggaeton, afrobeats, amapiano: gives sounds, "
-        "beats, "
-        "chords, bass, lead, mix and an arrangement: one of the genre's two written songs, or "
+        "lofi, boombap, futurebass, synthwave, reggaeton, afrobeats, amapiano, garage, "
+        "jersey, phonk, afrohouse, rnb, disco, dubstep, cinematic: gives sounds, beats, "
+        "chords, bass, lead, mix and an arrangement: one of the genre's written songs, or "
         "the one named in score. "
         "key 'A minor', tempo and chords (names, "
         "one per bar, up to 16, e.g. ['Am','F','C','G']) override the genre's. No genre = blank.",

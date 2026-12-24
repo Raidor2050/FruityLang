@@ -60,7 +60,7 @@ function openPicker(from, ch) {
 const isOurs = (s) => LY.list.some(x => x.name === (s.plugin || s.name));
 /** Plugins as their own front panels, to pick from. */
 function fronted(some, art, pick, verb) {
-  const g = el("div", "fronts"); for (const s of some) { const p = art(s), b = btn("", "plug", () => pick(s), `${verb} ${s.name}`), im = el("img"), say = el("span", "", s.name); im.alt = ""; b.plug = p; b.style.setProperty("--c", hue(s.name)); say.append(el("em", "", verb)); b.append(im, say); near.observe(b); g.append(b); }
+  const g = el("div", "fronts"); for (const s of some) { const p = art(s), b = btn("", "plug", () => pick(s), `${verb} ${s.name}`), im = el("img"), say = el("span", "", s.name); im.alt = ""; b.plug = p; b.style.setProperty("--c", hue(s.name)); say.append(el("em", "", verb)); b.append(im, say); const own = p && LY.list.find(x => x.id === p.ours || x.name === s.name); if (own) b.append(lyBadge(own)); near.observe(b); g.append(b); }
   return g;
 }
 const nearPic = new IntersectionObserver((seen) => { for (const e of seen) if (e.isIntersecting) { nearPic.unobserve(e.target); artURL(e.target.plug).then(u => (e.target.src = u)).catch(quietly); } }, { rootMargin: "300px" });
@@ -176,7 +176,7 @@ function panel(p, w, h) {
   b.ondragstart = (e) => { e.dataTransfer.setData(p.kind === "effect" ? "text/fl-effect" : "text/fl-sound", p.kind === "effect" ? p.name : p.path); e.dataTransfer.effectAllowed = "copy"; };
   b.onpointermove = (e) => { if (still.matches) return; const r = b.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; b.style.setProperty("--rx", (0.5 - y) * 9 + "deg"); b.style.setProperty("--ry", (x - 0.5) * 9 + "deg"); b.style.setProperty("--mx", x * 100 + "%"); b.style.setProperty("--my", y * 100 + "%"); };
   b.oncontextmenu = (e) => openMenu(e, [...(p.kind ? [[p.kind === "effect" ? "Add to the mixer" : "Add to the rack", () => usePlugin(p)]] : [...(p.path && p.plays !== "fl" ? [["Play it in FruityLang", () => hzUse(p, b)]] : []), ["Scan in FL", scanPlugins]]), ...pictureMenu(p)]);
-  if (p.ours) { const own = LY.list.find(x => x.id === p.ours); b.style.setProperty("--c", "#" + own.look.split(" ")[0]); lyWake(b, own); }
+  if (p.ours) { const own = LY.list.find(x => x.id === p.ours); b.style.setProperty("--c", "#" + own.look.split(" ")[0]); b.append(lyBadge(own)); lyWake(b, own); }
   near.observe(b); return b;
 }
 const pictureMenu = (p) => [["Choose a picture", () => pickPicture(p)], ...(p.mine ? [["Use the original picture", async () => { try { await api("DELETE", `/plugins/art?name=${encodeURIComponent(p.name)}`); } catch { return; } loadPlugins("art"); }]] : [])];

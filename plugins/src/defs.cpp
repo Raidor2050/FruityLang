@@ -1,5 +1,6 @@
 // Reads plugins.txt (packed into the DLL) into Def, and writes it back out as JSON for FruityLang.
 #include "defs.h"
+#include "says.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -64,6 +65,19 @@ int Def::find(const std::string& id) const {
     for (size_t i = 0; i < params->size(); i++)
         if (id == (*params)[i].id) return (int)i;
     return -1;
+}
+
+std::string Def::says(int i) const {
+    static const char* roles[] = {"synth", "halo", "boomerang", "juicer", "pulp", "breather", "drift", "timepeel", "takeone", "beatmaker", "paring", "grip", "coldpress"};
+    auto& all = knob_says();
+    if (role == SYNTH && i >= K::m1 && i < K::m1 + (int)macros.size()) {  // a macro: what it moves
+        std::string o;
+        for (auto& [k, far] : macros[i - K::m1].moves) o += (o.empty() ? far > 0 ? "Turns up " : "Turns down " : far > 0 ? ", " : ", less ") + std::string((*params)[k].name);
+        return o;
+    }
+    std::string id = (*params)[i].id;
+    for (const std::string& key : {role == SYNTH ? id : std::string(roles[role]) + ":" + id, ":" + id}) if (auto at = all.find(key); at != all.end()) return at->second;
+    return "";
 }
 
 static void finish(std::vector<Param>& ps) {
@@ -257,7 +271,7 @@ std::string describe() {
             std::string name = p.name;
             if (d.role == Def::SYNTH && (int)i >= K::m1 && (int)i < K::m1 + (int)d.macros.size()) name = d.macros[i - K::m1].name;
             o += (i ? "," : "") + std::string("{\"id\":") + quoted(p.id) + ",\"name\":" + quoted(name) + ",\"unit\":" + quoted(p.unit) + ",\"kind\":\"" + kinds[p.kind] +
-                 "\",\"lo\":" + num(p.lo) + ",\"hi\":" + num(p.hi) + ",\"def\":" + num(p.norm(p.def)) + (p.kind == LIST && i ? ",\"list\":" + quoted(p.choices) : "") + "}";
+                 "\",\"lo\":" + num(p.lo) + ",\"hi\":" + num(p.hi) + ",\"def\":" + num(p.norm(p.def)) + (d.says((int)i).empty() ? "" : ",\"says\":" + quoted(d.says((int)i))) + (p.kind == LIST && i ? ",\"list\":" + quoted(p.choices) : "") + "}";
         }
         o += "],\"macros\":" + std::to_string(d.macros.size()) + ",\"presets\":[";
         for (size_t i = 0; i < d.presets.size(); i++) {

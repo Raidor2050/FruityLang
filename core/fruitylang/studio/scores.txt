@@ -3,10 +3,20 @@
 # form: see arrange.py. Drums: steps. chords [sound] {rhythm} voicings, a bar each, ";" halves a bar.
 # tunes: note/length in 16ths, "!" loud, "," soft, "~" ties into the next, "r" a rest, "|" a bar.
 # arp [sound] (which note of the chord, "^" an octave up, "." nothing)
+#
+# Two lines make a song's sound its own. Both are optional: without them the genre's drums and mix.
+# kit [Plugin: Preset] part=Piece ...: a "Drums" preset of a synth, or a Beatmaker one with drums in it.
+#   part (kick snare hat open perc crash) = which piece plays that row when it isn't the usual one:
+#   Kick Rim Snare Clap Snap 808 Hat Tom Shaker Perc Open Crash (Beatmaker: LowTom instead of 808).
+# fx part=Plugin: Preset@mix ...: effects after the genre's own, on kick snare hat open perc bass chords
+#   lead pad arp counter impact crash riser or master. mix is over 0 and up to 1, for Halo and Boomerang
+#   how wet. Name a part again for a second one, three at most; on the master they come before the limiter.
 
 = trap | Cold Lobby | Haunted bells over minor ninths and an 808 that answers them | 140 | C minor | 0
 form Intro 4 cm~|Hook 8 Bbcmf|Verse 8 lbc|Verse 8 Bbcf|Break 4 cm>u|Hook 16 Bbcmf|Outro 4 cm~
-mix kick=1.1 snare=-0.7 hat=3.6 open=4.1 perc=12 bass=-0 chords=-0.7 lead=2.8 pad=-1.4 arp=4.1 counter=1.1 impact=3.1 crash=3.4 master=0.1
+mix kick=0.4 snare=1.2 hat=3.4 open=4.2 perc=11.6 bass=-3.8 chords=-0.4 lead=5.5 pad=-2.3 arp=6.9 counter=2 impact=3.9 crash=-0.2 master=-1.3
+kit [Beatmaker: Basement Glide] perc=Snap
+fx snare=Halo: Bright Plate@0.18 bass=Pulp: 808 Heat@0.3 chords=Drift: Tape Wobble@0.35 lead=Halo: Cathedral@0.2 arp=Boomerang: Ghost Trail@0.25 counter=Halo: Shimmer@0.2
 kick X.....x...X.....X..x......X...x.
 snare ........X...............X.....o.
 hat x.x.x.x.xxx.x.x.x.x.xoxoxxxxx.x.
@@ -25,7 +35,9 @@ counter [Trapdoor: Ghost Flute] r/8 G5/6, F5/2, | Eb5/10 r/6 | r/8 Eb5/4 D5/4 | 
 
 = trap | Red Eye | A sad guitar, a gliding 808 and hats that never sit still | 146 | F# minor | 0
 form Intro 4 c~|Hook 8 Bbcmf|Verse 8 Bbcf|Hook 8 Bbcmf|Break 4 cmu>|Hook 16 Bbcmf|Outro 4 c~
-mix kick=0.8 snare=0.2 hat=3.1 open=2.9 perc=11.9 bass=-0.1 chords=-5.9 lead=3.9 pad=2.3 arp=1.6 counter=3.9 impact=2.9 crash=3.4 master=-0.2
+mix kick=0.8 snare=0.2 hat=3.5 open=3 perc=11.1 bass=-4.8 chords=-8.2 lead=5.1 pad=3.3 arp=2.1 counter=3.5 impact=3.9 crash=3.4 master=-1.7
+kit [Trapdoor: Trapdoor Kit] snare=Snare perc=Rim
+fx snare=Halo: Snare Plate@0.15 hat=Breather: Sixteenth Chop@0.2 bass=Pulp: Clipped@0.22 chords=Drift: Cassette@0.45 lead=Boomerang: Slapback@0.2 pad=Breather: Bar Swell@0.4 master=Pulp: Glow@0.12
 kick X..x......X..x..X.........X.....
 snare ........X...............X.......
 hat x.xxx.x.x.x.xxxxx.x.xxx.x.xox.xx
@@ -43,7 +55,9 @@ counter [Trapdoor: Siren Lead] r/12 F#5/4, | r/12 E5/4, | r/12 D5/4, | C#5/12, r
 
 = drill | Grey Estate | Cold strings, late snares and a bass that slides between every phrase | 142 | D minor | 0
 form Intro 4 cm|Hook 8 Bbcmf|Verse 8 Bbcf|Verse 8 Bbf|Break 4 cm~u|Hook 16 Bbcmf|Outro 4 c~
-mix kick=0.5 snare=-1.8 hat=5 open=2.7 perc=12 bass=-0.1 chords=-5.6 lead=6.1 pad=-0 arp=1.3 counter=2.5 impact=2.9 crash=3 master=1.6
+mix kick=-0.3 snare=-3.8 hat=4.7 open=2.8 perc=12 bass=-4.5 chords=-4.3 lead=7.7 pad=1.4 arp=4.6 counter=4.3 impact=3.8 crash=-0.4 master=0.8
+kit [Beatmaker: Slide Season] perc=Rim
+fx snare=Juicer: Smack@0.3 bass=Pulp: Tube Warmth@0.35 chords=Halo: Dark Hall@0.2 lead=Drift: Tape Wobble@0.3 pad=Halo: Cathedral@0.25 counter=Boomerang: Smeared@0.25
 kick X.....X.........X...X.....x.....
 snare ......X.......X.......X.....X...
 hat x..x..x.x..x..x.x..x..xxx.x..x.x
@@ -62,7 +76,9 @@ counter [Slidewinder: Ghost Voice] D5/12, r/4 | F5/8, D5/8, | D5/12, r/4 | C#5/1
 
 = drill | Night Bus North | A drill guitar in thirds and a short, angry bass | 144 | G# minor | 0
 form Intro 4 c>|Hook 8 Bbcmf|Verse 8 lbc|Verse 8 Bbcf|Hook 8 Bbcmf|Break 4 m~|Hook 8 Bbcmf|Outro 4 c~
-mix kick=0 snare=-1.7 hat=3.8 open=4.4 perc=11.5 bass=2.1 chords=-5.3 lead=4.2 pad=0.6 arp=-0.1 counter=6.9 impact=2.9 crash=3 master=2.2
+mix kick=-2.1 snare=1.5 hat=3.8 open=4.4 perc=10.6 bass=3.5 chords=-5 lead=5.5 pad=0.5 arp=-0.2 counter=6.8 impact=3.8 crash=3 master=2.7
+kit [Slidewinder: Drill Kit] snare=Clap perc=Rim
+fx kick=Pulp: Clipped@0.18 snare=Halo: Warm Room@0.2 bass=Pulp: Torn Speaker@0.2 chords=Boomerang: Tape Echo@0.18 lead=Boomerang: Vocal Throw@0.2 pad=Drift: Vinyl@0.4 master=Juicer: Fresh@0.15
 kick X..X........X...X.....X...X.....
 snare ......X.......X.......X.......X.
 hat x.xx..x.xx..x.x.x.xx..x.xx.xx.xx
@@ -80,7 +96,9 @@ counter [Slidewinder: Tremolo Strings] G#4/16, | B4/16, | A#4/16, | A#4/8, C##5/
 
 = house | Velvet Rope | Deep house: minor ninths that move in parallel over a talking bassline | 123 | F minor | 0.12
 form Intro 4 ktc~|Groove 8 Bbcf|Break 4 cmu>|Drop 16 Bbcmf|Break 8 cm~|Drop 16 Bbcmf|Outro 8 kt
-mix kick=3 snare=0.3 hat=7.5 open=-0.6 perc=12 bass=4.5 chords=3 lead=3.5 pad=5.4 arp=12 counter=7.2 impact=3 crash=3.4 master=3.8
+mix kick=1.4 snare=2 hat=7.4 open=-0.4 perc=12 bass=1.5 chords=4.3 lead=6.2 pad=6.1 arp=12 counter=7.7 impact=4 crash=1.2 master=3
+kit [Beatmaker: Deep Rooms] perc=Rim
+fx snare=Halo: Warm Room@0.2 bass=Pulp: Glow@0.3 chords=Boomerang: Tape Echo@0.2 chords=Drift: Slow Phase@0.25 lead=Boomerang: Vocal Throw@0.25 pad=Drift: Dimension@0.35 master=Pulp: Glow@0.12
 kick X...X...X...X...X...X...X...X.x.
 snare ....X.......X.......X.......X...
 hat x.o.x.oox.o.x.oox.o.x.oox.oox.oo
@@ -98,7 +116,9 @@ counter [House Keys: Disco Strings] G5/8, F5/8, | Eb5/8, D5/8, | C5/16, | Bb4/8,
 
 = house | Sunday Piano | Hands-up piano house with a gospel turn at the end of the line | 126 | A minor | 0.06
 form Intro 4 c|Groove 8 Bbcf|Build 4 cmu>|Drop 16 Bbcmf|Break 8 cm~|Build 4 cu>|Drop 16 Bbcmf|Outro 4 kt
-mix kick=3.1 snare=0 hat=6.7 open=-0.8 perc=12 bass=3.3 chords=1.6 lead=4.3 pad=3.5 arp=0.7 counter=1.6 impact=3 crash=3.4 master=1.2
+mix kick=3.1 snare=1.8 hat=6.7 open=-0.8 perc=11.4 bass=4.2 chords=1 lead=5.2 pad=5.9 arp=0.7 counter=3.9 impact=4 crash=3.9 master=1.6
+kit [The LangLibrary: House Kit] perc=Shaker
+fx snare=Halo: Bright Plate@0.18 bass=Juicer: Fat Bass@0.25 chords=Juicer: Over the Top@0.2 lead=Boomerang: Slapback@0.18 pad=Halo: Vocal Hall@0.2 counter=Drift: Wide Chorus@0.45 master=Juicer: Loud and Clear@0.15
 kick X...X...X...X...
 snare ....X.......X.......X.......X..o
 hat o.x.o.x.o.x.o.xoo.x.o.x.oxx.o.xo
@@ -116,7 +136,9 @@ counter [House Keys: Gospel Organ] E5/16, | E5/16, | F5/8, F#5/8, | G5/8, G#5/8,
 
 = trance | First Light | Uplifting trance that starts on the four and climbs for eight bars | 138 | A minor | 0
 form Intro 4 kt|Groove 8 Bbcf|Break 8 cm~|Build 8 cmu>|Drop 16 Bbcmf|Break 4 c~|Drop 16 Bbcmf|Outro 8 kt
-mix kick=3.1 snare=0.5 hat=5.9 open=-0.8 perc=3.4 bass=3.5 chords=-2.3 lead=4.6 pad=5.6 arp=1.2 counter=7.3 impact=4 crash=4.8 master=1.2
+mix kick=3.1 snare=1.6 hat=5.9 open=-0.8 perc=2.8 bass=0.8 chords=-2.2 lead=3.9 pad=6.2 arp=1.7 counter=9.3 impact=4.9 crash=4.8 master=2
+kit [Skyhook: Trance Kit] perc=Shaker
+fx snare=Halo: Cathedral@0.12 bass=Pulp: Tube Warmth@0.2 chords=Timepeel: Trance Gate@0.3 lead=Drift: Wide Chorus@0.35 pad=Halo: Heaven's Door@0.25 counter=Halo: Angel Pad@0.25
 kick X...X...X...X...
 snare ....X.......X...
 hat o.xoo.xoo.xoo.xx
@@ -134,7 +156,9 @@ counter [Skyhook: Breakdown Choir] A4/16, | B4/16, | C5/16, | B4/8, C5/8, | D5/1
 
 = trance | Glass Horizon | A melancholy pluck line and an offbeat bass, made for the breakdown | 134 | B minor | 0
 form Intro 4 c>|Groove 8 Bbcf|Break 8 cm~|Build 4 cmu>|Drop 16 Bbcmf|Break 8 m~|Build 4 cu>|Drop 16 Bbcmf|Outro 4 c~
-mix kick=3.2 snare=0.7 hat=6.5 open=-1.2 perc=2.6 bass=5.5 chords=1 lead=5.3 pad=5.3 arp=6.5 counter=7.6 impact=4.2 crash=4.8 master=2.2
+mix kick=0.8 snare=2.2 hat=6.3 open=-0.9 perc=2.2 bass=4.8 chords=1.8 lead=5.2 pad=5.6 arp=5.6 counter=9.2 impact=5.2 crash=-0.9 master=1.5
+kit [Beatmaker: Club Pads] snare=Clap perc=Rim
+fx snare=Halo: Bright Plate@0.18 bass=Drift: Dimension@0.2 chords=Boomerang: Wide Eighths@0.25 lead=Halo: Shimmer@0.22 lead=Drift: Dimension@0.3 pad=Drift: Slow Phase@0.4 arp=Drift: Fast Shimmer@0.35 counter=Boomerang: Reverse Half@0.2
 kick X...X...X...X...
 snare ....X.......X..o
 hat ooxoooxoooxoooxo
@@ -152,7 +176,9 @@ counter [Skyhook: Breakdown Choir] B4/16, | D5/16, | B4/16, | A#4/16,
 
 = techno | Concrete | A dub chord, a rumble and one acid line that will not let go | 134 | F minor | 0
 form Intro 4 kt|Groove 8 Bbf|Groove 8 Bbcf|Break 4 cmu>|Peak 16 Bbcmf|Break 8 c~|Peak 16 Bbcmf|Outro 4 k
-mix kick=3.3 snare=11.8 hat=6.9 open=-1 perc=5.8 bass=3.2 chords=5.2 lead=-4.3 pad=3.8 arp=3.3 counter=6.4 impact=3 crash=1.9 master=1.2
+mix kick=-2.2 snare=12 hat=6.7 open=-0.9 perc=1 bass=5.8 chords=-3.9 lead=-9 pad=4.4 arp=3.5 counter=12 impact=4 crash=-0.9 master=-1.2
+kit [Beatmaker: Rumble Bunker] snare=Clap perc=Rim
+fx kick=Pulp: Clipped@0.25 perc=Boomerang: Dub Siren@0.2 bass=Pulp: Torn Speaker@0.18 chords=Boomerang: Endless@0.22 lead=Pulp: Fuzz Box@0.25 pad=Drift: Jet@0.25 counter=Halo: Dark Hall@0.35 master=Juicer: Glue@0.25
 kick X...X...X...X...
 snare ............o...............o.oo
 hat oxoooxoooxoooxoo
@@ -170,7 +196,9 @@ counter [Steelworks: Alarm] r/14 C5/2, | r/16 | r/14 Db5/2, | r/16
 
 = techno | After the Lights | Hypnotic arpeggio, a Detroit chord and a slow bend upward | 130 | D minor | 0
 form Intro 4 c~|Groove 8 Bbcf|Groove 8 Bbcmf|Break 8 cm>u|Peak 16 Bbcmf|Strip 4 ktb|Peak 16 Bbcmf|Outro 4 kt
-mix kick=3.3 snare=-0.3 hat=4.3 open=1.2 perc=12 bass=3.4 chords=3 lead=-0.1 pad=3.6 arp=3.6 counter=1 impact=3 crash=1.9 master=2.1
+mix kick=3.3 snare=1.6 hat=5.7 open=1.2 perc=12 bass=-0.4 chords=7.1 lead=-3.1 pad=5.6 arp=6.3 counter=8 impact=4 crash=1.9 master=3.6
+kit [Steelworks: Techno Kit] perc=Perc
+fx snare=Halo: Warm Room@0.2 hat=Drift: Slow Phase@0.35 bass=Pulp: Glow@0.35 chords=Boomerang: Dotted Eighth@0.25 lead=Drift: Slow Phase@0.4 pad=Halo: Cathedral@0.25 arp=Boomerang: Ghost Trail@0.3
 kick X...X...X...X...
 snare ....o.......X...
 hat x.xox.xox.xox.xo
@@ -187,7 +215,9 @@ counter [Steelworks: Screech] r/8 A4/8, | r/16 | r/8 F4/8, | G4/16,
 
 = dnb | Rain on Glass | Liquid drum and bass: jazz chords that rain down over a warm sub | 174 | Eb major | 0
 form Intro 8 cm~|Build 4 tcmu>|Drop 16 Bbcf|Drop 16 Bbcmf|Break 8 cm~u|Drop 16 Bbcmf|Outro 8 tc
-mix kick=0.7 snare=1.1 hat=3.1 open=4.7 perc=11.6 bass=1.2 chords=0.4 lead=2.4 pad=0.5 arp=1.3 counter=6.8 impact=3.2 crash=2.3 master=2
+mix kick=0.7 snare=2.5 hat=3.1 open=4.7 perc=11.1 bass=-0.8 chords=0.9 lead=2.4 pad=3.5 arp=6.6 counter=6.3 impact=4.2 crash=2.3 master=2
+kit [Breakneck: Breaks Kit] perc=Shaker
+fx snare=Halo: Bright Plate@0.15 bass=Pulp: Glow@0.25 chords=Drift: Dimension@0.4 lead=Boomerang: Dotted Eighth@0.18 pad=Halo: Shimmer@0.2 arp=Halo: Vocal Hall@0.2 master=Juicer: Fresh@0.15
 kick X.........X.....X.........X.....
 snare ....X.......X..o.o..X..o....X...
 hat x.xox.xox.xox.xox.xox.xoxoxox.xo
@@ -206,7 +236,9 @@ counter [The LangLibrary: Silk Choir] G5/16, | Eb5/16, | G5/16, | F5/16,
 
 = dnb | Undertow | A dark roller: phase reese, rave stab and a dub siren | 174 | F minor | 0
 form Intro 8 tc>|Build 4 cmu>|Drop 16 Bbcf|Break 8 cm~|Build 4 tcu>|Drop 16 Bbcmf|Outro 4 tc
-mix kick=0.8 snare=1 hat=2.7 open=3.6 perc=12 bass=3.5 chords=-1.2 lead=5.2 pad=1.9 impact=3.2 crash=2.3 master=1.9
+mix kick=-0.7 snare=1.6 hat=2.5 open=3.9 perc=12 bass=1.3 chords=1.5 lead=-0.5 pad=3.4 impact=4.2 crash=-0.3 master=0.2
+kit [Beatmaker: Rolling Sub] perc=Rim
+fx snare=Juicer: Crushed Room@0.25 bass=Juicer: Neuro@0.3 bass=Drift: Slow Phase@0.25 chords=Pulp: Old Sampler@0.35 lead=Boomerang: Dub Siren@0.3 pad=Drift: Seasick@0.3 counter=Halo: Dark Hall@0.25 master=Juicer: Loud Master@0.15
 kick X.........X.....X..X......X.....
 snare ....X.......X..o....X..o.o..X...
 hat xoxoxoxoxoxoxoxoxoxoxoxoxoxoxxxo
@@ -224,7 +256,9 @@ counter [Breakneck: Foghorn] r/16 | r/8 F2/8 | r/16 | r/8 C2/8
 
 = lofi | Window Seat | Two-five-one in C with rain on the tape and a kalimba that hums along | 78 | C major | 0.3
 form Intro 4 c~|Loop 8 Bbc|Loop 8 Bbcmf|Breather 4 cm|Loop 16 Bbcmf|Outro 4 c~
-mix kick=0.8 snare=-1.2 hat=6.4 open=12 perc=12 bass=0.3 chords=1.8 lead=5.3 pad=0.6 arp=5 counter=1.6 impact=3.8 crash=3.7 master=1.9
+mix kick=-2.7 snare=0.1 hat=6.6 open=12 perc=12 bass=0.2 chords=1.3 lead=6.1 pad=-1.3 arp=5.4 counter=-2.1 impact=3.8 crash=3.7 master=2
+kit [Beatmaker: Rainy Bus] perc=Shaker
+fx kick=Pulp: Old Sampler@0.3 snare=Halo: Warm Room@0.2 chords=Drift: Cassette@0.45 lead=Boomerang: Tape Echo@0.2 pad=Drift: Tape Wobble@0.5 counter=Pulp: Phone Call@0.3 master=Drift: Vinyl@0.22
 kick X......x..X.....X.x....x..X.....
 snare ....X.......X.......X.......X..o
 hat x.o.x.o.x.oxx.o.x.o.x.oox.o.x.ox
@@ -242,7 +276,9 @@ counter [Rain Check: Muted Horn] r/8 A4/8, | G4/12, r/4 | r/8 G4/8, | E4/8, C#4/
 
 = lofi | Last Train Home | The four that turns minor, slow drums and a sleepy guitar | 72 | F major | 0.26
 form Intro 4 cm~|Loop 8 lbc|Loop 16 Bbcmf|Breather 4 c~|Loop 8 Bbcmf|Outro 4 cm~
-mix kick=0.8 snare=-1.2 hat=5.4 open=12 perc=12 bass=3.7 chords=3.1 lead=7.7 pad=1.1 arp=5.3 counter=3.1 impact=3.8 crash=3.7 master=4.7
+mix kick=0.8 snare=4.3 hat=6.7 open=12 perc=12 bass=2.2 chords=1.1 lead=9.1 pad=1.1 arp=6.9 counter=2.5 impact=3.8 crash=3.7 master=4.8
+kit [Rain Check: Dusty Kit] snare=Rim
+fx snare=Halo: Vocal Booth@0.25 hat=Drift: Cassette@0.4 bass=Pulp: Glow@0.3 chords=Drift: Found in the Attic@0.35 lead=Drift: Tape Wobble@0.35 lead=Halo: Dark Hall@0.15 arp=Boomerang: Reverse Half@0.2 master=Drift: Cassette@0.25
 kick X.....x...X.....X.....xx..X.....
 snare ....X.......X.......X.......X...
 hat x.xox.xox.xox.xox.xox.xoxoxox.xo
@@ -260,7 +296,9 @@ counter [Rain Check: Whistling Home] r/8 F5/8, | r/8 F5/8, | E5/12, r/4 | r/8 A5
 
 = boombap | Corner Store | Soul keys, a walking upright and a flute that finishes the sentence | 90 | G minor | 0.26
 form Intro 4 cm|Verse 8 Bbcf|Hook 8 Bbcmf|Verse 8 Bbcf|Break 4 c~|Hook 16 Bbcmf|Outro 4 cm~
-mix kick=3 snare=0.5 hat=5.9 open=3.8 perc=12 bass=1.3 chords=-0.3 lead=3.4 pad=-1 arp=3.9 counter=2.6 impact=2.8 crash=2.2 master=2.6
+mix kick=1.4 snare=1.9 hat=5.9 open=3.9 perc=12 bass=-0.9 chords=1.5 lead=4.8 pad=-1 arp=4.1 counter=4 impact=2.8 crash=2.2 master=2.6
+kit [Cratedigger: Boom Bap Kit] perc=Shaker
+fx kick=Pulp: Tube Warmth@0.25 snare=Halo: Drum Room@0.15 bass=Pulp: Glow@0.3 chords=Drift: Vinyl@0.4 lead=Pulp: Old Sampler@0.3 lead=Boomerang: Slapback@0.15 counter=Halo: Warm Room@0.25 master=Drift: Vinyl@0.12
 kick X.....X..x......X..x..X..x......
 snare ....X.......X..o....X..o....X...
 hat x.x.x.x.x.x.x.xox.x.x.xox.x.x.x.
@@ -278,7 +316,9 @@ counter [Cratedigger: Mute Trumpet] r/10 D5/2, F5/4, | r/16 | r/10 G5/2, F5/4, |
 
 = boombap | Brass Knuckle | Hard horns, a dusty piano loop and drums that knock | 94 | E minor | 0.18
 form Intro 2 c|Hook 8 Bbcmf|Verse 16 Bbcf|Hook 8 Bbcmf|Break 4 c~|Hook 8 Bbcmf|Outro 4 Bb
-mix kick=2.6 snare=0.7 hat=5.2 open=4.4 perc=12 bass=0.5 chords=-0.9 lead=3.6 pad=0.2 arp=1.6 counter=1.5 impact=2.8 crash=2.2 master=4.1
+mix kick=3 snare=0.6 hat=5.8 open=5.9 perc=12 bass=-4.1 chords=-3.7 lead=2.2 pad=-0.2 arp=2.6 counter=7.9 impact=2.8 crash=2.2 master=3.9
+kit [Beatmaker: Knock Theory] perc=Snap
+fx kick=Juicer: Smack@0.35 snare=Juicer: Crushed Room@0.3 bass=Pulp: Clipped@0.2 chords=Pulp: Old Sampler@0.45 lead=Pulp: Tube Warmth@0.35 lead=Halo: Warm Room@0.18 counter=Drift: Seasick@0.25 master=Juicer: Glue@0.3
 kick X..X....x.X.....X..X......X..x..
 snare ....X.......X.......X.......X.oo
 hat x.x.xxx.x.x.x.x.x.x.xxx.x.x.x.xo
@@ -296,7 +336,9 @@ counter [Cratedigger: Smoky Organ] B4/16, | B4/16, | C5/16, | B4/8, D#5/8,
 
 = futurebass | Sugar Rush | Swelling chords with a borrowed turn and a vocal that skips | 150 | Ab major | 0
 form Intro 4 cm~|Verse 8 lbcm|Build 4 cmu>|Drop 16 Bbcmf|Break 4 c~|Build 4 cmu>|Drop 16 Bbcmf|Outro 4 c~
-mix kick=3.9 snare=-0.2 hat=3.3 open=2.9 perc=12 bass=-0.5 chords=1.8 lead=6.4 pad=1.8 arp=-1.9 counter=5.2 impact=3.7 crash=3.8 master=0.5
+mix kick=3.9 snare=3 hat=3.3 open=2.9 perc=11.8 bass=-3.5 chords=0.4 lead=7.6 pad=4.3 arp=-4 counter=8.1 impact=4.7 crash=3.8 master=0.4
+kit [Kaleido: Future Kit] perc=Snap
+fx snare=Halo: Bright Plate@0.25 bass=Pulp: Glow@0.3 chords=Juicer: Over the Top@0.25 lead=Boomerang: Vocal Throw@0.22 lead=Timepeel: Eighth Chop@0.15 pad=Halo: Heaven's Door@0.25 arp=Drift: Fast Shimmer@0.3
 kick X.....x...x.....X.....x...x...x.
 snare ........X...............X.......
 hat x.x.x.x.x.x.xxx.x.x.x.x.x.xxx.xx
@@ -314,7 +356,9 @@ counter [Kaleido: Sugar Bell] r/12 Eb6/2, C6/2, | r/12 Eb6/2, Bb5/2, | r/12 F6/2
 
 = futurebass | Neon Koi | Kawaii keys, a quarter-note swell and a lead that bends into every note | 142 | D major | 0
 form Intro 4 c>|Verse 8 lbcm|Build 4 tcu>|Drop 16 Bbcmf|Break 8 cm~|Build 4 cmu>|Drop 16 Bbcmf|Outro 4 m
-mix kick=1.4 snare=0.7 hat=3 open=3.3 perc=12 bass=2.2 chords=0.6 lead=5 pad=-0.8 arp=-0.5 counter=6.7 impact=3.7 crash=3.8 master=1
+mix kick=-2.3 snare=1 hat=2.7 open=4 perc=12 bass=-1.3 chords=-2.1 lead=4.6 pad=-0 arp=1.2 counter=10.2 impact=4.7 crash=0.8 master=0.2
+kit [Beatmaker: Clean Bounce] snare=Snare perc=Tom
+fx kick=Pulp: Clipped@0.15 snare=Halo: Snare Plate@0.22 bass=Pulp: Folded@0.15 chords=Drift: Dimension@0.4 lead=Drift: Tape Wobble@0.2 pad=Breather: Eighths@0.3 arp=Pulp: Eight Bit@0.35 counter=Boomerang: Quarter Ping@0.25 master=Juicer: Fresh@0.2
 kick X.....X...X.....X..X......X...X.
 snare ........X...............X.....o.
 hat x.xxx.x.x.xxx.x.x.xxx.x.xxxxx.x.
@@ -332,7 +376,9 @@ counter [Kaleido: Kawaii Keys] r/4 A5/2, F#5/2, r/8 | r/4 E5/2, C#5/2, r/8 | r/4
 
 = synthwave | Coastline 86 | Top-down chords, gated snare and a chrome solo | 100 | D minor | 0
 form Intro 4 bc>|Verse 8 Bbcf|Chorus 8 Bbcmf|Verse 8 Bbcf|Bridge 4 cmu~|Chorus 16 Bbcmf|Outro 4 bc~
-mix kick=0.6 snare=0.8 hat=4.2 open=4.8 perc=2.3 bass=2.3 chords=-3.1 lead=5 pad=3.9 arp=4 counter=7.7 impact=4.1 crash=3.1 master=1.3
+mix kick=0.6 snare=0.8 hat=4.2 open=4.8 perc=3.9 bass=3 chords=-5.2 lead=5.2 pad=2.4 arp=1.6 counter=9.3 impact=5.1 crash=3.1 master=2.4
+kit [Sunset Grid: Gated Kit] perc=Tom
+fx bass=Drift: Dimension@0.2 chords=Drift: Wide Chorus@0.35 lead=Boomerang: Dotted Eighth@0.2 pad=Drift: Slow Phase@0.35 arp=Boomerang: Wide Eighths@0.2 counter=Halo: Shimmer@0.2 master=Drift: Cassette@0.12
 kick X...X...X...X...X...X...X...X.X.
 snare ....X.......X.......X.......X...
 hat x.xxx.xxx.xxx.xx
@@ -350,7 +396,9 @@ counter [Sunset Grid: VHS Dream] D5/16, | D5/16, | C5/16, | D5/8, C#5/8,
 
 = synthwave | Night Pursuit | A running bass, pulsing arps and a chorus that opens the road | 118 | E minor | 0
 form Intro 4 b|Verse 8 Bbf|Chorus 8 Bbcmf|Break 4 cb~|Verse 8 Bbcf|Build 4 cmu>|Chorus 16 Bbcmf|Outro 4 b
-mix kick=1.2 snare=0.8 hat=4.6 open=3.6 perc=1.4 bass=1.3 chords=2.6 lead=4.9 pad=3.8 arp=7.1 counter=5.4 impact=4.1 crash=3.1 master=1.5
+mix kick=-3.6 snare=5.3 hat=4.8 open=4.2 perc=5.9 bass=-3.9 chords=2.9 lead=5.2 pad=3 arp=5.6 counter=6.6 impact=5.1 crash=3.4 master=0.4
+kit [Beatmaker: Analog Machine] snare=Clap perc=Tom
+fx kick=Pulp: Tube Warmth@0.25 snare=Halo: Drum Room@0.3 bass=Pulp: Clipped@0.25 chords=Drift: Fast Shimmer@0.3 lead=Pulp: Tube Warmth@0.3 lead=Halo: Bright Plate@0.18 arp=Boomerang: Quarter Ping@0.2 counter=Halo: Cathedral@0.2 master=Juicer: Glue@0.2
 kick X...X...X...X...
 snare ....X.......X...
 hat xoxoxoxoxoxoxoxo
@@ -368,7 +416,9 @@ counter [Sunset Grid: Hero Brass] E4/12, r/4 | G4/12, r/4 | A4/12, r/4 | B4/8, A
 
 = reggaeton | Marea | A warm marimba hook over dembow and a round bass | 92 | B minor | 0
 form Intro 4 cm|Verse 8 Bbcf|Chorus 8 Bbcmf|Verse 8 lbc|Build 4 cmu>|Chorus 16 Bbcmf|Outro 4 cm~
-mix kick=1.4 snare=0.6 hat=8.4 open=12 perc=12 bass=-2.3 chords=-0.9 lead=5.1 pad=2.6 arp=1.8 counter=2.9 impact=3.1 crash=2.6 master=1.5
+mix kick=1.4 snare=2 hat=8.4 open=12 perc=12 bass=-5.3 chords=1.1 lead=5.3 pad=4.6 arp=5.4 counter=7.1 impact=4.1 crash=2.6 master=2.5
+kit [Calor: Dembow Kit] perc=Shaker
+fx snare=Halo: Warm Room@0.15 bass=Pulp: Glow@0.25 chords=Boomerang: Slapback@0.2 lead=Boomerang: Dotted Eighth@0.15 pad=Halo: Shimmer@0.2 arp=Halo: Bright Plate@0.25 counter=Boomerang: Vocal Throw@0.3
 kick X...X...X...X...
 snare ...X..X....X..X.
 hat x.o.x.o.x.o.x.oox.o.x.o.x.oox.oo
@@ -386,7 +436,9 @@ counter [Calor: Voz] r/12 B4/4, | r/12 D5/4, | r/12 E5/4, | C#5/10, r/6
 
 = reggaeton | Luz Baja | Slow, late and minor: a piano, a dirty bass and a perreo lead | 96 | C# minor | 0
 form Intro 4 c~|Verse 8 Bbcf|Chorus 8 Bbcmf|Break 4 cm~|Verse 8 Bbf|Chorus 16 Bbcmf|Outro 4 c
-mix kick=1.3 snare=0.3 hat=5.5 open=12 perc=12 bass=-1.9 chords=0 lead=4.5 pad=-0.1 arp=2.5 counter=3.2 master=1
+mix kick=-1.7 snare=0.6 hat=5.7 open=12 perc=12 bass=-1.6 chords=0.8 lead=-0.3 pad=1.7 arp=2.6 counter=5.7 master=-0.5
+kit [Beatmaker: Perreo Night] snare=Snap perc=Rim
+fx kick=Pulp: 808 Heat@0.2 snare=Juicer: Smack@0.3 bass=Pulp: Torn Speaker@0.2 chords=Halo: Dark Hall@0.2 lead=Pulp: Fuzz Box@0.18 lead=Boomerang: Tape Echo@0.2 pad=Breather: Bar Swell@0.35 counter=Halo: Cathedral@0.25 master=Pulp: Glow@0.15
 kick X...X...X...X...X...X...X...X.x.
 snare ...X..X....X..X....X..X....X..XX
 hat xox.xox.xox.xox.xox.xox.xoxxxox.
@@ -404,7 +456,9 @@ counter [Calor: Flauta] r/8 G#5/8, | r/8 E5/8, | r/8 F#5/8, | r/6 G#5/8, r/2
 
 = afrobeats | Golden Hour Lagos | Highlife guitar, warm Rhodes and a log bass that dances around the kick | 104 | F# major | 0.1
 form Intro 4 tcm|Verse 8 Bbcf|Chorus 8 Bbcmf|Verse 8 lbc|Break 4 tcm|Chorus 16 Bbcmf|Outro 4 cm~
-mix kick=2.1 snare=0 hat=6.3 open=12 perc=11.2 bass=0.9 chords=1.3 lead=4.2 pad=1.8 arp=-0.9 counter=3.3 impact=3.3 crash=2 master=2.7
+mix kick=2.1 snare=2.3 hat=6.3 open=12 perc=12 bass=-1 chords=2.6 lead=5.2 pad=1.7 arp=-2.7 counter=5.3 impact=4.2 crash=2 master=3.4
+kit [Palmwine: Afro Kit] snare=Rim
+fx perc=Halo: Warm Room@0.2 bass=Pulp: Glow@0.25 chords=Drift: Slow Phase@0.35 lead=Drift: Wide Chorus@0.3 lead=Boomerang: Slapback@0.18 counter=Halo: Bright Plate@0.25 master=Pulp: Tube Warmth@0.1
 kick X..x..X...X.....X..x..X...X..x..
 snare ...X..X.....X......X..X.....X.o.
 hat x.ox.xo.x.ox.xoox.ox.xo.xoox.xo.
@@ -422,7 +476,9 @@ counter [Palmwine: Afro Sax] r/8 C#5/4, D#5/4, | C#5/8, r/8 | r/8 B4/4, D#5/4, |
 
 = afrobeats | Kora Skies | A falling kora line over chords that never quite land | 108 | A major | 0.08
 form Intro 4 c~|Verse 8 lbcm|Chorus 8 Bbcmf|Verse 8 Bbcf|Break 4 tcm|Chorus 16 Bbcmf|Outro 4 tc
-mix kick=1.1 snare=0.3 hat=5.5 open=12 perc=12 bass=0.1 chords=-0.2 lead=2.8 pad=-0.6 arp=1.5 counter=3.5 impact=3.3 crash=2 master=3
+mix kick=0.1 snare=0.8 hat=5.6 open=12 perc=12 bass=-0 chords=0.1 lead=6.3 pad=-0.7 arp=2.5 counter=5.4 impact=4.2 crash=0 master=3.3
+kit [Beatmaker: Highlife Pocket] snare=Snap perc=Tom
+fx snare=Halo: Warm Room@0.18 perc=Boomerang: Slapback@0.2 bass=Juicer: Fat Bass@0.2 chords=Halo: Bright Plate@0.18 lead=Boomerang: Wide Eighths@0.2 lead=Halo: Shimmer@0.15 pad=Drift: Dimension@0.35 arp=Boomerang: Quarter Ping@0.2 counter=Halo: Cathedral@0.25
 kick X...X..x..X.X...X...X..x..X.X..x
 snare ...X...X..X....X...X...X..X...X.
 hat xoxoxoxoxoxoxoxo
@@ -440,7 +496,9 @@ counter [Palmwine: Choir Shout] r/12 A4/2, r/2 | r/12 B4/2, r/2 | r/12 G#4/2, r/
 
 = amapiano | Pretoria Drive | Jazzy Rhodes, rolling shakers and a log drum with something to say | 112 | F minor | 0.1
 form Intro 4 tc|Groove 8 ktcmf|Drop 16 Bbcf|Break 4 cm~|Drop 16 Bbcmf|Outro 4 tc
-mix kick=0.9 snare=3.7 hat=3.6 open=12 perc=12 bass=0.3 chords=1.5 lead=4.9 pad=2.1 impact=3.5 crash=2.2 master=0.9
+mix kick=0.9 snare=8.5 hat=3.8 open=12 perc=12 bass=-3 chords=2.2 lead=5.5 pad=3.5 impact=4.5 crash=2.2 master=1.1
+kit [Timber: Yanos Kit] snare=Rim hat=Shaker
+fx snare=Boomerang: Tape Echo@0.18 perc=Halo: Warm Room@0.2 bass=Pulp: Tube Warmth@0.25 chords=Drift: Slow Phase@0.3 lead=Boomerang: Quarter Ping@0.18 pad=Halo: Angel Pad@0.2 counter=Drift: Wide Chorus@0.3
 kick X...X...X...X...
 snare ......x...x...x.......x...x..xx.
 hat xoxxxoxxxoxxxoxxxoxxxoxxxoxxxxox
@@ -459,7 +517,9 @@ counter [Timber: Soulful Strings] Eb5/16, | Eb5/8, D5/8, | Eb5/16, | E5/16,
 
 = amapiano | Sunday Log | Private school piano, a deep log drum and a sax at the end of the street | 113 | C minor | 0.08
 form Intro 8 tc~|Drop 8 Bbcf|Drop 8 Bbcmf|Break 8 cm~|Drop 16 Bbcmf|Outro 4 tc
-mix kick=1 snare=4.1 hat=3.8 open=12 perc=12 bass=0.9 chords=-1.3 lead=6 pad=1.8 arp=2.6 counter=7.5 impact=3.5 crash=2.2 master=1.4
+mix kick=-0 snare=5.6 hat=4 open=12 perc=12 bass=-2.2 chords=-1.3 lead=7.5 pad=2.2 arp=3.7 counter=8.6 impact=4.5 crash=0.1 master=0.7
+kit [Beatmaker: Private School] snare=Clap hat=Shaker perc=Tom
+fx snare=Halo: Bright Plate@0.18 perc=Boomerang: Dub Siren@0.12 bass=Pulp: 808 Heat@0.25 chords=Halo: Vocal Hall@0.18 lead=Boomerang: Tape Echo@0.2 lead=Halo: Vocal Hall@0.15 pad=Breather: Gentle Breath@0.4 arp=Halo: Shimmer@0.2 master=Juicer: Glue@0.2
 kick X...X...X...X...
 snare ....x..x..x.....x...x..x..x..x..
 hat xxoxxxoxxxoxxxox
@@ -474,3 +534,600 @@ lead [Timber: Sax Solo] r/4 G4/2! C5/2 Eb5/4! D5/2 C5/2 | B4/4! D5/2 F5/2 Eb5/4 
 lead2 r/4 Eb5/2! G5/2 C6/4! Bb5/2 G5/2 | Ab5/4! F5/2 D5/2 B4/4 r/4 | r/4 C5/2! D5/2 G5/4! F5/2 Eb5/2 | F5/4! Eb5/2 C5/2 Ab4/4 r/4
 arp [Timber: Wooden Bell] (0^ . . 2^ . . 1^ . . 3 . . 2^ . . .)
 counter [Timber: Soft Jazz Keys] r/10 Eb5/2, G5/4, | r/10 D5/2, F5/4, | r/10 D5/2, G5/4, | r/10 C5/2, Eb5/4,
+
+= garage | Kerbside Bloom | Two-step with an organ that skips and a chopped voice that answers itself | 132 | G minor | 0.26
+form Intro 8 tc~|Verse 8 Bbcf|Build 4 cmu>|Drop 16 Bbcmf|Break 8 cm~|Build 4 tcu>|Drop 16 Bbcmf|Outro 8 tb
+mix kick=0.2 snare=2 hat=5.6 open=4 perc=12 bass=-1.5 chords=5.9 lead=6.1 pad=1.6 arp=7.1 counter=6.7 impact=3.9 crash=-0.2 master=-0.6
+kit [Beatmaker: Two Step Nights] perc=Rim
+fx snare=Halo: Snare Plate@0.18 bass=Pulp: Tube Warmth@0.25 chords=Drift: Dimension@0.35 lead=Boomerang: Vocal Throw@0.22 pad=Breather: Gentle Breath@0.4 counter=Drift: Wide Chorus@0.3 master=Pulp: Glow@0.12
+kick X.........X.....X......x..X.....
+snare ....X.......X.......X.......X..o
+hat ..x..xx...x..xxo..x..xx.x.x..xox
+open ......x...............x.......x.
+perc .......o..o....o.......o.oo...o.
+light.hat ..x..xx...x..xxo
+light.snare ....X.......X...
+bass [The LangLibrary: Garage Sub] G1/2! r/3 G1/1 r/1 Bb1/2 r/1 D2/3 r/1 F2/2 | Eb2/2! r/3 Eb2/1 r/1 D2/2 r/1 Bb1/3 r/1 G1/2 | C2/2! r/3 C2/1 r/1 Eb2/2 r/1 G2/3 r/1 Bb2/2 | D2/2! r/3 D2/1 r/1 C2/2 r/1 A1/3 r/1 F#1/2
+bass2 G1/2! r/1 G2/1 r/2 F2/2~ D2/2 r/2 Bb1/2 D2/2 | Eb2/2! r/1 Eb2/1 r/2 G2/2~ F2/2 r/2 Eb2/2 D2/2 | C2/2! r/1 C3/1 r/2 Bb2/2~ G2/2 r/2 Eb2/2 C2/2 | D2/2! r/1 D2/1 r/2 A2/2~ C3/2 r/2 F#2/2 A1/2
+chords [House Keys: Bump Organ] {X..x..x...X..x..} Bb3 D4 F4 A4 | Bb3 D4 F4 G4 | Bb3 D4 Eb4 G4 | A3 C4 Eb4 F#4
+pad [The LangLibrary: Dusk Strings]
+lead [The LangLibrary: Vocal Chop] r/2 D5/1! D5/1 F5/2 r/1 G5/3! F5/2 D5/2 r/2 | r/2 D5/1! D5/1 C5/2 r/1 Bb4/3! C5/2 D5/2 r/2 | r/2 Eb5/1! Eb5/1 G5/2 r/1 Bb5/3! A5/2 G5/2 r/2 | F#5/3! Eb5/3 D5/2 C5/4! A4/2, r/2
+lead2 r/2 G5/1! G5/1 Bb5/2 r/1 A5/3! F5/2 D5/2 r/2 | r/2 G5/1! G5/1 F5/2 r/1 D5/3! Eb5/2 F5/2 r/2 | r/2 G5/1! Bb5/1 D6/2 r/1 C6/3! Bb5/2 G5/2 r/2 | A5/3! F#5/3 Eb5/2 D5/6! r/2
+arp [The LangLibrary: Glass Marimba] (. . 2^ . . 3 . 1^ . . 2^ . . 0^ . .)
+counter [House Keys: Disco Strings] D5/8, F5/8, | G5/16, | G5/8, Eb5/8, | Eb5/8, C5/6, r/2
+
+= garage | Puddle Jump | A darker roller: a wobbling bass, glass mallets and an inner line that falls a step at a time | 134 | E minor | 0.2
+form Intro 4 tb|Groove 8 Bbf|Drop 16 Bbcmf|Break 8 cm~u|Drop 16 Bbcmf|Strip 4 tb|Drop 8 Bbcmf|Outro 4 kt
+mix kick=-1.3 snare=1.1 hat=4.6 open=5.4 perc=12 bass=-3.2 chords=5.7 lead=5.1 pad=0.9 arp=1.1 counter=4.1 impact=3.9 crash=-0.3 master=-0.8
+kit [Beatmaker: Bubble Bass] snare=Snare perc=Snap
+fx kick=Pulp: Clipped@0.12 snare=Halo: Drum Room@0.22 bass=Pulp: Folded@0.18 chords=Boomerang: Tape Echo@0.25 lead=Drift: Cassette@0.35 lead=Halo: Bright Plate@0.18 arp=Drift: Slow Phase@0.4 master=Juicer: Glue@0.25
+kick X..x......X...x.X......X..x.....
+snare ....X..o....X.......X..o....X...
+hat x.ox.xoxx.ox.xo.x.ox.xoxx.oxoxoo
+open ..........x...............x.....
+perc ..o......o....o...o......o..o...
+light.hat x.ox.xoxx.ox.xo.
+light.snare ....X..o....X...
+bass [House Keys: Bassline Wobble] E2/4! r/2 E2/1 r/1 G2/2 E2/2~ D2/2 B1/2 | C2/4! r/2 C2/1 r/1 E2/2 C2/2~ B1/2 G1/2 | A1/4! r/2 A1/1 r/1 C2/2 E2/2~ G2/2 E2/2 | F#1/4! r/2 F#1/1 r/1 B1/2 D#2/2~ F#2/2 A1/2
+bass2 E2/3! r/1 E2/1 r/1 B2/2~ A2/2 G2/2 E2/2 D2/2 | C2/3! r/1 C2/1 r/1 G2/2~ E2/2 D2/2 C2/2 B1/2 | A1/3! r/1 A1/1 r/1 E2/2~ G2/2 A2/2 G2/2 E2/2 | F#1/3! r/1 F#1/1 r/1 A1/2~ B1/2 D#2/2 F#2/2 B1/2
+chords [House Keys: Deep Electric] {..X..x....X..x..} D4 F#4 G4 B4 | D4 E4 G4 B4 | C4 E4 G4 B4 | C4 E4 F#4 A4 ; C4 D#4 F#4 A4
+pad [Breakneck: Rollers Pad]
+lead [Kaleido: Prism Pluck] B4/3! r/1 D5/2 E5/2 r/2 G5/3! F#5/3 | E5/3! r/1 D5/2 B4/2 r/2 G4/6! | C5/3! r/1 E5/2 G5/2 r/2 B5/3! A5/3 | A5/2! F#5/2 E5/2 r/2 D#5/2 B4/4! r/2
+lead2 E5/3! r/1 F#5/2 G5/2 r/2 B5/3! A5/3 | G5/3! r/1 F#5/2 E5/2 r/2 D5/6! | E5/3! r/1 G5/2 B5/2 r/2 D6/3! C6/3 | C6/2! A5/2 F#5/2 r/2 A5/2 D#5/4! r/2
+arp [Skyhook: Dream Pluck] (3 . . 2 . . 1^ . . 0^ . . 2 . 3 .)
+counter [The LangLibrary: Talkbox] r/12 B4/2, D5/2, | r/12 B4/2, G4/2, | r/12 C5/2, E5/2, | r/8 D#5/6, r/2
+
+= jersey | Stoop Season | Sun on the front steps: sung chops, warm chords and a bass that lands with every kick | 158 | F minor | 0
+form Intro 4 cm~|Build 4 cmu>|Drop 8 Bbcmf|Verse 8 lbc|Build 4 tcu>|Drop 16 Bbcmf|Break 4 m~|Drop 16 Bbcmf|Outro 4 c~
+mix kick=-2.3 snare=-3 hat=6.1 open=10.1 perc=12 bass=0.4 chords=0.4 lead=2 pad=1.3 arp=1.3 counter=1.3 impact=3.5 crash=-0.3 master=0.5
+kit [Beatmaker: Warehouse Jack] open=Shaker
+fx kick=Pulp: 808 Heat@0.15 snare=Juicer: Smack@0.35 bass=Pulp: Glow@0.3 chords=Timepeel: Sidechain@0.3 lead=Boomerang: Slapback@0.2 pad=Halo: Shimmer@0.2 arp=Boomerang: Wide Eighths@0.2 master=Juicer: Fresh@0.2
+kick X...X...X..X..X.X...X...X.XX..X.
+snare ....X.......X.......X.......X.xx
+hat ..x...x...x...x...x...x...x..xx.
+open o.o.o.o.o.o.o.o.
+perc ...o..o....o.......o..o....o..o.
+light.kick X..........X..X.
+light.hat ..x...x...x...x.
+bass [House Keys: Slap House] Db2/2! r/2 Db2/2 r/2 Db2/2! r/1 Db2/2 r/1 Db2/2 | Eb2/2! r/2 Eb2/2 r/2 Eb2/2! r/1 Eb2/2 r/1 E2/2 | F2/2! r/2 F2/2 r/2 Ab1/2! r/1 C2/2 r/1 Eb2/2 | C2/2! r/2 C2/2 r/2 C2/2! r/1 Bb1/2 r/1 G1/2
+bass2 Db2/2! r/2 Db3/2 r/2 Db2/2! r/1 Ab1/2 r/1 C2/2 | Eb2/2! r/2 Eb3/2 r/2 Eb2/2! r/1 Bb1/2 r/1 E2/2 | F2/2! r/2 F2/2 r/2 Eb2/2! r/1 C2/2 r/1 Ab1/2 | C2/2! r/2 C3/2 r/2 Bb2/2! r/1 G2/2 r/1 E2/2
+chords [House Keys: Piano House] {X...X...X..X..x.} F3 Ab3 C4 Eb4 | G3 Bb3 C4 Eb4 | Ab3 C4 Eb4 G4 | G3 Bb3 Db4 E4
+pad [The LangLibrary: Silk Choir]
+lead [House Keys: Diva Chop] Ab4/1! Ab4/1 r/1 C5/2 r/1 Eb5/2! r/2 F5/2 Eb5/2 C5/2 | Bb4/1! Bb4/1 r/1 Eb5/2 r/1 G5/2! r/2 F5/2 Eb5/2 Bb4/2 | C5/1! C5/1 r/1 Eb5/2 r/1 Ab5/2! r/2 G5/2 F5/2 Eb5/2 | E5/3! G5/3 Bb5/2 Ab5/2! G5/2 E5/2, r/2
+lead2 F5/1! F5/1 r/1 Ab5/2 r/1 C6/2! r/2 Bb5/2 Ab5/2 F5/2 | G5/1! G5/1 r/1 Bb5/2 r/1 C6/2! r/2 Bb5/2 G5/2 Eb5/2 | Ab5/1! Ab5/1 r/1 C6/2 r/1 Eb6/2! r/2 C6/2 Bb5/2 Ab5/2 | G5/3! Bb5/3 Db6/2 C6/4! Bb5/2, r/2
+arp [The LangLibrary: Crystal Pluck] (. . 3 . 2^ . . 1^ . . 3 . 2^ . 1^ .)
+counter [Slidewinder: Ghost Voice] C5/16, | Eb5/16, | C5/16, | Db5/8, E5/6, r/2
+
+= jersey | Rope Skipper | Toy chimes over hollow stabs, with one inner voice that slides down and back up | 164 | B minor | 0
+form Intro 4 m|Groove 8 Bbf|Drop 8 Bbcmf|Break 4 cm~u|Drop 16 Bbcmf|Verse 8 lbc|Build 4 tmu>|Drop 16 Bbcmf|Outro 4 k
+mix kick=-4.2 snare=2.5 hat=3.7 open=2.9 perc=7.9 bass=-2.4 chords=2.9 lead=2 pad=2.6 arp=-0.2 counter=2.9 impact=3.5 crash=-2.2 master=0.1
+kit [Beatmaker: Club Machine] snare=Snap perc=Tom
+fx kick=Pulp: Clipped@0.22 snare=Halo: Warm Room@0.2 hat=Pulp: Old Sampler@0.25 bass=Juicer: Fat Bass@0.4 chords=Pulp: Eight Bit@0.15 lead=Boomerang: Quarter Ping@0.18 lead=Drift: Fast Shimmer@0.3 counter=Halo: Dark Hall@0.25 master=Juicer: Loud and Clear@0.25
+kick X..X..X...X.X...X..X..X...X.X.X.
+snare ....x.......X.......x.......X..x
+hat x.x.x.x.x.x.x.xxx.x.x.x.x.xxx.x.
+open ..............x...............x.
+perc ......................o....o.x.x
+light.kick X.....X...X.....
+light.hat ..x...x...x...x.
+bass [The LangLibrary: FM Donk] B1/2! r/1 B1/2 r/1 B1/2! r/2 D2/2 F#2/2 r/2 | E2/2! r/1 E2/2 r/1 E2/2! r/2 D2/2 B1/2 r/2 | G1/2! r/1 G1/2 r/1 G1/2! r/2 B1/2 D2/2 r/2 | F#2/2! r/1 F#2/2 r/1 E2/2! r/2 C#2/2 A1/2 r/2
+chords [Kaleido: Vocal Chords] {X..X..X...X.x...} A3 C#4 D4 F#4 | G#3 B3 D4 F#4 | G3 B3 D4 F#4 | A3 C#4 E4 F#4
+pad [Skyhook: Trance Gate Pad]
+lead [The LangLibrary: Toy Chimes] F#5/2! r/1 F#5/2 r/1 E5/2! D5/2 B4/4 r/2 | G#5/2! r/1 G#5/2 r/1 F#5/2! E5/2 D5/4 r/2 | B5/2! r/1 B5/2 r/1 A5/2! F#5/2 D5/4 r/2 | C#6/2! r/1 A5/2 r/1 F#5/2! E5/2 C#5/4 r/2
+lead2 D5/2! E5/1 F#5/2 r/1 A5/2! F#5/2 B5/4 r/2 | B5/2! A5/1 G#5/2 r/1 F#5/2! E5/2 G#5/4 r/2 | G5/2! A5/1 B5/2 r/1 D6/2! B5/2 A5/4 r/2 | A5/2! F#5/1 E5/2 r/1 C#5/2! E5/2 F#5/4 r/2
+arp [Kaleido: Bubble Pluck] (0^ . . 2^ . . 1^ . . . 3 . 2^ . . .)
+counter [Kaleido: Chirp] r/12 D5/2, F#5/2, | r/12 D5/2, B4/2, | r/12 D5/2, G5/2, | r/12 E5/2, C#5/2,
+
+= phonk | Burnt Rubber Choir | Drift phonk: a cowbell-bright tune in threes over a howling 808 and a choir behind the smoke | 154 | F# minor | 0
+form Intro 4 cm~|Drop 16 Bbmf|Break 4 cm~u|Drop 16 Bbcmf|Verse 8 lbc|Drop 16 Bbcmf|Outro 4 m
+mix kick=-8.1 snare=-0.3 hat=3.5 open=4 perc=-8.7 bass=-6.3 chords=0.1 lead=-5.1 pad=1.6 arp=5.9 counter=-0.6 impact=3.5 crash=-1.8 master=-3
+kit [Beatmaker: Drift Smoke] snare=Clap
+fx kick=Pulp: Clipped@0.4 snare=Juicer: Crushed Room@0.25 perc=Pulp: Phonk@0.35 bass=Pulp: Phonk@0.5 lead=Pulp: Phonk@0.45 lead=Halo: Dark Hall@0.15 pad=Drift: Seasick@0.35 counter=Pulp: Torn Speaker@0.25 master=Pulp: Glow@0.25
+kick X..X..X.....X...X..X..X...X.X...
+snare ....X.......X.......X.......X...
+hat x.x.x.x.x.x.x.xxx.x.x.x.x.x.xxxx
+open ......x...............x.......x.
+perc x..x..x...x...x.x..x..x...x.xx..
+light.hat x.x.x.x.x.x.x.x.
+light.perc x..x..x...x...x.
+bass [Trapdoor: Phonk 808] F#1/3! F#1/3 r/2 F#1/4! A1/2 C#2/2 | B1/3! B1/3 r/2 B1/4! A1/2 F#1/2 | D2/3! D2/3 r/2 D2/4! C#2/2 A1/2 | C#2/3! C#2/3 r/2 C#2/4! B1/2 G#1/2
+bass2 F#1/3! F#2/3~ r/2 F#1/4! E2/2~ C#2/2 | B1/3! B2/3~ r/2 B1/4! D2/2~ F#2/2 | D2/3! D3/3~ r/2 D2/4! F#2/2~ A2/2 | C#2/3! C#3/3~ r/2 C#2/4! E#2/2~ G#1/2
+chords [Trapdoor: Crooked Keys] {X-------X--X----} A3 C#4 F#4 | B3 D4 F#4 | A3 D4 F#4 | G#3 C#4 E#4
+pad [Trapdoor: Phantom Choir]
+lead [Steelworks: Ping] F#5/3! F#5/1 r/2 A5/2! F#5/2 E5/2 C#5/2 r/2 | F#5/3! F#5/1 r/2 B5/2! A5/2 F#5/2 D5/2 r/2 | D5/3! D5/1 r/2 F#5/2! A5/2 B5/2 A5/2 r/2 | G#5/3! G#5/1 r/2 E#5/2! C#5/2 B4/2 G#4/2 r/2
+lead2 C#6/3! C#6/1 r/2 B5/2! A5/2 F#5/2 E5/2 r/2 | D6/3! D6/1 r/2 C#6/2! B5/2 F#5/2 D5/2 r/2 | A5/3! A5/1 r/2 B5/2! D6/2 C#6/2 A5/2 r/2 | G#5/3! B5/1 r/2 C#6/2! B5/2 G#5/2 E#5/2 r/2
+arp [Trapdoor: Icy Bell] (. . . 2^ . . . . . . 1^ . . 0^ . .)
+counter [Slidewinder: Monk Choir] F#4/16, | F#4/16, | F#4/8, A4/8, | G#4/16,
+
+= phonk | Dead Battery Blues | Slow tape phonk: a tired piano, a bell that drags its feet and a kick from the next room | 128 | D minor | 0.14
+form Intro 4 c~|Hook 8 Bbcmf|Verse 16 Bbcf|Hook 8 Bbcmf|Break 4 cm~u|Hook 16 Bbcmf|Outro 4 c~
+mix kick=-4 snare=-1.9 hat=4.6 open=3.3 perc=6.8 bass=-3.9 chords=-1.5 lead=3.3 pad=1.3 arp=3.3 counter=2.3 impact=3.8 crash=0.8 master=-1.1
+kit [Beatmaker: Cowbell Cruise] perc=Perc
+fx kick=Pulp: Tube Warmth@0.35 snare=Pulp: Old Sampler@0.3 hat=Drift: Vinyl@0.5 bass=Pulp: 808 Heat@0.4 chords=Drift: Found in the Attic@0.5 lead=Drift: Tape Wobble@0.5 lead=Boomerang: Smeared@0.15 arp=Pulp: Phone Call@0.3 master=Drift: Cassette@0.2
+kick X......x..X.....X......X..X..x..
+snare ........X...............X......o
+hat x.x.x.xxx.x.xxx.x.x.x.x.xxx.x.xo
+open ..............x.................
+perc ......x.......x.......x...x...x.
+light.hat x...x...x...x.x.
+light.snare ........X.......
+bass [Trapdoor: Basement 808] D2/6! r/1 D2/3 A1/4! r/2 | Bb1/6! r/1 Bb1/3 F1/4! r/2 | G1/6! r/1 G1/3 D2/4! r/2 | A1/6! r/1 A1/3 C#2/2! E2/2 r/2
+chords [The LangLibrary: Tape Piano] {X--x--x---X-----} D4 F4 A4 | D4 F4 Bb4 | D4 G4 Bb4 | E4 G4 A4 ; C#4 G4 A4
+pad [Rain Check: Old Film]
+lead [Trapdoor: Plugg Bell] A5/3! G5/1 F5/2 D5/2 E5/2! F5/2 D5/2 r/2 | F5/3! E5/1 D5/2 Bb4/2 D5/4! r/4 | Bb5/3! A5/1 G5/2 D5/2 G5/2! A5/2 Bb5/2 r/2 | A5/3! G5/1 E5/2 C#5/2 A4/4! r/4
+lead2 D6/3! C6/1 A5/2 F5/2 G5/2! A5/2 F5/2 r/2 | D6/3! Bb5/1 F5/2 D5/2 F5/4! r/4 | G5/3! A5/1 Bb5/2 D6/2 Bb5/2! A5/2 G5/2 r/2 | E5/3! G5/1 A5/2 C#6/2 A5/4! r/4
+arp [Rain Check: Broken Toy] (. . 0^ . . . . 2^ . . . . 1^ . . .)
+counter [Trapdoor: Horror Brass] r/8 D4/8, | r/8 F4/8, | r/8 G4/8, | A4/8, C#4/6, r/2
+
+= afrohouse | Salt and Cedar | Hand drums, a mallet that counts in threes and chords that only breathe twice a bar | 120 | A minor | 0.08
+form Intro 8 t|Groove 8 ktbc~|Drop 16 Bbcf|Break 8 cm~|Build 4 tcmu>|Drop 16 Bbcmf|Strip 4 tb|Drop 16 Bbcmf|Outro 8 kt
+mix kick=0.3 snare=1.7 hat=4.1 open=3.5 perc=12 bass=-0.5 chords=-6.3 lead=4.4 pad=2.6 arp=1.9 counter=8.1 impact=4.8 crash=4.1 master=0.1
+kit [Beatmaker: Lagos Sunset] snare=Rim perc=Tom
+fx snare=Boomerang: Dub Siren@0.12 perc=Halo: Warm Room@0.25 bass=Pulp: Glow@0.25 chords=Boomerang: Endless@0.18 lead=Boomerang: Dotted Eighth@0.2 pad=Drift: Slow Phase@0.4 counter=Halo: Cathedral@0.3 master=Juicer: Glue@0.2
+kick X...X...X...X...
+snare ......x...x...........x...x..x..
+hat xoxoxxoxxoxoxxoxxoxoxxoxxoxxoxox
+open ..x...x...x...x.
+perc x..xo.x..xo.x.o.x..xo.xx.xo.xxo.
+light.kick X...X...X...X...
+light.perc x..xo.x..xo.x.o.
+bass [Palmwine: Round Bass] A1/3! r/3 A1/2 r/2 E2/2 G2/2 r/2 | A1/3! r/3 A1/2 r/2 C2/2 D2/2 r/2 | D2/3! r/3 D2/2 r/2 A1/2 C2/2 r/2 | F1/3! r/3 F1/2 r/2 G1/2 E1/2 r/2
+bass2 A1/3! r/3 A2/2 G2/2 E2/2 D2/2 E2/2 | A1/3! r/3 A1/2 C2/2 E2/2 C2/2 A1/2 | D2/3! r/3 D2/2 F#2/2 A2/2 F#2/2 D2/2 | F1/3! r/3 C2/2 F1/2 G1/2 G1/2 E1/2
+chords [Palmwine: Afro Rhodes] {X-----..--X---..} G3 B3 C4 E4 | G3 B3 D4 E4 | F#3 A3 C4 E4 | F3 A3 C4 E4 ; F3 G3 B3 D4
+pad [Palmwine: Golden Hour]
+lead [Palmwine: Lagos Mallet] E5/3! D5/3 C5/3! B4/3 G4/2 r/2 | A4/3! B4/3 C5/3! D5/3 E5/2 r/2 | F#5/3! E5/3 D5/3! C5/3 A4/2 r/2 | A4/3! C5/3 E5/2! D5/4 B4/2 r/2
+lead2 G5/3! E5/3 D5/3! C5/3 B4/2 r/2 | E5/3! G5/3 A5/3! G5/3 E5/2 r/2 | A5/3! F#5/3 E5/3! D5/3 C5/2 r/2 | C5/3! E5/3 A5/2! G5/4 D5/2 r/2
+arp [Palmwine: Balafon] (0^ . . 2^ . . 1^ . . 3 . . 2^ . 1^ .)
+counter [Palmwine: Choir Shout] r/8 E5/4, D5/4, | r/16 | r/8 E5/4, F#5/4, | r/8 D5/6, r/2
+
+= afrohouse | Ember Procession | Low voices, a log bass and horns that call from the far side of the fire | 123 | Eb minor | 0.05
+form Intro 4 tm|Groove 8 Bbf|Groove 8 Bbcf|Break 8 cm~|Build 4 tcu>|Drop 16 Bbcmf|Break 4 tb|Drop 16 Bbcmf|Outro 8 t
+mix kick=2.7 snare=0 hat=4.9 open=2.8 perc=11.7 bass=-0.1 chords=10.1 lead=4.6 pad=1.5 arp=8.6 counter=4.9 impact=4.8 crash=0.6 master=-0.3
+kit [Beatmaker: Talking Groove] snare=Snap perc=LowTom open=Shaker
+fx kick=Juicer: Smack@0.2 perc=Pulp: Tube Warmth@0.3 perc=Halo: Dark Hall@0.12 bass=Juicer: Fat Bass@0.3 chords=Halo: Cathedral@0.2 chords=Breather: Offbeat@0.3 lead=Boomerang: Tape Echo@0.25 pad=Halo: Heaven's Door@0.2 arp=Boomerang: Ghost Trail@0.25
+kick X...X...X...X...X...X...X...X.o.
+snare ...x..x.....x......x..x...x.x...
+hat x.oxx.oxx.oxx.oxx.oxx.oxx.oxxoox
+open oxoooxoooxoooxoo
+perc x.....x.x...x...x.....x.x..xx.x.
+light.kick X...X...X...X...
+light.perc x.....x.x...x...
+bass [Timber: Short Log] Eb2/2! r/1 Eb2/2 r/3 Db2/2! Eb2/2 r/2 Bb1/2 | Cb2/2! r/1 Cb2/2 r/3 Bb1/2! Cb2/2 r/2 Gb1/2 | Ab1/2! r/1 Ab1/2 r/3 Bb1/2! Cb2/2 r/2 Eb2/2 | Bb1/2! r/1 Bb1/2 r/3 Ab1/2! Bb1/2 r/2 D2/2
+chords [Timber: Sunday Organ Bed] {X--x----..x-x---} Gb3 Bb3 Db4 F4 | Gb3 Bb3 Cb4 Eb4 | Gb3 Ab3 Cb4 Eb4 | F3 Ab3 Bb3 Eb4 ; F3 Ab3 Bb3 D4
+pad [Slidewinder: Monk Choir]
+lead [Palmwine: Afrobeat Horns] Bb4/2! r/2 Bb4/2 Db5/4! Eb5/4 r/2 | Eb5/2! r/2 Db5/2 Bb4/4! Gb4/4 r/2 | Ab4/2! r/2 Cb5/2 Eb5/4! F5/4 r/2 | F5/2! r/2 Ab5/2 F5/2~ D5/4! Bb4/2 r/2
+lead2 Gb5/2! r/2 F5/2 Eb5/4! Db5/4 r/2 | Eb5/2! r/2 Gb5/2 Bb5/4! Gb5/4 r/2 | Ab5/2! r/2 Gb5/2 Eb5/4! Cb5/4 r/2 | Bb4/2! r/2 Eb5/2 F5/2~ D5/2! F5/2 Ab5/2 r/2
+arp [Palmwine: Kalimba Village] (. 2^ . . 0^ . 1^ . . 3 . . 2^ . 1^ .)
+counter [Palmwine: Log Flute] r/12 Gb5/2, F5/2, | r/12 Db5/2, Eb5/2, | r/12 Eb5/2, Cb5/2, | r/10 Ab5/2, F5/4,
+
+= rnb | Porchlight Hours | Slow and close: ninths that slide into each other, a round bass and a guitar that says little | 70 | Db major | 0.2
+form Intro 4 c~|Verse 8 Bbcf|Chorus 8 Bbcmf|Verse 8 lbc|Chorus 8 Bbcmf|Bridge 4 cm~|Chorus 16 Bbcmf|Outro 4 c~
+mix kick=-1.6 snare=0.8 hat=4.5 open=5.9 perc=12 bass=-3.7 chords=0.7 lead=7 pad=2.4 arp=6.8 counter=7.8 master=-0
+kit [Beatmaker: Tape Nap] snare=Snap perc=Shaker
+fx kick=Pulp: Glow@0.25 snare=Halo: Bright Plate@0.22 bass=Pulp: Tube Warmth@0.25 chords=Drift: Slow Phase@0.35 lead=Boomerang: Slapback@0.18 lead=Drift: Cassette@0.3 pad=Halo: Angel Pad@0.2 counter=Halo: Shimmer@0.15 master=Drift: Vinyl@0.12
+kick X......x..X.....X..x...x..X..x..
+snare ....X.......X.......X.......X..o
+hat x.xxx.x.x.xxx.xox.xxx.xoxoxxx.xx
+open ......................x.........
+perc ..o...o...o...o...o...o...o.o.o.
+light.hat x.x.x.x.x.x.x.xo
+light.snare ....X.......X...
+bass [Rain Check: Sofa Bass] Gb1/6! r/1 Gb1/1 Db2/4! Bb1/2 Gb1/2 | F1/6! r/1 F1/1 Bb1/4! D2/2 F2/2 | Eb2/6! r/1 Eb2/1 Bb1/4! Db2/2 Eb2/2 | Ab1/6! r/1 Ab1/1 Eb2/4! C2/2 Ab1/2
+bass2 Gb1/6! r/1 Gb2/1 F2/2! Db2/2 Bb1/2 Gb1/2 | F1/6! r/1 C2/1 Bb1/4! Ab2/2~ F2/2 | Eb2/6! r/1 Eb2/1 Gb2/2! F2/2 Db2/2 Bb1/2 | Ab1/6! r/1 Ab2/1 Gb2/2! Eb2/2 C2/2 A1/2
+chords [The LangLibrary: Neo Soul Keys] {X------x--x-----} Bb3 Db4 F4 Ab4 | Ab3 C4 Eb4 F4 ; Ab3 Cb4 D4 Gb4 | Gb3 Bb3 Db4 F4 | Gb3 Bb3 Db4 F4 ; Gb3 A3 C4 F4
+pad [Rain Check: Blanket]
+lead [Rain Check: Window Guitar] F5/3! Ab5/1 F5/2 Eb5/2 Db5/4! r/4 | C5/3! Eb5/1 F5/2 Ab5/2 Gb5/4! D5/2, r/2 | Db5/3! F5/1 Gb5/2 F5/2 Bb4/4! r/4 | Bb4/2! Db5/2 F5/4! Eb5/2 C5/2 r/4
+lead2 Ab5/3! Bb5/1 Ab5/2 F5/2 Db5/4! r/4 | Eb5/3! F5/1 Ab5/2 C6/2 B5/4! Ab5/2, r/2 | Bb5/3! Ab5/1 F5/2 Db5/2 Gb5/4! r/4 | F5/2! Gb5/2 Bb5/4! A5/2 F5/2 r/4
+arp [Rain Check: Vibes After Dark] (. . . 2^ . . . . 3 . . . . 1^ . .)
+counter [The LangLibrary: Silk Choir] F5/16, | Eb5/8, D5/8, | Db5/16, | Db5/8, C5/8,
+
+= rnb | Second Hand Suit | Swung sixteenths, a snapping bass, stabs with sharp shoulders and a kit with a big front row | 97 | C minor | 0.3
+form Intro 4 bc|Verse 8 Bbcf|Chorus 8 Bbcmf|Verse 8 Bbf|Chorus 8 Bbcmf|Bridge 4 cm~|Chorus 16 Bbcmf|Outro 4 Bb
+mix kick=2.8 snare=3.1 hat=3.3 open=2.6 perc=12 bass=-0.1 chords=2 lead=7.6 pad=2.4 arp=-1 counter=6.1 master=2.5
+kit [AppleHead: Swingbeat Kit] perc=Shaker
+fx kick=Juicer: Smack@0.3 snare=Juicer: Crushed Room@0.3 snare=Halo: Snare Plate@0.18 hat=Pulp: Old Sampler@0.2 bass=Juicer: Fat Bass@0.3 chords=Drift: Dimension@0.4 lead=Halo: Bright Plate@0.18 arp=Drift: Wide Chorus@0.4 counter=Juicer: Front Row@0.3
+kick X..x...x..X..x..X..x...x..X.x...
+snare ....X..o.o..X.......X..o.o..X..x
+hat xoxxxoxoxoxxxoxoxoxxxoxoxoxxxxxo
+open ......x...............x.........
+perc ..o..o..o..o..o.
+light.hat x.xxx.xxx.xxx.xx
+light.snare ....X.......X...
+bass [The LangLibrary: Slap Bass] C2/2! r/1 C2/1 r/2 Eb2/1 r/1 C2/2! Bb1/2 G1/2 Bb1/2 | Ab1/2! r/1 Ab1/1 r/2 C2/1 r/1 Ab1/2! C2/2 Eb2/2 E2/2 | F2/2! r/1 F2/1 r/2 Ab2/1 r/1 F2/2! Eb2/2 C2/2 F#2/2 | G2/2! r/1 G2/1 r/2 F2/1 r/1 D2/2! B1/2 G1/2 B1/2
+chords [Sunset Grid: FM Electric] {X..x...x..X..x..} Eb3 G3 Bb3 D4 | Eb3 G3 Bb3 C4 | Eb3 G3 Ab3 C4 | F3 Ab3 B3 Eb4 ; F3 Ab3 B3 D4
+pad [The LangLibrary: Warm Analog]
+lead [The LangLibrary: Talkbox] G5/2! F5/1 Eb5/1 r/2 C5/2 Eb5/2! F5/2 G5/2 r/2 | G5/2! Eb5/1 C5/1 r/2 Bb4/2 C5/4! r/4 | Ab5/2! G5/1 F5/1 r/2 Eb5/2 F5/2! G5/2 Ab5/2 r/2 | G5/2! F5/1 D5/1 r/2 B4/2 D5/4! r/4
+lead2 Bb5/2! G5/1 Eb5/1 r/2 G5/2 Bb5/2! C6/2 Bb5/2 r/2 | C6/2! Bb5/1 G5/1 r/2 Eb5/2 G5/4! r/4 | C6/2! Ab5/1 G5/1 r/2 F5/2 Ab5/2! G5/2 F5/2 r/2 | Eb5/2! F5/1 G5/1 r/2 Ab5/2 B5/4! r/4
+arp [The LangLibrary: Muted Pluck] (0^ . 1^ . . 0^ . 2^ . . 1^ . 0^ . . 2)
+counter [The LangLibrary: Synth Brass] r/12 G4/1! r/1 Bb4/2 | r/12 G4/1! r/1 Eb4/2 | r/12 Ab4/1! r/1 C5/2 | r/12 B4/1! r/1 D5/2
+
+= disco | Mirrorball Avenue | Octaves underfoot, strings that swoop between the lines and a bass that never sits down | 118 | D minor | 0
+form Intro 8 ktb|Verse 8 Bbcf|Chorus 16 Bbcmf|Break 8 kbu|Verse 8 Bbcf|Chorus 16 Bbcmf|Outro 4 kt
+mix kick=1.3 snare=-0 hat=3.6 open=1.7 perc=2.2 bass=0.5 chords=8.8 lead=11.7 pad=4.6 arp=-2.5 counter=4.4 master=1.6
+kit [House Keys: House Kit] snare=Snare perc=Tom
+fx kick=Pulp: Glow@0.2 snare=Halo: Drum Room@0.18 open=Drift: Jet@0.25 bass=Juicer: Fat Bass@0.25 chords=Drift: Slow Phase@0.45 lead=Halo: Bright Plate@0.2 pad=Drift: Wide Chorus@0.3 counter=Halo: Vocal Hall@0.15 master=Pulp: Tube Warmth@0.12
+kick X...X...X...X...
+snare ....X.......X.......X.......X..o
+hat xoxxxoxxxoxxxoxx
+open ..X...X...X...X.
+perc ......................o.x.xx.xxx
+light.kick X...X...X...X...
+light.hat x.x.x.x.x.x.x.x.
+bass [House Keys: Jackin Bass] D2/1! r/1 D3/1 r/1 D2/1! r/1 D3/1 D2/1 F2/1! r/1 F3/1 r/1 A2/1! r/1 C3/2 | G1/1! r/1 G2/1 r/1 G1/1! r/1 G2/1 G1/1 B1/1! r/1 D2/1 r/1 F2/1! r/1 G2/2 | Bb1/1! r/1 Bb2/1 r/1 Bb1/1! r/1 Bb2/1 Bb1/1 D2/1! r/1 F2/1 r/1 A2/1! r/1 Bb2/2 | A1/1! r/1 A2/1 r/1 A1/1! r/1 A2/1 A1/1 C#2/1! r/1 E2/1 r/1 G2/1! r/1 E2/2
+bass2 D2/1! r/1 D3/1 D3/1 C3/1! r/1 A2/1 r/1 D2/1! D2/1 F2/1 r/1 A2/1! r/1 F2/2 | G1/1! r/1 G2/1 G2/1 F2/1! r/1 D2/1 r/1 G1/1! G1/1 B1/1 r/1 D2/1! r/1 B1/2 | Bb1/1! r/1 Bb2/1 Bb2/1 A2/1! r/1 F2/1 r/1 Bb1/1! Bb1/1 D2/1 r/1 F2/1! r/1 D2/2 | A1/1! r/1 A2/1 A2/1 G2/1! r/1 E2/1 r/1 A1/1! A1/1 C#2/1 r/1 E2/1! r/1 C#2/2
+chords [The LangLibrary: Velvet Rhodes] {X..x..x.X..x.x..} F3 A3 C4 E4 | F3 A3 B3 E4 | F3 A3 Bb3 D4 | E3 G3 C4 D4 ; E3 G3 C#4 F4
+pad [House Keys: Disco Strings]
+lead [The LangLibrary: Dusk Strings] A5/2! r/2 A5/1 G5/1 F5/2 E5/4! r/4 | D5/2! r/2 D5/1 E5/1 F5/2 G5/4! E5/2 r/2 | F5/2! r/2 F5/1 G5/1 A5/2 Bb5/4! D5/4 | D5/2! E5/2 G5/4! F5/2 E5/2 C#5/2 r/2
+lead2 D6/2! r/2 D6/1 C6/1 A5/2 F5/4! r/4 | B5/2! r/2 B5/1 A5/1 G5/2 E5/4! F5/2 r/2 | D6/2! r/2 C6/1 Bb5/1 A5/2 F5/4! Bb5/4 | C6/2! Bb5/2 A5/4! G5/2 E5/2 F5/2 r/2
+arp [The LangLibrary: Muted Pluck] (0^ . 0^ 2^ . 1^ . 2^ 0^ . 3 . 2^ . 1^ 0^)
+counter [House Keys: Funk Lead] r/12 C5/2, D5/2, | r/12 B4/2, D5/2, | r/12 A4/2, C5/2, | r/8 G4/2, A4/2, C#5/4,
+
+= disco | Satin Escalator | Brighter and quicker: a major turn that keeps climbing, brass answers and a flanged hat | 122 | A major | 0
+form Intro 4 cm>|Verse 8 Bbcf|Chorus 8 Bbcmf|Verse 8 Bbcf|Break 8 tbu|Chorus 16 Bbcmf|Bridge 4 cm~|Chorus 16 Bbcmf|Outro 4 Bb
+mix kick=1.9 snare=1.2 hat=4 open=1.3 perc=11.3 bass=-2.1 chords=-0.3 lead=2.6 pad=7.4 arp=6.2 counter=2.9 impact=3.5 crash=-2.4 master=1.3
+kit [Beatmaker: Club Pads] perc=Snap
+fx kick=Juicer: Smack@0.2 snare=Halo: Snare Plate@0.15 hat=Drift: Jet@0.3 bass=Pulp: Tube Warmth@0.3 chords=Breather: Gentle Breath@0.4 lead=Boomerang: Slapback@0.15 lead=Drift: Dimension@0.3 pad=Halo: Bright Plate@0.2 counter=Juicer: Fresh@0.3 master=Juicer: Loud and Clear@0.2
+kick X...X...X...X...X...X...X...X.x.
+snare ....X.......X...
+hat x.xxx.xxx.xxx.xxx.xxx.xxx.xxxxxx
+open ..X...X...X...X.
+perc ...o..o...o..o.....o..o...o..oo.
+light.kick X...X...X...X...
+light.hat x.xxx.xxx.xxx.xx
+bass [House Keys: Donk] D2/2! D3/1 r/1 A2/2 D3/2 F#2/2! A2/2 D2/2 D#2/2 | E2/2! E3/1 r/1 B2/2 E3/2 G#2/2! E2/2 D2/2 C2/2 | C#2/2! C#3/1 r/1 G#2/2 C#3/2 E2/2! G#2/2 C#2/2 E2/2 | F#2/2! F#1/1 r/1 C#2/2 F#2/2 A2/2! F#2/2 E2/2 C#2/2
+chords [House Keys: Classic M Piano] {X.x..x.xX.x..x..} F#3 A3 C#4 E4 | G#3 B3 D4 E4 | G#3 B3 C#4 E4 | A3 C#4 E4 F#4
+pad [The LangLibrary: Warm Analog]
+lead [The LangLibrary: Whistle] F#5/2! A5/2 r/1 F#5/1 E5/2 C#5/4! E5/2 r/2 | G#5/2! B5/2 r/1 G#5/1 F#5/2 E5/4! D5/2 r/2 | E5/2! G#5/2 r/1 B5/1 G#5/2 E5/4! C#5/2 r/2 | A5/2! C#6/2 r/1 A5/1 F#5/2 E5/4! C#5/2 r/2
+lead2 A5/2! C#6/2 r/1 D6/1 C#6/2 A5/4! F#5/2 r/2 | B5/2! D6/2 r/1 C#6/1 B5/2 G#5/4! E5/2 r/2 | G#5/2! B5/2 r/1 C#6/1 B5/2 G#5/4! E5/2 r/2 | C#6/2! A5/2 r/1 F#5/1 A5/2 C#6/6! r/2
+arp [The LangLibrary: Retro Runner] (0^ . . . 1^ . . . 2^ . . . 1^ . . .)
+counter [Sunset Grid: Skyline Brass] r/10 A4/1! r/1 C#5/2 r/2 | r/10 B4/1! r/1 D5/2 r/2 | r/10 B4/1! r/1 E5/2 r/2 | r/10 C#5/1! r/1 A4/2 r/2
+
+= dubstep | Flooded Stairwell | Deep and half time: one sub that slides, dub echoes and a flute far down the hall | 140 | F minor | 0.1
+form Intro 8 tc~|Build 8 cmu>|Drop 16 Bbmf|Break 8 cm~|Build 4 tcu>|Drop 16 Bbcmf|Outro 8 lc~
+mix kick=-0.8 snare=5.8 hat=5.1 open=4.3 perc=-7.3 bass=-3.7 chords=4.8 lead=4.4 pad=3.8 arp=2.9 counter=8.9 impact=4.4 crash=-0.1 master=-1.9
+kit [Beatmaker: Rolling Sub] snare=Snare perc=Rim
+fx kick=Pulp: Tube Warmth@0.2 snare=Halo: Dark Hall@0.2 perc=Boomerang: Dub Siren@0.3 bass=Pulp: Folded@0.15 chords=Boomerang: Tape Echo@0.35 lead=Boomerang: Dotted Eighth@0.2 lead=Drift: Tape Wobble@0.25 pad=Breather: Bar Swell@0.35 counter=Halo: Frozen@0.2
+kick X.........x.....X..x......x.....
+snare ........X...............X.....o.
+hat ..x..x..x..x..xx..x..x..x.xx.xo.
+open ......................x.........
+perc ...o.......o..o......o.o.......o
+light.hat ..x...x...x...x.
+light.snare ........X.......
+bass [Trapdoor: Gliding 808] F1/6! r/2 Ab1/3 C2/3~ F1/2 | Db2/6! r/2 C2/3 Ab1/3~ Db2/2 | Bb1/6! r/2 Db2/3 F2/3~ Bb1/2 | C2/6! r/2 E2/3 G1/3~ C2/2
+bass2 F1/4! F2/2~ Eb2/2 r/2 C2/2 Ab1/2 F1/2 | Db2/4! Ab2/2~ F2/2 r/2 Db2/2 C2/2 Ab1/2 | Bb1/4! F2/2~ Db2/2 r/2 Bb1/2 C2/2 Db2/2 | C2/4! G2/2~ E2/2 r/2 C2/2 Bb1/2 G1/2
+chords [Steelworks: Dub Chord] {..X........x....} Ab3 C4 Eb4 G4 | Ab3 C4 Db4 F4 | Ab3 Bb3 Db4 F4 | G3 Bb3 Db4 E4
+pad [The LangLibrary: Deep Ocean]
+lead [Slidewinder: Night Flute] C5/6! Eb5/2 C5/2! Ab4/2 G4/4 | F4/4! Ab4/2 C5/2 Db5/6! r/2 | Db5/6! F5/2 Db5/2! Bb4/2 Ab4/4 | G4/4! Bb4/2 Db5/2 E5/4! C5/2 r/2
+lead2 G5/6! F5/2 Eb5/2! C5/2 Ab4/4 | Ab5/4! F5/2 C5/2 Db5/6! r/2 | F5/6! Ab5/2 F5/2! Db5/2 Bb4/4 | E5/4! G5/2 Bb5/2 G5/4! E5/2 r/2
+arp [The LangLibrary: Water Drop] (. . . 2^ . . . . . . 0^ . . . 3 .)
+counter [Breakneck: Siren Dub] r/16 | r/12 Ab4/4, | r/16 | r/12 G4/4,
+
+= dubstep | Copper Nursery | A music box wound too tight, then a growl that talks back in threes | 142 | C# minor | 0
+form Intro 4 m~|Build 8 cmu>|Drop 8 Bbf|Drop 8 Bbcmf|Break 8 cm~|Build 4 tmu>|Drop 16 Bbcmf|Outro 4 m~
+mix kick=-4.2 snare=3.4 hat=4.9 open=3 perc=8.3 bass=-4.5 chords=-3.2 lead=2.7 pad=3.8 arp=-2 counter=7.2 impact=4.4 crash=0.2 master=-1.5
+kit [Beatmaker: Amen Weather] snare=Snare perc=Tom
+fx kick=Pulp: Clipped@0.3 snare=Juicer: Crushed Room@0.35 snare=Halo: Drum Room@0.25 hat=Pulp: Eight Bit@0.12 bass=Juicer: Neuro@0.45 bass=Pulp: Metal Fold@0.2 chords=Juicer: Over the Top@0.3 lead=Drift: Found in the Attic@0.35 lead=Halo: Shimmer@0.2 pad=Halo: Dark Hall@0.25 master=Juicer: Loud Master@0.2
+kick X..X......X.....X.....X..X..x...
+snare ........X...............X.......
+hat x.x.x.x...x.x.xxx.x.x.x...x.xxxx
+open ......x...............x.........
+perc ............o.oo..........o.o.xx
+light.hat x...x...x...x...
+light.snare ........X.......
+bass [Breakneck: Tear Out] C#2/3! C#2/1 r/2 E2/2~ C#2/3! C#2/3~ G#1/2 | C#2/2! r/1 C#2/1 E2/2 F#2/2~ G#2/3! E2/3~ C#2/2 | A1/3! A1/1 r/2 C#2/2~ A1/3! A1/3~ E2/2 | G#1/2! r/1 G#1/1 B1/2 D#2/2~ G#1/3! F##2/3~ D#2/2
+chords [The LangLibrary: Supersaw Wall] {X---..X-----..x.} G#3 C#4 E4 | G#3 B3 E4 | A3 C#4 E4 | G#3 B3 D#4 ; F##3 B#3 D#4
+pad [Trapdoor: Fog]
+lead [The LangLibrary: Music Box] G#5/2! E5/2 C#5/2 E5/2 G#5/2! A5/2 G#5/4 | B5/2! G#5/2 E5/2 G#5/2 F#5/2! E5/2 C#5/4 | C#6/2! A5/2 E5/2 A5/2 C#6/2! B5/2 A5/4 | D#6/2! B5/2 G#5/2 B5/2 D#5/2! F##5/2 G#5/4
+lead2 E5/2! G#5/2 C#6/2 B5/2 G#5/2! E5/2 G#5/4 | E5/2! G#5/2 B5/2 A5/2 G#5/2! F#5/2 E5/4 | E5/2! A5/2 C#6/2 E6/2 C#6/2! A5/2 E5/4 | D#5/2! G#5/2 B5/2 D#6/2 B#5/2! A5/2 F##5/4
+arp [The LangLibrary: Glassy Drops] (2^ . . 1^ . . 0^ . . 1^ . . 2^ . 0^ .)
+counter [Slidewinder: Tremolo Strings] G#4/16, | G#4/8, B4/8, | A4/16, | G#4/8, F##4/8,
+
+= cinematic | The Long Causeway | Low strings and a horn theme that takes eight bars to say its name, with drums rising like water | 78 | D minor | 0
+form Intro 8 c~|Theme 8 cm~|Rise 8 lbcm|Rise 4 lbcmu>|Climax 16 Bbcmf|Quiet 4 cm~|Climax 16 Bbcmf|Outro 8 c~
+mix kick=2.5 snare=9.8 hat=6.5 open=-0.1 perc=12 bass=-2.5 chords=5.1 lead=8.4 pad=7.1 arp=3.8 counter=6 impact=2.6 crash=3.6 master=0.6
+kit [Beatmaker: Analog Pads] snare=LowTom perc=Tom open=Crash hat=Shaker
+fx kick=Halo: Dark Hall@0.25 snare=Halo: Cathedral@0.3 perc=Halo: Dark Hall@0.3 bass=Juicer: Fat Bass@0.25 chords=Halo: Cathedral@0.2 lead=Halo: Vocal Hall@0.2 pad=Halo: Angel Pad@0.25 counter=Halo: Shimmer@0.15 impact=Juicer: Crushed Room@0.3 master=Juicer: Glue@0.25
+kick X.....x.X.......X.....x.X...x...
+snare ............X...............X.x.
+hat x.oox.oox.oox.oo
+open X...............................
+perc ..xo..x...xo..xx..xo..x...xoxxxx
+light.hat x...x...x...x...
+light.perc ......x.......x.
+bass [Slidewinder: Frozen Sub] D2/16! | C2/16! | Bb1/16! | F2/8! E2/8 | G1/16! | D2/8! C2/8 | Bb1/16! | A1/16!
+bass2 D2/12! A1/4 | C2/12! G1/4 | Bb1/12! F2/4 | F2/8! E2/8 | G1/12! D2/4 | D2/8! C2/8 | Bb1/12! G1/4 | A1/8! C#2/8
+chords [Slidewinder: Cold Strings] {X---------------} F3 A3 D4 | E3 G3 C4 | F3 Bb3 D4 | F3 A3 C4 ; E3 G3 C4 | D3 G3 Bb3 | D3 F3 A3 ; E3 G3 C4 | D3 F3 Bb3 | E3 A3 D4 ; E3 A3 C#4
+pad [Slidewinder: Winter Choir]
+lead [The LangLibrary: Big Horns] D4/8! A4/6 G4/2 | E4/12! C4/4 | D4/8! F4/4 Bb4/4 | A4/8! G4/8 | Bb4/8! A4/4 G4/4 | F4/8! E4/4 C4/4 | D4/6! F4/6 G4/4 | A4/16!
+lead2 D5/8! F5/6 E5/2 | C5/12! G4/4 | D5/8! F5/4 D5/4 | C5/8! E5/4 G5/4 | G5/8! F5/4 D5/4 | A5/8! G5/4 E5/4 | F5/6! D5/6 Bb4/4 | D5/8! C#5/8
+arp [The LangLibrary: Concert Harp] (0 . 1 . 2 . 0^ . 1^ . 0^ . 2 . 1 .)
+counter [The LangLibrary: Film Tension] A4/16, | G4/16, | F4/8, D4/8, | F4/8, E4/8, | D4/8, G4/8, | A4/8, G4/8, | F4/16, | E4/16,
+
+= cinematic | Beacon Road | A felt piano that will not hurry, plucked strings that will, and a Phrygian door at the end | 104 | E minor | 0
+form Intro 4 cm~|Theme 8 lbcm|Stop 4 c~u|Climax 8 Bbcmf|Quiet 8 cm~|Rise 8 tbcu>|Climax 16 Bbcmf|Outro 4 m~
+mix kick=1.7 snare=6 hat=7.4 open=2.4 perc=11.8 bass=-0.3 chords=-4.7 lead=12 pad=6.5 arp=1.9 counter=5.4 impact=-0.6 crash=3.9 master=2.4
+kit [The LangLibrary: Synthwave Kit] snare=Tom perc=808 open=Crash hat=Rim
+fx kick=Juicer: Crushed Room@0.2 kick=Halo: Dark Hall@0.15 snare=Halo: Dark Hall@0.3 hat=Boomerang: Wide Eighths@0.2 perc=Pulp: Tube Warmth@0.3 bass=Pulp: Torn Speaker@0.15 chords=Boomerang: Smeared@0.15 lead=Halo: Cathedral@0.25 lead=Drift: Tape Wobble@0.15 counter=Halo: Dark Hall@0.3 impact=Pulp: Clipped@0.2 master=Juicer: Fresh@0.15
+kick X...X..XX.......X...X..XX..XX.X.
+snare ........X...............X...X.xx
+hat x.o.x.oox.o.x.oo
+open X...............................
+perc ..x...x...x.x...
+light.hat x...x...x...x...
+light.kick X...............
+bass [Slidewinder: Brooklyn Growl] E2/6! r/2 E2/4 B1/4 | C2/6! r/2 C2/4 G1/4 | A1/6! r/2 A1/4 C2/4 | F2/6! r/2 F2/2 E2/2 D#2/4
+bass2 E2/3! E2/3 r/2 E2/3! G2/3 B1/2 | C2/3! C2/3 r/2 C2/3! E2/3 G1/2 | A1/3! A1/3 r/2 A1/3! C2/3 E2/2 | F2/3! F2/3 r/2 F2/3! E2/3 B1/2
+chords [Slidewinder: Staccato Strings] {X.xxX.xxX.xxX.xx} E3 G3 B3 F#4 | E3 G3 C4 E4 | E3 A3 C4 E4 | F3 A3 C4 E4 ; F#3 A3 B3 D#4
+pad [Slidewinder: Cold Strings]
+lead [The LangLibrary: Midnight Felt] B4/4! E5/4 F#5/4! G5/4 | E5/6! D5/2 C5/4! G4/4 | A4/4! C5/4 E5/4! B5/4 | A5/6! G5/2 F#5/4! D#5/4
+lead2 E5/4! G5/4 B5/4! E6/4 | D6/6! C6/2 G5/4! E5/4 | C6/4! B5/4 A5/4! E5/4 | F5/6! A5/2 B5/4! D#6/4
+arp [Slidewinder: Icicle] (0^ . 2^ . 1^ . 2^ . 3 . 2^ . 1^ . 2^ .)
+counter [Slidewinder: Sorrow Lead] E5/16, | E5/16, | E5/16, | F5/8, D#5/8,
+
+= trap | Balcony Sugar | The sweet side of trap: icy bells over jazzy major ninths, a springy 808 and no menace at all | 154 | E major | 0
+form Intro 4 cm>|Hook 8 Bbcmf|Verse 8 lbcm|Verse 8 Bbcf|Hook 8 Bbcmf|Bridge 4 c~u|Hook 16 Bbcmf|Outro 4 m~
+mix kick=-1 snare=-1.9 hat=2.9 open=4.2 perc=5.3 bass=-3.6 chords=-1.1 lead=4.7 pad=0.7 arp=4.2 counter=7.8 impact=3.9 crash=0.2 master=-1.6
+kit [Beatmaker: Clean Bounce] snare=Snap perc=Rim
+fx bass=Pulp: 808 Heat@0.2 lead=Boomerang: Wide Eighths@0.15 chords=Drift: Wide Chorus@0.35 counter=Halo: Shimmer@0.25
+kick X..X......X..X..X.....X.x.....x.
+snare ........X...............X..o....
+hat x.x.xxx.x.x.x.xxx.x.x.x.xoxoxxx.
+open ..........x...............x.....
+perc ..x....o..x....o..x....o....x..o
+light.hat x...x.x.x...x.x.
+light.snare ........X.......
+bass [Trapdoor: Spinz Punch] A1/3! A1/5 r/2 A1/3! E2/3 | G#1/6! D#2/2 C#2/2! C#2/5! G1/1~ | F#1/3! F#1/5 r/2 F#1/3! C#2/3 | B1/6! F#2/2 B1/2! B1/4 D#2/2~
+bass2 A1/3! A1/3 E2/2 r/2 A1/3! C#2/3~ | G#1/6! B1/2~ C#2/2! C#2/3! E#2/2 G1/1~ | F#1/3! F#1/3 C#2/2 r/2 F#1/3! E2/3~ | B1/6! F#2/2 B1/2! F#2/2 A2/2~ D#2/2
+chords [The LangLibrary: Neo Soul Keys] {X-----X--x------} E3 B3 C#4 G#4 | F#3 B3 D#4 G#4 ; E#3 B3 D4 G#4 | E3 A3 C#4 G#4 | E3 A3 C#4 F#4 ; D#3 A3 C4 F#4
+pad [The LangLibrary: Breath of Glass]
+lead [Trapdoor: Icy Bell] r/2 E5/2 G#5/3! F#5/1 E5/4 C#5/4 | r/2 D#5/2 F#5/3! G#5/1 E#5/4 D5/4 | r/2 E5/2 G#5/3! A5/1 C#6/4! A5/2 G#5/2 | r/2 E5/2 F#5/3! E5/1 D#5/4 C5/2, B4/2,
+lead2 G#5/2! E5/1 G#5/1 B5/3! G#5/1 E5/4 F#5/2 G#5/2 | F#5/2! D#5/1 F#5/1 B5/3! G#5/1 E#5/4 G#5/2 D5/2 | E5/2! C#5/1 E5/1 A5/3! C#6/1 E6/4! C#6/2 A5/2 | E5/2! C#5/1 E5/1 F#5/3! A5/1 D#6/4! C6/2 A5/2
+arp [The LangLibrary: Island Kalimba] (. . . . 2^ . . 1^ . . 3 . . . 0^ .)
+counter [The LangLibrary: Flute Dreams] B4/2, r/10 B4/4, | D#5/2, r/10 B4/4, | C#5/2, r/10 C#5/4, | C#5/2, r/8 A4/6,
+
+= drill | Second-Hand Trumpet | Jazz drill: smoky piano voicings, a muted trumpet that lags behind and a deep, round slide bass | 138 | Bb minor | 0
+form Intro 4 c~|Verse 8 Bbcf|Hook 8 Bbcmf|Break 4 cb|Verse 8 Bbcf|Hook 8 Bbcmf|Break 4 cm>u|Hook 16 Bbcmf|Outro 4 cm~
+mix kick=-0.5 snare=0.1 hat=4.3 open=5.7 perc=12 bass=-5.1 chords=0.7 lead=4.3 pad=0.2 arp=4.1 counter=2.6 impact=3.8 crash=-0.3 master=-0.5
+kit [Beatmaker: Cold Block] perc=Rim
+fx lead=Halo: Warm Room@0.25 chords=Drift: Tape Wobble@0.3 bass=Pulp: Tube Warmth@0.25 master=Drift: Vinyl@0.12
+kick X.....X....X......X..X....x.....
+snare ........X.....o.......o.....X...
+hat x..x..x.x..x..xxx..x..x.xxx.x.x.
+open ....................x...........
+perc ...o.....o..o......o.....o....o.
+light.hat x..x..x.x..x..x.
+light.snare ........X...................X...
+bass [Slidewinder: Frozen Sub] Gb1/6! Gb1/5! Bb1/3~ Db2/2~ | F1/2 F1/3! F1/5! A1/3 C2/3~ | Bb1/6! Bb1/5! F2/3~ Ab2/2~ | Eb2/2! Eb2/3! Bb1/3 Ab1/2! C2/3 Eb2/3~
+bass2 Gb1/6! Gb2/3~ F2/2~ Db2/3 Bb1/2 | F1/2 F1/3! C2/3 F1/2! Eb2/3~ C2/3~ | Bb1/6! Bb2/3~ Ab2/2~ F2/3 Db2/2 | Eb2/2! Eb2/3! Db2/3 Ab1/2! Gb2/3~ Eb2/3~
+chords [Cratedigger: Jazz Upright Piano] {X---..x---..x-..} Bb3 Db4 F4 Ab4 | A3 C4 Eb4 Gb4 | Ab3 C4 Db4 F4 | Gb3 Bb3 Db4 F4 ; Gb3 Bb3 C4 F4
+pad [Cratedigger: Soul Strings]
+lead [Cratedigger: Mute Trumpet] r/4 Bb4/2 Db5/2 F5/6! Ab5/2 | Gb5/3! F5/3 Eb5/2 C5/4 A4/4 | r/4 Ab4/2 C5/2 F5/6! Eb5/2 | Db5/2 F5/2 Bb5/4! Ab5/2 F5/2 C5/4
+lead2 Ab5/2! F5/2 C6/4! Bb5/2 Ab5/2 F5/4 | A5/3! Gb5/3 Eb5/2 Gb5/3 Eb5/3 C5/2 | Db5/2! F5/2 Ab5/4! C6/2 Ab5/2 F5/4 | Gb5/2! Bb5/2 Db6/4! C6/2 Bb5/2 F5/2 r/2
+arp [Rain Check: Vibes After Dark] (. . . . . . 3 . . 2^ . . 1^ . . .)
+counter [The LangLibrary: Reed Solo] Db5/3, Bb4/3, r/10 | r/10 Eb5/2, Gb5/4, | Ab4/4, r/12 | r/10 Eb5/2, F5/4,
+
+= house | Mirror Polish | Filtered disco house: a slap bass that never stops talking and a robot voice with the tune | 119 | D major | 0.08
+form Intro 4 ktc~|Groove 8 Bbcf|Build 4 ktcu>|Drop 16 Bbcmf|Strip 4 kb|Break 8 cm~|Drop 16 Bbcmf|Outro 4 ktb
+mix kick=1.4 snare=0.6 hat=7.2 open=-0.7 perc=1.3 bass=4.4 chords=7.9 lead=4.9 pad=4.5 arp=0.5 counter=7.1 impact=4.1 crash=1.2 master=-0.4
+kit [Beatmaker: Deep Rooms] perc=Shaker
+fx chords=Drift: Slow Phase@0.45 chords=Breather: Classic Pump@0.4 lead=Boomerang: Quarter Ping@0.12 master=Drift: Vinyl@0.1
+kick X...X...X...X...X...X...X...X..o
+snare ....X.......X..o....X..o....X.o.
+hat xoo.xoo.xoo.xooo
+open ..X...X...X...X.
+perc o.xoo.xoo.xoo.xxo.xoo.xoo.xxo.xx
+light.kick X...X...X...X...
+light.hat ..x...x...x..ox.
+bass [The LangLibrary: Slap Bass] G1/2! r/1 G2/1 G1/1 r/1 D2/2 G1/1! r/1 B1/2 D2/2 E2/2 | F#1/2! r/1 F#2/1 F#1/1 r/1 C#2/2 B1/1! r/1 B1/1 B2/1 r/1 A2/1 F#2/2 | E2/2! r/1 E2/1 D2/1 r/1 B1/2 E2/1! r/1 B1/2 D2/2 E2/2 | A1/2! r/1 A2/1 A1/1 r/1 E2/2 A1/1! r/1 C#2/2 A1/2 F#1/2~
+bass2 G1/1! G1/1 r/1 G2/1 r/1 F#2/1 D2/2 G1/1! r/1 B1/1 D2/1 E2/1 r/1 G2/2 | F#1/1! F#1/1 r/1 F#2/1 r/1 E2/1 C#2/2 B1/1! r/1 B1/1 D#2/1 F#2/1 r/1 A2/2 | E2/1! E2/1 r/1 E3/1 r/1 D3/1 B2/2 E2/1! r/1 G2/1 B2/1 D3/1 r/1 B2/2 | A1/1! A1/1 r/1 A2/1 r/1 G2/1 E2/2 A1/1! r/1 C#2/1 E2/1 G2/1 r/1 F#2/2
+chords [House Keys: Deep Electric] {x..xX..x..xX..x.} A3 B3 D4 F#4 | A3 C#4 E4 F#4 ; A3 C4 D#4 F#4 | G3 B3 D4 F#4 | G3 B3 C#4 F#4
+pad [House Keys: Disco Strings]
+lead [The LangLibrary: Talkbox] D5/2 F#5/3! A5/3 F#5/4 r/4 | E5/2 F#5/3! A5/3 D#5/4 r/4 | D5/2 F#5/3! A5/3 B5/4! A5/2 F#5/2 | E5/2 F#5/3! G5/3 E5/2 C#5/2 r/4
+lead2 D5/1 E5/1 F#5/3! A5/3 D6/3! B5/1 A5/4 | E5/1 F#5/1 A5/3! C#6/3 C6/3! A5/1 F#5/4 | D5/1 F#5/1 B5/3! D6/3 E6/3! D6/1 B5/4 | C#6/1 B5/1 A5/3! F#5/3 G5/3! E5/1 C#5/4
+arp [Palmwine: Palm Muted] (1^ . . 1^ 2^ . 1^ . . 1^ . 2^ . 1^ . .)
+counter [The LangLibrary: Dusk Strings] D5/12, r/4 | C#5/8, C5/8, | B4/12, r/4 | C#5/8, r/4 D5/1, E5/1, F#5/1, G5/1,
+
+= trance | Salt Geometry | Psychedelic trance: a galloping bass, a scale with one dark step in it and a lead that chatters in code | 142 | F# minor | 0
+form Intro 4 kt>|Groove 8 Bbf|Groove 8 Bbcf|Break 8 cm~|Build 4 cu>|Drop 16 Bbcmf|Break 4 m~|Build 4 cmu>|Drop 16 Bbcmf|Outro 8 ktb
+mix kick=0.6 snare=0.3 hat=3.8 open=-1.3 perc=1.6 bass=6.5 chords=1.8 lead=5.7 pad=4.5 arp=7.2 counter=8.3 impact=4.9 crash=-0.8 master=-0.5
+kit [Beatmaker: Club Machine] perc=Rim
+fx lead=Drift: Slow Phase@0.3 chords=Boomerang: Dotted Eighth@0.25 counter=Boomerang: Ghost Trail@0.3 arp=Timepeel: Trance Gate@0.35
+kick X...X...X...X...X...X...X...X...
+snare ....X.......X.......X.......X.oo
+hat o.xxo.xxo.xxo.xxo.xxo.xxo.xxoxxx
+open ..X...X...X...X.
+perc ......x..x............x..x.x..o.
+light.kick X...X...X...X...
+light.hat ..x..ox...x..ox.
+bass [Skyhook: Psy Bass] r/1 F#1/1! F#1/1 F#1/1, r/1 F#1/1! F#1/1 F#1/1, r/1 F#1/1! F#1/1 F#1/1, r/1 F#1/1! F#1/1 F#1/1, | r/1 F#1/1! F#1/1 F#1/1, r/1 F#1/1! F#1/1 F#1/1, r/1 F#1/1! F#1/1 F#1/1, r/1 E2/1! C#2/1 F#1/1, | r/1 G1/1! G1/1 G1/1, r/1 G1/1! G1/1 G1/1, r/1 G1/1! G1/1 G1/1, r/1 G1/1! G1/1 G2/1, | r/1 F#1/1! F#1/1 F#1/1, r/1 F#1/1! F#1/1 F#1/1, r/1 F#1/1! F#1/1 F#1/1, r/1 A1/1! C#2/1 F#1/1, | r/1 D2/1! D2/1 D2/1, r/1 D2/1! D2/1 D2/1, r/1 D2/1! D2/1 D2/1, r/1 D2/1! D2/1 A1/1, | r/1 E2/1! E2/1 E2/1, r/1 E2/1! E2/1 E2/1, r/1 E2/1! E2/1 E2/1, r/1 E2/1! B1/1 E2/1, | r/1 G1/1! G1/1 G1/1, r/1 G1/1! G1/1 G1/1, r/1 E2/1! E2/1 E2/1, r/1 E2/1! D2/1 G1/1, | r/1 F#1/1! F#1/1 F#1/1, r/1 F#1/1! F#1/1 F#1/1, r/1 F#1/1! F#1/1 F#1/1, r/1 A#1/1! C#2/1 E2/1
+chords [The LangLibrary: Glassy Drops] {X.....x...x..x..} A3 C#4 F#4 | A3 C#4 E4 | B3 D4 G4 | A3 C#4 F#4 | A3 D4 F#4 | B3 E4 G4 | B3 D4 G4 ; B3 E4 G4 | A#3 C#4 E4 G4
+pad [The LangLibrary: Orion Sweep]
+lead [Skyhook: Psy Lead] F#5/1! r/1 F#5/1 G5/1 F#5/1! r/1 E5/1 F#5/1 C#5/2! r/1 E5/1 F#5/2 r/2 | F#5/1! r/1 F#5/1 G5/1 A5/1! r/1 G5/1 F#5/1 E5/2! r/1 C#5/1 E5/2 r/2 | G5/1! r/1 G5/1 A5/1 B5/1! r/1 A5/1 G5/1 D5/2! r/1 F#5/1 G5/2 r/2 | F#5/1! r/1 E5/1 C#5/1 A4/1! r/1 C#5/1 E5/1 F#5/4! r/4 | A5/1! r/1 A5/1 B5/1 A5/1! r/1 F#5/1 A5/1 D5/2! r/1 E5/1 F#5/2 r/2 | B5/1! r/1 B5/1 C#6/1 B5/1! r/1 G5/1 B5/1 E5/2! r/1 F#5/1 G5/2 r/2 | D6/1! r/1 D6/1 C#6/1 B5/1! r/1 A5/1 G5/1 B5/2! r/1 A5/1 G5/2 E5/2 | A#5/1! r/1 G5/1 E5/1 C#5/1! r/1 E5/1 G5/1 F#5/4! r/4
+lead2 C#6/6! B5/2 A5/4 F#5/4 | E5/6! F#5/2 A5/4 C#6/4 | D6/6! B5/2 G5/4 B5/4 | A5/6! G5/2 F#5/8! | D6/6! C#6/2 A5/4 F#5/4 | E6/6! D6/2 B5/4 G5/4 | D6/4! G5/4 E6/4! B5/4 | C#6/6! A#5/2 F#5/8!
+arp [Skyhook: Crystal Gate] (0^ . . 1^ . . 2^ . . 1^ . . 2^ . 0^ .)
+counter [The LangLibrary: Theremin] r/16 | r/8 C#5/8, | r/16 | r/8 C#5/4, A4/4, | r/16 | r/8 B4/8, | D5/8, B4/8, | A#4/8, C#5/6, r/2
+
+= techno | Loading Bay | Broken techno: the kick dodges the beat, dark stabs move in parallel and three pings answer | 137 | G minor | 0
+form Intro 4 t|Groove 8 Bbf|Groove 8 Bbcmf|Strip 4 ktb|Peak 16 Bbcmf|Break 8 cm~u|Peak 16 Bbcmf|Outro 8 kt
+mix kick=2 snare=-0.2 hat=5.2 open=3.4 perc=7.9 bass=3.1 chords=0.8 lead=-9 pad=1.2 arp=2.8 counter=1.9 impact=4 crash=-0.9 master=0
+kit [Beatmaker: Rumble Bunker] perc=Rim
+fx bass=Pulp: Clipped@0.2 chords=Boomerang: Tape Echo@0.25 lead=Boomerang: Endless@0.18 perc=Halo: Drum Room@0.25
+kick X.....X...X.....X..X......X..x..
+snare ............X......o........X..o
+hat xooxooxoxooxooxo
+open ......x.......x.......x...x...x.
+perc ...o.x.....o.x......x..o...x.xo.
+light.kick X.....X...X.....
+light.hat ..x...x...x...x.
+bass [Steelworks: Industrial Drive] r/2 G1/1! G1/1 r/1 Bb1/1 r/2 G1/2! r/3 F1/1 G1/1! r/1 | r/1 G1/1! G1/1 r/2 G1/2! Bb1/1 r/1 G1/1! r/2 Ab1/2 r/1 G1/1 | r/2 Bb1/1! Bb1/1 r/1 Db2/1 r/2 Bb1/2! r/3 Ab1/1 Bb1/1! r/1 | r/1 Ab1/1! Ab1/1 r/2 Ab1/2! C2/1 r/1 D2/1! r/2 C2/2 r/1 F#1/1
+bass2 r/2 G1/1! G1/1 r/1 Bb1/1 r/1 G1/1 G2/2! r/1 F2/1 r/1 D2/1 G1/1! Bb1/1 | r/1 G1/1! G1/1 r/1 G1/1 C2/2! Bb1/1 r/1 G2/1! r/1 F2/1 Ab1/2 G1/1! G1/1 | r/2 Bb1/1! Bb1/1 r/1 Db2/1 r/1 Bb1/1 Bb2/2! r/1 Ab2/1 r/1 F2/1 Bb1/1! Db2/1 | r/1 Ab1/1! Ab1/1 r/1 Ab1/1 Eb2/2! C2/1 r/1 D2/1! r/1 D3/1 C3/2 A2/1! F#2/1
+chords [Kaleido: Prism Pluck] {...X....X....x..} F3 Bb3 D4 A4 | F3 Bb3 C4 G4 | Ab3 Db4 F4 C5 | G3 C4 Eb4 G4 ; F#3 C4 D4 A4
+pad [The LangLibrary: Dirty Halo]
+lead [Steelworks: Ping] r/4 D5/1! r/2 D5/1 r/2 Bb5/2! A5/2 r/2 | r/4 D5/1! r/2 D5/1 r/2 C5/2! G5/2 r/2 | r/4 F5/1! r/2 F5/1 r/2 Db6/2! C6/2 r/2 | r/4 Eb5/1! r/2 G5/1 D5/3! C5/3 A4/2
+lead2 G5/1! r/2 D5/1 r/2 D5/1 F5/1 r/2 Bb5/2! A5/2 D5/2 | G5/1! r/2 D5/1 r/2 D5/1 F5/1 r/2 C6/2! Bb5/2 G5/2 | Ab5/1! r/2 F5/1 r/2 F5/1 Ab5/1 r/2 Eb6/2! Db6/2 C6/2 | G5/1! r/2 Eb5/1 r/2 G5/1 C6/1 D6/3! C6/3 A5/2
+arp [The LangLibrary: Rubber Pluck] (. 0 . . 2 . . 1 . . 0 . 3 . . 2)
+counter [The LangLibrary: Hoover] r/16 | r/10 G3/6, | r/16 | r/8 D4/8,
+
+= dnb | Fernhouse | Atmospheric jungle: chopped breaks, a dub sub with holes in it and a flute over borrowed chords | 164 | B minor | 0
+form Intro 8 c~|Build 4 tcmu>|Drop 16 Bbcmf|Break 8 cm~|Drop 16 Bbcf|Strip 4 tb|Drop 16 Bbcmf|Outro 8 tcm~
+mix kick=-1 snare=5 hat=2.9 open=4 perc=8.8 bass=12 chords=8.7 lead=2.9 pad=0.5 arp=6.3 counter=-1.5 impact=4.2 crash=-0 master=0.7
+kit [Beatmaker: Amen Weather] perc=Tom
+fx snare=Halo: Snare Plate@0.18 lead=Boomerang: Tape Echo@0.22 counter=Boomerang: Dub Siren@0.25 master=Drift: Cassette@0.12
+kick X.X.......X.....X.X....X..X.....
+snare ....X..o.o..X..o...o..o.o...Xo..
+hat x.x.xox.x.xxxox.x.xox.x.xxx.x.x.
+open ..............x...........x.....
+perc ..o..oo....o..x...o..oo...o..xoo
+light.hat x.x.xox.x.x.xox.
+light.perc ..o..oo....o..x.
+bass [The LangLibrary: Pressure] B1/3! r/1 B1/2 r/4 F#1/2 A1/2 B1/2 | r/2 B1/4! r/2 D2/2 r/2 B1/2 A1/2 | G1/3! r/1 G1/2 r/4 D2/2 B1/2 G1/2 | r/2 G1/4! r/2 B1/2 r/2 A1/2 F#1/2 | E2/3! r/1 E2/2 r/4 B1/2 D2/2 E2/2 | r/2 E2/4! r/2 G2/2 r/2 E2/2 D2/2 | C2/3! r/1 C2/2 r/4 G1/2 B1/2 C2/2 | F#1/4! r/2 F#1/2 r/2 C#2/2 E2/2 A#1/2
+chords [The LangLibrary: Velvet Rhodes] {X--..x---....... ..X--.....x--...} A3 D4 F#4 C#5 | A3 D4 E4 C#5 | B3 D4 F#4 A4 | B3 D4 F#4 C#5 | G3 D4 F#4 B4 | G3 D4 F#4 A4 | B3 E4 F#4 B4 | B3 E4 F#4 C#5 ; A#3 E4 F#4 C#5
+pad [Breakneck: Rollers Pad]
+lead [The LangLibrary: Flute Dreams] F#5/6! E5/2 D5/2 C#5/6 | r/4 B4/2 C#5/2 D5/4 F#5/4 | B5/6! A5/2 F#5/2 D5/6 | r/4 C#5/2 D5/2 F#5/4 A5/4 | G5/6! F#5/2 E5/2 B4/6 | r/4 D5/2 E5/2 F#5/4 A5/4 | B5/4! D6/4 B5/2 G5/2 E5/4 | C#6/6! B5/2 A#5/8
+lead2 F#5/2! C#6/2 B5/4! A5/2 C#6/2 F#5/4 | r/4 E5/2 F#5/2 A5/2 F#5/2 E5/4 | A5/2! B5/2 D6/4! B5/2 A5/2 F#5/4 | r/4 F#5/2 A5/2 C#6/2 A5/2 F#5/4 | G5/2! B5/2 D6/4! E6/2 D6/2 B5/4 | r/4 F#5/2 G5/2 A5/2 G5/2 D5/4 | E5/2! G5/2 B5/4! D6/2 B5/2 F#5/4 | E5/2! F#5/2 B5/4! C#6/2 A#5/2 F#5/4
+arp [The LangLibrary: Glass Marimba] (. . 2^ . . . 1^ . . 3 . . . 2^ . .)
+counter [House Keys: Diva Chop] r/16 | F#4/3, r/13 | r/16 | F#4/2, A4/1, r/13 | r/16 | B4/3, r/13 | r/16 | C#5/2, B4/2, r/4 A#4/2, r/6
+
+= lofi | Tile Courtyard | A lazy bossa: nylon guitar, a clave on the rim and someone whistling through a passing chord | 84 | Bb major | 0.12
+form Intro 4 cb~|Loop 8 lbcm|Loop 8 Bbcf|Loop 16 Bbcmf|Breather 4 cm~|Loop 8 Bbcmf|Outro 4 cm
+mix kick=0.1 snare=4.5 hat=5.6 open=12 perc=3 bass=-1.2 chords=-1.7 lead=4.9 pad=1.4 arp=4.3 counter=3.2 master=1.6
+kit [Beatmaker: Tape Nap] hat=Shaker perc=Rim
+fx chords=Halo: Warm Room@0.2 lead=Halo: Vocal Hall@0.2 bass=Pulp: Tube Warmth@0.2 master=Drift: Found in the Attic@0.15
+kick X.....x.X.....x.X.....x.X..o..x.
+snare ....x....o..x..o....x.......x.o.
+hat xooxxoooxooxxooo
+open ..............................o.
+perc x..x..x...x..x..x..x..x...x..x.o
+light.hat x.oxx.o.x.oxx.o.
+light.perc x..x..x...x..x..
+bass [Rain Check: Upright Nap] Bb1/6! F2/2 F2/6! Bb1/2 | Db2/6! Bb1/2 G1/6 B1/2 | C2/6! G1/2 G1/6 C2/2 | F1/6! C2/2 A1/6 F1/2
+bass2 Bb1/6! F2/2 D2/4 F2/2 Bb1/2 | Db2/6! G2/2 E2/4 Bb1/2 B1/2 | C2/6! G2/2 Eb2/4 G2/2 C2/2 | F2/6! C2/2 A1/4 C2/2 A1/2
+chords [The LangLibrary: Nylon Guitar] {X-.x-.x-..x--.x- ..x--.x-..X-.x-.} A3 C4 D4 F4 | G3 Bb3 Db4 E4 | G3 Bb3 D4 Eb4 | G3 A3 D4 Eb4 ; F#3 A3 C4 Eb4
+pad [Rain Check: Blanket]
+lead [Rain Check: Whistling Home] D5/4! F5/2 A5/4 G5/2 F5/4 | E5/4! G5/2 Bb5/4 G5/2 E5/4 | Eb5/4! G5/2 C6/4! Bb5/2 G5/4 | A5/4! G5/2 D5/4 Eb5/2 C5/4
+lead2 F5/2! A5/2 C6/2 A5/4 F5/2 D5/4 | G5/2! Bb5/2 Db6/2 Bb5/4 G5/2 E5/4 | G5/2! Bb5/2 D6/2 Eb6/4! D6/2 Bb5/4 | C6/2! A5/2 G5/2 F#5/4 A5/2 C5/4
+arp [The LangLibrary: Warm Marimba] (. . . . 3 . . 2^ . . . . 1^ . . .)
+counter [Cratedigger: Flute Sample] r/8 C5/8, | r/8 Db5/8, | r/8 C5/8, | D5/8, C5/6, r/2
+
+= boombap | Porch Radio | Slow soul in a major key: a sampled guitar, tremolo vibes and a four chord that turns blue | 84 | A major | 0.3
+form Intro 4 cm~|Hook 8 Bbcmf|Verse 16 Bbcf|Hook 8 Bbcmf|Break 4 cb|Verse 8 lbc|Hook 16 Bbcmf|Outro 4 c~
+mix kick=1.7 snare=-1 hat=6.3 open=12 perc=12 bass=0.5 chords=-5.5 lead=4.3 pad=3.4 arp=5.2 counter=3.7 master=0.4
+kit [Beatmaker: Knock Theory] perc=Shaker
+fx chords=Pulp: Old Sampler@0.25 lead=Drift: Tape Wobble@0.3 snare=Pulp: Tube Warmth@0.2 master=Drift: Vinyl@0.18
+kick X.....X.X.......X..x..X.X....x..
+snare ....X.......X.......X..o....X..o
+hat x.x.x.xxx.x.x.x.x.x.x.x.xxx.x.o.
+open ..............o.................
+perc ..o...o...o..oo.
+light.hat x...x.x.x...x.x.
+light.snare ....X.......X...
+bass [Cratedigger: Boom Bass] A1/4! r/2 A1/1 r/1 E2/3! C#2/1 B1/2 A1/2 | C#2/4! r/2 C#2/1 r/1 G#1/3! B1/1 C#2/2 E#2/2 | F#1/4! r/2 F#1/1 r/1 C#2/3! E2/1 F#2/2 E2/2 | D2/4! r/2 D2/1 r/1 E2/3! D2/1 B1/2 G#1/2
+chords [Cratedigger: Sampled Guitar] {X-.x--..x-.X--..} G#3 B3 C#4 E4 | G#3 B3 C#4 E#4 | G#3 A3 C#4 E4 | F3 A3 B3 D4 ; G#3 B3 D4 F#4
+pad [Cratedigger: Smoky Organ]
+lead [Cratedigger: Vibraphone] r/2 E5/2 C#5/1 E5/1 G#5/4! r/2 F#5/2 E5/2 | r/2 E#5/2 C#5/1 E#5/1 B5/4! r/2 G#5/2 E#5/2 | r/2 E5/2 C#5/1 E5/1 C#6/4! r/2 A5/2 G#5/2 | r/2 D5/2 B4/1 D5/1 F5/2! F#5/2 E5/2 D5/2 B4/2
+lead2 C#6/3! B5/1 G#5/2 E5/4 r/2 B5/2 C#6/2 | B5/3! G#5/1 E#5/2 C#5/4 r/2 G#5/2 B5/2 | A5/3! C#6/1 E6/2! C#6/4 r/2 A5/2 G#5/2 | F5/3! A5/1 B5/2 D6/4! r/2 B5/2 G#5/2
+arp [Cratedigger: Dusty Grand] (. . . . . . . . . . 2^ . 1^ . . .)
+counter [Cratedigger: Crate Horns] r/10 E4/6, | r/10 E#4/6, | r/10 E4/6, | D4/6, r/2 F#4/6, r/2
+
+= futurebass | Violet Fuse Box | The moody one: held minor chords that wobble in triplets under a falling, chopped voice | 136 | Eb minor | 0
+form Intro 4 m~|Verse 8 lbcm|Build 8 cmu>|Drop 16 Bbcmf|Verse 8 lbc|Build 4 cu>|Drop 16 Bbcmf|Outro 4 cm~
+mix kick=0.3 snare=2.3 hat=4.9 open=4.5 perc=11.8 bass=0.5 chords=-1.6 lead=11.4 pad=-1.1 arp=0.4 counter=9.5 impact=4.7 crash=0.6 master=-0.3
+kit [Beatmaker: Bubble Bass] snare=Clap perc=Rim
+fx chords=Juicer: Over the Top@0.2 lead=Halo: Shimmer@0.25 lead=Boomerang: Smeared@0.15 snare=Halo: Bright Plate@0.2
+kick X.....X...x.....X.....X.X....x..
+snare ........X...............X....o..
+hat x..x..x.x..x..x.x..x..x.xxxxx.x.
+open ....x.......x.......x.......x...
+perc ..o....o....o..o..o....o....o.oo
+light.hat x..x..x.x..x..x.
+light.snare ........X.......
+bass [The LangLibrary: Festival Sub] Cb2/5! r/1 Cb2/2 r/2 Gb1/2 Bb1/2 Cb2/2 | Db2/5! r/1 Db2/2 r/2 Ab1/2 Cb2/2 Db2/2 | Eb2/5! r/1 Eb2/2 r/2 Bb1/2 Db2/2 Eb2/2 | Ab1/5! r/1 Ab1/2 Bb1/4! D2/2 Bb1/2
+chords [Kaleido: Triplet Wobble] {X-------X-----x-} Gb3 Bb3 Db4 Eb4 Bb4 | F3 Ab3 Bb3 Eb4 Bb4 | Gb3 Bb3 Db4 F4 Bb4 | Gb3 Bb3 Cb4 Eb4 Bb4 ; Ab3 Bb3 D4 Gb4 Bb4
+pad [The LangLibrary: Northern Lights]
+lead [The LangLibrary: Vocal Chop] Bb5/3! Gb5/3 F5/2 Eb5/3! Db5/3 Bb4/2 | r/2 Ab4/3! Bb4/3 F5/4! Eb5/4 | Bb5/3! Gb5/3 F5/2 Db6/3! Bb5/3 F5/2 | r/2 Eb5/3! Gb5/3 D5/4! Bb4/4
+lead2 Gb5/3! Bb5/3 Db6/2 Eb6/4! Bb5/4 | r/2 Ab5/3! Bb5/3 F5/2 Ab5/2 Eb5/4 | Gb5/3! Bb5/3 Db6/2 F6/4! Db6/4 | r/2 Eb6/3! Cb6/3 Bb5/2 Gb5/2 D5/4
+arp [Kaleido: Bubble Pluck] (. . 3 . . 2^ . . 1^ . . 3 . . 2^ .)
+counter [The LangLibrary: Frozen Lake] r/8 Gb5/8, | r/10 Ab5/6, | r/8 Db5/8, | r/8 Bb5/4, Ab5/4,
+
+= synthwave | Motel Aquarium | A slow neon ballad in a major key: electric tines, blurry tape pads and a saxophone | 84 | G major | 0
+form Intro 8 c~|Verse 8 lbcf|Chorus 8 Bbcmf|Verse 8 Bbcf|Bridge 8 cmu>|Chorus 16 Bbcmf|Outro 4 cm~
+mix kick=0.2 snare=3.5 hat=9.5 open=4 perc=12 bass=2.5 chords=1.2 lead=10.8 pad=3.5 arp=9.3 counter=6.2 impact=5.1 crash=3.4 master=1
+kit [Beatmaker: Analog Machine] perc=LowTom
+fx lead=Halo: Vocal Hall@0.25 chords=Drift: Dimension@0.35 snare=Halo: Bright Plate@0.2 master=Drift: Cassette@0.12
+kick X.......X.x.....X.......X......x
+snare ....X.......X.......X.......X...
+hat x.o.x.o.x.o.x.oox.o.x.o.x.o.x.o.
+open ......................x.........
+perc ........................o..x.xXx
+light.kick X.......X.......
+light.hat x...x...x...x...
+bass [Sunset Grid: Deep Neon] C2/6! C2/2 G2/4 E2/2 D2/2 | C2/6! C2/2 A2/4 F#2/2 D2/2 | B1/6! B1/2 F#2/4 D2/2 F#2/2 | E2/6! E2/2 B1/4 G1/2 E2/2 | A1/6! A1/2 E2/4 C2/2 A1/2 | B1/4! F#2/2 B1/2 E2/4! G#2/2 E2/2 | A1/6! A1/2 E2/4 G2/2 E2/2 | D2/6! D2/2 A1/4 F#2/2 D2/2
+chords [Sunset Grid: FM Electric] {X---....x---x---} B3 D4 E4 G4 | A3 D4 F#4 A4 | A3 B3 D4 F#4 | G3 B3 D4 F#4 | G3 B3 C4 E4 | A3 B3 D4 F#4 ; G#3 B3 D4 E4 | A3 C4 E4 G4 | A3 C4 D4 G4 ; A3 C4 D4 F#4
+pad [Sunset Grid: VHS Dream]
+lead [The LangLibrary: Reed Solo] B4/2 D5/2 G5/8! E5/4 | F#5/6! E5/2 D5/4 A4/4 | r/4 B4/2 D5/2 F#5/4! A5/4 | G5/6! F#5/2 D5/4 B4/4 | C5/2 E5/2 B5/8! G5/4 | A5/6! F#5/2 G#5/4! E5/4 | r/4 C5/2 E5/2 G5/4 A5/4 | G5/8! F#5/6 r/2
+lead2 G5/2! B5/2 D6/6! B5/2 G5/4 | A5/6! F#5/2 D5/2 F#5/2 A5/4 | B5/4! A5/2 F#5/2 D6/4! B5/4 | G5/3! F#5/3 E5/2 D5/4 r/4 | C5/2! E5/2 G5/2 B5/2 E6/6! D6/2 | D6/4! B5/2 A5/2 G#5/4! B5/4 | C6/6! B5/2 A5/2 G5/2 E5/4 | G5/4! A5/2 G5/2 F#5/6 r/2
+arp [Sunset Grid: Digital Bell Keys] (0^ . 1^ . 2^ . 3 . 2^ . 1^ . 2^ . 1^ .)
+counter [The LangLibrary: Silk Choir] G4/16, | F#4/16, | F#4/16, | E4/16, | G4/16, | F#4/8, G#4/8, | A4/16, | A4/16,
+
+= reggaeton | Toldo Azul | Bright and brassy: a Cuban-style bass that arrives early and horns that climb a step each bar | 100 | F major | 0
+form Intro 4 tcb|Chorus 8 Bbcmf|Verse 8 lbcf|Verse 8 Bbcf|Build 4 cu>|Chorus 16 Bbcmf|Break 4 cm~|Chorus 8 Bbcmf|Outro 4 tc
+mix kick=-0.6 snare=0.9 hat=5.6 open=12 perc=8.6 bass=-0.8 chords=-4.1 lead=2.5 pad=2.2 arp=5.2 counter=2.3 impact=4.1 crash=-0.2 master=0.7
+kit [Beatmaker: Dembow Heat] perc=Tom
+fx lead=Halo: Bright Plate@0.15 lead=Juicer: Over the Top@0.15 chords=Boomerang: Wide Eighths@0.15 snare=Halo: Drum Room@0.15
+kick X...X...X...X..xX...X...X..xX...
+snare ...X..X....X..X....X..X....X.XX.
+hat x.xox.xox.xox.xx
+open ..........o...............o...o.
+perc ..o.x.oo..o.x.xo..o.x.oo.xo.xxoo
+light.snare ...X..X....X..X.
+light.hat x..ox..ox..ox..o
+bass [Calor: Bajo Pluck] F1/3! r/3 C2/4! r/2 A1/4~ | A1/3! r/3 E2/4! r/2 Bb1/4~ | Bb1/3! r/3 F2/4! r/2 Bb1/4 | Bb1/3! r/3 C2/4! r/2 C2/2 E2/2
+bass2 F1/3! C2/3 F2/4! r/2 A1/4~ | A1/3! E2/3 A2/4! r/2 Bb1/4~ | Bb1/3! F2/3 Bb2/4! r/2 A2/2 F2/2 | Bb1/3! Db2/3 C2/4! r/2 E2/2 C2/2
+chords [Calor: Neon Tropical] {x..X..x.x.X..x..} A3 C4 D4 G4 | A3 C4 E4 G4 | A3 C4 D4 F4 | G3 Bb3 Db4 F4 ; G3 Bb3 D4 E4
+pad [The LangLibrary: Warm Analog]
+lead [Calor: Metales] C5/2! A4/1 C5/1 D5/2 r/2 F5/3! D5/3 C5/2 | C5/2! A4/1 C5/1 E5/2 r/2 G5/3! E5/3 C5/2 | D5/2! Bb4/1 D5/1 F5/2 r/2 A5/3! F5/3 D5/2 | Db5/2! Bb4/1 Db5/1 F5/2 r/2 E5/4! r/4
+lead2 A5/3! G5/3 F5/2 C5/2 D5/2 F5/2 r/2 | G5/3! E5/3 C5/2 A4/2 C5/2 E5/2 r/2 | Bb5/3! A5/3 F5/2 D5/2 F5/2 A5/2 r/2 | Bb5/3! F5/3 Db5/2 D5/2 E5/2 G5/2 r/2
+arp [Calor: Campanas] (. . 1^ . . 2^ . 1^ . . 3 . . 2^ . .)
+counter [Calor: Requinto] r/14 G5/1, A5/1, | r/14 A5/1, Bb5/1, | r/14 F5/1, G5/1, | r/12 G5/1, F5/1, E5/1, D5/1,
+
+= afrobeats | Harmattan Letter | Late and minor: a breathy sax over a two-chord lilt, a bass that talks and short horn replies | 98 | D minor | 0.1
+form Intro 4 cm~|Verse 8 Bbcf|Verse 8 lbcm|Chorus 8 Bbcmf|Break 4 tcb|Verse 8 Bbcf|Chorus 16 Bbcmf|Outro 4 c~
+mix kick=0.8 snare=0.6 hat=5.2 open=3.9 perc=11.6 bass=0.6 chords=3.5 lead=7.9 pad=0 arp=4.6 counter=6.3 master=1.7
+kit [Beatmaker: Talking Groove] snare=Rim hat=Shaker perc=Tom
+fx lead=Halo: Vocal Hall@0.2 chords=Drift: Dimension@0.3 counter=Boomerang: Slapback@0.2 bass=Pulp: Glow@0.2
+kick X...x..X..X.X...X...x..X..X..x..
+snare ...X..X...X........X..X...X..o..
+hat xoxxxoxoxoxxxoxo
+open ..............x.
+perc o..x.o....o..x.oo..x.o..x.o..x..
+light.hat xoxxxoxoxoxxxoxo
+light.snare ...X..X...X.....
+bass [Palmwine: Talking Bass] D2/2! r/1 D2/1 F2/2 r/1 A1/3! r/1 C2/2~ D2/3 | G1/2! r/1 G1/1 B1/2 r/1 D2/3! r/1 F2/2~ D2/3 | Bb1/2! r/1 Bb1/1 D2/2 r/1 F2/3! r/1 D2/2~ Bb1/3 | A1/2! r/1 A1/1 C#2/2 r/1 E2/3! r/1 G2/2~ E2/3
+chords [The LangLibrary: Dream Electric] {x-..X-...x-.x-..} F3 A3 C4 E4 | F3 A3 B3 E4 | F3 A3 Bb3 D4 | E3 G3 Bb3 C#4
+pad [The LangLibrary: Deep Ocean]
+lead [Palmwine: Afro Sax] r/2 D5/2 A5/3! G5/1 F5/4! E5/2 D5/2 | r/2 D5/2 A5/3! G5/1 E5/4! r/4 | r/2 D5/2 A5/3! Bb5/1 D6/4! C6/2 A5/2 | r/2 Bb5/2 A5/3! G5/1 E5/4! C#5/4
+lead2 D5/2! F5/2 A5/3! G5/1 C6/4! A5/2 F5/2 | E5/2! F5/2 G5/3! F5/1 D5/4! r/4 | D5/2! F5/2 A5/3! Bb5/1 D6/4! Bb5/2 A5/2 | G5/2! Bb5/2 A5/3! G5/1 E5/4! C#5/2 r/2
+arp [Palmwine: Kalimba Village] (. 1^ . . 3^ . 2^ . . 1^ . . 3^ . . 2^)
+counter [Palmwine: Afrobeat Horns] r/16 | r/12 D5/1! F5/1 r/2 | r/16 | r/12 C#5/1! E5/1 r/2
+
+= amapiano | Taxi Rank Thunder | The hard, sparse kind: an angry log drum in short bursts, a whistle and a dark choir | 115 | E minor | 0.06
+form Intro 4 kt|Groove 8 ktcm|Drop 8 Bbf|Drop 16 Bbcmf|Break 4 c~u|Drop 16 Bbcmf|Outro 8 ktc~
+mix kick=-0 snare=6.2 hat=4.6 open=4.4 perc=7.9 bass=2 chords=6.7 lead=5.7 pad=-1.8 arp=3.4 counter=6.5 impact=4.5 crash=0.2 master=0.5
+kit [Beatmaker: Log Drum Sunday] snare=Rim perc=Shaker
+fx bass=Pulp: Torn Speaker@0.12 lead=Boomerang: Vocal Throw@0.18 counter=Boomerang: Ghost Trail@0.25 snare=Halo: Drum Room@0.15
+kick X...X...X...X...X...X...X...X..x
+snare ...x..x...x..x.....x..x...xx.x.x
+hat x.xxo.xxx.xxo.xx
+open ..x...x...x...x...x...x...x.....
+perc ......x..o............x..o.x.o..
+light.hat x.xxo.xxx.xxo.xx
+light.perc ......x..o....x.
+bass [Timber: Angry Log] r/3 E1/2! E1/1 r/1 E2/2! r/2 B1/1 r/1 E1/1! E1/2 | E1/1! r/2 E1/2! r/1 G1/2 F1/1! r/2 F1/1 F2/2~ C2/2 | r/3 C2/2! C2/1 r/1 G1/1 B1/1! r/2 B1/1 r/1 F#1/1! B1/2 | A1/1! r/2 A1/2! r/1 E2/2 B1/1! r/2 D#2/1 F#2/2~ B1/2
+bass2 r/3 E1/1! E1/1 E1/1 r/1 E2/2! r/1 D2/1 B1/1 r/1 E1/1! G1/2 | E1/1! r/1 E1/1 E1/1! E1/1 r/1 B1/2 F1/1! F1/1 r/1 F1/1 C2/2~ F2/2 | r/3 C2/1! C2/1 C2/1 r/1 E2/1 B1/1! B1/1 r/1 B1/1 D2/2~ F#2/2 | A1/1! r/1 A1/1 A1/1! A1/1 r/1 C2/2 B1/1! B1/1 r/1 B1/1 D#2/2~ F#2/2
+chords [Timber: Sunday Organ Bed] {x-.....X-...x-..} G3 B3 D4 F#4 | G3 B3 D4 F#4 ; A3 C4 E4 G4 | G3 B3 D4 E4 ; F#3 A3 D4 | G3 B3 C4 E4 ; G3 A3 C4 D#4
+pad [Slidewinder: Monk Choir]
+lead [The LangLibrary: Whistle] B5/2! r/1 B5/1 G5/2 r/2 F#5/4! E5/2 r/2 | B5/2! r/1 B5/1 G5/2 r/2 C6/4! A5/2 r/2 | B5/2! r/1 B5/1 G5/2 r/2 D5/4! F#5/2 r/2 | C6/2! r/1 B5/1 A5/2 r/2 G5/2! F#5/2 D#5/2 r/2
+lead2 E5/2! r/1 G5/1 B5/2 r/2 D6/4! B5/2 r/2 | E5/2! r/1 G5/1 B5/2 r/2 E6/4! C6/2 r/2 | G5/2! r/1 B5/1 D6/2 r/2 D6/4! A5/2 r/2 | E6/2! r/1 D6/1 C6/2 r/2 C6/2! A5/2 D#5/2 r/2
+arp [Timber: Wooden Bell] (. . . 2^ . . . 1^ . . . 2^ . . . 0^)
+counter [Calor: Voz] r/14 E5/1, E5/1, | r/14 C5/1, C5/1, | r/14 D5/1, D5/1, | r/14 B4/1, B4/1,

@@ -408,7 +408,8 @@ def _instrument(
     level = genres.sits(part, sound) if like else {**genres.LEVELS, **loud}[part]
     changes: list[dict[str, Any]] = [
         {"do": "instrument", "index": i, "name": name, "sound": path, "color": genres.COLOR[part],
-         "insert": insert, "volume": level, "cut": part == "bass"},
+         "insert": insert, "volume": level, "cut": part == "bass",
+         **(genres.unstacked(sound) if part == "chords" else {})},
         {"do": "strip", "insert": insert, "name": name, "color": genres.COLOR[part]},
     ]  # fmt: skip
     if part == "chords":

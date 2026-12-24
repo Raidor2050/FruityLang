@@ -9,15 +9,20 @@ key and tempo and mixes it.
 from __future__ import annotations
 
 import re
+from collections.abc import Container
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
 Note = tuple[float, float, int, int]  # step, length, pitch, how hard
+# genres that came later -> the one a table without them falls back on
+NEAREST = {"garage": "house", "jersey": "house", "phonk": "trap", "afrohouse": "house",
+           "rnb": "trap", "disco": "house", "dubstep": "dnb", "cinematic": "synthwave"}  # fmt: skip
 LETTERS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 LOUD = {"!": 108, "": 94, ",": 76}
 TUNES = ("bass", "chords", "pad", "lead", "arp", "counter")
 DRUMS = ("kick", "snare", "hat", "open", "perc")
+HAS_FX = (*DRUMS, *TUNES, "impact", "crash", "riser", "master")  # what an "fx" line can name
 
 
 @dataclass
@@ -35,6 +40,9 @@ class Score:
     notes: dict[str, list[Note]] = field(default_factory=dict[str, list[Note]])
     bars: dict[str, int] = field(default_factory=dict[str, int])
     mix: dict[str, float] = field(default_factory=dict[str, float])
+    kit: str = ""  # its own drums, "Plugin: Preset": the genre's when it names none
+    pieces: dict[str, str] = field(default_factory=dict[str, str])  # part -> another of its pieces
+    fx: list[tuple[str, str, float]] = field(default_factory=list[tuple[str, str, float]])
 
     @property
     def length(self) -> int:
@@ -147,6 +155,35 @@ def arpeggio(order: str, chords: list[tuple[int, int, list[int]]]) -> list[Note]
     return out
 
 
+def drums_of(text: str) -> tuple[str, dict[str, str]]:
+    """'[Sunset Grid: Gated Kit] snare=Clap' -> the kit, and the pieces it plays elsewhere."""
+    from fruitylang.studio import kits
+
+    m = re.fullmatch(r"\[(.+?: .+?)\]((?:\s+\w+=\w+)*)", text)
+    if not m:
+        raise ValueError(f"'{text}' isn't [Plugin: Preset] part=Piece")
+    out: dict[str, str] = {}
+    for word in m[2].split():
+        part, _, piece = word.partition("=")
+        if part not in (*DRUMS, "crash") or piece.lower() not in kits.CALLED:
+            raise ValueError(f"'{word}' isn't a drum and a piece of a kit")
+        out[part] = kits.CALLED[piece.lower()]
+    return m[1], out
+
+
+def effects_of(text: str) -> list[tuple[str, str, float]]:
+    """'snare=Halo: Snare Plate@0.2 lead=...' -> (part, effect, how much), in order."""
+    out: list[tuple[str, str, float]] = []
+    for word in re.split(r"\s+(?=\w+=)", text.strip()):
+        m = re.fullmatch(r"(\w+)=(.+?: .+)@(\d*\.?\d+)", word)
+        if not m or m[1] not in HAS_FX or not 0 < float(m[3]) <= 1:
+            raise ValueError(f"'{word}' isn't part=Plugin: Preset@mix")
+        out.append((m[1], m[2], float(m[3])))
+        if sum(x[0] == m[1] for x in out) > 3:
+            raise ValueError(f"{m[1]} has more than three effects")
+    return out
+
+
 def read(text: str) -> list[Score]:
     out: list[Score] = []
     chords: list[tuple[int, int, list[int]]] = []
@@ -166,6 +203,12 @@ def read(text: str) -> list[Score]:
                 continue
             if what == "mix":  # decibels on a part's fader, measured by tools/hear_scores.py
                 s.mix = {k: float(v) for k, v in (x.split("=") for x in rest.split())}
+                continue
+            if what == "kit":
+                s.kit, s.pieces = drums_of(rest)
+                continue
+            if what == "fx":
+                s.fx = effects_of(rest)
                 continue
             if what in DRUMS:
                 s.beat[what] = rest
@@ -196,6 +239,11 @@ def read(text: str) -> list[Score]:
 @cache
 def every() -> tuple[Score, ...]:
     return tuple(read(Path(__file__).with_name("scores.txt").read_text(encoding="utf-8")))
+
+
+def near(genre: str, table: Container[str]) -> str:
+    """The genre, or the nearest one a table has: `WHOLE[scores.near(genre, WHOLE)]`."""
+    return genre if genre in table else NEAREST.get(genre, "house")
 
 
 def of(genre: str) -> list[Score]:

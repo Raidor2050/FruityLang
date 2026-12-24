@@ -12,7 +12,7 @@ import pytest
 
 from fruitylang.flp import build as B
 from fruitylang.flp import facts as F
-from fruitylang.studio import arrange, edits, files, genres, mirror, model
+from fruitylang.studio import arrange, edits, files, genres, mirror, model, scores
 
 needs_fl = pytest.mark.skipif(not genres.assets.fl_install_dir(), reason="needs FL's sounds")
 
@@ -67,7 +67,7 @@ def test_each_genre_and_each_click_has_its_own_arrangement() -> None:
             assert all(song.song_bar(b) for b in range(song.length())), (genre, arr.name)
             last = arr.name
             names.append(last)
-        assert len(set(names)) == 2  # its written songs take turns, each with its own layout
+        assert len(set(names)) >= 2  # its written songs take turns, each with its own layout
         for seed in range(4):  # and shuffling goes on from there
             song = edits.apply(song, [{"do": "arrange", "seed": seed}])
             shapes.add((genre, tuple((s.name, s.bars) for s in song.sections)))
@@ -256,11 +256,15 @@ def test_every_genre_says_how_released_tracks_are_arranged() -> None:
     for genre in arrange.FORMS:
         out = arrange.listing(genre)
         real = out["real"]
+        if genre == "cinematic":  # nobody measured film music, and nothing measured is like it
+            assert real is None and not arrange.known(genre)
+            continue
         assert real and real["forms"] and real["facts"] and real["by"], genre
         ours = {*arrange.FORMS[genre], *arrange.ANY}
         assert not ours & set(arrange.known(genre)), genre  # none hides another
         if real.get("guide"):
             continue
+        assert real["close"] or genre not in scores.NEAREST  # it says it is only the closest
         assert real["tracks"] >= 9 and sum(f["share"] for f in real["forms"]) <= 101
         for f in real["forms"]:
             assert f["like"] and f["bars"] == sum(p[1] for p in f["parts"]), f["name"]

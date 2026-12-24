@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from itertools import combinations
+from pathlib import Path
+
 import pytest
 
-from fruitylang.studio import arrange, blend, edits, genres, model, scores, voices
+from fruitylang.studio import arrange, blend, edits, genres, kits, model, scores, voices
 
 ALL = scores.every()
 
@@ -13,14 +16,81 @@ def made(s: scores.Score, **how: object) -> model.Project:
     return edits.apply(model.Project(), genres.compose(s.genre, score=s.name, seed=1, **how))  # type: ignore[arg-type]
 
 
-def test_each_genre_has_two_songs_that_are_nothing_alike() -> None:
+def test_each_genre_has_songs_that_are_nothing_alike() -> None:
     for g in genres.BY_ID:
-        a, b = scores.of(g)
-        assert a.name != b.name and a.form != b.form and a.beat != b.beat
-        assert a.sounds["lead"] != b.sounds["lead"]
-        tunes = [[(at, n - s.root) for at, _, n, _ in s.notes["lead"]] for s in (a, b)]
-        assert tunes[0] != tunes[1]
-    assert len({s.name for s in ALL}) == len(ALL) == 26
+        some = scores.of(g)
+        assert len(some) >= 2, g
+        for a, b in combinations(some, 2):
+            assert a.name != b.name and a.form != b.form and a.beat != b.beat
+            assert a.sounds["lead"] != b.sounds["lead"], (a.name, b.name)
+            assert (a.kit, a.pieces) != (b.kit, b.pieces) and a.fx != b.fx, (a.name, b.name)
+            tunes = [[(at, n - s.root) for at, _, n, _ in s.notes["lead"]] for s in (a, b)]
+            assert tunes[0] != tunes[1]
+    assert len({s.name for s in ALL}) == len(ALL) >= 42
+
+
+@pytest.mark.parametrize("s", ALL, ids=lambda s: s.name)
+def test_a_song_has_drums_and_effects_of_its_own(s: scores.Score) -> None:
+    assert s.kit and s.fx
+    kit = kits._named(s.kit)  # pyright: ignore[reportPrivateUsage]
+    assert kit, s.kit
+    p = made(s, key=s.key)
+    for i, part in enumerate(genres.DRUMS):  # the rack plays that kit, and no two rows one sound
+        its = Path(p.rack[i].sound)
+        assert its.is_file() and its == kits.piece(s.genre, part, s.kit, s.pieces.get(part, ""))
+    assert len({r.sound for r in p.rack[:5]}) == 5
+    for part, name, mix in s.fx:
+        insert = "0"
+        if part != "master":
+            at = [*genres.DRUMS, "bass", "chords", "lead", *genres.MORE_OF.values()].index(part)
+            insert = str(p.rack[at].insert)
+        have = [f for f in p.mixer[insert].effects.values() if f]
+        plugin, _, preset = name.partition(": ")
+        assert any(f.name == plugin and preset in f.preset and f.mix == mix for f in have), name
+    master = [f.name for _, f in sorted(p.mixer["0"].effects.items()) if f]
+    assert master[-1] == "Cold Press"  # the limiter has the last word
+
+
+def test_kit_and_fx_lines_are_read_and_wrong_ones_are_named() -> None:
+    top = "= house | A | b | 120 | A minor | 0\nform Intro 4 c\n"
+    (s,) = scores.read(
+        top + "kit [Sunset Grid: Gated Kit] snare=Clap open=Open perc=808\n"
+        "fx snare=Paring: Snare, Crisp@0.5 lead=Halo: Heaven's Door@.2 lead=Drift: Vinyl@1\n"
+    )
+    assert s.kit == "Sunset Grid: Gated Kit"
+    assert s.pieces == {"snare": "Clap", "open": "Open hat", "perc": "808"}
+    assert s.fx == [("snare", "Paring: Snare, Crisp", 0.5), ("lead", "Halo: Heaven's Door", 0.2),
+                    ("lead", "Drift: Vinyl", 1.0)]  # fmt: skip
+    (plain,) = scores.read(top)
+    assert not plain.kit and not plain.pieces and not plain.fx
+    for wrong in ("kit Gated Kit", "kit [Gated Kit]", "kit [A: B] snare=Gong",
+                  "kit [A: B] sax=Kick",
+                  "fx snare=Halo: Vocal Hall", "fx snare=Halo@0.2", "fx sax=Halo: Vocal Hall@0.2",
+                  "fx lead=Halo: Vocal Hall@2", "fx " + "lead=A: B@0.1 " * 4):  # fmt: skip
+        with pytest.raises(ValueError, match=r"A, (kit|fx)"):
+            scores.read(top + wrong + "\n")
+
+
+def test_a_kit_that_is_gone_leaves_the_genres_own() -> None:
+    assert kits.piece("trap", "kick", "Nobody: Nothing Kit") == kits.piece("trap", "kick")
+    assert kits.piece("trap", "kick", "Trapdoor: Trapdoor Kit") == kits.piece("trap", "kick")
+    a, b = (kits.piece("trap", "kick", k) for k in
+            ("Rain Check: Dusty Kit", "The LangLibrary: Dusty Kit"))  # fmt: skip
+    assert a != b and a.is_file() and b.is_file()  # the same name, not the same file
+
+
+def test_a_table_without_a_genre_has_a_nearest_one() -> None:
+    old = {g for g in genres.BY_ID if g not in scores.NEAREST}
+    assert len(old) == 13 and set(scores.NEAREST) | old == set(genres.BY_ID)
+    assert all(scores.near(g, old) in old for g in [*genres.BY_ID, "polka"])
+    for table in (genres.MIX, genres.MIXED, genres.UP, genres.PUSH, kits.GENRES, arrange.FORMS):
+        assert set(table) == set(genres.BY_ID)
+
+
+def test_a_chord_sound_plays_the_chord_that_is_written() -> None:
+    s = next(x for x in ALL if x.name == "Velvet Rope")  # its stab has a chord on every key
+    p = made(s)
+    assert p.rack[6].knobs == {"chord": 0.0} and not p.rack[7].knobs
 
 
 @pytest.mark.parametrize("s", ALL, ids=lambda s: s.name)

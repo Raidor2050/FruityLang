@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +75,66 @@ def test_every_plugin_has_what_the_page_needs() -> None:
             assert set(s["v"]) <= set(ids) and all(0 <= v <= 1 for v in s["v"].values())
     genres = {p["genre"] for p in all_ if p["genre"]}
     assert {"Trap", "House", "Techno", "Amapiano"} <= genres
+
+
+@needs_dll
+def test_the_picker_has_the_outline_of_nearly_every_sound() -> None:
+    """waves.json is drawn again after presets change (tools/draw_waves.py). Until then the page
+    draws a missing one itself, but what is there has to be readable."""
+    ok = set("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+    drawn = 0
+    for p in suite.plugins():
+        assert all(len(t) == 100 and set(t) <= ok for t in p["waves"].values()), p["id"]
+        drawn += sum(s["name"] in p["waves"] for s in p["presets"])
+    assert drawn > 0.6 * sum(len(p["presets"]) for p in suite.plugins())
+
+
+PICKER = """
+const at = (p) => (p.at = new Map(p.params.map((k, n) => [k.id, n])), p);
+const list = JSON.parse(require("fs").readFileSync(0, "utf8")).map(at);
+const out = { read: [], sift: [] }, some = [0, .2, .5, .9, 1];
+for (const p of list) for (const k of p.params.slice(1)) {
+  const many = k.list ? k.list.split(",").length - 1 : 0;
+  for (const n of many ? Array.from({ length: many + 1 }, (_, i) => i / many) : some) {
+    const t = lyText(k, n), v = lyRead(k, t, t);
+    if (v === null || lyText(k, v) !== t) out.read.push(`${p.id} ${k.id} ${t}`);
+  }
+}
+for (const p of list) {
+  p.presets.forEach((s, n) => {
+    const w = lyCalm(p, n);
+    if (![...w.peak, ...w.full].every(x => x >= 0 && x <= 1)) out.sift.push(p.id + s.name);
+  });
+  for (const [a, b] of [["Bright", "Dark"], ["Soft", "Hard"], ["Short", "Long"]])
+    if (p.presets.some((_, n) => lyFits(p, n, a) && lyFits(p, n, b))) out.sift.push(p.id + a);
+}
+const hz = { kind: "exp", unit: "Hz", lo: 20, hi: 20000 };
+out.typed = [["2k", "500 Hz"], ["3", "1.20 kHz"], ["500", "1.20 kHz"]].map(
+  ([a, b]) => lyText(hz, lyRead(hz, a, b)));
+out.none = lyRead(hz, "loud");
+console.log(JSON.stringify(out));
+"""
+
+
+@needs_dll
+def test_a_knobs_value_can_be_typed_and_sounds_can_be_sifted() -> None:
+    """The page's own code (web/suite.js), run in node."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node isn't here")
+    js = (Path(suite.__file__).parent / "web" / "suite.js").read_text(encoding="utf-8")
+    code = "const LY = {};\n" + "".join(
+        js[js.index(a) : js.index(b)]
+        for a, b in (("const lyBase", "// ── what it is made for"), ("const LY_ABC", "/** Its col"))
+    )
+    out = subprocess.run(
+        [node, "-e", code + PICKER], input=json.dumps(suite.plugins()),
+        capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
+    )  # fmt: skip
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    assert got["read"] == [] and got["sift"] == []
+    assert got["typed"] == ["2.00 kHz", "3.00 kHz", "500 Hz"] and got["none"] is None
 
 
 @needs_dll

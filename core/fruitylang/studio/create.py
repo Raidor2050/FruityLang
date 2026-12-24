@@ -180,7 +180,8 @@ class Command:
     transpose, bars, mix; phrasing.py's: short, long, broken, strum, sevenths, lock (to the kick), become
     (`what` a part), next (what is missing), facts, export, nice, ask (`what` to ask back). A drum's
     `what`: the 16ths of a bar it hits on; orders.py's: screen (`what` main or loop), look (the
-    picture behind, a `plan`), view, app, teach, sounds (which there are), tune (into the key); main (the main playlist) and sections (Create's own), with a `plan`. `part`: a key
+    picture behind, a `plan`), view, app (`what` know: a question, tip: what to tune, tips: on or off;
+    knowledge.py), teach, sounds (which there are), tune (into the key); main (the main playlist) and sections (Create's own), with a `plan`. `part`: a key
     of PARTS, or "drums"."""  # noqa: E501
 
     do: str
@@ -329,11 +330,16 @@ def hints_in(t: str, part: str) -> tuple[str, ...]:
 
 def parse(text: str) -> Command:
     """What was said, as one command. Deterministic: the same words always do the same."""
+    from fruitylang.studio import knowledge
+
     raw = text.strip()
     t = _plain(raw)
     words = t.split()
     if not words:
         return Command("none", text=raw)
+    asked = knowledge.heard(t)
+    if asked:
+        return replace(Command(**asked), text=raw)
     if mainsay.named(t) and not mainsay.loops(t):
         return on_main(t, raw)
 
@@ -437,6 +443,8 @@ def parse(text: str) -> Command:
                        hums=hums and not PARTS[part].drum, sound=named, what=said)  # fmt: skip
     mood = writes.mood_of(t)
     if mood and re.search(r"\b(make|turn) (it|this|that)\b", t):
+        return Command("add", part="chords", what=mood, text=raw)
+    if mood in writes.FAMOUS:
         return Command("add", part="chords", what=mood, text=raw)
     if mood and (adding or len(words) <= 4) and has(r"chords?|progression|vibe|mood|feeling|something|"  # noqa: E501
                                                     r"one|two|five"):  # fmt: skip
@@ -678,7 +686,7 @@ def genre_of(song: model.Project) -> str:
     if song.genre in genres.BY_ID:
         return song.genre
     tempo = song.tempo or 124
-    return min(genres.BY_ID, key=lambda g: (abs(genres.BY_ID[g].tempo - tempo), g != "house"))
+    return min(genres.BY_TEMPO, key=lambda g: (abs(genres.BY_TEMPO[g].tempo - tempo), g != "house"))
 
 
 def pick_sound(kind: str, hints: list[str] | tuple[str, ...], instead: str = "", genre: str = "",

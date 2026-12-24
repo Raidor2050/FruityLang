@@ -49,10 +49,10 @@ void Engine::show(const float* l, const float* r, int n) {
     int at = scope_at;
     float a = 0, b = 0;
     for (int i = 0; i < n; i++) {
-        scope[(at + i) % SCOPE].store((l[i] + r[i]) * .5f, std::memory_order_relaxed);
+        if (++skipped >= slow) skipped = 0, scope[at++ % SCOPE].store((l[i] + r[i]) * .5f, std::memory_order_relaxed);
         a = std::fmax(a, std::fabs(l[i])), b = std::fmax(b, std::fabs(r[i]));
     }
-    scope_at = (at + n) % SCOPE;
+    scope_at = at % SCOPE;
     float fall = std::exp(-n / 9000.f);
     level[0] = std::fmax(a, level[0] * fall), level[1] = std::fmax(b, level[1] * fall);
 }

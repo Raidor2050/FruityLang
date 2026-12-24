@@ -46,7 +46,7 @@ function crBuild() {
   $("#cr-mic").onclick = () => (CR.phase === "humming" ? crHumDone() : CR.phase === "singing" ? sgDone() : CR.phase === "playing" ? piDone() : crListen(!CR.ears.on));
   $("#cr-loop").onclick = () => (PM.on ? pmPlay() : jamStaged() ? jamAll(false) : crLoop(!crLooping()));
   $("#cr-done").onclick = () => crDo(PM.on ? { do: "screen", what: "loop" } : { do: "send" }); $("#cr-one").onclick = () => crDo({ do: "send", hints: ["only"] }); $("#cr-all").onclick = () => jamAll(!jamStaged());
-  box.append(headUi(CR_HOST)); $(".h3d", box).prepend(bkButton()); bkSet({}, true); pmBuild();
+  box.append(headUi(CR_HOST)); $(".h3d", box).prepend(knButton(), bkButton()); knMark(); bkSet({}, true); pmBuild();
   $("#cr-line").onsubmit = (e) => { e.preventDefault(); const t = $("#cr-text"), v = t.value.trim(); if (!v) return; t.value = ""; stGhost(); stKeep(v); crTyped(v); };
   stBuild();
   const cv = $("#cr-tunnel");
@@ -61,7 +61,7 @@ function enterCreate() {
   api("GET", "/create/ears", undefined, { quiet: true }).then((s) => { CR.ears = s; crMark(); if (CR.wantEars && s.able) crListen(true); else if (!CR.model?.parts.length) crSay(s.able ? "Press the microphone, then say what to make" : s.why || "Type what to make", "", crIdeas()); }).catch(quietly);
 }
 function leaveCreate() {
-  CR.on = false; CR.era++; CR.chain = Promise.resolve(); voiceOff(); if (CR.phase === "playing") piDone(); if (SG.on) sgCancel(); if (CR.phase === "humming" || CR.phase === "waiting") crHumCancel(); if (CR.ears.on) { CR.wantEars = true; crListen(false, true); }
+  knLeave(); CR.on = false; CR.era++; CR.chain = Promise.resolve(); voiceOff(); if (CR.phase === "playing") piDone(); if (SG.on) sgCancel(); if (CR.phase === "humming" || CR.phase === "waiting") crHumCancel(); if (CR.ears.on) { CR.wantEars = true; crListen(false, true); }
   mnClose(); pmForget(); MN.ask = MN.was = null; if (CRH.on) crHead(false); if (crLooping() || jamStaged()) stop(); CR.playingMine = CR.staged = false; CR.mic = false; if (view !== "record") closeMic();
 }
 const crLooping = () => playing && mode === "pattern" && sel === CR.pid && !!CR.pid;
@@ -101,7 +101,7 @@ function crMark() {
 // ── what is said ─────────────────────────────────────────────────────────
 /** A caption over the line: what was heard (small) and what is happening (big). */
 function crSay(big, small = "", acts = [], bad = false) {
-  const s = $("#cr-say"); if (!s) return; $("small", s).textContent = small; $("b", s).textContent = big; s.classList.toggle("bad", bad);
+  const s = $("#cr-say"); if (!s) return; knClear(s); $("small", s).textContent = small; $("b", s).textContent = big; s.classList.toggle("bad", bad);
   $(".cr-acts", s).replaceChildren(...acts.map(([t, fn]) => btn(t, "text", fn))); clearTimeout(CR.sayT);
   if (big && !still.matches) spring($("b", s), [{ opacity: 0, transform: "translateY(8px) scale(.96)" }, { opacity: 1, transform: "none" }], { ms: 480 });
 }
@@ -143,13 +143,14 @@ function crDo(cmd, heard = "") {
     if (CR.phase === "playing") { await piDone(); if (["done", "stop"].includes(cmd.do) && !/send|playlist/.test(cmd.text || heard)) return; }
     else if (CR.phase === "singing" && ["done", "stop"].includes(cmd.do)) return sgDone();
     while (CR.phase !== "idle" && CR.on && era === CR.era) await new Promise(r => setTimeout(r, 60));
-    if (CR.on && era === CR.era) { if (cmd.do !== "none") stFirst(); const was = PM.on ? mnShot() : null; cmd.when ? pmLater(cmd, heard) : await crDoNow(cmd, heard); if (was && PM.on && cmd.do !== "main" && PM.seen !== pmSig()) pmMove(was, []); }
+    if (CR.on && era === CR.era) { if (cmd.do !== "none") stFirst(); const kn = knBefore(), was = PM.on ? mnShot() : null; cmd.when ? pmLater(cmd, heard) : await crDoNow(cmd, heard); if (was && PM.on && cmd.do !== "main" && PM.seen !== pmSig()) pmMove(was, []); if (!cmd.when) knAfter(cmd, kn); }
   };
   return (CR.chain = CR.chain.then(next).catch((e) => crSay(e.message, "", [], true)));
 }
 /** One command, from the parser: do it, and say what was done. */
 async function crDoNow(cmd, heard = "") {
-  const small = heard ? `“${heard}”` : ""; if (PM.on && PM_LOOP.has(cmd.do)) { pmGo("loop", "", true); await new Promise(r => setTimeout(r, still.matches ? 0 : 420)); }
+  const small = heard ? `“${heard}”` : ""; if (cmd.do === "app" && KN_APP[cmd.what]) return KN_APP[cmd.what](cmd, small);  // asking changes nothing
+  if (PM.on && PM_LOOP.has(cmd.do)) { pmGo("loop", "", true); await new Promise(r => setTimeout(r, still.matches ? 0 : 420)); }
   const m = crModel(), are = (kind) => (m ? m.parts : []).filter(pt => kind === "drums" ? pt.drum && !pt.voice : kind === "vocal" && pt.voice || [(CR.kinds[CR.pid] || {})[pt.ch], crGuess(pt.ch)].includes(kind)).map(pt => pt.ch), chans = (kind) => { const c = are(kind); return c.length || kind !== "bass" ? c : [...are("sub"), ...are("808")]; };
   if (cmd.do !== "main") { MN.ask = null; MN.was = { text: cmd.text || heard, undo: undo.length }; if (!["none", "stop", "undo", "redo", "help", "nice", "facts", "ask"].includes(cmd.do)) mnClose(); }
   if (cmd.but) { // everything except...
@@ -158,6 +159,7 @@ async function crDoNow(cmd, heard = "") {
   }
   switch (cmd.do) {
     case "screen": return pmGo(cmd.what, small);
+    case "tuneup": return knTune(cmd.tip);
     case "look": return bkLook(cmd.plan || {}, small);
     case "app": return pmApp(cmd, small);
     case "teach": return pmTeach(cmd.plan || {}, small);

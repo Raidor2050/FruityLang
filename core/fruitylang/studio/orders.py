@@ -17,7 +17,7 @@ from dataclasses import replace
 from typing import Any, cast
 
 from fruitylang.paths import fruity_home
-from fruitylang.studio import create, looks, mainsay, spoken, voices, writes
+from fruitylang.studio import create, knowledge, looks, mainsay, spoken, voices, writes
 
 Command = create.Command
 _POLITE = re.compile(
@@ -713,6 +713,13 @@ def parse_all(
     lesson = _teaching(t)
     if lesson:
         return [(lesson, len(ws))]
+    ask = knowledge.pieces(t)
+    if ask:  # a question is never an order: "what is sidechain" doesn't pump anything
+        first, asked, rest = ask
+        n = len(ws) - len(rest.split())
+        out = parse_all(first, before, main, about) if first else []
+        out.append((Command(**asked), n))
+        return [*out, *((c, e + n) for c, e in (parse_all(rest, "", main, about) if rest else []))]
     book = taught()
     for say in sorted(book, key=len, reverse=True):
         n = say.split()
@@ -746,4 +753,11 @@ def _stops(text: str) -> str:
     """Written with commas and full stops: "add a bass, make it darker. Mute the hats"."""
     verbs = "|".join(sorted(_STRONG | {"now", "then", "take", "go", "drop", "lose"}))
     text = re.sub(rf"[,;.!?]\s+(?=(?:{verbs})\b)", " then ", text, flags=re.I)
+    # "add a bass, what is a reese?"
+    text = re.sub(
+        r"(?<=\w)[,;.!?]\s+(?=(?:what|why|how|who|where|should i|explain)\b)",
+        " then ",
+        text,
+        flags=re.I,
+    )
     return re.sub(r"[;.!?]\s+(?=\w)", " then ", text) if re.search(r"[.!?;]\s+\w", text) else text

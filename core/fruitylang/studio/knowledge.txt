@@ -1,0 +1,1522 @@
+# What Create knows about music, in FruityLang's own words. Read by knowledge.py.
+#
+#   [name] topic | genres | parts        "-" where it is about none in particular
+#   ? what people ask; another way; ...  only the words that matter
+#   The answer: short, true, and a rule of thumb says that it is one.
+#   > Button = an order Create understands
+#   @ tips to check in the open song      (knowledge.TIPS)
+
+# ── mixing ──
+
+[kick-punch] mixing | - | kick
+? kick punchier; kick punch; kick hit harder; kick weak; kick knock; kick thin; kick cut through
+Punch lives in the first few milliseconds. As a rule of thumb the weight sits around 60 to 80 Hz and the click at 1 to 5 kHz: cut some box between 200 and 500 Hz, let a slow compressor attack pass the hit, and keep the bass out of its way.
+> Make the kick hit harder = make the kick hit harder
+> Duck the bass under it = sidechain the bass to the kick
+@ kick-bass
+
+[kick-bass] mixing | - | kick, bass, sub, 808
+? kick bass clash; kick disappear bass; kick lost bass; bass hide kick; kick and bass together; kick and 808 clash; bass fight kick; low end kick bass; separate kick bass
+Both want the same octave. Pick who owns the lowest part, give the other the space just above, and let the bass step back for a moment on every kick. Moving bass notes off the kick works too, and costs nothing.
+> Duck the bass under the kick = sidechain the bass to the kick
+@ kick-bass
+
+[sidechain] mixing | house, trance, futurebass | bass, pad
+? sidechain; sidechain compression; sidechaining; ducking; pumping effect; why sidechain
+Sidechaining turns one sound down each time another one plays. Most often the bass or pads dip on every kick, which clears the low end and, turned up, gives dance music its breathing pump.
+> Pump the bass = sidechain the bass to the kick
+
+[mud] mixing | - | -
+? mix muddy; muddy; mix sound muddy; low mids; mix unclear; boomy; cloudy mix; clean up mix; mud frequency
+Mud is several parts piling up between about 200 and 500 Hz. Cut the lows from everything that isn't kick or bass, move low chords up an octave, and keep reverb off the low end.
+> Thin the chords = cut the lows on the chords
+> Mix it for me = mix it
+@ low-chords, bass-hall, masks, kick-bass
+
+[harsh] mixing | - | hats, lead
+? harsh; mix harsh; piercing; shrill; hurts ears; too bright; tame harshness; harsh frequency
+The ear is most sensitive between roughly 2 and 5 kHz, so that is where a mix starts to hurt. Take a little out there on the one or two loudest parts instead of dulling everything.
+> Less harsh lead = make the lead less harsh
+> Less harsh hats = make the hats less harsh
+@ hats-loud
+
+[boxy] mixing | - | kick, snare
+? boxy; boxy sound; boxy drums; cardboard; honky; nasal
+Boxiness usually sits between about 300 and 600 Hz, and a nasal honk a little higher, near 1 kHz. Sweep a narrow boost to find the spot, then turn that boost into a small cut.
+
+[eq] mixing | - | -
+? eq; equalizer; equaliser; equalization; how eq work; use eq; eq tips
+An EQ turns parts of the frequency range up or down. Cut to make room, boost to add character, and judge it with everything playing: a part that sounds thin alone can be perfect in the mix.
+
+[eq-cut] mixing | - | -
+? cut or boost; eq cut boost; subtractive eq; narrow cut; wide boost
+A common habit: narrow cuts for problems, wide and gentle boosts for tone. Louder always seems better, so match the level before you decide whether an EQ move helped.
+
+[highpass] mixing | - | pad, chords, vocal
+? high pass; highpass; low cut; cut lows; roll off low end; high pass everything
+A high-pass filter removes what is below a point. It clears rumble from voices, pads and hats, but don't put it on everything by reflex: too many of them leave a song with no body.
+> Cut the lows on the pad = cut the lows on the pad
+
+[compression] mixing | - | -
+? compression; compressor; compress; what compressor do; compression explained; understand compression
+A compressor turns loud moments down, so the rest can come up. Use it to steady a part, to shape its attack, or to glue a group together. Two to four dB of reduction is a sensible place to start.
+> Compress the drums = compress the drums
+
+[attack-release] mixing | - | -
+? attack release; compressor attack; compressor release; attack release compressor; fast attack; slow attack
+A slow attack lets the hit through and adds punch; a fast one rounds it off. Set the release so the needle comes back before the next hit: in time with the song it breathes, too fast and it can distort the bass.
+
+[ratio] mixing | - | -
+? ratio; compressor ratio; threshold; compressor threshold; knee
+The threshold is where a compressor starts, the ratio how firmly it holds. At 4:1, going 4 dB over the threshold comes out as 1 dB over. From about 10:1 it behaves like a limiter.
+
+[parallel] mixing | - | kick, snare
+? parallel compression; new york compression; parallel processing; blend compressed
+Parallel compression mixes a crushed copy under the untouched sound. The quiet details come up while the original hits keep their shape. It is a favourite on drums.
+> Smash the drums in parallel = parallel compression on the drums
+
+[gain-staging] mixing | - | -
+? gain staging; headroom; mix level; mix peak; how loud mix before mastering; leave headroom
+Gain staging is keeping every step at a healthy level. As a rule of thumb let the finished mix peak around -6 dB before mastering. In a modern DAW the exact number matters less than never clipping.
+
+[levels-first] mixing | - | -
+? balance; mix balance; start mixing; how mix song; how mix beat; begin mix; mixing order; better mix; mix better; good mix
+Do the balance first, with faders and panning only. Start with the part that carries the song, usually drums or voice, and bring the rest in around it. Most of a good mix is done before any effect.
+> Mix it for me = mix it
+@ hats-loud, kick-bass, dry-lead, all-centre
+
+[panning] mixing | - | hats, perc
+? panning; pan; what pan; pan instrument; where pan; left right
+Keep kick, bass, snare and the lead voice in the middle, and spread the supporting parts to the sides in pairs that balance. Space from panning costs no loudness, which reverb can't say.
+> Pan the hats left = pan the hats left
+@ all-centre
+
+[width] mixing | - | pad, lead
+? wider; stereo width; wide mix; mix sound narrow; make wider; stereo image; wide sound
+Width comes from difference: two sides that aren't the same. Pan parts apart, double a part with another sound, or add chorus. If everything is wide, nothing is, so keep the centre solid.
+> Widen the chords = make the chords wider
+> Widen the lead = make the lead wider
+@ all-centre
+
+[mono] mixing | - | bass, sub, 808
+? mono; check mono; mono compatibility; bass mono; low end mono; bass stereo
+Check your mix in mono now and then: phones, club systems and small speakers often add the sides together. Keep what is below about 120 Hz in the middle, where it is strongest and safest.
+
+[phase] mixing | - | kick, bass
+? phase; phase cancellation; out of phase; phase problem; polarity
+Two copies of a wave that are upside down to each other cancel out. Layered kicks or a doubled bass can lose their weight that way: flip the polarity or nudge one by a few milliseconds and keep whichever is fuller.
+
+[reverb] mixing | - | lead, vocal, pad
+? reverb; use reverb; how much reverb; reverb amount; too much reverb; reverb type; hall plate room
+Reverb is the sound of a space. Turn it up until you notice it, then back a little. Short rooms add closeness, plates suit voices and snares, long halls suit pads and slow songs.
+> Reverb on the lead = reverb on the lead
+> Less reverb = less reverb on the lead
+@ dry-lead, bass-hall
+
+[predelay] mixing | - | vocal, snare
+? pre delay; predelay; reverb pre delay; reverb clear vocal
+Pre-delay is the gap before a reverb starts. Around 20 to 40 ms keeps a voice in front while the space sits behind it, because the ear hears the dry sound first.
+
+[delay] mixing | - | lead, vocal
+? delay; echo; use delay; delay or reverb; delay vs reverb; difference delay reverb
+A delay repeats a sound, a reverb smears it into a space. A quiet echo in time with the song gives depth without washing it out, so it is often the cleaner choice in a busy mix.
+> Echo on the lead = echo on the lead
+@ dry-lead
+
+[delay-time] mixing | - | -
+? delay time; delay ms; delay calculate; milliseconds bpm; delay tempo; sync delay
+One beat lasts 60,000 divided by the tempo, in milliseconds: 500 ms at 120 BPM. Half of that is an eighth, three quarters of it a dotted eighth, the echo that always seems to dance.
+
+[masking] mixing | - | -
+? masking; instrument fight; part clash; sound clash; melody buried; hide each other; can not hear lead; instrument clash
+When two parts share the same range at the same time, the louder one hides the other. Move one by an octave, let them take turns, pan them apart, or give each its own bright spot with EQ.
+> Lead up an octave = lead up an octave
+@ masks
+
+[saturation] mixing | - | bass, 808
+? saturation; saturate; warmth; analog warmth; warm mix; saturation vs distortion; harmonics
+Saturation is gentle distortion: it adds overtones that weren't there and rounds off peaks. It makes a bass audible on small speakers and makes digital sounds feel less clean.
+> Saturate the bass = saturate the bass
+
+[bass-phones] mixing | trap, drill | bass, sub, 808
+? bass phone speaker; bass laptop; hear bass small speaker; 808 phone; sub not hear; bass disappear
+Small speakers can't play the low notes, but they can play their overtones, and the ear fills in the rest. Add some saturation, or a quiet layer an octave higher.
+> Distort the bass a little = distort the bass a little
+> Layer the bass = layer the bass
+
+[vocal-front] mixing | - | vocal
+? vocal cut through; vocal buried; vocal sit in mix; vocal loud; mix vocal; vocal in front; voice too quiet; mix voice; vocal mixing
+Steady the voice with compression, cut the rumble below about 100 Hz, and look for presence around 3 to 5 kHz. Then make the others give way: a small dip there in guitars and synths does more than another boost.
+
+[de-ess] mixing | - | vocal
+? de esser; sibilance; vocal hiss; s sound harsh; deesser; vocal s
+A de-esser turns down only the sharp s and t sounds, usually somewhere between 5 and 9 kHz. Use just enough: overdo it and the singer develops a lisp.
+
+[vocal-chain] mixing | - | vocal
+? vocal chain; vocal effect order; order of effect vocal; vocal processing
+A classic vocal chain: tuning, low cut, compression, de-esser, a touch of bright EQ, then reverb and delay on their own tracks. Two light compressors in a row often sound smoother than one hard one.
+
+[fx-order] mixing | - | -
+? effect order; order of effect; plugin order; eq before compression; eq before or after compressor
+There is no law. Cutting problems before the compressor stops it reacting to them, and shaping tone after it keeps the tone. Reverb usually comes last. Swap two and trust your ears.
+
+[bus] mixing | - | -
+? bus; group track; glue; bus compression; drum bus; glue mix; mix sound separate; cohesive
+A bus is a group of tracks treated as one. Light compression on it, a dB or two, makes separate parts move together, which is what people mean by glue.
+> Glue the drums = compress the drums
+
+[reference] mixing | - | -
+? reference track; use reference; compare mix; sound professional; professional sound; mix not professional
+Compare with a finished record in the same style, turned down to the level of your mix. Listen for one thing at a time: how loud the kick is, how bright the top is, how wide the chorus gets.
+> Mix it for me = mix it
+
+[ears] mixing | - | -
+? rest ears; how long mix; loud mixing; mix quiet; ears lie
+Mix quietly and take breaks. Loud playback flatters the bass and the treble, and tired ears ask for more of both. If the balance works at talking volume, it usually works everywhere.
+
+[equal-loudness] mixing | - | -
+? fletcher munson; equal loudness; hear bass quiet; loudness curve; sensitive ear
+We don't hear all pitches equally: at low volume, bass and high treble seem to fade first. The equal-loudness curves describe it, and it is why a mix feels fuller when it is loud.
+
+[automation] mixing | - | -
+? automation; automate; volume automation; filter automation; movement mix; mix static
+Automation is a knob that moves by itself. Lift the chorus by half a dB, open a filter over eight bars, dry up the voice for one line: small moves make a loop feel performed.
+
+[snare-eq] mixing | - | snare, clap
+? snare eq; snare body; snare crack; snare fat; snare fatter; snare cut through; snare weak; snare punchier; better snare
+As a rule of thumb a snare has its body at 150 to 250 Hz and its crack around 2 to 3.5 kHz. Fat wants the first, bite the second. If neither helps, it's the wrong snare.
+> Snare punchier = make the snare hit harder
+> Another snare = another snare sound
+
+[hats-level] mixing | - | hats, open, shaker
+? hat too loud; hat level; hat volume; how loud hat; hat harsh; quiet hat
+Hats sit in the range the ear is keenest on, so they sound louder than they measure. Turn them down until they are nearly gone, then up a touch: you should miss them when they stop.
+> Hats quieter = turn the hats down
+@ hats-loud, flat
+
+[low-end] mixing | - | bass, sub, 808, kick
+? low end; tight low end; bass tight; clean low end; bass boomy; bass eq; bass sit; low end powerful; bass louder
+A strong low end is mostly restraint: one low part at a time, short enough to leave gaps, in mono and without reverb. As a rule of thumb, 40 to 120 Hz is weight, 120 to 250 body, and 800 to 1000 makes it heard.
+> Make the bass follow the kick = make the bass follow the kick
+@ kick-bass, bass-hall
+
+[gate] mixing | - | snare, vocal
+? gate; noise gate; what gate do; remove noise
+A noise gate closes when a sound falls below a level. It cleans up hiss between phrases, shortens ringing drums, and with a rhythm in its hand it chops a pad into a pattern.
+> Chop up the pad = chop up the pad
+
+[dynamic-eq] mixing | - | -
+? dynamic eq; multiband compression; multiband; dynamic eq vs multiband
+A dynamic EQ only acts when a frequency gets too loud; a multiband compressor does the same for whole bands. Reach for them when a problem comes and goes, and for a plain EQ when it is always there.
+
+[clipping] mixing | trap, phonk | -
+? clipping; clip; soft clip; clipper; red meter; distort master; is clipping bad
+Clipping cuts the tops off a wave. By accident it crackles; on purpose, a soft clipper shaves drum peaks so the song can be louder without a limiter pumping.
+
+[depth] mixing | - | -
+? depth; front back; mix flat; mix 3d; push back sound; far away
+Loud, bright and dry sounds near; quiet, dull and wet sounds far. Choose one or two parts for the front and let the rest stand behind them.
+> Push the pad back = muffle the pad
+@ dry-lead
+
+# ── mastering ──
+
+[mastering] mastering | - | -
+? mastering; what mastering; master song; difference mixing mastering; mixing vs mastering; why master
+Mixing balances the parts, mastering finishes the whole: a last check of tone, loudness and how it holds up everywhere. It can polish a good mix but it won't rescue a bad one.
+> Mix and finish it = mix it
+
+[loud-master] mastering | - | -
+? loud master; how loud master; lufs target; loudness; master level; lufs streaming
+Most streaming services play songs back at about -14 LUFS, some nearer -16, and turn louder masters down. So master for the sound you like. Many club and rap records sit louder than that by choice.
+
+[lufs] mastering | - | -
+? lufs; what lufs; loudness unit; lufs vs db; integrated loudness; rms vs lufs
+LUFS measures loudness the way people hear it, averaged over time, while a peak meter only shows the highest moment. Two songs with the same peak can be 10 LUFS apart.
+
+[true-peak] mastering | - | -
+? true peak; peak level master; ceiling; limiter ceiling; dbtp; inter sample peak
+Leave the ceiling at about -1 dB true peak. The real wave can rise between two samples, and turning it into mp3 or AAC adds a little more, so a master at exactly 0 may crackle on some players. Spotify asks for -2 dB when a master is louder than -14 LUFS.
+
+[limiter] mastering | - | -
+? limiter; what limiter; limiter vs compressor; use limiter; how loud limiter; make song louder; louder song; loud track
+A limiter is a wall: nothing gets past its ceiling, so you can raise everything up to it. If the kick loses its punch you went too far. Loud masters start with a clean low end, not with the limiter.
+> Master volume up = master volume up
+@ kick-bass, hats-loud
+
+[loudness-war] mastering | - | -
+? loudness war; loudness race; why old record quiet; record too loud; modern music loud
+Records grew louder and flatter from the 1980s, with a peak around the mid 2000s, because louder seemed better next to a quieter song. Streaming now evens out the volume, so extra loudness buys you little.
+
+[dynamics] mastering | - | -
+? dynamic range; dynamics; crest factor; over compressed; squashed; lifeless mix
+Dynamic range is the distance between quiet and loud. A drop feels big because of what was before it. Take some parts out for a few bars and you win impact no limiter can give you.
+> Drums busier = drums busier
+@ same-long
+
+[dither] mastering | - | -
+? dither; what dither; dithering; noise export
+Dither is a very faint noise added when a file goes to fewer bits, such as 24 down to 16. It hides the rounding errors. Do it once, at the very last step.
+
+[sample-rate] mastering | - | -
+? sample rate; 44 1 or 48; 44100; 48000; 96 khz; bit depth; 24 bit; 16 bit
+44.1 kHz already covers everything we can hear, and 48 is the standard for video. For recording, 24 bits matter more than a high sample rate: they give you room to stay well below clipping.
+
+[formats] mastering | - | -
+? wav or mp3; file format; flac; mp3 quality; export format; what format upload; mp3 vs wav
+Keep and upload the lossless file: WAV or FLAC. An mp3 throws away detail to be small. 320 kbps is hard to tell apart by ear, but each new round of compression costs a little more.
+> Export it = export it
+
+[self-master] mastering | - | -
+? master own song; master myself; mastering engineer; pay mastering
+You can master your own song. What a second engineer adds is fresh ears and a better room. If you do it alone, wait a day or two first and compare with records you trust.
+
+[translate] mastering | - | -
+? translate; sound bad in car; car test; sound different speaker; check mix headphone; mix sound different; test mix
+Check on what people use: earbuds, a phone, a car, one small speaker. If the voice, the snare and the idea of the bass survive the phone, the mix translates.
+
+# ── sound design ──
+
+[subtractive] sound | - | -
+? subtractive synthesis; how synth work; synthesizer; synth basics; sound design start; learn sound design; synthesis
+Subtractive synthesis starts with a bright wave and carves it: an oscillator makes the sound, a filter removes highs, and an envelope decides how it moves. Most classic synths work like this.
+
+[waves] sound | - | -
+? waveform; sine saw square triangle; oscillator; saw wave; sine wave; square wave; triangle wave; difference saw square
+A sine is one pure tone. A saw has every overtone and sounds bright and full. A square has only the odd ones and sounds hollow. A triangle is a square's soft-spoken cousin.
+
+[filter] sound | - | -
+? filter; low pass; lowpass; cutoff; what filter; filter cutoff; band pass
+A low-pass filter lets the lows through and removes the highs above its cutoff. Moving that cutoff is the most used gesture in electronic music: closed is far away, open is right here.
+> Muffle the chords = muffle the chords
+
+[resonance] sound | - | -
+? resonance; filter resonance; q; what resonance
+Resonance boosts the sound right at the filter's cutoff. A little adds character, a lot makes it whistle, and on many analog synths a filter with enough of it sings by itself.
+
+[adsr] sound | - | -
+? adsr; envelope; attack decay sustain release; what envelope; envelope explained
+Attack is how fast a sound arrives, decay how fast it falls to its held level, sustain that level, and release how long it lingers after you let go. A pluck has a short decay, a pad a slow attack.
+
+[lfo] sound | - | -
+? lfo; low frequency oscillator; what lfo; vibrato tremolo; difference vibrato tremolo
+An LFO is a wave too slow to hear, used to move something. On pitch it gives vibrato, on volume tremolo, on a filter a wobble.
+
+[fm] sound | - | -
+? fm synthesis; frequency modulation; fm synth; how fm work; operators
+In FM synthesis one wave shakes the pitch of another so fast that new overtones appear. Whole-number ratios sound musical, odd ones metallic. It is behind many glassy electric pianos, bells and solid basses.
+
+[wavetable] sound | - | -
+? wavetable; wavetable synthesis; what wavetable
+A wavetable is a row of single waves, and the synth can glide from one to the next. That glide is a movement in tone that a filter alone can't make.
+
+[additive] sound | - | organ
+? additive synthesis; additive; drawbar; build sound sine
+Additive synthesis builds a sound from many sines, one for each overtone. A drawbar organ is the friendly version: each bar is the volume of one of them.
+
+[granular] sound | - | pad
+? granular; granular synthesis; grains; what granular
+Granular synthesis cuts a recording into tiny grains, often 10 to 100 ms, and plays them in clouds. It can stretch time without changing pitch, or turn a single word into a landscape.
+
+[physical] sound | - | pluck, guitar
+? physical modelling; physical modeling; karplus strong; string synthesis; model instrument
+Physical modelling calculates how a string, tube or skin would move. The simplest version of a string is a burst of noise in a very short delay that loses its highs each time round.
+
+[reese] sound | dnb, ukgarage | bass
+? reese; reese bass; what reese; make reese; reese sound
+A reese is two saws tuned slightly apart, so they beat against each other, under a low-pass filter. Around 15 to 30 cents of detune is a good start. Keep it in mono and add a little drive.
+> Add a reese bass = add a reese bass
+
+[808-make] sound | trap, drill, phonk | 808
+? make 808; 808 sound; what 808; 808 bass; design 808; 808 hit harder; 808 punchier; 808 decay
+An 808 bass is a sine whose pitch falls quickly at the start and then rings for a second or more. A bit of saturation gives it edge. Tune it to the song: a long low note that is off is easy to hear.
+> Add an 808 = add an 808
+> Tune it to the key = tune the 808 to the key
+
+[pluck] sound | house, trance | pluck
+? make pluck; pluck sound; pluck synth; what pluck; pluck design
+A pluck is a fast filter envelope: bright for an instant, then dark and gone. No sustain, a short decay, and a little noise at the start for the feel of a finger.
+> Add a pluck = add a pluck
+
+[pad] sound | - | pad
+? make pad; pad sound; warm pad; pad design; lush pad; what pad
+A pad has a slow attack and a long release, a few detuned voices, and a soft filter that never stands still. Give it reverb, take away its lows, and it holds a song together without being noticed.
+> Add a warm pad = add a warm pad
+
+[wobble] sound | dubstep | bass
+? wobble; wobble bass; dubstep bass; make wobble; growl bass
+A wobble is an LFO in time with the song, opening and closing a bass filter. Change its speed between quarters, eighths and triplets, and it starts to talk.
+
+[acid] sound | house, techno | bass
+? acid; acid bass; acid sound; make acid; acid line; squelch
+Acid is one saw or square into a resonant low-pass filter with a short decay. The notes barely matter: accents, slides and a hand on the cutoff do the talking.
+
+[supersaw] sound | trance, futurebass | lead, chords
+? supersaw; super saw; big synth; trance lead; hypersaw; big lead
+A supersaw is several saws, often seven, spread a little apart in pitch and in stereo. It turns three notes into a stadium. Cut its lows so the bass keeps its place.
+> Widen the lead = make the lead wider
+
+[detune] sound | - | lead, pad
+? detune; unison; what unison; detune voices; fat synth; fatter synth; thicker sound; fat lead
+Unison stacks copies of one voice, and detune moves them slightly apart so they shimmer. A little is thick, a lot is seasick, and on a bass it can eat the punch.
+> Fatten the lead = make the lead fatter
+
+[epiano] sound | lofi, soul | keys
+? electric piano; fm piano; rhodes; make electric piano; epiano
+An FM electric piano is a sine that rings for a few seconds, with a second one at a high ratio that dies at once: the tine being struck. Chorus adds the width people remember.
+> Add an electric piano = add a rhodes
+
+[bell-make] sound | - | bell
+? make bell; bell sound; bell synth; metallic sound; why bell sound out of tune
+A bell's overtones aren't whole multiples of its note, which is why it sounds metallic and a little out of tune. In FM, pick a ratio that isn't a whole number and let the bright part fade first.
+> Add bells = add bells
+
+[noise] sound | - | snare, hats, riser
+? white noise; noise; pink noise; use noise; noise synth
+White noise has equal energy at every frequency, and pink noise falls by 3 dB per octave, closer to how music is spread. Filtered noise is half of a synth snare, most of a hat, and all of a riser.
+> Add a riser = add a riser
+
+[layering] sound | - | snare, lead
+? layer; layering; layer sound; layer kick; layer snare; stack sound
+Give each layer one job: one for the attack, one for the body, one for the air. Cut from each what another already does, or the layers only make each other smaller.
+> Layer the lead = layer the lead
+
+[distortion] sound | phonk, techno | -
+? distortion; overdrive; fuzz; bitcrush; bit crusher; type of distortion; distortion type
+Overdrive rounds the peaks, fuzz squares them, and a bitcrusher makes steps of them. The more notes you play at once, the rougher it gets, which is why loud guitars like bare fifths.
+> Distort the bass = distort the bass
+
+[modfx] sound | - | -
+? chorus effect; flanger; phaser; chorus flanger phaser; difference chorus flanger; what chorus effect
+All three mix a sound with a moving copy. Chorus uses a longer delay and sounds like several players, a flanger a very short one and sounds like a jet, and a phaser shifts phase without a delay.
+> Chorus on the lead = chorus effect on the lead
+
+[ringmod] sound | - | -
+? ring mod; ring modulator; ring modulation; robot voice
+A ring modulator multiplies two signals and leaves only their sums and differences. That is why it turns voices into robots and anything in tune into metal.
+
+[vocoder] sound | - | vocal
+? vocoder; talkbox; talk box; vocoder vs talkbox; robot vocal; vocoder autotune
+A vocoder prints the shape of a voice onto a synth, band by band. A talkbox does it by plumbing: a tube carries the synth into the player's mouth. Pitch correction is neither, it only moves the notes.
+
+[glide] sound | trap, drill | 808, bass, lead
+? glide; portamento; slide note; 808 slide; slide; what portamento
+Glide, or portamento, slides from one pitch to the next instead of jumping. It works best when it is rare: a slide into the last note of a phrase says more than one on every note.
+
+[velocity] sound | - | -
+? velocity; note velocity; what velocity; velocity matter; dynamic note
+Velocity is how hard a note is played. In a good sound it changes the tone as well as the volume, so uneven velocities are the quickest way from typed in to played.
+> Play it like a person = humanize it
+@ flat
+
+[sampling] sound | boombap, lofi | -
+? sampling; what sampling; sample; how sample; chop sample; flip sample
+Sampling is making new music out of a recording: chop it, move the pieces, change speed and pitch, filter the lows and put your own bass under it. If it isn't your recording, ask the owners before you release it.
+
+[resample] sound | - | -
+? resample; resampling; bounce sound; print effect
+Resampling is recording your own sound and working on it as audio: reverse it, stretch it, chop it. It also commits you to a decision, which may be its best feature.
+
+[foley] sound | lofi | perc
+? foley; field recording; organic sound; ear candy sound; texture sound
+Foley and field recordings are everyday noises played like instruments: keys, rain, a door. Kept quiet behind the drums they give a loop a room to be in.
+> Add percussion = add percussion
+
+# ── drums ──
+
+[backbeat] drums | - | snare, clap
+? backbeat; where snare; where clap; snare on two and four; what backbeat; snare pattern
+The backbeat is the snare or clap on beats 2 and 4. Nearly all pop, rock, hip hop and house leans on it. In half time there is just one, on beat 3, and everything feels twice as heavy.
+> Clap on two and four = clap on two and four
+
+[ghost] drums | boombap, funk | snare
+? ghost note; ghost snare; what ghost note; funk drum
+Ghost notes are very quiet hits between the loud ones, mostly on the snare. You hardly hear them, but take them away and the groove sits down.
+> Drums busier = drums busier
+
+[swing] drums | lofi, boombap, ukgarage | hats
+? swing; what swing; shuffle; add swing; swing amount; groove; more groove; groovy; make beat groove; beat stiff; beat robotic
+Swing delays every second note a little, so pairs become long and short. Full swing is a triplet feel; most beats want far less. Around 54 to 58 percent already loosens a stiff pattern.
+> More swing = more swing
+> Play it like a person = humanize it
+@ straight, flat
+
+[hat-rolls] drums | trap, drill | hats
+? hat roll; trap hat; hi hat roll; make hat interesting; trap hi hat; hat pattern; better hat
+Trap hats run in steady eighths or sixteenths, broken by short rolls of 32nds or triplets. Put a roll where the bar turns around, let it rise or fall in volume, and leave most bars alone.
+> Hat rolls = hat rolls
+@ flat
+
+[four-floor] drums | house, techno, trance, disco | kick
+? four on the floor; four to the floor; house beat; house drum; make house beat; house kick; techno beat
+Four on the floor is a kick on every beat. Add a clap on 2 and 4 and an open hat between the kicks, and you have the skeleton of house and disco.
+> Four on the floor = four on the floor
+> Offbeat hats = hats on the offbeat
+
+[half-time] drums | trap, dubstep | snare
+? half time; double time; what half time; half time feel; half time beat
+In half time the snare falls on beat 3 instead of 2 and 4, so the same tempo feels half as fast. That is how 140 BPM can sound slow and heavy.
+
+[break] drums | dnb, jungle, boombap | snare, kick
+? breakbeat; what breakbeat; drum break; break beat
+A breakbeat is a drummer's solo bars, sampled and looped. The best known comes from a 1969 B-side by The Winstons: four bars, about seven seconds, that ended up under much of jungle and drum and bass.
+
+[kick-tune] drums | - | kick
+? tune kick; kick key; tune drum; should tune drum; kick in key; tune snare
+Tuning a kick to the song matters when it rings long enough to have a note. For a short, clicky one, choose what feels right. If the kick and bass together sound sour, move the kick by a semitone or two.
+
+[clap-snare] drums | - | clap, snare
+? clap vs snare; difference clap snare; clap or snare; snare or clap; clap snare
+A snare is one hit with a body and a rattle. A clap is several tiny hits smeared together, wider and with no low end. Layered, the snare brings the weight and the clap the size.
+> Add a clap = add a clap
+
+[fill] drums | - | snare, tom
+? drum fill; fill; what fill; when fill; make fill; transition drum
+A fill marks the end of a phrase, so its place matters more than its notes: the last beat or two before bar 5, 9 or 17. Sometimes the best one is to stop playing.
+> Drum fill = a drum fill
+
+[gated] drums | synthwave | snare
+? gated reverb; gated snare; 80s snare; eighties drum; big snare; 80s drum sound
+Send a snare to a big, squashed reverb and cut the tail off with a gate before it can fade. The result is huge and stops dead. It was found around 1980 through a studio's talkback microphone.
+
+[clave] drums | afrobeats, reggaeton, latin | perc, rim
+? clave; son clave; clave rhythm; latin rhythm; afro rhythm; what clave
+A clave is a short pattern the whole band leans on. The 3-2 son clave has five hits over two bars, three in the first and two in the second. You can hear its cousins from Havana to Lagos.
+> Add percussion = add percussion
+
+[polyrhythm] drums | - | perc
+? polyrhythm; polymeter; polyrhythm vs polymeter; three against two; what polyrhythm
+A polyrhythm fits two counts into the same time, like three notes against two. In a polymeter the notes keep the same speed but the loops differ in length, so they drift apart and meet again.
+
+[hemiola] drums | classical | -
+? hemiola; three against two feel; what hemiola
+A hemiola regroups two bars of three into three groups of two. For a moment the beat seems to change while the tempo stays put. Baroque dances love it just before a cadence.
+
+[triplet] drums | trap, drill | hats
+? triplet; what triplet; triplet flow; triplet hat
+A triplet is three even notes in the time of two. A single one among straight notes trips the ear in a good way.
+> Triplet hats = hats in triplets
+
+[syncopation] drums | - | -
+? syncopation; syncopate; what syncopation; offbeat; off beat
+Syncopation puts weight where the ear doesn't expect it: just before or between the beats. It only works against something steady, so keep one part square. In a study with funk drum breaks, a medium amount made people want to move the most; too little or too much did less.
+> Offbeat bass = offbeat bass
+
+[humanize] drums | - | -
+? humanize; drum sound robotic; make drum human; drum realistic; drum too perfect; real drummer; drum sound fake
+Real players vary loudness more than timing. Start with uneven velocities, keep the kick firm, and let hats and snares move by a few milliseconds. Late sounds lazy, early sounds eager.
+> Humanize the drums = humanize the drums
+@ flat
+
+[dembow] drums | reggaeton | kick, snare
+? dembow; reggaeton beat; reggaeton rhythm; what dembow
+Dembow is the beat of reggaeton: a steady kick with a snare that lands ahead of and between the beats, in a 3-3-2 shape. The name comes from a Jamaican dancehall record of around 1990.
+> Reggaeton beat = a reggaeton beat
+
+[two-step] drums | ukgarage | kick, snare
+? two step; 2 step; garage beat; uk garage drum; ukg drum; garage drum
+Two-step takes the kick away from some of the beats, typically the second and fourth, and swings the rest. The hole is the hook: dancers fill in the missing kick themselves.
+
+[dnb-beat] drums | dnb | kick, snare
+? drum and bass beat; dnb drum; dnb beat; jungle drum; make drum and bass
+Drum and bass runs around 174 BPM with snares on 2 and 4 and the second kick pushed late. The drums sprint while the bass moves at half the speed: play both feelings at once.
+> Drum and bass beat = a drum and bass beat
+
+[boombap-beat] drums | boombap | kick, snare
+? boom bap; boom bap beat; make boom bap; old school beat; 90s hip hop drum
+Boom bap is a heavy kick, a loud snare on 2 and 4 and swung hats, around 85 to 95 BPM. The dust is part of it: sampled drums, slightly late, not cleaned up.
+> Boom bap beat = a boom bap beat
+
+[less-kick] drums | - | kick
+? kick pattern; better kick pattern; kick placement; where kick; drum pattern boring; beat boring; loop boring; boring; better drum
+If a beat feels dull, take a kick away before you add one. Keep the one on beat 1, move another to just before beat 3, and let the bass answer in the gap.
+> Another beat = another beat
+> Drums simpler = drums simpler
+@ flat, same-long
+
+# ── harmony ──
+
+[key-what] harmony | - | -
+? what key; musical key; what does key mean; key of song; choose key; which key; best key
+A key is the note a song calls home and the set of notes around it. For a voice, choose the key that fits the singer. For bass music, E to G is popular because those roots are low and still audible.
+> What key is this = what key is it in
+
+[scale-what] harmony | - | -
+? scale; what scale; major scale; scale notes; how scale work
+A scale is a ladder of notes. The major one steps whole, whole, half, whole, whole, whole, half. Start the same notes in another place and you get another mood.
+
+[major-minor] harmony | - | chords
+? major minor; difference major minor; major vs minor; why minor sad; minor sound sad; major or minor
+The third decides it: four semitones above the root is major, three is minor. Many of us hear minor as darker, but tempo and rhythm can turn that around. Plenty of dance floors run on minor keys.
+> Make it minor = make it minor
+> Make it major = make it major
+
+[relative] harmony | - | -
+? relative minor; relative major; relative key; parallel minor; parallel key; relative vs parallel
+Relative keys share their notes: C major and A minor. Parallel keys share their home: C major and C minor. The first is a soft change of light, the second a dramatic one.
+> The relative key = change to the relative key
+
+[sevenths] harmony | lofi, soul, jazz, house | chords, keys
+? seventh; seventh chord; 7th chord; jazzy chord; make chord jazzy; chord richer; richer chord; better chord; interesting chord
+Stack one more third on a triad and you have a seventh chord: softer, warmer, less final. Ninths go one further. They are the quickest way from a campfire to a late-night bar.
+> Add sevenths = add sevenths
+> Jazzy chords = jazzy chords
+
+[extensions] harmony | jazz, soul, rnb | chords, keys
+? ninth chord; 9th; extension; extended chord; 11th 13th; rnb chord; neo soul chord; r and b chord
+Ninths, elevenths and thirteenths are colours above the seventh. You can leave out the fifth, and let the bass play the root, so the hands only hold what gives the chord its flavour.
+> Soul chords = soul chords
+
+[sus] harmony | - | chords
+? sus chord; suspended chord; sus2 sus4; what sus; open chord
+A suspended chord swaps the third for the note next to it, a second or a fourth. It is neither major nor minor and leans forward, wanting to settle. Or let it hang.
+
+[dim-aug] harmony | classical, jazz | chords
+? diminished; diminished chord; augmented; augmented chord; what diminished; tense chord
+A diminished triad stacks two minor thirds, an augmented one two major thirds. Both are unstable, so use them as doors: one beat of tension on the way to a chord that feels like home.
+> Tense chords = tense chords
+
+[inversion] harmony | - | chords, keys
+? inversion; chord inversion; what inversion; invert chord; slash chord
+An inversion puts another note of the chord at the bottom. Same chord, smoother path: choose the ones that move the fewest notes, and the progression stops jumping about.
+
+[voice-leading] harmony | - | chords, strings
+? voice leading; smooth chord; chord jump; chord movement; chord smoother; connect chord; chord transition
+Voice leading means moving each note of a chord to the nearest one in the next. Keep common notes where they are, let the others step, and plain chords begin to sound written.
+> Hold the chords longer = hold the chords longer
+
+[low-chords] harmony | - | chords, keys, pad
+? chord muddy; low chord; chord too low; why chord muddy; chord unclear; low interval; chord sound bad
+Close intervals turn to mud down low. As a rule of thumb keep thirds above about C3, and use fifths, octaves or single notes below. Let the bass have the basement to itself.
+> Chords up an octave = chords up an octave
+@ low-chords, masks
+
+[spread] harmony | - | chords, pad
+? chord voicing; spread voicing; open voicing; voicing; wide chord; chord fuller; bigger chord; chord big; full chord
+Voicing is where you put the notes of a chord. Wide gaps at the bottom and close ones on top sound natural, as the overtones of a single note are spaced like that too.
+> Widen the chords = make the chords wider
+
+[pop-chords] harmony | pop | chords
+? pop chord; four chord; common progression; pop progression; i v vi iv; good chord progression; popular chord; hit chord; best chord progression
+I, V, vi, IV has carried countless hits, and in C that is C, G, A minor, F. Nobody owns it. What makes it yours is the rhythm, the melody and which chord you begin on.
+> Play it = chords C G A minor F
+
+[ii-v-i] harmony | jazz | chords
+? two five one; ii v i; jazz progression; jazz chord; 251; jazz harmony
+ii, V, I is the engine of jazz: D minor 7, G7, C major 7. Each root falls by a fifth and the third of one chord slides into the seventh of the next, so it always seems to arrive.
+> Jazzy chords = jazzy chords
+
+[andalusian] harmony | - | chords
+? andalusian cadence; descending chord; minor progression; dark progression; descending progression; flamenco chord
+The Andalusian cadence walks down from a minor chord: in A minor that is Am, G, F, E. The last chord is major, which gives it its pull. You will find it in flamenco and in rock alike.
+> Play it = chords A minor G F E
+
+[sad] harmony | - | chords
+? sad chord; chord sad; sad song; emotional chord; make sad; sad progression; make emotional; make song sad
+For sadness, take a minor key, slow chords and a melody that sinks. A minor four chord in a major key does it with one note: in C, swap F for F minor and the light goes out.
+> Sad chords = sad chords
+
+[happy] harmony | - | chords
+? happy chord; uplifting chord; make happy; happy song; uplifting progression; make uplifting
+Uplift likes major chords, a bass that climbs and a melody that lands high. Starting on the IV chord instead of the I helps as well: the song floats because it hasn't come home yet.
+> Uplifting chords = uplifting chords
+
+[royal-road] harmony | jpop, futurebass | chords
+? royal road; japanese chord; anime chord; jpop chord; iv v iii vi
+IV, V, iii, vi is known in Japan as the royal road, and it runs through a great deal of its pop. It keeps moving away from home, bittersweet and restless: in C it is F, G, E minor, A minor.
+> Play it = chords F G E minor A minor
+
+[blues-bars] harmony | blues, rock | chords
+? twelve bar blues; 12 bar blues; blues progression; blues chord; blues form
+Twelve bars, three chords: four bars of I, two of IV, two of I, then V, IV, I, I. All of them may be dominant sevenths, which classical rules frown upon and everyone's foot approves of.
+> Blues chords = blues chords
+
+[neapolitan] harmony | classical | chords
+? neapolitan; neapolitan chord; neapolitan sixth; flat two chord; what neapolitan
+A Neapolitan chord is a major chord on the lowered second step of the key: in C minor, D flat major. It usually comes in first inversion, just before the V, and darkens the road home.
+
+[picardy] harmony | classical | chords
+? picardy third; picardy; minor end major; end on major
+A Picardy third ends a piece in a minor key on a major chord. One note moves up a semitone and the clouds part. Bach did it all the time.
+
+[secondary-dominant] harmony | classical, jazz, gospel | chords
+? secondary dominant; five of five; v of v; what secondary dominant; dominant chord
+A secondary dominant treats another chord as home for a moment and plays its V first. In C, an E7 before A minor. It borrows one foreign note, and that note points exactly where you are going.
+
+[tritone-sub] harmony | jazz | chords, bass
+? tritone substitution; tritone sub; tritone; devil interval; what tritone
+A tritone is six semitones, half an octave. Because two dominant sevenths a tritone apart share it, one can stand in for the other: D flat 7 for G7, and the bass slides down by a semitone.
+
+[borrowed] harmony | pop, rock | chords
+? borrowed chord; modal interchange; mode mixture; chord outside key; unexpected chord; surprise chord
+A borrowed chord comes from the parallel key: in C major, an F minor or a B flat. One of them in a familiar progression is enough to make people look up.
+> Make it sadder = make it sadder
+
+[modes] harmony | - | -
+? modes; what mode; dorian; mixolydian; phrygian; lydian; locrian; mode sound
+Modes are the same seven notes with another home. Dorian is minor with a hopeful sixth, Phrygian minor with a dark second, Lydian major that floats, Mixolydian major that has been to a bar.
+
+[circle] harmony | - | -
+? circle of fifths; what circle of fifths; key close; related key
+Go up a fifth and one note of the scale changes. Twelve of those bring you back to the start: the circle of fifths. Neighbours on it are the keys that are easiest to move or mix between.
+
+[modulation] harmony | pop | -
+? key change; modulation; modulate; change key; truck driver; last chorus key
+Changing key refreshes everything at once. A step up for the last chorus is the blunt way; the elegant one is to pause on a chord both keys own and leave through the other door.
+> Up a key = go up a key
+
+[cadence] harmony | classical | chords
+? cadence; what cadence; perfect cadence; plagal; deceptive cadence; end phrase
+A cadence is how a phrase ends. V to I is a full stop, IV to I the amen, ending on V a comma, and V to vi changes the subject just when you expected the end.
+
+[pedal] harmony | - | bass, pad
+? pedal point; pedal note; drone; bass stay same note
+A pedal point is a bass note that stays while the chords above it move. Tension builds without anyone getting louder, which is why it suits intros and build-ups.
+
+[numerals] harmony | - | chords
+? roman numeral; nashville number; chord number; what vi mean; number system
+Roman numerals name chords by their step in the key, capitals for major and small letters for minor. So I, V, vi, IV works in every key. Nashville's session players write the same idea in plain numbers.
+
+[power-chord] harmony | rock, metal, phonk | guitar
+? power chord; fifth chord; rock chord; metal chord
+A power chord is a root and its fifth, with no third, so it is neither major nor minor. It stays clear under heavy distortion, where a full chord would growl.
+
+[harmonic-minor] harmony | trap, classical | lead
+? harmonic minor; dark scale; evil scale; trap scale; dark melody scale; arabic scale; dark sound
+Harmonic minor raises the seventh step of the minor scale. That leaves a wide gap of three semitones which sounds dark and dramatic, and it gives the V chord its proper pull.
+> Make it darker = tense chords
+
+[tuning] harmony | - | -
+? equal temperament; 440; 432; a440; tuning system; just intonation; 432 hz
+Equal temperament splits the octave into twelve equal steps, so every key is usable and all are very slightly off. A at 440 Hz is an agreed standard. 432 Hz is just a little lower, with no proven magic.
+
+[consonance] harmony | - | -
+? consonance; dissonance; why chord sound good; why note clash; dissonant
+Two notes blend when their frequencies form simple ratios, 2:1 for an octave and 3:2 for a fifth. Others beat against each other. Dissonance isn't wrong: it is what makes the next chord a relief.
+> Tune everything = tune everything
+
+[rhythm-chords] harmony | house, garage | chords, stab
+? chord rhythm; chord stab; chord boring; house chord; rhythm of chord; chord pattern
+Before changing the chords, change when they play. Short stabs off the beat, or one chord that arrives an eighth early, turn four plain bars into a riff.
+> Shorter chords = make the chords shorter
+> Arpeggiate them = arpeggiate the chords
+
+# ── melody ──
+
+[write-melody] melody | - | lead
+? write melody; better melody; make melody; good melody; catchy melody; melody boring; melody tip; lead boring; melody better
+Move mostly by step and save the leaps for moments that count. Say something short, repeat it, then change its ending. One clear high point per phrase is enough. If you can sing it, keep it.
+> Another melody = another melody
+> Hum one = let me hum the lead
+@ busy-lead
+
+[hook] melody | pop | lead, vocal
+? hook; what hook; catchy; write hook; catchy hook; make catchy
+A hook is short, easy to sing and repeated just short of too often. Often its rhythm does the work: clap it without the notes, and if people still know it, you have one.
+> Simpler lead = make the lead simpler
+
+[motif] melody | classical | lead
+? motif; motive; what motif; develop melody; develop idea; variation
+A motif is the smallest idea worth repeating. Beethoven built most of a symphony movement on four notes. Move yours up, turn it over, stretch it or change the last note, and one bar becomes sixteen.
+> Vary the lead = another melody
+
+[call-response] melody | blues, gospel, funk | lead
+? call and response; call response; question answer melody; answer phrase
+Call and response: one phrase asks, another answers. It came to blues, gospel and hip hop from West African song. Let the lead speak for two bars and something else reply in the next two.
+
+[pentatonic] melody | - | lead
+? pentatonic; pentatonic scale; what pentatonic; safe notes; easy scale; five note
+The pentatonic scale leaves out the two notes that cause trouble, so nearly anything you play on it works. Folk music all over the world uses it, and so does your favourite guitar solo.
+
+[blue-notes] melody | blues, jazz, soul | lead
+? blue note; blues scale; what blue note; bluesy
+Blue notes are bent a little below the major third, fifth or seventh, between the keys of a piano. That is why keyboard players hit two neighbours at once and singers simply lean.
+
+[space] melody | - | lead
+? melody space; rest; silence; too many notes; leave space; melody too busy; lead too busy; busy melody
+Rests are part of a tune. A melody that never breathes can't be sung, and the gap after a phrase is where the listener repeats it in their head.
+> Simpler lead = make the lead simpler
+@ busy-lead
+
+[range] melody | - | lead, vocal
+? vocal range; melody range; how high sing; range of voice; soprano alto tenor bass
+Most untrained singers are comfortable over about an octave and a third. Keep verses in the lower half, and the chorus has somewhere to go.
+> Lead down an octave = lead down an octave
+
+[counterpoint] melody | classical | lead, strings
+? counterpoint; counter melody; countermelody; second melody; two melody; what counterpoint
+Counterpoint is two or more tunes that make sense alone and together. The easy recipe: when one moves, the other holds, and when one climbs, the other falls.
+> Lead in harmony = harmonize the lead
+
+[ostinato] melody | classical, techno | arp, bass
+? ostinato; riff; what ostinato; what riff; repeating pattern
+An ostinato is a figure that keeps repeating while the rest changes around it. Rock calls it a riff, techno calls it Tuesday.
+> Add an arpeggio = add an arpeggio
+
+[melody-chords] melody | - | lead, chords
+? melody over chord; melody fit chord; note over chord; which note over chord; melody or chord first
+On strong beats, land on notes of the chord; between them, pass through the others. The third and seventh say most about the harmony. Whether melody or chords come first is up to you.
+> Tune the lead = tune the lead to the key
+
+[bassline] melody | - | bass
+? write bassline; good bassline; bass line; better bass; make bassline; bassline boring; bassline tip; funky bass
+A good bassline agrees with the kick on when, and with the chords on what. Start with roots, then add the octave, the fifth, and a step that leads into the next chord. Leave holes.
+> Another bassline = i don't like the bass
+> Follow the kick = make the bass follow the kick
+@ kick-bass
+
+# ── arrangement ──
+
+[structure] arrangement | - | -
+? song structure; structure; arrange song; arrangement; how arrange; song form; structure of song; turn loop into song; loop to song
+Work in blocks of 8 or 16 bars and give each a job: intro, verse, build, chorus or drop, a break, and the big part again. Copy your fullest section across the song, then take things away.
+> New section = new section
+> Now a breakdown = now the breakdown
+@ one-section, same-long
+
+[loop-stuck] arrangement | - | -
+? stuck in loop; stuck; 8 bar loop; loop never finish; can not finish; out of idea; writer block; no idea
+Stuck on a loop? Stop adding. Mute half of it and call that the verse, and you have two sections. Contrast finishes songs, not one more layer.
+> New section = new section
+> What's missing = what's missing
+@ one-section
+
+[eight-bars] arrangement | - | -
+? change every 8 bar; how often change; keep interesting; song repetitive; repetitive; too repetitive; hold attention; song boring
+As a rule of thumb something should change every 8 bars and something bigger every 16: a part in or out, a fill, a new sound. It can be small. The ear only needs to know someone is at the wheel.
+> A drum fill = a drum fill
+@ same-long, one-section
+
+[drop] arrangement | house, dubstep, futurebass, trap | -
+? drop; make drop; drop hit harder; drop weak; better drop; big drop; drop bigger; what drop
+A drop is as big as the bars before it are small. Take the kick and bass away in the build, narrow the sound, leave half a beat of silence, then bring everything back at once.
+> Now the drop = now the drop
+> Add a riser = add a riser
+
+[build] arrangement | house, trance | riser, snare
+? build up; buildup; make build; riser; tension; build tension; create tension
+Tension rises when something climbs: pitch, brightness, note speed, a snare roll that doubles. Remove the low end while it happens, so the drop has something to give back.
+> Add a riser = add a riser
+> Snare roll = snare roll
+
+[breakdown] arrangement | house, trance, techno | pad
+? breakdown; what breakdown; break section; quiet part
+A breakdown lets the drums go so people can breathe and hear the chords. In club music it is where the feeling lives, and it makes the return of the kick an event.
+> Add a breakdown = now the breakdown
+
+[chorus] arrangement | pop | -
+? good chorus; write chorus; chorus bigger; chorus bigger than verse; chorus hit; chorus lift; chorus weak; big chorus; what make chorus good
+A chorus should lift: higher melody, longer notes, fuller chords, wider sound. If it doesn't stand out, make the verse smaller instead of the chorus louder.
+> Now the chorus = now the chorus
+
+[prechorus] arrangement | pop | -
+? pre chorus; prechorus; what pre chorus; before chorus
+A pre-chorus leans forward: shorter phrases, fewer low notes, a chord that asks for an answer. Its only job is to make the chorus feel overdue.
+
+[bridge] arrangement | pop, rock | -
+? bridge; what bridge; write bridge; middle eight
+A bridge is a detour after the second chorus: new chords, another view, often eight bars. When the chorus returns, it sounds new again. Many recent hits skip it to stay short.
+> Now the bridge = now the bridge
+
+[intro] arrangement | - | -
+? intro; how long intro; good intro; write intro; start song; song start
+For streaming, get to the point: many pop songs show their best idea within about 15 seconds. For DJs, 16 or 32 bars of drums at the start and end make a track easy to mix.
+> Now the intro = now the intro
+
+[transitions] arrangement | - | riser, impact
+? transition; make transition; section change; smooth transition; between section
+A good transition starts before the line: a fill, a reversed cymbal, a riser, or a bar without kick. Then mark the arrival with a crash. Two of these at a time is plenty.
+> Add an impact = add an impact
+> A drum fill = a drum fill
+
+[song-length] arrangement | - | -
+? song length; how long song; how long should song; length of song; song too long
+Many pop songs today run about two and a half to three and a half minutes, and club versions five to seven. Better too short than too long: people can always play it again.
+
+[density] arrangement | - | -
+? how many instrument; too many instrument; too much happening; song empty; sound empty; fuller; mix full; make fuller; fill out
+Listeners follow about three things at once: say rhythm, bass and a voice. Everything else should support one of those. If it sounds empty, try a fuller register before one more part.
+> What's missing = what's missing
+@ masks
+
+[aaba] arrangement | jazz | -
+? aaba; 32 bar form; verse chorus form; standard form; song form jazz
+AABA was the shape of the popular song before the verse and chorus took over: a tune, the tune again, a contrasting middle, and the tune once more. Many jazz standards have it in 32 bars.
+
+[ear-candy] arrangement | - | -
+? ear candy; detail; make interesting; small detail; surprise; song interesting; make beat interesting; beat interesting
+Ear candy is the small thing you hear once: a reversed word, a stray echo, a bar with the bass gone. Place one every so often where the energy dips, and headphones people come back for it.
+> Stutter the lead = stutter the lead
+
+[hit] arrangement | pop | -
+? make hit; hit song; write hit; studio hit; what make hit; make banger; banger; make good song; good beat; better beat; make better beat
+Nobody has a recipe: studies find that a song's measurable features predict hits poorly. One large study of the US charts found that top songs mostly fit their time, with a few things of their own. So one clear idea, a hook you can sing back, and one surprise.
+> Make a whole beat = surprise me
+@ kick-bass, one-section, masks, flat
+
+# ── classical ──
+
+[periods] classical | classical | -
+? classical period; music period; era of classical; baroque classical romantic; classical history; history of classical; type of classical music
+Roughly: Baroque from 1600 to 1750, Classical to about 1820, Romantic to about 1900, and then many styles at once. The dates are signposts; the composers never got the memo.
+
+[baroque] classical | classical | strings
+? baroque; baroque music; what baroque
+Baroque music, about 1600 to 1750, runs on a steady bass line with chords filled in above it, busy melodies and one mood per movement. Bach, Handel and Vivaldi are its best known names.
+
+[sonata] classical | classical | -
+? sonata form; sonata; exposition development recapitulation; what sonata
+Sonata form presents two ideas in different keys, takes them apart, then brings both back at home. It is a story: leave, get into trouble, return changed.
+
+[fugue] classical | classical | keys
+? fugue; what fugue; how fugue; canon; round
+In a fugue one short tune enters alone, a second voice answers a fifth away, then a third, and they chase it through the keys. A canon is stricter: every voice plays exactly the same thing, later.
+
+[symphony] classical | classical | strings
+? symphony; what symphony; symphony vs concerto; concerto; difference symphony concerto
+A symphony is a long work for orchestra, usually in four movements. A concerto sets one or more soloists against that orchestra, usually in three, with a place near the end of a movement to show off.
+
+[bach] classical | classical | -
+? bach; about bach; johann sebastian bach; learn from bach
+J. S. Bach lived from 1685 to 1750 and could make four melodies form perfect chords while each stayed singable. His Well-Tempered Clavier has a prelude and fugue in every major and minor key, twice.
+
+[mozart] classical | classical | -
+? mozart; about mozart; learn from mozart
+Mozart, 1756 to 1791, wrote more than 600 works in 35 years. His lesson for producers: balance. A phrase asks, the next one answers, and nothing stays longer than it is welcome.
+
+[beethoven] classical | classical | -
+? beethoven; about beethoven; deaf composer; learn from beethoven
+Beethoven, 1770 to 1827, pushed music from elegance to drama, and wrote much of his late work almost entirely deaf. His Ninth of 1824 brought a choir into the symphony.
+
+[chopin] classical | classical | keys
+? chopin; about chopin; rubato; what rubato
+Chopin wrote almost everything for the piano: singing melodies over a rolling left hand. His music lives on rubato, time that is stretched in one place and given back in another.
+
+[debussy] classical | classical | keys
+? debussy; impressionism; impressionist; whole tone scale; dreamy chord
+Debussy treated chords as colour instead of steps towards home, moving whole shapes in parallel and using scales with no clear centre. Film music, jazz and ambient still borrow from him.
+> Dreamy chords = dreamy chords
+
+[rite] classical | classical | -
+? stravinsky; rite of spring; about stravinsky
+Stravinsky's Rite of Spring caused an uproar in Paris in 1913. Its shock is mostly rhythm: one dense chord repeated evenly, with accents where nobody expects them.
+
+[twelve-tone] classical | classical | -
+? twelve tone; 12 tone; schoenberg; atonal; serialism; atonality
+In the early 1920s Schoenberg arranged all twelve notes in a row and used each before any returned, so none becomes home. It still makes excellent horror music.
+
+[leitmotif] classical | classical, cinematic | lead, brass
+? leitmotif; wagner; film music; theme for character; film score; movie music
+A leitmotif is a tune tied to a person, place or idea, and it changes as they do. Wagner built whole operas from them, and film composers never stopped.
+> Epic chords = epic chords
+
+[orchestra] classical | classical, cinematic | strings, brass
+? orchestra; orchestration; section of orchestra; orchestral; write for orchestra; how orchestrate; write string; string part; realistic string
+An orchestra has strings, woodwind, brass and percussion. Write for them as for singers: they need breath, and each has a range where it glows. Doubling a tune an octave apart is the oldest trick there is.
+> Add strings = add strings
+
+[quartet] classical | classical | strings
+? string quartet; haydn; quartet; about haydn; father of symphony
+Haydn turned the string quartet, two violins, viola and cello, into a conversation among equals. He also wrote over a hundred symphonies, and liked a joke, such as one sudden loud chord in a quiet movement.
+
+[opera] classical | classical | vocal
+? opera; first opera; what opera; monteverdi
+Opera began in Italy around 1600 as an attempt to revive Greek drama. Monteverdi's Orfeo of 1607 is the earliest one that is still staged regularly.
+
+[tempo-words] classical | classical | -
+? allegro; andante; adagio; presto; tempo italian; italian tempo; largo; forte piano; dynamics mark
+From slow to fast: largo, adagio, andante, moderato, allegro, vivace, presto. Piano is soft and forte is loud. The piano got its name because it could do both.
+
+[ground-bass] classical | classical | bass, chords
+? ground bass; pachelbel; passacaglia; chaconne; repeating bass; classical loop
+Composers looped too. A ground bass repeats while everything above it changes, as in Pachelbel's Canon, where eight bass notes go round 28 times. The trick is the same as in your loop: keep changing the top.
+
+[minimalism] classical | classical, techno, ambient | arp
+? minimalism; minimal music; steve reich; philip glass; terry riley; phasing music
+Minimalism grew up in 1960s America: short patterns, a steady pulse, slow change. Reich let two copies of one loop drift apart, which is a fine thing to try with two arpeggios.
+> Add an arpeggio = add an arpeggio
+
+[hildegard] classical | classical | vocal
+? medieval music; hildegard; gregorian chant; chant; early music; first composer
+Medieval church music was a single line, sung without a beat. Hildegard of Bingen, who died in 1179, is one of the first composers we know by name, and her melodies soar further than most.
+
+[classical-tip] classical | - | -
+? use classical; classical in beat; learn from classical; classical for producer; classical trick
+Three classical habits that help a beat: move each chord note as little as possible, give the bass a tune of its own, and bring an idea back changed instead of copied.
+> Hold the chords longer = hold the chords longer
+
+# ── history ──
+
+[808-first] history | trap, electro | 808, kick
+? who used 808 first; first 808; 808 history; who invented 808; when 808 made; 808 first song; tr 808; roland 808; 808 invented; where 808 come from
+Roland built the TR-808 from 1980 to 1983, under Ikutaro Kakehashi, and made about 12,000. Yellow Magic Orchestra were among the first to use it. In 1982 Marvin Gaye and Afrika Bambaataa put it on hits.
+> Add an 808 = add an 808
+
+[909] history | house, techno | kick, hats
+? 909; tr 909; roland 909; 909 history; what 909; who invented 909
+The TR-909 came out in 1983 and lasted about two years. Its kick and snare are analog, its hats and cymbals are short samples. It sold poorly, went cheap second hand, and became the sound of house and techno.
+> Four on the floor = four on the floor
+
+[303] history | house, techno | bass
+? 303; tb 303; acid house history; who invented acid; 303 history; acid house
+The TB-303 of 1981 was meant to replace a bass guitarist, and failed. A few years later in Chicago, Phuture twisted its knobs while it played, and their 1987 record gave acid house its name.
+
+[dx7] history | synthwave, pop | keys, bell
+? dx7; when dx7; yamaha dx7; fm history; who invented fm; john chowning; 80s synth
+The DX7 came out in 1983: six sine operators, sixteen voices, and presets heard all over 1980s pop. The FM idea came from John Chowning at Stanford, and Yamaha licensed it.
+
+[moog] history | - | bass, lead
+? moog; robert moog; first synthesizer; who invented synthesizer; synthesizer history; minimoog; synth invented; first synth
+Robert Moog showed his modular synthesizer in 1964, and the Minimoog of 1970 made it something you could carry on stage. Electronic instruments are older, though: the theremin dates from around 1920.
+
+[theremin] history | - | lead
+? theremin; leon theremin; instrument without touch; who invented theremin
+The theremin, from around 1920, is played without touching it: one hand near an antenna sets the pitch, the other the volume. Leon Theremin found it while working on sensors.
+
+[linn] history | boombap, pop | -
+? linndrum; drum machine history; first drum machine; first sampler; roger linn; lm 1; who invented mpc
+Roger Linn's LM-1 of 1980 was the first drum machine with recordings of real drums. He then designed Akai's MPC60, out in 1988. The SP-1200 of 1987 held only about ten seconds, and hip hop made that a style.
+
+[fairlight] history | pop | -
+? fairlight; first digital sampler; sampler history; orchestra hit; mellotron
+The Mellotron of the 1960s played strips of tape, one for each key. The Fairlight, from Australia in 1979, did it digitally at the price of a house. Its orchestral stab outlived the machine.
+
+[midi-history] history | - | -
+? midi history; who invented midi; dave smith; midi invented
+MIDI appeared in 1983, when rival makers led by Dave Smith and Ikutaro Kakehashi agreed on one plug. It has hardly changed since, which in computing makes it immortal.
+
+[recording-history] history | - | -
+? first recording; who invented recording; edison; phonograph; gramophone; vinyl history; first record; lp; recording history
+Edison's phonograph recorded sound on tinfoil in 1877, and Berliner's flat disc followed ten years later. The LP came in 1948, stereo records reached shops around 1958, and the CD in 1982.
+
+[tape-history] history | rock, pop | -
+? first multitrack recorder; les paul; tape history; first multitrack; tape recording; overdub
+Tape made it possible to record in layers. Les Paul pioneered it in the 1940s and 50s, and by the late 1960s the studio had become an instrument of its own.
+
+[concrete] history | ambient | -
+? musique concrete; pierre schaeffer; first electronic music; tape music; electronic music history; history of electronic music
+In Paris in 1948 Pierre Schaeffer made music from recordings of trains: musique concrète, the grandparent of sampling. Studios in Cologne and elsewhere soon built pieces from pure electronic tones.
+
+[hiphop-history] history | boombap | -
+? hip hop history; who invented hip hop; start of hip hop; hip hop begin; kool herc; first hip hop; where hip hop come from; rap history
+Hip hop is usually dated to a party in the Bronx on 11 August 1973, where DJ Kool Herc kept the drum breaks going with two copies of a record. The dancers were the reason, and still are.
+> Boom bap beat = a boom bap beat
+
+[house-history] history | house | -
+? house history; who invented house; where house come from; frankie knuckles; chicago house; start of house; house music begin
+House grew in Chicago in the early 1980s out of disco, drum machines and long nights. The name is usually traced to the Warehouse, the club where Frankie Knuckles played.
+> A house track = a house track
+
+[techno-history] history | techno | -
+? techno history; who invented techno; detroit techno; where techno come from; belleville three; techno begin
+Techno took shape in Detroit in the mid 1980s around Juan Atkins, Derrick May and Kevin Saunderson, who had met at school in Belleville. European synths met funk, and Berlin gave it a second home.
+
+[disco-history] history | disco | -
+? disco history; where disco come from; disco; what disco; who invented disco; moroder; i feel love
+Disco came from New York clubs in the early 1970s: four on the floor, busy bass, strings, and records made longer for dancers. In 1977 Giorgio Moroder and Donna Summer did it almost entirely with a synthesizer.
+
+[dub-history] history | reggae, dub | bass
+? dub; what dub; king tubby; dub history; reggae history; who invented remix; first remix
+In early 1970s Jamaica King Tubby and others turned the mixing desk into an instrument, dropping voices out and throwing drums into echo. The remix, and much of bass music, starts there.
+> Dub echo on the snare = dub echo on the snare
+
+[dnb-history] history | dnb | -
+? drum and bass history; jungle history; who invented drum and bass; jungle; where dnb come from; jungle vs drum and bass
+Jungle came out of the British rave scene in the early 1990s: sped-up breakbeats over reggae-sized bass. Drum and bass grew from it, with cleaner drums and the same hurry.
+
+[ukg-history] history | ukgarage | -
+? uk garage; garage history; what garage; ukg; uk garage history
+UK garage grew in 1990s London, where DJs played American garage house a little faster. The drums got a swing, the voices were chopped, and two-step, grime and dubstep all followed from it.
+
+[dubstep-history] history | dubstep | bass
+? dubstep history; what dubstep; where dubstep come from; who invented dubstep
+Dubstep began around Croydon in south London in the early 2000s: about 140 BPM in half time, dark, and mostly about the sub. The louder, growling kind came later.
+
+[trap-history] history | trap | 808, hats
+? trap history; what trap; where trap come from; who invented trap; trap music
+Trap comes from Atlanta around the early 2000s, and its name from the places where drugs are sold. Booming 808s, quick hats and dark melodies went on to shape pop everywhere.
+> A trap beat = make me a whole trap beat
+
+[drill-history] history | drill | 808
+? drill history; what drill; where drill come from; uk drill; drill music; chicago drill; brooklyn drill
+Drill started in Chicago around 2010. London made it slide, with gliding 808s and off-kilter snares and hats, and New York borrowed that sound back.
+> Drill drums = drill drums
+
+[amapiano-history] history | amapiano | log
+? amapiano; what amapiano; where amapiano come from; amapiano history
+Amapiano comes from South Africa's townships in the 2010s: around 112 BPM, shakers, jazzy keys, and a log drum that is bass and percussion in one. The name means the pianos.
+> An amapiano beat = a complete amapiano beat
+
+[afrobeats-history] history | afrobeats | perc
+? afrobeat; afrobeats; afrobeat vs afrobeats; fela kuti; tony allen; difference afrobeat afrobeats
+Afrobeat is the long, political funk of Fela Kuti and drummer Tony Allen in 1970s Nigeria. Afrobeats, with an s, is the pop that grew in Nigeria and Ghana from the 2000s. They share a name more than a sound.
+
+[reggaeton-history] history | reggaeton | -
+? reggaeton history; what reggaeton; where reggaeton come from; who invented reggaeton
+Reggaeton grew from Spanish-language reggae in Panama and the mixtapes of 1990s Puerto Rico, on a rhythm borrowed from Jamaican dancehall. Around 2004 it went worldwide.
+> Reggaeton beat = a reggaeton beat
+
+[jersey-history] history | jerseyclub | kick
+? jersey club; baltimore club; what jersey club; jersey club history
+Jersey club came from Newark around 2000, inspired by Baltimore's club sound. It lives on a quick, skipping kick pattern at about 130 to 160 BPM, chopped voices and very athletic dancers.
+
+[phonk-history] history | phonk | -
+? phonk; what phonk; drift phonk; phonk history; where phonk come from; memphis rap
+Phonk looks back to the murky cassette rap of 1990s Memphis. Its newer, faster branch, drift phonk, turns up the distorted 808 and the cowbell, and spread with car videos around 2020.
+
+[trance-history] history | trance | -
+? trance; what trance; trance history; where trance come from
+Trance grew in Germany in the early 1990s: around 138 BPM, long builds, arpeggios and one big melody. Its breakdowns can last for minutes, and nobody on the floor complains.
+> Trance = a trance track
+
+[synthwave-history] history | synthwave | -
+? synthwave; what synthwave; retrowave; outrun; synthwave history
+Synthwave started in the 2000s as a love letter to 1980s film scores and games: pulsing bass, gated drums, warm pads. It remembers a decade many of its makers never saw.
+> Synthwave = a synthwave track
+
+[lofi-history] history | lofi | keys
+? lofi; what lofi; lo fi; lofi hip hop; make lofi; lofi beat; lofi sound
+Lo-fi hip hop is boom bap that went home early: 70 to 90 BPM, swung drums, seventh chords, soft highs, some crackle. Imperfection is the point, so leave the loop a little crooked.
+> A lofi loop = a full lofi loop
+> Make it lofi = make it lofi
+
+[jazz-history] history | jazz | -
+? jazz history; where jazz come from; who invented jazz; jazz begin; what jazz; first jazz
+Jazz took shape in Black communities in New Orleans around 1900, from blues, ragtime, marches and Caribbean rhythm. The first records sold as jazz came out in 1917; the music was already older.
+> Jazzy chords = jazzy chords
+
+[blues-history] history | blues | guitar
+? blues history; where blues come from; who invented blues; blues; what blues
+The blues grew among African Americans in the Deep South in the late 1800s, out of work songs, spirituals and field hollers. Rock and roll, soul and much of jazz stand on it.
+> Blues chords = blues chords
+
+[rock-history] history | rock | guitar
+? rock history; rock and roll; who invented rock; electric guitar history; first electric guitar; rock begin
+Rock and roll came together in the early 1950s from rhythm and blues, gospel and country. No single record was first, though many get nominated. Electric guitars had been around since the early 1930s.
+
+[motown] history | soul | bass
+? motown; motown history; motown sound; soul history; berry gordy; funk brothers
+Berry Gordy founded Motown in Detroit in 1959 and ran it like a car plant for hits. The house band, the Funk Brothers, made the bass sing, and the mixes were checked on small speakers, as cars had them.
+
+[njs] history | rnb | snare
+? new jack swing; new jack; teddy riley; what new jack swing
+New jack swing, about 1985 to 1993, put R&B singing over hip hop drums with swung sixteenths, big snares and stabs. Teddy Riley is the producer most tied to it.
+
+[bossa] history | bossa, jazz | guitar
+? bossa nova; what bossa nova; samba; bossa history; samba vs bossa
+Bossa nova came from Rio de Janeiro in the late 1950s: samba turned down to a whisper, on nylon guitar, with chords from jazz. Antônio Carlos Jobim and João Gilberto are its key names.
+
+[autotune] history | pop, trap | vocal
+? autotune; auto tune; who invented autotune; autotune history; pitch correction; first autotune; first song with autotune
+Auto-Tune came out in 1997, made by Andy Hildebrand, who had used similar maths to search for oil. A year later Cher's Believe set it to its fastest and made the side effect famous.
+
+[piano-history] history | classical | keys
+? piano history; who invented piano; piano invented; cristofori; harpsichord; first piano
+Bartolomeo Cristofori built the first pianos in Florence around 1700. A harpsichord plucks its strings at one loudness; hammers let the player decide, and music got its volume knob.
+
+[notation] history | classical | -
+? music notation; who invented notation; sheet music; guido; do re mi; solfege; written music; oldest song; oldest music
+Guido of Arezzo spread the staff and the syllables behind do, re, mi in the 11th century. The oldest complete tune we can still read is older: a Greek song carved on a gravestone some 1,900 years ago.
+
+[oldest-instrument] history | - | flute
+? oldest instrument; first instrument; first music; music origin; how old music; when music begin; origin of music; history of music
+The oldest undisputed instruments are flutes of bone and ivory from caves in southern Germany, around 40,000 years old. Singing and clapping are surely older, but they leave nothing to dig up.
+
+[hammond] history | gospel, jazz, rock | organ
+? hammond; hammond organ; leslie; organ history; leslie speaker
+The Hammond organ of 1935 was sold to churches as a cheaper pipe organ. Spinning metal wheels make its tones, and the Leslie speaker's turning horn made it swirl into gospel, jazz and rock.
+> Add an organ = add an organ
+
+[raga] history | world | lead
+? raga; indian music; tala; what raga; indian classical
+A raga is more than a scale: it says which notes to lean on, how to move between them, and often what time of day it suits. The rhythm cycle beneath it is called tala.
+
+[maqam] history | world | lead
+? maqam; quarter tone; arabic music; microtone; microtonal; middle eastern music
+Arabic and Turkish music use maqamat, families of melody with steps smaller than a piano's semitone. The notes between the keys aren't out of tune there: they are the tune.
+
+[gamelan] history | world | mallet
+? gamelan; indonesian music; bali music; java music
+Gamelan orchestras in Java and Bali are built from gongs and metal bars, each set with a tuning of its own. Patterns interlock between players so fast that no one plays the melody you hear.
+> Add a mallet = add a marimba
+
+# ── industry ──
+
+[royalties] industry | - | -
+? royalty; royalties; how get paid; music money; make money music; how artist get paid; earn money
+A song earns in two ways: the composition pays its writers and their publisher, the recording pays whoever owns the master. Streaming, radio, sales and film each split differently, so register both sides.
+
+[master-publishing] industry | - | -
+? master rights; publishing; what publishing; master vs publishing; own master; composition recording; copyright song
+Publishing is the song itself, melody and words. The master is one recording of it. A cover uses the first, a sample usually both. For a contract, get someone who reads them for a living.
+
+[pro] industry | - | -
+? pro; performing rights; collecting society; ascap bmi; register song; prs gema
+A performing rights organisation collects money when your song is played in public, on radio, or streamed, and passes it to the writers. You join one yourself: a distributor doesn't do it for you.
+
+[clear-sample] industry | boombap | -
+? clear sample; sample clearance; legal sample; sample copyright; use sample legally; allowed sample; permission sample; copyright sample; royalty free
+To release a sample of someone's record you need permission from the owner of the recording and of the song. There is no safe number of seconds, and pitching or chopping it doesn't change that. When in doubt, ask a lawyer.
+
+[distribution] industry | - | -
+? distributor; distribution; get on spotify; release song; upload spotify; how release; put song on streaming; release music
+You reach the streaming services through a distributor, for a yearly fee or a share. Send the song three or four weeks ahead, with the artwork and the names right, so it can be pitched to playlists.
+> Export it = export it
+
+[isrc] industry | - | -
+? isrc; iswc; upc; barcode song; song code; metadata; what isrc
+An ISRC identifies one recording, an ISWC the song behind it, and a UPC the release. Dull, but this is how money finds you: a wrong name in the metadata is a common reason it doesn't.
+
+[splits] industry | - | -
+? split; split sheet; share credit; producer share; producer percentage; songwriter split; producer points
+Agree on splits the day you write the song, in writing, while everyone still likes each other. Producers are often paid a fee plus points, a percentage of what the master earns.
+
+[lease] industry | trap | -
+? lease beat; exclusive beat; sell beat; beat lease; beat license; how sell beat; price beat; lease vs exclusive
+A lease lets several artists use a beat within limits, such as a number of streams. An exclusive goes to one. Put the terms in writing, keep your project files, and say plainly if there is a sample in it.
+
+[sync] industry | cinematic | -
+? sync; sync licensing; get music in tv; music for ad; sync license
+Sync is music licensed to go with pictures: films, series, games, adverts. Have an instrumental, clean stems and clear ownership ready, as supervisors often need an answer today.
+
+[stems] industry | - | -
+? stem; what stem; send stem; stem vs multitrack; what multitrack; stems for mixing
+Stems are groups, such as drums, bass and vocals, that add up to the mix. Multitracks are every single track. Export them all from the same start point, so they line up by themselves.
+> Export it = export it
+
+[promo] industry | - | -
+? promote; promotion; get more stream; get fans; promote music; grow audience; get listener; playlist pitch
+Steady beats spectacular: one good song every few weeks, with short clips that show its best ten seconds. Never pay for guaranteed streams, since services remove fake plays and sometimes the song.
+
+[jobs] industry | - | -
+? what producer do; producer vs beatmaker; engineer vs producer; music producer; what engineer do; difference producer engineer
+A producer is responsible for the record: the song, the sound, the performance and that it gets finished. An engineer records and mixes it. A beatmaker makes the music under it. Today one person is often all three.
+
+# ── craft ──
+
+[latency] craft | - | -
+? latency; buffer size; delay when play; reduce latency; asio; crackle; audio crackle
+Latency is the wait between playing and hearing. A smaller buffer shortens it and works the computer harder. Go small to record and large to mix; under about 10 ms most players stop noticing.
+
+[midi] craft | - | -
+? midi; what midi; midi vs audio; midi file; difference midi audio
+MIDI holds no sound, only instructions: which note, when, how hard, how long. That is why you can change the instrument afterwards. Audio is the sound itself, and what is in it stays in it.
+
+[quantize] craft | - | -
+? quantize; quantise; what quantize; should quantize; snap grid; notes off time; timing off; out of time; fix timing
+Quantizing pulls notes onto the grid. Full strength is clean and a bit stiff; half strength fixes the mistakes and keeps the player. Leave deliberate lateness alone.
+> On the grid = quantize it
+
+[vst] craft | - | -
+? vst; what vst; plugin; what plugin; vst3; au vs vst; need plugin; best plugin; which plugin
+A VST is an instrument or effect that runs inside music software. You need fewer than the internet suggests: one synth, one EQ, one compressor and one reverb you know well beat fifty you don't.
+> Show me the sounds = show me the sounds
+
+[room] craft | - | -
+? room; acoustic; room treatment; acoustic treatment; speaker placement; monitor placement; foam; bass trap
+Your room is part of your speakers. Form an equal triangle with them, tweeters at ear height, and keep away from the middle of the room. Thick absorbers where the first reflections land help more than foam in the corners.
+
+[headphones] craft | - | -
+? headphone; mix on headphone; headphone or monitor; headphone vs speaker; studio monitor; need monitor
+You can mix on headphones. They show detail and hide the room, but exaggerate width and reverb and say less about the low end. Learn how records you love sound on them, then check on a speaker.
+
+[record-vocal] craft | - | vocal
+? record vocal; record voice; microphone; which microphone; good vocal recording; record singing at home
+Sing about a hand's width from the microphone, with a pop filter, in a room full of soft things. Let the loudest notes peak around -10 dB. A good take in a cupboard beats a bad one in a hall.
+> Record my voice = let me record
+
+[finish] craft | - | -
+? finish more music; finish track; never finish; when song done; when finished; song ready; know when done; perfectionism
+A song is done when changes only make it different. Set a deadline, stop adding at 80 percent, and finish the next one too. You learn more from ten ended songs than from one perfect loop.
+> Send it to the playlist = send it
+
+[practice] craft | - | -
+? get better producer; learn produce; start producing; beginner; learn music production; improve; how start make music; first beat; make beat; start beat
+Copy to learn, then write your own to release: rebuild the drums, the bass sound and the structure of a song you admire. An hour a day beats a Sunday, and finishing small things beats both.
+> Make a whole beat = surprise me
+
+[limits] craft | - | -
+? creativity; creative; inspiration; get inspired; motivated; no inspiration; new idea; be creative
+Limits help. Try four tracks, one synth, or thirty minutes. With fewer choices you make bolder ones, and an odd rule is often what gives a song its face.
+> Surprise me = surprise me
+
+[ab] craft | - | -
+? a b compare; louder sound better; bypass; compare plugin; level match
+Louder nearly always seems better, even by half a dB. So match the level before you judge an effect, then switch it off and on with your eyes closed. Many plugins lose that contest.
+
+[versions] craft | - | -
+? save version; back up; backup; lose project; organize project; name file
+Save a new version before a big change, name it so you'll understand it in a year, and keep a copy on another drive. Hard disks have no respect for good songs.
+> Save it = save it
+
+[tempo-genre] craft | - | -
+? tempo genre; what tempo; bpm genre; tempo for genre; which tempo; good tempo; best tempo; choose tempo
+Rough ranges: lo-fi 70 to 90, boom bap 85 to 95, afrobeats 100 to 110, house 120 to 126, techno 130 to 140, trap and drill 130 to 150 in half time, drum and bass about 174. Walk to it: your feet will vote.
+
+[tempo-house] craft | house | -
+? house tempo; house bpm; deep house tempo; tempo of house music; how fast house
+House usually sits around 120 to 126 BPM, deeper kinds at the lower end.
+> Tempo 124 = tempo 124
+
+[tempo-techno] craft | techno | -
+? techno tempo; techno bpm; how fast techno
+Techno mostly runs between 130 and 140 BPM today. The classics are often a little slower, and the hard kinds faster.
+> Tempo 134 = tempo 134
+
+[tempo-trap] craft | trap | -
+? trap tempo; trap bpm; how fast trap
+Trap is usually written at 130 to 150 BPM and felt at half that, with the snare on beat 3.
+> Tempo 142 = tempo 142
+
+[tempo-drill] craft | drill | -
+? drill tempo; drill bpm; how fast drill
+Drill is mostly around 140 to 145 BPM, felt in half time, with a snare that arrives late in every other bar.
+> Tempo 142 = tempo 142
+
+[tempo-dnb] craft | dnb | -
+? drum and bass tempo; dnb tempo; dnb bpm; how fast drum and bass; jungle tempo
+Drum and bass sits around 174 BPM, jungle a little lower, from about 160.
+> Tempo 174 = tempo 174
+
+[tempo-lofi] craft | lofi | -
+? lofi tempo; lofi bpm; how fast lofi
+Lo-fi beats take their time: about 70 to 90 BPM.
+> Tempo 82 = tempo 82
+
+[tempo-dubstep] craft | dubstep | -
+? dubstep tempo; dubstep bpm; how fast dubstep; garage tempo; ukg tempo; garage bpm
+Dubstep lives at 140 BPM, felt in half time. Its parent UK garage is a bit slower and much bouncier, at about 130 to 138.
+> Tempo 140 = tempo 140
+
+[tempo-afro] craft | afrobeats, amapiano | -
+? afrobeats tempo; amapiano tempo; afro house tempo; amapiano bpm; afrobeats bpm; reggaeton tempo; reggaeton bpm
+Afrobeats is mostly 100 to 110 BPM, amapiano about 112, reggaeton around 90 to 100, and afro house 118 to 124.
+
+# ── this app ──
+
+[two-playlists] craft | - | -
+? main playlist; how main playlist work; difference create main playlist; create playlist; send to playlist
+Create builds a loop and its sections. The main playlist is the song you finish and export. “Send it” copies your sections over, and only orders that name the main playlist, or its own screen, change anything there.
+> Send it = send it
+
+[humming] craft | - | lead, bass
+? hum; humming; how hum; hum melody; hum bass; sing melody notes
+Say what it is for, such as “a sub bass that goes”, and hum when the microphone opens. It becomes notes in the song's key. Headphones keep the loop out of the recording.
+> Hum a lead = let me hum the lead
+
+[own-words] craft | - | -
+? own word; teach command; custom command; own command
+Say “when I say lights out, mute the drums”, and from then on two words do it. “What did I teach you?” shows them all.
+
+[about-tips] craft | - | -
+? turn off tips; what tips; why tips; clever reply; stop tips
+I mention something worth tuning now and then, never while you record. The Tips button at the top right, or the words “tips off”, stops that and the remarks. You can still ask me anything.
+
+# ── looked up on 25 December 2026; the pages are listed at the end ──
+
+[spotify] mastering | - | -
+? spotify loudness; spotify volume; spotify turn down; spotify quiet; spotify normalize; loud on spotify; streaming loudness
+Spotify plays songs at about -14 LUFS unless the listener picks Loud (-11) or Quiet (-19). A louder master is only turned down, and your file isn't changed. A quiet one is lifted only as far as its peaks allow.
+
+[quiet-master] mastering | - | -
+? master too quiet; song quieter than others; my song quiet; quiet master; not loud enough
+If a quiet song has tall peaks, a streaming service can't lift it all the way. Tame the peaks first, usually the kick and snare, then the whole song can come up without squashing it.
+
+[comp-drums] mixing | - | drums, kick, snare
+? compress drums; drum compression; drum compressor settings; compressor snare; compressor kick
+As a starting point, 10 to 30 ms of attack lets the hit through and 50 to 100 ms of release brings the drum back before the next one. Then move both by ear: guides disagree, because drums do.
+
+[comp-vocal] mixing | - | vocal
+? compress vocals; vocal compression; vocal compressor settings; vocal ratio; compress voice
+Start gently, around 2:1, with an attack somewhere from 5 to 40 ms, and take off a few dB on the loud words. Two light compressors in a row usually sound more natural than one that works hard.
+
+[comp-bass] mixing | - | bass, 808
+? compress bass; bass compression; bass compressor settings; bass uneven
+A bass wants an even level more than punch. Start with a release of 100 to 300 ms; if it is much shorter the compressor starts to follow the wave itself, and that sounds like distortion.
+
+[kick-length] mixing | - | kick, bass
+? kick too long; kick length; shorten kick; kick decay; kick tail
+A shorter kick leaves room for longer, deeper bass notes. Try that before any EQ: often the clash is only the kick's tail.
+> Shorter kick = shorter kick
+
+[static-cut] mixing | - | bass, kick
+? static eq; eq or sidechain; sidechain or eq; bass thin when kick stops
+A fixed cut in the bass helps while the kick plays, but it leaves the bass thin when the kick is gone. Ducking only makes room at the moment it is needed.
+> Duck the bass = sidechain the bass to the kick
+
+[mask-where] mixing | - | -
+? where masking happen; crowded frequency; busy frequency; range crowded
+Parts hide each other most in two places: the lows, about 20 to 250 Hz, and the middle, about 500 Hz to 4 kHz, where nearly every instrument lives. Look there first when something disappears.
+
+[mic-distance] mixing | - | vocal
+? mic distance; how far microphone; distance from mic; pop filter; pop shield; close to mic
+Stand about 20 to 30 cm from the microphone, closer for an intimate sound, with the pop filter in between and slightly tilted. The filter also keeps your distance the same from line to line.
+
+[rec-level] mixing | - | vocal
+? recording level; input level; record too quiet; level when recording; clipping when recording; recording too loud; take clip; mic too loud
+Aim for an average near -18 dB and loud phrases around -10. Nothing is lost by recording lower, but a clipped take can't be saved, and singers always get louder on the real take.
+
+[clap-test] mixing | - | vocal
+? clap test; echo in room; room echo; treat room; bad room; bedroom recording
+Clap once where you will sing. If it rings, hang duvets or blankets behind and beside you and move away from bare walls. The room matters more than the price of the microphone.
+
+[mechanical] industry | - | -
+? mechanical royalty; mechanical royalties; performance royalty; performance royalties; kinds of royalty; types of royalties
+Mechanical royalties come from copies and streams of a song, performance royalties from playing it in public, on radio or on stage. A performing rights society collects the second kind, so writers need to join one.
+
+[fit-in] industry | - | -
+? sound like everyone; be original; stand out; too different; trend; follow trend; unique sound
+A study of about 27,000 US chart songs found that the ones that climbed highest sounded mostly like their time, but not entirely. Borrow the shape people know, and change one thing they'll remember.
+
+[mpc] history | boombap | -
+? mpc; akai mpc; mpc60; sp 1200; sp1200; first sampler hip hop
+The SP-1200 arrived in 1987 and the MPC60 in 1988. Both let one person chop a record and play the pieces from pads, and their short memory and grainy sound became a style.
+
+[amen] history | dnb | drums
+? amen break; most sampled; famous drum break; most sampled drum
+The Amen break is about seven seconds of drumming from a 1969 B-side by The Winstons. Hip hop looped it, jungle sped it up and cut it to pieces, and it is among the most sampled recordings there are.
+
+[rondo] classical | - | -
+? rondo; what rondo; abaca; theme and variations
+A rondo keeps coming home: A, then something new, then A again, as in ABACA. Theme and variations stays home and redecorates. Dance music does both: the hook returns, each time dressed differently.
+
+[haas] mixing | - | lead, vocal
+? haas; haas effect; haas trick; precedence effect; delay one side
+Play the same sound on both sides with one side 10 to 35 ms late and it seems wide, yet comes from the early side. Summed to mono it can turn hollow or nearly vanish, so keep it for extras, never the lead.
+
+[verb-length] mixing | - | vocal, pad, snare
+? reverb length; reverb time; reverb decay; decay time; how long reverb; reverb too long
+A handy start is a tail about one bar long: 2 seconds at 120 BPM. Fast songs want less. Mute the reverb now and then: if you only notice it when it's gone, it is right.
+
+[bus-amount] mastering | - | -
+? master compressor; compress master; master compression; how much compression on master
+On a whole song, less is more: a ratio of 1.5 or 2 to 1, an attack of 30 ms or slower, and only 1 or 2 dB taken off. If it needs more than that, the answer is in the mix.
+
+[master-order] mastering | - | -
+? master chain; mastering chain; mastering order; order of master effects; what goes on master
+The usual order is EQ, compression, a little saturation, width, and the limiter last. Many good masters are only EQ and a limiter taking 2 or 3 dB, so add a step only if you can say why.
+
+[swing-numbers] drums | boombap, lofi, rnb | hats
+? swing percent; swing percentage; mpc swing; 54 swing; 66 swing
+On the drum machine scale 50% is straight and 66% a full triplet. 54% loosens a beat without sounding swung, 58% is a relaxed head nod. Some programs count from 0 instead, so the same number can mean another feel.
+
+[chills] harmony | - | -
+? chills; goosebumps; why music feel good; dopamine; music and brain; music brain; why music give chills
+In a 2011 brain scan study, listeners released dopamine at the moment of chills, and another area was already active just before it. The wait is part of the pleasure, so make people wait for the good bit.
+
+[contrary] harmony | - | chords, strings
+? contrary motion; parallel fifth; parallel octave; bass and melody same direction; independent voices
+Let the bass go down while the melody goes up. Voices that move against each other sound independent; voices moving in parallel fifths or octaves melt into one, which is why old rules forbid it and rock guitars love it.
+
+[doubling] classical | cinematic, classical | strings, brass
+? double instrument; blend instrument; horn and cello; layer orchestra; orchestra layer; which instrument blend
+Build from light to heavy: strings, then woodwind, brass, percussion. Horns and cellos melt together beautifully, woodwinds thicken strings, and trumpets cover almost anything, so save them.
+
+[extra-bar] arrangement | house, trance, dubstep | riser
+? extra bar before drop; delay drop; fake drop; surprise before drop; drop too predictable; silence before drop
+Everyone counts to eight. Add one or two bars after the build should have ended, or cut everything for the last bar, and the drop lands harder because it came late.
+
+[layer-back] arrangement | - | -
+? take layer away; bring back; mute part; remove instrument; add and remove
+Taking a part away is as strong as adding one. Mute the loved layer for eight bars and its return feels like a new idea, for free.
+
+[float] craft | - | -
+? 32 bit; 32 bit float; float; bit float
+A 32-bit float file can go over zero inside the program and be turned down again unharmed. A 24-bit file can't. What you record through a microphone can still clip before it ever becomes a file.
+
+[buffer-math] craft | - | -
+? calculate latency; 256 samples; 128 samples; buffer in ms
+Buffer divided by sample rate: 256 samples at 44.1 kHz is about 5.8 ms, and the driver and effects add some more. Try 128 to 256 for playing and 512 or 1024 for mixing.
+
+[daw-history] history | - | -
+? daw history; first daw; history of daw; history of software; pro tools history; cubase history; fruityloops history; ableton history
+A computer that edited sound existed by the late 1970s. Cubase came in 1989 on the Atari, Pro Tools in 1991 with four tracks, FruityLoops around 1997, Ableton Live in 2001. Each made a studio cheaper.
+
+[which-synth] sound | - | -
+? type of synthesis; types of synthesis; difference between synthesis; best synthesis
+Subtractive for basses, pads and leads; FM for bells, glass and hard attacks; wavetable for tones that change as they ring; granular for clouds and textures; additive when you want each overtone in your hand.
+
+[catchy] melody | pop | lead, vocal
+? earworm; stuck in head; song stuck in head; why song stick; get stuck in head
+A study of 3,000 people's earworms found they run a bit faster than other hits, follow a common overall shape, and hide an unusual leap or two. Easy to follow, with one odd corner to remember.
+
+[intro-short] arrangement | pop | vocal
+? skip intro; how fast to vocal; when vocal start; when should vocal come in; listener skip
+In US top 10 hits, the wait for the voice fell from over 20 seconds in 1986 to about 5 in 2015. If your song is meant for playlists, let the voice or the hook arrive early.
+
+[mix-level] mixing | - | -
+? monitoring level; listening level; how loud speakers; speaker volume; mix quiet or loud; mixing level db
+Pick one level and stay with it. Large studios use about 80 to 85 dB; a small room does better around 70 to 75. If you can talk over the music without raising your voice, you are about right.
+
+[hearing] craft | - | -
+? protect hearing; hearing loss; hearing safe; safe volume; ear tired; ear fatigue; how long listen
+Work safety advice in the US is 8 hours a day at 85 dB, and half the time for every 3 dB more: at 100 dB only 15 minutes are left. Take breaks. Your ears are the one tool you can't replace.
+
+[which-daw] craft | - | -
+? which daw; best daw; what daw; fl studio or ableton; ableton or fl studio; logic pro; ableton vs fl studio; which music program
+They can all make a hit. FL Studio is loved for patterns and its piano roll, Ableton Live for loops and the stage, Logic for recording and songwriting on a Mac. The best one is the one you finish songs in.
+
+[reese-more] sound | dnb | bass
+? reese too static; reese too thin; fatten reese; reese movement; make reese move
+Two saws slightly out of tune beat against each other, and that is the whole trick. Play it legato so the envelope doesn't start again, close a low-pass filter, add a touch of noise, and dirty only the middle.
+
+[comp-types] mixing | - | -
+? type of compressor; types of compressor; fet compressor; optical compressor; vca compressor; vari mu; tube compressor; analog compressor
+FET compressors are fast and bold: drums, rap vocals. Optical ones are slow and smooth: sung vocals, bass. VCA is precise, good on buses. Vari-mu, built with tubes, is slow and rich: a whole mix. Starting points, not laws.
+
+[harmonics] mixing | - | -
+? even harmonic; odd harmonic; tape vs tube; tube vs transistor; why warm; tube warmth
+Even overtones sit an octave up and sound round, odd ones sound harder. The saying that tubes give even and transistors odd is only half true: how the circuit is built and how hard it is pushed matter more.
+
+[oversample] sound | - | -
+? oversampling; aliasing; what aliasing; 2x oversampling; 4x oversampling; oversample
+Distortion makes new high overtones. Those too high for the sample rate fold back down as notes that don't fit: that is aliasing. Oversampling gives them room. Try 2x, 4x for heavy drive, and leave it off for clean effects.
+
+[kick-synth] sound | - | kick
+? synthesize kick; design kick; make kick from scratch; kick from sine; build kick; kick synthesis
+A kick is a sine that falls fast in pitch, then holds near its low note. The fall is the punch, the hold is the weight. Start the volume with no attack, and add a tiny click or noise on top so phones can hear it.
+
+[snare-synth] sound | - | snare
+? synthesize snare; design snare; make snare from scratch; build snare; snare synthesis
+Two layers: a short tone around 150 to 250 Hz for the body, about 80 to 150 ms long, and filtered noise that rings a little longer for the wires. Their balance decides whether it cracks or thuds.
+
+[hat-synth] sound | - | hats
+? synthesize hat; design hi hat; make hat from scratch; build hi hat; hi hat synthesis; how 808 hat made
+Metal is many tones that don't agree. The 808 mixed square waves tuned to clashing pitches and kept only the top. Closed and open are the same sound: only the length changes, about 40 ms against 300.
+
+[layer-kick] sound | - | kick, snare
+? layer drum; layered kick thin; drum layer phase; flip polarity; layered drums weak
+Give each layer a job: one for the lows, one for the knock, one for the click. If two together sound thinner than one alone, flip the polarity of one, or move its start by a few milliseconds.
+
+[log-drum] drums | amapiano | bass, drums
+? log drum; what log drum; log drum pattern; amapiano drum; make amapiano; amapiano groove
+Amapiano runs at about 108 to 115 BPM on a soft kick and shakers in sixteenths. The log drum is bass and drum at once: its punch comes from gliding between notes, and it changes from bar to bar.
+
+[vocal-stack] mixing | pop, rnb, trap | vocal
+? vocal double; double vocal; vocal layer; layer vocal; background vocal; backing vocal; harmony vocal; adlib; ad lib; vocal stack
+Lead in the middle. Doubles about halfway left and right, quieter; harmonies wider, lower still and with more reverb. Save ad-libs for the gaps. Finish the lead first, because everything else copies its timing.
+
+[comping] craft | - | vocal
+? comping; vocal comp; choose best take; many takes; combine takes; best take
+Record several whole takes, then build one from the best lines. Choose feeling before pitch: tuning can fix a note, but nothing fixes a bored line. It should sound like one breath from start to end.
+
+[chord-count] harmony | pop | chords
+? most common chord; most used chord; most popular chord; most common progression; common key; most common key; chords in most songs
+Of about 1,300 popular songs one website took apart, the commonest four-chord loop was I V vi IV, and C major and A minor the commonest keys. In a study of rock, IV came right after I. Using them isn't a lack of ideas: what you put on top is.
+
+# Pages read for the part above:
+# support.spotify.com/artists (loudness normalization) · soundonsound.com/techniques/compression-limiting
+# masteringthemix.com, blackroosteraudio.com (attack and release) · izotope.com, musicradar.com, blog.landr.com (kick, bass, masking)
+# business.columbia.edu (Askin and Mauskapf), carleton.ca (Khalil, Wainer), arxiv.org/abs/2509.24856 (hits)
+# Witek and others, PLoS ONE 2014 (syncopation and groove) · courses.lumenlearning.com, human.libretexts.org (forms)
+# opentext.uoregon.edu/payforplay, soundcharts.com (royalties) · berklee.edu, tidal.com, musicradar.com (samplers, breaks)
+# neumann.com, reverb.com, sonarworks.com, musicradar.com (recording a voice at home)
+# Salimpoor and others, Nature Neuroscience 2011 (chills) · iastate.pressbooks.pub, viva.pressbooks.pub/openmusictheory (voices, orchestra)
+# soundonsound.com, uaudio.com, reverb.com (reverb) · edmprod.com, musicradar.com (drops) · attackmagazine.com, Roger Linn on swing
+# focusrite.com, sweetwater.com, producelikeapro.com (buffers, bits) · mixdownmag.com.au, hub.yamaha.com (history of the DAW)
+# splice.com, izotope.com, masteringthemix.com (mastering, Haas) · reverb.com, landr.com, musicradar.com (kinds of synthesis)
+# Jakubowski and others 2016 (earworms) · Léveillé Gauvin 2017 (intros) · cdc.gov/niosh (safe levels)
+# sweetwater.com, izotope.com (listening level) · native-instruments.com, musicradar.com (Reese) · producelikeapro.com, edmprod.com (DAWs)
+# izotope.com, reverb.com, attackmagazine.com (compressors, layers) · till.com, phys.org (tubes) · soundonsound.com, sonarworks.com (oversampling)
+# musictech.net, sonoport.github.io (drums from nothing) · roland.com, splice.com (amapiano) · audient.com, production-expert.com (vocals)
+# hooktheory.com, Cambridge: a corpus analysis of rock harmony (chords)

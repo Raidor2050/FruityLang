@@ -883,6 +883,11 @@ class Studio:
 
     def import_audio(self, data: bytes, name: str, replace: int | None = None) -> dict[str, Any]:
         """Keep a dropped audio file in ~/FruityLang/Samples and add it to FL's rack."""
+        dst = self.keep_audio(data, name)
+        return {**self.load(str(dst), replace), "path": str(dst)}
+
+    def keep_audio(self, data: bytes, name: str) -> Path:
+        """A copy of a sound in ~/FruityLang/Samples; the one that is there if it's the same."""
         p = Path(re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name))
         if p.suffix.lower() not in AUDIO:
             raise ValueError("drop a .mid file or a sound (wav, mp3, ogg, flac, aiff)")
@@ -895,7 +900,7 @@ class Studio:
             dst, n = folder / f"{p.stem} {n}{p.suffix}", n + 1
         dst.write_bytes(data)
         self._library = None  # it now shows under Samples too
-        return {**self.load(str(dst), replace), "path": str(dst)}
+        return dst
 
     # ── library ───────────────────────────────────────────────────────────
 
@@ -981,11 +986,13 @@ class Studio:
         """A library sound as an audio file, to listen to before using it."""
         if pools.is_free(path):
             return pools.fetch(path)
-        if self._library is None:
-            self.library()
         p = Path(path)
-        known = {s.path for s in self._library or []} | {r.sound for r in self.project.rack}
-        if p.suffix.lower() not in AUDIO or path not in known:
+        known = path in {r.sound for r in self.project.rack}
+        if not known:  # looking through every sound takes a while: not for what the song uses
+            if self._library is None:
+                self.library()
+            known = path in {s.path for s in self._library or []}
+        if p.suffix.lower() not in AUDIO or not known:
             raise ValueError("only samples can be previewed here")
         real = assets.real_path(path)
         if not real.is_file():

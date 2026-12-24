@@ -232,7 +232,8 @@ function refreshBoxes() {
   for (const b of [...BOXES.values()]) {
     const a = about(b); if (!a) { if (b.kind === "ch" ? P.rack.length || CH.length : MX.length) closeBox(b); continue; }
     b.el.style.setProperty("--c", a.color); const n = $(".bx-name b", b.el); if (n.textContent !== a.name) n.textContent = a.name;
-    if (b.holds !== holds(b) && !a.sample && !$(".held", b.el)) { const first = lyBox(b) ? "suite" : hzBox(b) ? "hosted" : "knobs"; if (b.docked) b.holds = holds(b); else if (b.page === "knobs" && first === "knobs" && b.face && sameMaker(b, a)) { b.holds = holds(b); hzLoad(b.face); } else show(b, first); $(".bx-name small", b.el).textContent = b.kind === "fx" ? a.on : a.plugin === a.name ? "" : a.plugin; }
+    if (b.holds !== holds(b) && !a.sample && !$(".held", b.el)) { const first = lyBox(b) ? "suite" : hzBox(b) ? "hosted" : "knobs", own = first === "suite" && b.page === "suite" && b.face && !b.face.gone && lyOf(holds(b)); if (b.docked || (own && own[0] === b.face.p && own[1] === b.face.preset)) b.holds = holds(b);  // picked in its own window: nothing to draw again
+    else if (b.page === "knobs" && first === "knobs" && b.face && sameMaker(b, a)) { b.holds = holds(b); hzLoad(b.face); } else show(b, first); $(".bx-name small", b.el).textContent = b.kind === "fx" ? a.on : a.plugin === a.name ? "" : a.plugin; }
     if (!b.id && !a.away && !b.joining && b.tried && b.page === "window" && !b.docked) connectBox(b);
   }
   renderDocks();

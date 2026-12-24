@@ -38,6 +38,13 @@ OTHER: dict[str, dict[str, float]] = {
     "boombap": {"kick": -19.0, "snare": -20.0}, "dnb": {"snare": -19.5, "bass": -19.5},
     "futurebass": {"chords": -21.5}, "amapiano": {"bass": -18.5, "perc": -31.0},
     "afrobeats": {"perc": -30.0}, "reggaeton": {"perc": -31.0, "snare": -20.0},
+    "garage": {"kick": -20.0, "bass": -19.5, "perc": -32.0}, "jersey": {"kick": -18.5},
+    "phonk": {"bass": -18.0, "lead": -20.5, "perc": -30.0},
+    "afrohouse": {"kick": -19.5, "perc": -28.0, "chords": -25.5, "snare": -25.0},
+    "rnb": {"kick": -21.0, "snare": -22.0, "chords": -22.5, "hat": -33.0},
+    "disco": {"kick": -19.5, "bass": -19.5, "open": -29.0, "pad": -27.0},
+    "dubstep": {"snare": -19.0, "bass": -18.0, "chords": -26.0},
+    "cinematic": {"kick": -21.0, "perc": -25.0, "chords": -21.5, "pad": -26.0, "hat": -34.0},
 }  # fmt: skip
 LOUD = -11.0  # of the whole mix
 NAMES = [*genres.DRUMS, "bass", "chords", "lead", *genres.MORE_OF.values()]

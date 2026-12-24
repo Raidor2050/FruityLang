@@ -189,7 +189,7 @@ function clipEl(c) {
   requestAnimationFrame(() => drawClip(cv, p, c));
   box.ondblclick = () => openPattern(c.pattern);
   rightClick(box, () => (isPicked(c.id) && pickedOnes().length > 1 ? muteItems(pickedOnes()) : muteItem(c)), (e) => openMenu(e, manyMenu(e, c) || [
-    [c.mute ? "Unmute" : "Mute", () => muteItem(c)], ...humMenu(c),
+    [c.mute ? "Unmute" : "Mute", () => muteItem(c)], ...humMenu(c), ...auMenu([c]),
     ["Edit steps", () => { sel = c.pattern; goView("rack"); }],
     ["Edit notes", () => { sel = c.pattern; goView("roll"); }],
     ["Duplicate to the right", () => repeatItems([c])], ["Copy", () => copyItems([c])], ...((at) => (at === null ? [] : [["Split here", () => splitItems([c], at)]]))(cutSpot(e, c, box)),
@@ -407,7 +407,7 @@ async function soundOnTrack(what, lane, start) {
   });
   landClips([cid]);
 }
-const freeLane = () => { const i = P.lanes.findIndex((_, li) => !P.clips.some(c => c.lane === li)); return i < 0 ? P.lanes.length : i; };
+const freeLane = () => { const i = P.lanes.findIndex((_, li) => ![...P.clips, ...P.automation, ...(P.outside || [])].some(c => c.lane === li)); return i < 0 ? P.lanes.length : i; };
 async function importFiles(files, lane = freeLane(), start = startBar, onto) {
   await save();
   for (const f of files) {
@@ -654,15 +654,16 @@ function openMenu(e, items) {
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
 const KEYS = [["Ctrl+S", "Save the song"], ["Drag a channel's name", "Move it up or down the rack. Right-click it to rename, copy or remove it"], ["Right-click the metronome", "How loud it clicks"], ["Ctrl+Z on Mix/DJ", "Bring back a hot cue you removed"], ["A S D, J K L on Mix/DJ", "Cue, play and sync, deck 1 and deck 2"], ["Enter on Mix/DJ", "Dream Mix into the other song"], ["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play the sound that is lit in the channel rack. Left and right arrows change octave on Record"], ["I on a track", "Record that sound onto it. Space keeps the take, Esc throws it away"], ["Ctrl+C, Ctrl+V", "Copy notes from the sound under the mouse to another one, in the channel rack or the piano roll"], ["Ctrl+L", "Link a knob, fader or pad of your MIDI controller"], ["Right-click any knob", "Link it to a controller, or automate it"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 9", "Playlist, channel rack, piano roll, mixer, plugins, record, create, Mix/DJ, 3D"], ["On 3D", "Scroll or arrows travel along the song, Ctrl+scroll zooms, F fits it all. Click a bar to start there"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere, and the plugin on the Plugins stage. [ ] octave, - = velocity. Right-click it: piano, scale, chords, drum pads"], ["Space", "Play or stop"], ["L", "Play the pattern or the song: the PAT and SONG switch, as in FL"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
-  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Tap, then Space", "Tap a channel's rhythm in, on the channel rack"], ["Drag in the piano roll", "Select notes. Click to add one"], ["Right-click in the piano roll", "Chords: types, voicings, what fits. Right-drag rubs notes out"], ["Right-click picked notes", "Quantize them. Ctrl+Q does it at once, on the grid that is lit"], ["Ctrl+B", "Duplicate the picked clips or notes to the right, as in FL. Ctrl+D does the same"], ["Ctrl+drag on the playlist", "Pick several clips. Ctrl+click adds one, Ctrl+A picks all"], ["Ctrl+C, X, V on the playlist", "Copy, cut and paste clips, at the orange arrow"], ["Arrows on the playlist", "Move the picked clips. Shift for small steps"], ["S on the playlist", "Scissors: click a clip to cut it in two"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag on a note", "Duplicate it, as in FL. Beside the notes it picks more of them"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
+  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Tap, then Space", "Tap a channel's rhythm in, on the channel rack"], ["Drag in the piano roll", "Select notes. Click to add one"], ["Right-click in the piano roll", "Chords: types, voicings, what fits. Right-drag rubs notes out"], ["Right-click picked notes", "Quantize them. Ctrl+Q does it at once, on the grid that is lit"], ["Right-click a clip", "Turn its notes into audio, copy it, split it, delete it"], ["Ctrl+B", "Duplicate the picked clips or notes to the right, as in FL. Ctrl+D does the same"], ["Ctrl+drag on the playlist", "Pick several clips. Ctrl+click adds one, Ctrl+A picks all"], ["Ctrl+C, X, V on the playlist", "Copy, cut and paste clips, at the orange arrow"], ["Arrows on the playlist", "Move the picked clips. Shift for small steps"], ["S on the playlist", "Scissors: click a clip to cut it in two"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag on a note", "Duplicate it, as in FL. Beside the notes it picks more of them"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
 function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
 function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (shows("mixer")) renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); lySync(); renderDeck(); renderArrange(); renderPads(); renderSpace(); renderMaster(); renderSwing(); }
 
 // ── drag and drop, one handler for the whole window ──────────────────────
 function dropTarget(e) {
   const lane = e.target.closest(".lane-body"), row = e.target.closest(".row"), rack = e.target.closest("#rack, #roll"), mix = e.target.closest(".strip"), deck = e.target.closest("#deck"), t = [...e.dataTransfer.types];
-  const kind = t.includes("Files") ? "files" : t.includes("text/fl-sound") ? "sound" : t.includes("text/fl-pattern") ? "pattern" : t.includes("text/fl-effect") ? "effect" : t.includes("text/fl-slot") ? "slot" : null;
+  const kind = t.includes("Files") ? "files" : t.includes("text/fl-file") ? "file" : t.includes("text/fl-sound") ? "sound" : t.includes("text/fl-pattern") ? "pattern" : t.includes("text/fl-effect") ? "effect" : t.includes("text/fl-slot") ? "slot" : null;
   if (!kind) return null;
+  if (kind === "file") return lane ? { kind, box: lane, lane: +lane.dataset.lane, start: spotAt(e, lane) } : e.target.closest("#stage, #lanes") ? { kind, box: null } : null;
   if (kind === "slot") { if (mix) return fxDrop(e, mix); fxLine(null); return null; }
   if (kind === "effect" && deck) return { kind, box: deck, deck: true };
   if (kind === "effect") return mix ? { kind, box: mix, insert: +mix.dataset.insert } : null;
@@ -683,6 +684,7 @@ function wireDrops() {
     const t = dropTarget(e), files = [...e.dataTransfer.files], path = e.dataTransfer.getData("text/fl-sound"), pid = e.dataTransfer.getData("text/fl-pattern");
     end(); e.preventDefault(); if (view === "plugins" && files.length) return dropOnPlugins(e, files); if (!t) return;
     if (t.kind === "files") return importFiles(files, t.lane, t.start, t.ch);
+    if (t.kind === "file") return flUse(e.dataTransfer.getData("text/fl-file"), t.lane, t.start);
     if (t.kind === "pattern") return placeClip(pid, t.lane, t.start);
     if (t.deck) { const fx = e.dataTransfer.getData("text/fl-effect"), d = deckNow(); if (d) Promise.resolve(d.ch && !d.insert ? ownInsert(d.ch) : d.insert).then(n => n !== null && addEffect(n, fx)); return; }
     if (t.kind === "slot") { const [insert, slot] = e.dataTransfer.getData("text/fl-slot").split(":").map(Number); fxLine(null); return fxMove({ insert, slot }, t, e.ctrlKey); }

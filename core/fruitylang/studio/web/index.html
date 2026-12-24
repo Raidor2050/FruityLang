@@ -10,9 +10,10 @@
 <link rel="stylesheet" href="/studio/cue.css">
 <link rel="stylesheet" href="/studio/collage.css">
 <link rel="stylesheet" href="/studio/reference.css"><link rel="stylesheet" href="/studio/hum.css">
-<link rel="stylesheet" href="/studio/suite.css"><link rel="stylesheet" href="/studio/hosted.css"><link rel="stylesheet" href="/studio/classic.css"><link rel="stylesheet" href="/studio/skin.css"><link rel="stylesheet" href="/studio/crt.css"><link rel="stylesheet" href="/studio/kb.css"><link rel="stylesheet" href="/studio/keyrec.css"><link rel="stylesheet" href="/studio/saving.css"><link rel="stylesheet" href="/studio/head.css"><link rel="stylesheet" href="/studio/create.css"><link rel="stylesheet" href="/studio/space.css"><link rel="stylesheet" href="/studio/dj.css"><link rel="stylesheet" href="/studio/learn.css"><link rel="stylesheet" href="/studio/picks.css">
+<link rel="stylesheet" href="/studio/suite.css"><link rel="stylesheet" href="/studio/hosted.css"><link rel="stylesheet" href="/studio/classic.css"><link rel="stylesheet" href="/studio/skin.css"><link rel="stylesheet" href="/studio/crt.css"><link rel="stylesheet" href="/studio/kb.css"><link rel="stylesheet" href="/studio/keyrec.css"><link rel="stylesheet" href="/studio/saving.css"><link rel="stylesheet" href="/studio/head.css"><link rel="stylesheet" href="/studio/create.css"><link rel="stylesheet" href="/studio/know.css"><link rel="stylesheet" href="/studio/welcome.css"><link rel="stylesheet" href="/studio/touch.css"><link rel="stylesheet" href="/studio/start.css"><link rel="stylesheet" href="/studio/files.css"><link rel="stylesheet" href="/studio/space.css"><link rel="stylesheet" href="/studio/dj.css"><link rel="stylesheet" href="/studio/learn.css"><link rel="stylesheet" href="/studio/picks.css">
 </head>
 <body data-view="playlist">
+<div id="welcome"></div>
 <header id="top">
   <button id="typing" aria-label="Play with the computer's keys"><svg viewBox="0 0 26 18"><rect x="1.5" y="2" width="23" height="14" rx="3"/><path d="M6 6h.01M10 6h.01M14 6h.01M18 6h.01M21 6h.01M6 9h.01M10 9h.01M14 9h.01M18 9h.01M21 9h.01M8.5 12.5h9"/></svg></button>
   <button id="midi-btn" aria-label="Controllers" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 16.4h.01M7.8 14.4h.01M16.2 14.4h.01M6.6 10.6h.01M17.4 10.6h.01M9.6 3.6v1.6h4.8V3.6"/></svg></button>
@@ -99,7 +100,7 @@
 <aside id="browser" aria-label="Sounds">
   <div class="seg" id="side-modes"><button data-side="sounds">Sounds</button><button data-side="arrange">Arrange</button><button data-side="loop">Loop session</button></div>
   <div id="docked" hidden></div>
-  <div class="seg s-sounds" id="kinds"><button data-kind="genres">Genres</button><button data-kind="free">Free</button><button data-kind="sample">Samples</button><button data-kind="instrument">Synths</button><button data-kind="effect">Effects</button></div>
+  <div class="seg s-sounds" id="kinds"><button data-kind="files">Files</button><button data-kind="genres">Genres</button><button data-kind="free">Free</button><button data-kind="sample">Samples</button><button data-kind="instrument">Synths</button><button data-kind="effect">Effects</button></div>
   <input id="lib-search" class="s-sounds" placeholder="Search" spellcheck="false" aria-label="Search">
   <div id="lib-list-box" class="s-sounds"><div id="lib-list"></div></div>
   <p id="lib-tip" class="s-sounds"></p>
@@ -149,7 +150,10 @@
 <div id="job" role="status"><i></i><span></span><button hidden></button></div>
 <div id="toast" role="status"></div>
 <div id="trip-warp"></div><canvas id="trip-glass" aria-hidden="true"></canvas><div id="crt-tint"></div><canvas id="crt-glass" aria-hidden="true"></canvas>
+<script src="/studio/start.js"></script>
+<script src="/studio/files.js"></script>
 <script src="/studio/app.js"></script>
+<script src="/studio/welcome.js"></script>
 <script src="/studio/trip.js"></script>
 <script src="/studio/crt.js"></script>
 <script src="/studio/settings.js"></script>
@@ -164,6 +168,8 @@
 <script src="/studio/reference.js"></script><script src="/studio/tunes.js"></script><script src="/studio/glow.js"></script>
 <script src="/studio/midi-map.js"></script><script src="/studio/learn.js"></script>
 <script src="/studio/hands.js"></script><script src="/studio/picks.js"></script><script src="/studio/racks.js"></script><script src="/studio/dials.js"></script><script src="/studio/shelf.js"></script>
+<script src="/studio/know.js"></script>
 <script src="/studio/views.js"></script>
+<script src="/studio/touch.js"></script>
 </body>
 </html>

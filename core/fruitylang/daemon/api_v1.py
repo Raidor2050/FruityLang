@@ -32,6 +32,7 @@ from fruitylang.studio import (
     djbox,
     face,
     jam,
+    knowledge,
     mainlist,
     making,
     orders,
@@ -551,6 +552,23 @@ def build(
 
         return wrap(lambda: drums.add(engine.studio, body))
 
+    @api.get("/studio/start")
+    def studio_start(genre: str = "") -> Any:
+        """For the start of a blank song: a small kit (samples, names, colours), its tempo, the kits
+        there are, and the sounds to play chords on."""
+        from fruitylang.studio import starting
+
+        return wrap(lambda: starting.kit(genre))
+
+    @api.post("/studio/start")
+    def studio_start_with(body: JsonBody) -> Any:
+        """{"genre", "tempo", "bars"?: 1 | 2, "hits": {"kick": [[step, velocity]], "clap", "hat",
+        "perc"}, "chords"?: [[note, ...], ...], "keys"?: "Plugin: Preset"}: a groove and its chords
+        onto the playlist, eight bars of each."""
+        from fruitylang.studio import starting
+
+        return wrap(lambda: starting.begin(engine.studio, body))
+
     @api.post("/studio/genre")
     def studio_genre(body: JsonBody) -> Any:
         """{"genre", "seed"?}: turn the open song into a genre by adding what it lacks, in its own
@@ -866,6 +884,29 @@ def build(
 
         return wrap(go)
 
+    @api.post("/create/know")
+    def create_know(body: JsonBody) -> Any:
+        """{"text", "screen"?: "main", "pattern"?, "kinds"?: {channel: part}}: the answer to a
+        question about music (studio/knowledge.py): {"sure", "text", "topic"?, "id"?, "do":
+        [{"label", "say"}], "here"?: a tip seen in this song, "ask"?: what to ask instead}. "say" is
+        an order for /create/say that has something to do on that screen."""
+        return wrap(lambda: knowledge.answer(engine.studio, body))
+
+    @api.post("/create/tip")
+    def create_tip(body: OptBody = None) -> Any:
+        """{"screen"?: "main", "pattern"?, "kinds"?, "skip"?: [ids], "only"?: [ids], "asked"?}: what
+        is most worth tuning in the loop, or on the main playlist: {"tip": null or {"id", "saw",
+        "why", "label", "screen", "pattern", "fix"}}. "fix" is a body for /create/change, or has a
+        "plan" for /create/main. "asked": with nothing to tune, "fact" has something to know."""
+        b = body or {}
+
+        def go() -> dict[str, Any]:
+            found = knowledge.tip(engine.studio, b)
+            fact = knowledge.fact_for(engine.studio, b) if b.get("asked") and not found else None
+            return {"tip": found, "fact": fact}
+
+        return wrap(go)
+
     @api.get("/create/ears")
     def create_ears() -> Any:
         """Can Windows' speech recognition listen here, and does it: {able, on, deaf, why}."""
@@ -927,7 +968,8 @@ def build(
     @api.get("/create/guide")
     def create_guide() -> Any:
         """What can be said on the Create tab, by kind: [{"name", "say": [...]}]."""
-        return wrap(lambda: [{"name": n, "say": s} for n, s in wishes.GUIDE])
+        ask = [(knowledge.GUIDE_NAME, knowledge.GUIDE)]
+        return wrap(lambda: [{"name": n, "say": s} for n, s in [*wishes.GUIDE, *ask]])
 
     @api.post("/create/sounds")
     def create_sounds(body: OptBody = None) -> Any:
@@ -1164,6 +1206,54 @@ def build(
     def load(body: JsonBody) -> Any:
         """Add a library sound to FL's channel rack as a new channel."""
         return wrap(lambda: engine.studio.load(str(body["path"]), body.get("replace")))
+
+    @api.get("/files")
+    def files_list(path: str = "") -> Any:
+        """A folder of this PC: its folders, sounds and MIDI files, and places to begin."""
+        from fruitylang.studio import filing
+
+        return wrap(lambda: filing.listing(path))
+
+    @api.get("/files/audio")
+    def files_audio(path: str) -> Any:
+        """A file of the user's, to hear it before it's used. A MIDI file is played on the sounds it
+        would get in the song."""
+        from fruitylang.studio import filing
+
+        try:
+            sound = filing.file(path)
+            if sound.suffix.lower() in filing.NOTES:
+                data = filing.hear_midi(engine.studio, sound)
+            else:
+                data = assets.for_browser(sound)
+        except (ValueError, OSError) as e:
+            raise HTTPException(404, str(e)) from None
+        fresh = {"Cache-Control": "no-store"}
+        if data is None:
+            return FileResponse(sound, headers=fresh)
+        return Response(data, media_type="audio/wav", headers=fresh)
+
+    @api.get("/files/shape")
+    def files_shape(path: str) -> Any:
+        """What a file looks like: a sound's "peaks" (0 to 1), or a MIDI file's "notes" ([start,
+        length, pitch, part], in bars) with its "bars", "tempo" and "parts"; and its "seconds"."""
+        from fruitylang.studio import filing
+
+        return wrap(lambda: filing.shape(path))
+
+    @api.post("/files/use")
+    def files_use(body: JsonBody) -> Any:
+        """{"path", "lane"?, "start"?: bar}: a sound or MIDI file of this PC onto the playlist."""
+        from fruitylang.studio import filing
+
+        return wrap(lambda: filing.use(engine.studio, body))
+
+    @api.post("/studio/bounce")
+    def studio_bounce(body: JsonBody) -> Any:
+        """{"clips": [id, ...]}: turn clips of notes into audio, on the same mixer tracks."""
+        from fruitylang.studio import bounce
+
+        return wrap(lambda: bounce.bounce(engine.studio, body))
 
     @api.get("/library/audio")
     def library_audio(path: str) -> Any:

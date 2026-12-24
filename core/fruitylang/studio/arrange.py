@@ -126,6 +126,69 @@ FORMS: dict[str, dict[str, str]] = {
         "Bass in, bass out": "Intro 8 tc>|Drop 8 Bbcf|Break 4 tc|Drop 8 Bbcmf|Break 4 tm|"
         "Drop 8 Bbcmf|Outro 4 t",
     },
+    "garage": {
+        "White label": "Intro 8 kt|Verse 8 Bbf|Drop 16 Bbcf|Break 8 cm~u|Drop 16 Bbcmf|Outro 8 tb",
+        "Vocal dub": "Intro 4 cm~|Verse 16 Bbcf|Build 4 cmu>|Drop 16 Bbcmf|Break 4 tb|Drop 8 Bbcmf|"
+        "Outro 4 t",
+        "Rewind": "Intro 4 cu>|Drop 8 Bbcmf|Break 4 m~|Build 4 tcmu>|Drop 16 Bbcmf|Verse 8 lbc|"
+        "Drop 8 Bbcmf|Outro 4 kt",
+        "Bass alone": "Intro 8 tb|Drop 16 Bbf|Break 8 c>|Drop 16 Bbcmf|Outro 8 tb",
+    },
+    "jersey": {
+        "Kicks first": "Intro 4 k|Drop 8 Bbf|Drop 8 Bbcmf|Break 8 cm~u|Drop 16 Bbcmf|Outro 4 k",
+        "Chop, then drop": "Intro 4 m~|Build 4 cmu>|Drop 8 Bbcmf|Verse 8 lbc|Build 4 tmu>|"
+        "Drop 16 Bbcmf|Outro 4 m",
+        "Party tool": "Intro 8 kt|Groove 8 Bbf|Drop 8 Bbcmf|Break 4 c>u|Drop 8 Bbcmf|Outro 8 kt",
+        "Slow song first": "Intro 8 cm~|Verse 8 cbm>u|Drop 16 Bbcmf|Break 4 c~|Drop 8 Bbcmf|"
+        "Outro 4 cm~",
+    },
+    "phonk": {
+        "Straight to the bell": "Intro 4 m~|Drop 16 Bbmf|Break 4 cm~u|Drop 16 Bbcmf|Outro 4 m",
+        "Night lap": "Intro 8 cm~|Drop 8 Bbcmf|Verse 8 lbm|Break 4 cu>|Drop 16 Bbcmf|Outro 4 c~",
+        "Tape side B": "Intro 4 c|Verse 16 Bbcf|Hook 8 Bbcmf|Verse 8 Bbf|Hook 8 Bbcmf|Outro 4 lc~",
+        "Two gears": "Intro 4 tm|Drop 8 Bbmf|Break 4 b|Drop 8 Bbcmf|Break 8 cm~u|Drop 16 Bbcmf",
+    },
+    "afrohouse": {
+        "Drums at dusk": "Intro 8 t|Groove 16 Bf|Groove 8 Bbf|Break 8 cm~|Drop 16 Bbcmf|Outro 8 t",
+        "Slow fire": "Intro 8 ktc~|Groove 8 ktb|Drop 16 Bbcf|Break 8 c>u|Drop 16 Bbcmf|Outro 8 kt",
+        "Call the dancers": "Intro 4 tm|Groove 8 Bbf|Drop 8 Bbcmf|Break 8 tm~|Build 4 tcmu>|"
+        "Drop 16 Bbcmf|Outro 8 t",
+        "Long way round": "Intro 8 kt|Groove 16 ktbc~|Break 8 cm>u|Drop 24 Bbcmf|Outro 8 ktb",
+    },
+    "rnb": {
+        "After midnight": "Intro 4 c~|Verse 8 lbc|Chorus 8 Bbcmf|Verse 8 Bbcf|Chorus 8 Bbcmf|"
+        "Bridge 4 cm~|Outro 4 c~",
+        "Slow dance": "Intro 4 cm~|Verse 16 Bbcf|Chorus 8 Bbcmf|Bridge 8 cb~|Chorus 8 Bbcmf",
+        "No hurry": "Intro 8 cm~|Verse 8 Bbc|Chorus 16 Bbcmf|Outro 8 cm~",
+        "Straight to the hook": "Chorus 8 Bbcmf|Verse 8 Bbcf|Chorus 8 Bbcmf|Bridge 4 m~|"
+        "Chorus 8 Bbcmf|Outro 4 lc~",
+    },
+    "disco": {
+        "Twelve inch": "Intro 8 kt|Groove 8 ktb|Verse 8 Bbcf|Chorus 16 Bbcmf|Break 8 tb|"
+        "Chorus 16 Bbcmf|Outro 8 kt",
+        "Mirror ball": "Intro 4 cm~|Chorus 8 Bbcmf|Verse 8 Bbcf|Chorus 8 Bbcmf|Break 8 tbu|"
+        "Chorus 16 Bbcmf|Outro 4 Bb",
+        "Strings first": "Intro 8 cm>|Verse 16 Bbcf|Chorus 8 Bbcmf|Bridge 4 cb|Chorus 16 Bbcmf|"
+        "Outro 4 tb",
+        "Bass break": "Intro 4 kb|Verse 8 Bbcf|Chorus 8 Bbcmf|Break 8 kbu|Chorus 16 Bbcmf|Outro 8 kb",  # noqa: E501
+    },
+    "dubstep": {
+        "Two rooms": "Intro 8 tc~|Build 8 cmu>|Drop 16 Bbmf|Break 8 cm~|Build 4 tcu>|"
+        "Drop 16 Bbcmf|Outro 4 c~",
+        "Deep end": "Intro 16 tc~|Drop 16 Bbf|Break 8 cm~|Drop 16 Bbcmf|Outro 8 tb",
+        "Quick switch": "Intro 4 m~|Build 4 cmu>|Drop 8 Bbf|Drop 8 Bbcmf|Break 8 c~u|Drop 8 Bbmf|"
+        "Drop 8 Bbcmf|Outro 4 c",
+        "Sub pressure": "Intro 8 lc~|Groove 8 Bb|Drop 16 Bbcf|Break 4 m~|Build 4 tcmu>|"
+        "Drop 16 Bbcmf|Outro 8 lb",
+    },
+    "cinematic": {
+        "One long climb": "Intro 8 c~|Theme 8 cm~|Rise 8 lbcm|Rise 4 lbcmu>|Climax 16 Bbcmf|"
+        "Outro 8 cm~",
+        "Trailer": "Intro 4 m~|Theme 8 lbc>|Stop 4 c~u|Climax 8 Bbcmf|Stop 4 m~u|Climax 16 Bbcmf",
+        "Journey": "Intro 8 c~|Theme 16 lbcm|Quiet 8 cm~|Rise 8 tbcu>|Climax 16 Bbcmf|Outro 8 c~",
+        "Drums in the dark": "Intro 8 t|Theme 8 lbm|Rise 8 Bbcf|Quiet 4 c~u|Climax 16 Bbcmf|"
+        "Outro 4 m~",
+    },
 }  # fmt: skip
 ANY = {
     "Slow burn": "Intro 8 c~|Verse 8 tc>|Verse 8 ltbc|Build 4 tbcu>|Drop 16 Bbcmf|Outro 8 c~",
@@ -182,7 +245,16 @@ def known(genre: str) -> dict[str, str]:
     """How released tracks of a genre are arranged; or, unmeasured, how guides say they are."""
     if genre in GUIDES:
         return dict(GUIDES[genre]["forms"])
-    return {f["name"]: f["form"] for f in MEASURED.get(genre, {}).get("forms", [])}
+    return {f["name"]: f["form"] for f in measured(genre).get("forms", [])}
+
+
+def measured(genre: str) -> dict[str, Any]:
+    """What was measured on a genre's tracks; for a later one, on the closest that has any."""
+    if genre in MEASURED:
+        return MEASURED[genre]
+    if genre in scores.NEAREST and genre != "cinematic":  # nothing like a film's music was
+        return {**MEASURED[scores.near(genre, MEASURED)], "close": True}
+    return {}
 
 
 @dataclass(frozen=True)
@@ -938,8 +1010,7 @@ def listing(genre: str) -> dict[str, Any]:
     if genre in GUIDES:
         g = GUIDES[genre]
         real = {**g, "guide": True, "forms": [card(n, f) for n, f in g["forms"].items()]}
-    elif genre in MEASURED:
-        m = MEASURED[genre]
+    elif m := measured(genre):
         real = {**m, "forms": [
             card(f["name"], f["form"], share=f["share"], like=f["like"]) for f in m["forms"]
         ]}  # fmt: skip

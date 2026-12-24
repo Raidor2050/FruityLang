@@ -14,6 +14,13 @@ float line(float d, float w) { return w / (abs(d) + w); }
 
 vec3 scene(vec2 p) {
   vec3 o = V3(0.0);
+  float seed = hash(vec2(floor(M(0) * 997.0 + 0.5), 3.0));  // each preset its own: colours leaning, and an emblem of light
+#if SCENE < 14 || SCENE == 26 || SCENE == 27
+  C1 = mix(C1, mix(C3, C2, seed), 0.42 * hash(vec2(seed, 5.0))); C3 = mix(C3, C3.yzx, 0.55 * hash(vec2(seed, 8.0))); p = turned(p, (seed - 0.5) * 0.22);
+  float ea = atan2(p.y, p.x), pt = 3.0 + floor(seed * 7.0), sharp = 0.25 + 0.75 * hash(vec2(seed, 2.0)), turn = T * (seed > 0.5 ? 0.12 : -0.12);
+  for (int i = 0; i < 3; i++) { float k = float(i), an = ea * pt + turn * pt + k * (0.5 + seed), e = 0.30 + k * 0.17 + 0.10 * (mix(sin(an), 1.0 - 2.0 * abs(fract(an / 6.2832) * 2.0 - 1.0), sharp)) * (1.0 + L) + R(fract(ea / 6.2832 + 0.5)) * 0.20;
+    o += mix(C2, C1, k * 0.5) * line(length(p) - e, 0.0026) * (0.34 - k * 0.08 + L * 0.7); }
+#endif
   float r = length(p), a = atan2(p.y, p.x);
 #if SCENE == 0
   // The LangLibrary: shelves of light, each spine as tall as the sound
@@ -131,6 +138,56 @@ vec3 scene(vec2 p) {
   o += mix(C1, C3, clamp((p.y - base) * 1.1, 0.0, 1.0)) * smoothstep(0.012, 0.0, p.y - min(base + 0.08 + w + 0.5 * loud, top - 0.02)) * step(base, p.y) * step(abs(p.x), 1.12) * (0.30 + 0.5 * loud) * (0.75 + 0.25 * step(0.25, fract(p.x * 16.0)));
   o += C2 * (line(p.y - top, 0.005) + smoothstep(0.0, 0.004, p.y - top) * smoothstep(0.17, 0.165, p.y - top) * 0.22) * step(abs(p.x), 1.2); o += C2 * 0.13 * step(top + 0.16, p.y) * smoothstep(0.012, 0.0, abs(abs(p.x) - 0.34) - 0.05); o += C1 * line(p.y - base, 0.004) * step(abs(p.x), 1.2) * 0.7;
   o += C3 * step(0.991, hash(floor(vec2(p.x * 40.0, p.y * 40.0 + T * 6.0)))) * step(p.y, base + 0.02) * (0.2 + g);
+#elif SCENE == 26
+  // Graveyard Shift: a big wheel still turning in the fog, a few of its bulbs giving up
+  vec2 c = p - vec2(0.0, -0.05); float wr = length(c), wa = atan2(c.y, c.x) + T * 0.10, seg = wa / 6.2832 * 24.0, id = floor(seg), f = fract(seg) - 0.5;
+  float alive = step(0.12 + 0.35 * step(0.5, hash(vec2(id, 9.0))), hash(vec2(id, floor(T * 9.0)))), bulb = length(vec2(f * wr * 0.262, wr - 0.72));
+  o += mix(C1, C2, 0.4) * alive * (smoothstep(0.022, 0.012, bulb) + 0.010 / (bulb + 0.02)) * (0.6 + L); o += C1 * (line(wr - 0.72, 0.002) + line(wr - 0.60, 0.0015)) * 0.35;
+  o += C1 * line(fract(wa / 6.2832 * 12.0) - 0.5, 0.004 / max(wr, 0.05)) * step(wr, 0.72) * 0.16; o += C3 * exp(-wr * 9.0) * (0.35 + L * 2.0);
+  float fog = cloud(vec2(p.x * 1.3 - T * 0.06, p.y * 2.2 + 3.0)) * smoothstep(0.5, -1.1, p.y); o += mix(C1, C3, 0.35) * fog * 0.45; o += C2 * line(p.y + 0.80 - W(p.x * 0.25 + 0.5) * 0.4, 0.003) * 0.5;
+#elif SCENE == 27
+  // AppleHead: follow spots crossing in front of a glittering curtain
+  float fold = 0.5 + 0.5 * sin(p.x * 17.0 + sin(p.y * 1.6 + T * 0.4) * 1.4); o += C3 * (0.07 + 0.20 * fold * fold) * (0.7 + 0.3 * p.y);
+  vec2 g = p * 30.0, id = floor(g); float h = hash(id), tw = pow(0.5 + 0.5 * sin(T * (1.0 + h * 3.0) + h * 40.0), 18.0); float beams = 0.0;
+  for (int i = 0; i < 4; i++) { float k = float(i), top = (k - 1.5) * 0.85, aim = sin(T * (0.35 + k * 0.07) + k * 1.9) * 0.9; vec2 a0 = vec2(top, 1.35), d0 = normalize(vec2(aim, -0.85) - a0), q = p - a0; float along = dot(q, d0), off = abs(q.x * d0.y - q.y * d0.x);
+    float b = smoothstep(0.05 + along * 0.13, 0.0, off) * step(0.0, along) * exp(-along * 0.35); beams += b; o += mix(C1, C2, k * 0.3) * b * (0.20 + L * 0.7); }
+  o += C2 * tw * smoothstep(0.35, 0.05, length(fract(g) - 0.5)) * (0.12 + beams * 1.5); o += C1 * line(p.y + 0.78 - W(p.x * 0.25 + 0.5) * 0.5, 0.004) * (0.6 + L);
+#elif SCENE == 28
+  // Sub Bass: one neon wave on black. Each boom shakes the room and sends a ring through it
+  float hit = clamp(X(0), 0.0, 1.0), slide = X(2); p += V3(hit * hit * 0.030).xy * vec2(sin(T * 61.0), sin(T * 47.0 + 1.0)); r = length(p);
+  float edge = smoothstep(1.95, 1.05, abs(p.x)), u = p.x * 0.27 + 0.5, amp = 0.98 * edge, w = W(u) * amp, tilt = (W(u + 0.006) - W(u - 0.006)) * amp / 0.0444, d = abs(p.y - w) / sqrt(1.0 + tilt * tilt);
+  for (int i = 1; i < 6; i++) { float k = float(i), far = 1.0 - k * 0.15, wk = W((u - 0.5) * (1.0 + k * 0.10) + 0.5 - k * 0.012 * (1.0 + slide * 3.0)) * amp * far; o += mix(C1, C3, k * 0.2) * line(p.y - wk - k * 0.012, 0.0022) * (0.34 - k * 0.05) * (0.35 + L * 1.3); }
+  float in1 = step(min(0.0, w), p.y) * step(p.y, max(0.0, w)), bar = smoothstep(0.30, 0.18, abs(fract(p.x * 26.0) - 0.5)); o += C3 * in1 * bar * (0.22 + 0.9 * abs(p.y)) * (0.6 + L);
+  float gd = 9.0; vec2 pa = vec2(-0.27, p.y - W(u - 0.0729) * amp); for (int i = 1; i <= 18; i++) { float dx = -0.27 + float(i) * 0.03; vec2 pb = vec2(dx, p.y - W(u + dx * 0.27) * amp), ab = pb - pa; float h1 = clamp(-dot(pa, ab) / dot(ab, ab), 0.0, 1.0); gd = min(gd, length(pa + ab * h1)); pa = pb; }
+  o += C1 * (exp(-min(d, gd * 1.5 + 0.004) * 34.0) * 1.2 * smoothstep(0.10, 0.03, gd) + exp(-gd * 12.0) * 0.50 * (0.5 + L * 1.4)); o += C2 * smoothstep(0.013, 0.003, d) * 1.6;
+  float ring = 0.10 + (1.0 - hit) * 1.9; o += C1 * step(0.01, hit) * hit * (line(r - ring, 0.007) + 0.5 * line(r - ring * 0.72, 0.004)); o += C1 * exp(-r * 2.6) * hit * hit * 0.55;
+  float g = -0.56 - p.y, z = 0.20 / max(g, 0.004), gx = p.x * z * 3.2, gz = z * 2.6 + T * 0.35 + B * 0.25 + hit; o += C3 * step(0.0, g) * smoothstep(0.0, 0.16, g) * (line(fract(gx) - 0.5, 0.012 * z) + line(fract(gz) - 0.5, 0.016 * z)) * (0.10 + 0.55 * L + hit * 0.5);
+  vec2 q = vec2(p.x * 17.0, p.y * 17.0 - T * (0.4 + L) - hit * 3.0), id = floor(q); float h = hash(id); o += C1 * step(0.965, h) * smoothstep(0.16 + 0.12 * hit, 0.02, length(fract(q) - 0.5)) * (0.12 + L * 0.9 + hit);
+#elif SCENE == 29
+  // CutieRuti: a fresh ata ruti with very big eyes, puffing up in the morning sun
+  vec2 s0 = p - vec2(0.0, -0.42); float sr = length(s0), sa = atan2(s0.y, s0.x), rays = pow(0.5 + 0.5 * sin(sa * 14.0 + T * 0.25), 3.0);
+  o += mix(V3(0.0), mix(C3, C1, clamp(0.9 - sr * 0.55, 0.0, 1.0)), 0.55) * exp(-sr * 1.15) * (0.55 + 0.35 * rays * (0.7 + L * 1.6)); o += C1 * rays * exp(-sr * 1.6) * 0.20; o += mix(mix(C3, C1, 0.35), vec3(0.16, 0.10, 0.30), clamp((p.y + 0.55) * 0.85, 0.0, 1.0)) * smoothstep(1.15, -0.55, p.y) * 0.34 * (0.8 + L * 0.5);
+  float hill = -0.70 + 0.07 * sin(p.x * 2.1 + 0.6) + 0.03 * sin(p.x * 5.3); o *= 0.30 + 0.70 * smoothstep(-0.01, 0.02, p.y - hill); o += C1 * line(p.y - hill, 0.004) * 0.30;
+  float puff = 1.0 + 0.10 * min(L * 1.6, 1.0) + 0.012 * sin(T * 1.7), bob = 0.022 * sin(T * 1.3) + 0.03 * L; vec2 c = vec2(p.x / (puff * 1.04), (p.y + 0.06 - bob) / puff); c = turned(c, 0.05 * sin(T * 0.8));
+  float cr = length(c), ca = atan2(c.y, c.x), rim = 0.62 + 0.006 * sin(ca * 3.0 + seed * 6.0) + 0.004 * sin(ca * 7.0 + 1.0) + R(fract(ca / 6.2832 + 0.5)) * 0.022, inside = smoothstep(0.008, -0.008, cr - rim);
+  o += C1 * exp(-max(cr - rim, 0.0) * 9.0) * (1.0 - inside) * (0.16 + 0.5 * L);
+  float dome = sqrt(max(0.0, 1.0 - cr * cr / 0.42)), lightup = 0.55 + 0.45 * dot(normalize(vec3(c * 1.1, dome + 0.25)), normalize(vec3(-0.4, 0.65, 0.7)));
+  vec3 dough = mix(vec3(1.05, 0.68, 0.32), vec3(1.65, 1.26, 0.78), clamp(dome * 0.9 + 0.1, 0.0, 1.0)) * (0.35 + 0.65 * lightup); float spots = smoothstep(0.66, 0.86, noise(c * 8.0 + seed * 20.0)) * 0.85 + smoothstep(0.70, 0.88, noise(c * 19.0 + 4.0)) * 0.45;
+  dough = mix(dough, vec3(0.46, 0.19, 0.06), clamp(spots, 0.0, 1.0) * (0.25 + 0.65 * smoothstep(0.22, 0.52, cr))); dough *= 0.72 + 0.28 * smoothstep(0.0, 0.07, rim - cr);
+  float shut = max(smoothstep(0.965, 1.0, sin(T * 0.83 + sin(T * 0.21) * 3.0)), smoothstep(0.75, 1.0, L)); vec2 look = vec2(0.020 * sin(T * 0.53), 0.014 * sin(T * 0.37 + 1.0));
+  for (int i = 0; i < 2; i++) { float sd = float(i) * 2.0 - 1.0; vec2 e = c - vec2(sd * 0.235, 0.060); float open = max(0.05, 1.0 - shut), er = length(vec2(e.x / 0.178, e.y / (0.228 * open)));
+    float white = smoothstep(1.03, 0.97, er), lash = smoothstep(0.022, 0.006, abs(length(vec2(e.x / 0.190, (e.y + 0.005) / (0.242 * open))) - 1.0) * 0.18) * step(-0.03, e.y + 0.05 * abs(e.x)); lash = max(lash, smoothstep(0.012, 0.004, abs(e.y - sd * e.x * 0.8 - 0.02 * open)) * step(0.165, sd * e.x) * step(sd * e.x, 0.232));
+    vec2 q = e - look; float ir = length(vec2(q.x / 0.148, q.y / 0.194)); vec3 iris = mix(mix(C2, C1, 0.35), vec3(0.34, 0.09, 0.05), clamp(0.50 + q.y * 3.6, 0.0, 1.0)); iris *= 0.92 + 0.08 * sin(atan2(q.y, q.x) * 18.0);
+    vec3 eye = mix(V3(1.25), iris, smoothstep(1.03, 0.95, ir)); eye = mix(eye, V3(0.02), smoothstep(0.56, 0.48, ir)); float gl = max(smoothstep(0.056, 0.046, length((q - vec2(-0.048, 0.080)) * vec2(1.0, 0.82))), max(smoothstep(0.030, 0.021, length(q - vec2(0.056, -0.070))), smoothstep(0.016, 0.009, length(q - vec2(0.010, -0.116)))));
+    eye = mix(eye, V3(1.9), gl); float st = max(0.0, 1.0 - 34.0 * abs(q.x - 0.030) - 0.0) * max(0.0, 1.0 - 90.0 * abs(q.y - 0.020)) + max(0.0, 1.0 - 90.0 * abs(q.x - 0.030)) * max(0.0, 1.0 - 34.0 * abs(q.y - 0.020)); eye += V3(st * 2.0 * (0.4 + 0.6 * sin(T * 3.0 + sd)));
+    dough = mix(dough, eye, white * step(shut, 0.93)); dough = mix(dough, vec3(0.16, 0.06, 0.03), clamp(lash, 0.0, 1.0));
+    float blush = length((c - vec2(sd * 0.400, -0.185)) / vec2(0.085, 0.050)); dough = mix(dough, vec3(1.25, 0.42, 0.36), exp(-blush * blush) * 0.62); }
+  vec2 m = c - vec2(0.0, -0.215); float sing = clamp(L * 1.5, 0.0, 1.0), smile = abs(m.y - m.x * m.x * 5.0 + 0.012) * 0.8, mouth = length(vec2(m.x / (0.050 + 0.012 * sing), (m.y + 0.020) / (0.012 + 0.062 * sing)));
+  dough = mix(dough, vec3(0.30, 0.08, 0.05), smoothstep(0.012, 0.005, smile) * step(abs(m.x), 0.068) * (1.0 - smoothstep(0.10, 0.25, sing))); dough = mix(dough, mix(vec3(0.95, 0.35, 0.33), vec3(0.28, 0.05, 0.04), smoothstep(-0.05, 0.0, m.y)), smoothstep(1.05, 0.92, mouth) * smoothstep(0.10, 0.25, sing));
+  o = mix(o, dough, inside);
+  for (int i = 0; i < 3; i++) { float k = float(i), sx = (k - 1.0) * 0.27, up = p.y - 0.50, wob = 0.055 * sin(up * 7.0 - T * 1.8 + k * 2.1) * (0.4 + up); o += V3(1.0) * line(p.x - sx - wob, 0.010) * smoothstep(0.02, 0.16, up) * smoothstep(0.62, 0.18, up) * (0.10 + M(3) * 0.12 + L * 0.22); }
+  vec2 g = vec2(p.x * 9.0 + sin(T * 0.3) * 0.4, p.y * 9.0 - T * 0.35), id = floor(g); float h = hash(id); o += mix(C1, C2, h) * step(0.90, h) * smoothstep(0.11, 0.0, length(fract(g) - 0.5)) * (0.35 + 0.65 * sin(T * 2.0 + h * 50.0)) * (1.0 - inside) * (0.5 + L);
+  o += C1 * line(p.y + 0.86 - W(p.x * 0.25 + 0.5) * 0.35, 0.003) * 0.6;
 #else
   // Take One: a red light, and the voice around it
   float on = X(0), ring = r - 0.34 - abs(R(fract(a / 6.2832 + 0.5))) * 0.55; o += mix(C2 * 0.35, C1, 0.25 + 0.75 * on) * (line(ring, 0.006) * 0.9 + smoothstep(0.0, -0.3, ring) * (0.10 + 0.35 * on * (0.7 + 0.3 * sin(T * 4.0)))); o += C1 * exp(-r * 3.0) * (0.12 + on * 0.5 + L * 0.5);

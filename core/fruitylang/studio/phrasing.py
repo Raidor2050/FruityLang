@@ -284,6 +284,8 @@ def _mood(t: str) -> Wish | None:
 
 def speed(t: str) -> Wish | None:
     """The tempo, by number or by feel."""
+    if writes.mood_of(t) in writes.FAMOUS:  # "one five six four" is chords
+        return None
     from fruitylang.studio.create import number
 
     m = re.fullmatch(rf"(?:by )?({_NUM}) ?(?:bpm)? ?(faster|quicker|slower|up|down|more|less)", t) or re.fullmatch(

@@ -222,6 +222,14 @@ WHOLE: dict[str, tuple[str, ...]] = {
     "futurebass": ("chords", "sub", "vocal", "bell"), "synthwave": ("pad", "bass", "lead", "arp"),
     "reggaeton": ("guitar", "bass", "lead", "mallet"),
     "afrobeats": ("keys", "bass", "guitar", "mallet"), "amapiano": ("keys", "log", "flute", "pad"),
+    "garage": ("organ", "bass", "vocal", "strings"),
+    "jersey": ("chords", "bass", "vocal", "bell"),
+    "phonk": ("pad", "808", "bell", "keys"),
+    "afrohouse": ("chords", "bass", "mallet", "pad"),
+    "rnb": ("chords", "bass", "guitar", "vocal"),
+    "disco": ("chords", "bass", "strings", "lead"),
+    "dubstep": ("pad", "bass", "bell", "lead"),
+    "cinematic": ("strings", "sub", "keys", "brass"),
 }  # fmt: skip
 HOW = {"chords": "", "keys": "chords", "guitar": "chords", "strings": "slow", "vocal": "simple"}
 LINES = {("lofi", "guitar"), ("afrobeats", "guitar"), ("dnb", "keys"), ("drill", "strings")}

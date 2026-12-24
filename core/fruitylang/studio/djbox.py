@@ -996,7 +996,7 @@ class Box:
         root = (root + 7 * int(body.get("move") or 0)) % 12
         genre = str(body.get("genre") or "") or r.get("genre") or ""
         if genre not in genres.BY_ID:
-            genre = min(genres.GENRES, key=lambda g: abs(g.tempo - tempo)).id
+            genre = min(genres.BY_TEMPO.values(), key=lambda g: abs(g.tempo - tempo)).id
         g = genres.BY_ID[genre]
         fold = min((tempo, tempo * 2, tempo / 2), key=lambda t: abs(t - g.tempo))
         todo = genres.compose(genre, key=f"{NAMES[root]} {mode}", tempo=round(fold, 2),

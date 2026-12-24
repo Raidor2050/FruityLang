@@ -489,9 +489,14 @@ def mcp() -> None:
     serve()
 
 
-SPLASH = """<body style="margin:0;height:100vh;display:grid;place-items:center;background:#000;
-color:#8d877c;font:300 22px Bahnschrift,'Segoe UI',sans-serif;user-select:none"><p id="m"
-style="max-width:34em;padding:2em;text-align:center">Warming up</p></body>"""
+# black with one breathing line: the page's own welcome (web/welcome.js) starts from that line
+SPLASH = """<body style="margin:0;height:100vh;overflow:hidden;background:#000;color:#8d877c;
+font:300 17px Bahnschrift,'Segoe UI',sans-serif;user-select:none"><style>@keyframes b{50%{
+opacity:.9;width:34vw}}</style><div style="position:fixed;left:50%;top:50%;width:9vw;height:2px;
+translate:-50% -50%;border-radius:2px;background:#ffbe82;opacity:.35;
+animation:b 2.2s ease-in-out infinite"></div>
+<p id="m" style="position:fixed;left:50%;top:calc(50% + 34px);translate:-50% 0;
+width:min(34em,90vw);margin:0;text-align:center">Warming up</p></body>"""
 
 
 def open_studio(url: Callable[[], str], *, browser: bool = False, fake: bool = False) -> None:

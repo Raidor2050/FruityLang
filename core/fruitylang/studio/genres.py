@@ -76,6 +76,14 @@ MIX: dict[str, tuple[float, float, float, dict[str, float]]] = {
     "reggaeton": (0.1, 0.24, 0.3, {"kick": 0.86, "bass": 0.64, "hat": 0.4}),
     "afrobeats": (0.12, 0.22, 0.32, {"kick": 0.76, "perc": 0.52, "hat": 0.4}),
     "amapiano": (0.14, 0.24, 0.36, {"kick": 0.7, "bass": 0.7, "perc": 0.5}),
+    "garage": (0.14, 0.26, 0.28, {"kick": 0.8, "bass": 0.64, "hat": 0.42}),
+    "jersey": (0.08, 0.2, 0.26, {"kick": 0.88, "bass": 0.62, "lead": 0.5}),
+    "phonk": (0.1, 0.14, 0.26, {"kick": 0.8, "bass": 0.7, "lead": 0.54}),
+    "afrohouse": (0.16, 0.34, 0.42, {"kick": 0.8, "perc": 0.54, "chords": 0.54}),
+    "rnb": (0.18, 0.2, 0.38, {"kick": 0.74, "snare": 0.68, "hat": 0.36, "bass": 0.64}),
+    "disco": (0.12, 0.14, 0.22, {"kick": 0.82, "bass": 0.66, "open": 0.46}),
+    "dubstep": (0.22, 0.34, 0.4, {"snare": 0.82, "bass": 0.7, "hat": 0.38}),
+    "cinematic": (0.36, 0.2, 0.55, {"kick": 0.78, "hat": 0.32, "chords": 0.64}),
 }
 
 LEVELS = {"kick": 0.82, "snare": 0.72, "hat": 0.46, "open": 0.42, "perc": 0.44,
@@ -229,8 +237,100 @@ GENRES = [
         "log", "Fruity DX10: Clunk Bass", "stab", "Sytrus: Rhodes", "Sytrus: Steel", 0.35,
         seventh=True,
     ),
+    Genre(
+        "garage", "UK garage", "Skipping two-step drums, organ stabs and a warm bass", 132, "minor",
+        [[0, 3, 5, 4], [0, 5, 3, 6], [3, 4, 0, 0]],
+        {"kick": "909 Kick", "snare": "909 Clap", "hat": "909 CH 1", "open": "909 OH",
+         "perc": "909 Rim"},
+        {"kick": "X.........X.....X......x..X.....", "snare": "....X.......X...",
+         "hat": "..x..xx...x..xxo", "open": "..x.......x.....", "perc": ".......o..o....o.......o.o....o."},  # noqa: E501
+        {"hat": "..x..xx...x..xxo", "snare": "....X.......X..."},
+        "tresillo", "Fruity DX10: Chunky Bass", "stab", "FL Keys: Dance Piano",
+        "Sytrus: Plastic", 0.45, seventh=True, swing=0.26,
+    ),
+    Genre(
+        "jersey", "Jersey club", "Five quick kicks, chopped voices and a bass that follows them", 160,  # noqa: E501
+        "minor", [[5, 6, 0, 0], [0, 5, 6, 4]],
+        {"kick": "909 Kick", "snare": "909 Clap", "hat": "909 CH 2", "open": "909 OH",
+         "perc": "808 Cowbell"},
+        {"kick": "X...X...X..X..X.X...X...X..X.xX.", "snare": "....x.......x...",
+         "hat": "..x...x...x...x.", "open": "..............x.", "perc": "...o..o....o...."},
+        {"kick": "X.......X.......", "hat": "..x...x...x...x."},
+        "tresillo", "Fruity DX10: FM Sub", "offbeat", "Sytrus: Fat saw", "Sytrus: Glass", 0.55,
+    ),
+    Genre(
+        "phonk", "Phonk", "Cowbell tunes over an 808 that is far too loud", 152, "phrygian",
+        [[0, 0, 5, 4], [0, 1, 0, 6], [0, 5, 0, 1]],
+        {"kick": "808 Kick", "snare": "DNC Clap 1", "hat": "808 CH", "open": "808 OH",
+         "perc": "808 Cowbell"},
+        {"kick": "X..X..X.....X...X..X..X...X.X...", "snare": "....X.......X...",
+         "hat": "x.x.x.x.x.x.xxxx", "open": "..............x.", "perc": "x..x..x...x...x."},
+        {"hat": "x.x.x.x.x.x.x.x.", "perc": "x..x..x...x...x."},
+        "808", "Fruity DX10: FM Sub", "held", "Sytrus: Dark heaven", "Sytrus: Dream bell", 0.55,
+        chord_fx=["Fruity Filter: Retro sound", "reverb"],
+    ),
+    Genre(
+        "afrohouse", "Afro house", "Hand drums, deep chords and a long, patient groove", 121, "dorian",  # noqa: E501
+        [[0, 0, 3, 3], [0, 6, 3, 0], [0, 4, 0, 3]],
+        {"kick": "Minimal Kick 10", "snare": "909 Rim", "hat": "Industrial Shaker",
+         "open": "909 OH", "perc": "808 Conga"},
+        {"kick": "X...X...X...X...", "snare": "......x...x.....", "hat": "xoxoxxoxxoxoxxox",
+         "open": "..x...x...x...x.", "perc": "x..xo.x..xo.x.o.x..xo.xx.xo.xxo."},
+        {"hat": "xoxoxxoxxoxoxxox", "perc": "x..xo.x..xo.x.o."},
+        "tresillo", "Fruity DX10: E.Bass", "stab", "Sytrus: Rhodes", "Sytrus: Mallet", 0.35,
+        seventh=True, swing=0.08, chord_fx=["Fruity Delay 3: Ping pong", "reverb"],
+    ),
+    Genre(
+        "rnb", "R&B", "Slow, close and late: rich chords and a deep, round bass", 72, "major",
+        [[3, 2, 1, 4], [1, 4, 0, 5], [3, 4, 2, 5]],
+        {"kick": "808 Kick", "snare": "Linn Snare", "hat": "Linn CH", "open": "Linn OH",
+         "perc": "Linn Tamb"},
+        {"kick": "X......x..X.....X..x...x..X.....", "snare": "....X.......X...",
+         "hat": "x.xxx.x.x.xxx.xo", "open": "......................x.........",
+         "perc": "...o......o....o"},
+        {"hat": "x.x.x.x.x.x.x.xo", "snare": "....X.......X..."},
+        "walk", "Fruity DX10: E.Bass", "held", "FL Keys: ePiano", "Sytrus: Smooth", 0.4,
+        seventh=True, swing=0.18, chord_fx=["chorus", "reverb"],
+    ),
+    Genre(
+        "disco", "Disco", "Octave bass, bright strings and a hat that lifts every beat", 117, "minor",  # noqa: E501
+        [[0, 3, 6, 2], [5, 6, 0, 0], [0, 5, 3, 4]],
+        {"kick": "707 Kick", "snare": "Linn Snare", "hat": "Linn CH", "open": "707 OH",
+         "perc": "Linn Conga"},
+        {"kick": "X...X...X...X...", "snare": "....X.......X...", "hat": "xoxxxoxxxoxxxoxx",
+         "open": "..X...X...X...X.", "perc": "..o..oo...o.oo.."},
+        {"kick": "X...X...X...X...", "hat": "xoxxxoxxxoxxxoxx"},
+        "octaves", "Fruity DX10: Chunky Bass", "stab", "Sytrus: Rhodes", "Sytrus: Classic", 0.5,
+        seventh=True,
+    ),
+    Genre(
+        "dubstep", "Dubstep", "Half time, a wide snare on three and a bass that talks", 140, "phrygian",  # noqa: E501
+        [[0, 0, 1, 0], [0, 5, 0, 1]],
+        {"kick": "Grv Kick 12", "snare": "Ambass Snare", "hat": "909 CH 2", "open": "909 OH",
+         "perc": "909 Rim"},
+        {"kick": "X.........x.....X.....x.........", "snare": "........X.......",
+         "hat": "..x..x..x..x..xx", "open": "......................x.........",
+         "perc": "...o.......o..o...o........o...."},
+        {"hat": "..x...x...x...x.", "snare": "........X......."},
+        "reese", "Sytrus: Detuned saw", "held", "Sytrus: Atmosphere", "Sytrus: Dark heaven", 0.35,
+        chord_fx=["Fruity Delay 3: Ping pong", "reverb"],
+    ),
+    Genre(
+        "cinematic", "Cinematic", "Low drums, slow strings and a theme that keeps growing", 88, "minor",  # noqa: E501
+        [[0, 5, 2, 6], [0, 3, 5, 4], [0, 6, 5, 4]],
+        {"kick": "Alma Kick", "snare": "909 Tom", "hat": "Industrial Shaker", "open": "909 Ride",
+         "perc": "707 Tom"},
+        {"kick": "X.....x.X.......X.....x.X...x...", "snare": "............X...............X.x.",
+         "hat": "x.oox.oox.oox.oo", "open": "X...............................",
+         "perc": "..xo..x...xo..xx..xo..x...xoxxxx"},
+        {"hat": "x.oox.oox.oox.oo", "perc": "......x.......x."},
+        "reese", "Sytrus: Sub bass", "held", "Sytrus: Atmosphere", "Sytrus: Grand piano", 0.3,
+        chord_fx=["reverb"],
+    ),
 ]  # fmt: skip
 BY_ID = {g.id: g for g in GENRES}
+# a tempo by itself only ever suggests one of the first thirteen: the others are asked for by name
+BY_TEMPO = {i: g for i, g in BY_ID.items() if i not in scores.NEAREST}
 
 
 def listing() -> list[dict[str, Any]]:
@@ -295,6 +395,19 @@ def tune(genre: str, part: str) -> str:
     return {"bass": g.bass_sound, "chords": g.chord_sound, "lead": g.lead_sound}[part]
 
 
+@cache
+def unstacked(sound: str) -> dict[str, dict[str, float]]:
+    """A sound that plays a whole chord on every key, told to play the keys it is given: what is
+    written here has its chords in it already, and a chord on each note of a chord is mud."""
+    plugin, _, name = sound.partition(": ")
+    for p in suite.plugins():
+        if p["name"] == plugin and any(
+            s["name"] == name and s["v"].get("chord") for s in p["presets"]
+        ):
+            return {"knobs": {"chord": 0.0}}
+    return {}
+
+
 def ours() -> bool:
     """Whether songs are made of FruityLang's own plugins: always, unless FL follows live."""
     from fruitylang.setup import locate
@@ -344,6 +457,14 @@ MIXED: dict[str, tuple[str, str, str, float, str]] = {
     "reggaeton": ("808, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Loud"),
     "afrobeats": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Finished"),
     "amapiano": ("808, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Finished"),
+    "garage": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.3, "Club"),
+    "jersey": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.45, "Loud"),
+    "phonk": ("808, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Very Loud"),
+    "afrohouse": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.45, "Club"),
+    "rnb": ("Bass, Clear", "Chords, Warm", "Lead, In Front", 0.0, "Warm and Soft"),
+    "disco": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.25, "Finished"),
+    "dubstep": ("Bass, Clear", "Chords, Behind", "Lead, In Front", 0.0, "Heavy Low End"),
+    "cinematic": ("Bass, Clear", "Chords, Warm", "Lead, In Front", 0.0, "Open"),
 }
 CLEANS = {"kick": "Kick, Tight", "snare": "Snare, Crisp", "hat": "Hats, Clean",
           "open": "Hats, Clean", "perc": "Percussion, Clean"}  # fmt: skip
@@ -364,6 +485,15 @@ UP: dict[str, tuple[float, float, float]] = {
     "reggaeton": (0.65, 0.72, 0.94),
     "afrobeats": (0.66, 0.87, 0.91),
     "amapiano": (0.67, 0.9, 0.99),
+    # not measured yet: where `sits` puts the sounds of kits.GENRES
+    "garage": (0.78, 0.72, 0.9),
+    "jersey": (0.78, 0.74, 0.9),
+    "phonk": (0.68, 0.85, 0.88),
+    "afrohouse": (0.7, 0.85, 0.9),
+    "rnb": (0.7, 0.86, 0.88),
+    "disco": (0.8, 0.72, 0.92),
+    "dubstep": (0.7, 0.8, 0.88),
+    "cinematic": (0.72, 0.85, 0.9),
 }
 # how loud one hit of each drum should be, in LUFS over 400 ms. Kits differ by 20 dB
 HITS = {"kick": -18.0, "snare": -19.0, "hat": -33.0, "open": -29.0, "perc": -31.0}
@@ -396,7 +526,9 @@ def fader(part: str, sound: str, else_: float) -> float:
 # dB into the master's limiter: measured, so that each comes out between -10 and -14 LUFS
 PUSH = {"trap": 8.0, "drill": 6.0, "house": 9.5, "trance": 9.0, "techno": 8.5, "dnb": 7.0,
         "lofi": 5.5, "boombap": 8.0, "futurebass": 6.5, "synthwave": 7.5, "reggaeton": 8.5,
-        "afrobeats": 6.0, "amapiano": 8.0}  # fmt: skip
+        "afrobeats": 6.0, "amapiano": 8.0, "garage": 8.0, "jersey": 8.0, "phonk": 7.5,
+        "afrohouse": 8.0, "rnb": 5.5, "disco": 7.5, "dubstep": 7.0, "cinematic": 5.0,
+}  # fmt: skip
 
 
 def mixed(
@@ -620,7 +752,7 @@ MORE: dict[str, tuple[str, str, str, float]] = {
     "Impact": ("impact", "impact", "#ff8f8f", 0.0),
     "Crash": ("crash", "", "#e8f04f", 0.0),
 }
-CALM = ("lofi", "boombap")  # no risers or impacts: a drum fill says enough
+CALM = ("lofi", "boombap", "rnb")  # no risers or impacts: a drum fill says enough
 MORE_OF = {name: part for name, (part, *_) in MORE.items()}
 # how the last beats before a new section go: the end of a two-bar beat
 ENDS: dict[str, dict[str, str]] = {
@@ -636,6 +768,14 @@ ENDS: dict[str, dict[str, str]] = {
     "reggaeton": {"kick": "X.......", "snare": "...X.XXX", "perc": "o.xx.x.x"},
     "afrobeats": {"kick": "X..x....", "snare": "...X..XX", "perc": "xoxxX.Xx"},
     "amapiano": {"kick": "X.......", "snare": "x..x.x..", "perc": "xoxxXoXX"},
+    "garage": {"kick": "X......X", "snare": "..x.X.xX", "open": "..x....."},
+    "jersey": {"kick": "X..X..X.", "snare": "x.xxxXXX", "open": "........"},
+    "phonk": {"kick": "X..X....", "snare": "X.xxX.XX", "perc": "xxx.xxxx"},
+    "afrohouse": {"kick": "X...X...", "snare": "......x.", "perc": "xoXxoXxX"},
+    "rnb": {"kick": "X.......", "snare": "X..o.oxX", "hat": "x.x....."},
+    "disco": {"kick": "X...X...", "snare": "X.xxxxXX", "perc": "o.xxo.xx"},
+    "dubstep": {"kick": "X.......", "snare": "X..x..XX", "hat": "xx......"},
+    "cinematic": {"kick": "X...X.XX", "snare": "....X.XX", "perc": "xoxxxxXX"},
 }
 
 
@@ -680,13 +820,47 @@ def sits(part: str, sound: str) -> float:
     return voices.level({"bass": group, "counter": "strings"}.get(part, part), sound)
 
 
+def _drum(s: scores.Score, genre: str, part: str) -> str:
+    """The sample of a written song's drum: of its own kit, or of the genre's."""
+    return str(kits.piece(genre, "ride" if part == "crash" else part, s.kit,
+                          s.pieces.get(part, "")))  # fmt: skip
+
+
+def own_effects(
+    s: scores.Score, ch: dict[str, str], edits: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The effects a written song has besides its genre's: after those on a part, and before the
+    limiter on the master, which moves on to make room."""
+    used: dict[int, int] = {}
+    for e in edits:
+        if e["do"] == "effect":
+            used[e["insert"]] = max(used.get(e["insert"], 0), e["slot"] + 1)
+    out: list[dict[str, Any]] = []
+    lid = next(e for e in reversed(edits) if e["do"] == "effect" and e["insert"] == 0)
+    for part, name, mix in s.fx:
+        if part != "master" and part not in ch:
+            continue
+        insert = 0 if part == "master" else int(ch[part]) + 1
+        slot = used.get(insert, 0)
+        used[insert] = slot + 1
+        e: dict[str, Any] = {"do": "effect", "insert": insert, "slot": slot, "effect": name,
+                             "mix": mix}  # fmt: skip
+        if name.startswith(("Halo", "Boomerang")):
+            e["knobs"] = {"mix": 1.0}
+        if part == "master":
+            e["slot"], lid["slot"] = lid["slot"], slot
+        out.append(e)
+    edits.remove(lid)  # said last as well, so that whoever reads the master finds it at the end
+    return [*out, lid]
+
+
 def _more(s: scores.Score, genre: str, first: int) -> list[dict[str, Any]]:
     """The channels a written song has besides the eight every genre has."""
     out: list[dict[str, Any]] = []
     some = list(MORE.items())[: 3 if genre in CALM else None]
     for i, (name, (part, _, color, pan)) in enumerate(some, first):
         if part == "crash":
-            sound, volume = str(kits.piece(genre, "ride")), 0.42
+            sound, volume = _drum(s, genre, "crash"), 0.42
         else:
             full = s.sounds.get(part) or f"The LangLibrary: {name}"
             sound, volume = str(catalog.sound(full)), sits(part, full)
@@ -810,7 +984,7 @@ def compose(
         levels |= dict(zip(("bass", "chords", "lead"), UP[genre], strict=True))
     parts = list(DRUMS)
     for i, part in enumerate(parts):
-        hit = str(kits.piece(genre, part) if written else drum(part, genre, found))
+        hit = _drum(written, genre, part) if written else str(drum(part, genre, found))
         edits.append(
             {"do": "instrument", "index": i, "name": part.title() if part != "open" else "Open hat",
              "sound": hit, "color": COLOR[part],
@@ -826,7 +1000,8 @@ def compose(
         parts.append(part)
         edits.append(
             {"do": "instrument", "index": i, "name": label, "sound": str(catalog.sound(sound)),
-             "color": COLOR[part], "insert": i + 1, "volume": levels[part], "cut": part == "bass"}
+             "color": COLOR[part], "insert": i + 1, "volume": levels[part], "cut": part == "bass",
+             **(unstacked(sound) if part == "chords" else {})}
         )  # fmt: skip
     if written:
         extra = _more(written, genre, len(parts))
@@ -864,6 +1039,7 @@ def compose(
 
     if written:
         edits += _around(ch, genre) + _balance(edits, written, ch)
+        edits += own_effects(written, ch, edits)
 
     # patterns
     beat, light = (written.beat, written.light) if written else (g.beat, g.light)

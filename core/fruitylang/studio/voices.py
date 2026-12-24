@@ -198,6 +198,7 @@ PART_OF = {  # what a sound asked for by its own name is played as
     "Strings Plucked": "guitar", "Guitars": "guitar", "Harps": "harp", "Pads": "pad",
     "Strings": "strings", "Choir": "vocal", "Plucks": "pluck", "Leads": "lead", "Subs": "sub",
     "808": "808", "Basses": "bass", "Log Drums": "log", "Chords": "chords", "Stabs": "stab",
+    "Glides": "808", "Growls": "bass", "Impacts": "riser",
     "Arps": "arp", "Brass and Winds": "brass", "Horns": "brass", "Effects": "riser",
 }  # fmt: skip
 

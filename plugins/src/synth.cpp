@@ -111,6 +111,9 @@ struct Voice {
     Env amp, mod;
     float drop = 0, lfo = 0, hold_rnd = 0, next_rnd = 0, vib = 0, cut = 0, rel = 1, in = 0;
     float pa[9]{}, pb[9]{}, ps = 0;
+    float tune = 0, tone = 0, side = 0, late = 0, wander = 0, hit_t = 1, hit_p = 0, qk = 0, qk_t = 0, qk_p = 0, fell = 0;  // how this note differs from the last, and what it starts with
+    Svf hf;
+    OnePole qn;
     Svf f[2][2], vow[2][3];
     Line comb[2];
     OnePole nz[2], cd[2];
@@ -135,15 +138,38 @@ struct Synth final : Engine {
 
     Drive drv; Crush cr; Shelf lo[2], hi[2]; Svf cut_[2]; Chorus cho; Phaser pha; Echo ech; Room room; Glue gl; Tape tape; Dust dust;
     Glide g_drive, g_crush, g_wow, g_cho, g_pha, g_del, g_rev, g_shim, g_pump, g_glue, g_width, g_vol, g_fb, g_ring;
-    float bl[CHUNK], br[CHUNK], still = 1;
+    float bl[CHUNK], br[CHUNK], still = 1, pic[4]{};  // pic: the boom, the pitch, the slide and the loudness, for the picture
+    struct Polish {  // three bands, the quiet in each brought up and the loud held: an even sheen
+        Svf lo[2], hi[2];
+        float e[3]{};
+        void run(float& l, float& r, float amount, float rate) {
+            float* c[2] = {&l, &r};
+            float b[2][3];
+            for (int i = 0; i < 2; i++) {
+                lo[i].set(170, .7f, rate), hi[i].set(2600, .7f, rate);
+                b[i][0] = lo[i](*c[i]).low, b[i][2] = hi[i](*c[i]).high, b[i][1] = *c[i] - b[i][0] - b[i][2];
+            }
+            static const float want[3] = {.20f, .13f, .05f}, up[3] = {140, 220, 500}, down[3] = {7, 12, 20};
+            for (int k = 0; k < 3; k++) {
+                float x = std::fmax(std::fabs(b[0][k]), std::fabs(b[1][k]));
+                e[k] += (x - e[k]) * std::fmin(1, (x > e[k] ? up[k] : down[k]) / rate);
+                float g = clamp(std::pow(want[k] / (e[k] + .004f), .42f * amount), .35f, 1 + 2.2f * amount);
+                b[0][k] *= g, b[1][k] *= g;
+            }
+            l = b[0][0] + b[0][1] + b[0][2], r = b[1][0] + b[1][1] + b[1][2];
+        }
+    } shine;
+    Glide g_polish, g_speak, g_anchor;
+    Svf sp_lo, sp_hp, sp_lp, an;
 
     void prepare(double r) override {
         if (!made || r != sr) {
             sr = r, rate = (float)r, made = 1;
             for (Voice& o : v) for (Line& c : o.comb) c.size((int)(rate / 30));
             cho.size(rate), ech.size(rate), room.size(rate), tape.size(rate), dust.rate(rate), drv.rate(rate);
-            for (Glide* g : {&g_drive, &g_crush, &g_wow, &g_cho, &g_pha, &g_del, &g_rev, &g_shim, &g_pump, &g_glue, &g_width, &g_vol, &g_fb}) g->rate(rate);
+            for (Glide* g : {&g_drive, &g_crush, &g_wow, &g_cho, &g_pha, &g_del, &g_rev, &g_shim, &g_pump, &g_glue, &g_width, &g_vol, &g_fb, &g_polish, &g_speak, &g_anchor}) g->rate(rate);
             g_vol.v = 1, g_width.v = .5f;
+            slow = def.id == "subbass" ? 4 : 1;
             seen.assign(count, -1), val.assign(count, 0);
             Waves::all(), kits();
         }
@@ -198,7 +224,7 @@ struct Synth final : Engine {
     void lift(int key) {
         int mode = pick(K::mode);
         if (mode && !stack.empty()) {  // back to the key still held
-            for (Voice& o : v) if (o.on && o.down) o.to = (float)stack.back() + (o.to - o.key), o.key = stack.back(), o.down = true;
+            for (Voice& o : v) if (o.on && o.down) o.to = (float)stack.back() + (o.to - o.key), o.key = stack.back(), o.down = true, o.fell = 0;
             return;
         }
         for (Voice& o : v) if (o.on && o.key == key && o.down) { o.down = false; if (!pedal_down) let(o); else o.held = true; }
@@ -246,7 +272,10 @@ struct Synth final : Engine {
             bool many = pick(K::a_uni) > 1 || pick(K::b_uni) > 1;
             for (int i = 0; i < 9; i++) o.pa[i] = many ? rnd.up() : 0, o.pb[i] = many ? rnd.up() : 0;
             o.ps = 0;
+            o.tune = rnd(), o.tone = rnd(), o.side = rnd(), o.late = rnd(), o.wander = 0;
         }
+        o.hit_t = 0, o.hit_p = 0, o.hf.clear(), o.fell = 0;
+        if (x(K::quake) > .001f) o.qk = 1, o.qk_t = 0, o.qk_p = 0;
         if (int kind = pick(K::body)) {
             float touch = mix(1, o.vel, x(K::vel));
             o.body.strike(kind, o.to, touch, x(K::body_tone), x(K::body_decay), rate, rnd.bits());
@@ -299,7 +328,7 @@ struct Synth final : Engine {
         for (int u = 0; u < uni; u++) {
             float place = uni > 1 ? u * 2.f / (uni - 1) - 1 : 0;
             float cents = place * (.35f + .65f * std::fabs(place)) * det * det * .85f + place * det * .06f, st = step * semis(cents);
-            float pan = place * wide * (u & 1 ? 1.f : -1.f), gl = each * std::sqrt(.5f * (1 - pan)) * 1.414f, gr = each * std::sqrt(.5f * (1 + pan)) * 1.414f, p = ph[u];
+            float pan = place * wide * (std::min(u, uni - 1 - u) & 1 ? 1.f : -1.f), gl = each * std::sqrt(.5f * (1 - pan)) * 1.414f, gr = each * std::sqrt(.5f * (1 + pan)) * 1.414f, p = ph[u];
             for (int i = 0; i < n; i++) {
                 float q = p;
                 if (fm) q += fm[i], q -= std::floor(q);
@@ -339,6 +368,9 @@ struct Synth final : Engine {
         o.vib += x(K::vib_rate) * n / rate, o.vib -= (int)o.vib;
         float lp = x(K::l_pitch), vib = x(K::vib) + wheel_v * .5f;
         float key = o.at + bent + x(K::p_amt) * o.drop + l * lp * lp * 12 + std::sin(TAU * o.vib) * vib * vib * .9f * clamp(o.age * 2.5f, 0, 1);
+        if (float far = x(K::fall); far > .01f && !o.down && !o.held) o.fell += (1 - o.fell) * (1 - std::exp(-n * 1.8f / (std::fmax(.02f, x(K::e_r)) * rate))), key -= far * o.fell;
+        const float life = x(K::life);
+        if (life > .001f) o.wander += (rnd() - o.wander) * std::fmin(1, n * 1.5f / rate), key += life * (o.tune * .07f + o.wander * .5f);
 
         float mod[CHUNK], env[CHUNK];
         for (int i = 0; i < n; i++) env[i] = o.amp.step(), mod[i] = o.mod.step();
@@ -365,7 +397,7 @@ struct Synth final : Engine {
         }
         // the filter
         int ft = pick(K::f_type);
-        float cut = std::log2(x(K::f_cut)) + x(K::f_env) * 8 * mod[n - 1] + x(K::l_cut) * 4 * l + x(K::f_key) * (o.at - 60) / 12 + x(K::f_vel) * (o.vel - 1) * 4;
+        float cut = std::log2(x(K::f_cut)) + x(K::f_env) * 8 * mod[n - 1] + x(K::l_cut) * 4 * l + x(K::f_key) * (o.at - 60) / 12 + x(K::f_vel) * (o.vel - 1) * 4 + life * o.tone * .35f;
         o.cut = o.age * rate <= n ? cut : o.cut + (cut - o.cut) * .6f;
         float fc = std::exp2(clamp(o.cut, 4, 14.4f)), res = x(K::f_res), q = .6f + res * res * 14, push = x(K::f_drive);
         bool open = ft == 0 || (ft <= 2 && fc > 18500 && res < .02f && push < .01f);
@@ -409,8 +441,31 @@ struct Synth final : Engine {
             for (int i = 0; i < n; i++) { float s = Waves::look(t0, q0) * ls * .95f; L[i] += s, R[i] += s, q0 += st, q0 -= (int)q0; }
             o.ps = q0;
         }
-        float la = x(K::l_amp), dip = la > .001f ? 1 - la * (.5f - .5f * l) : 1, pan = x(K::l_pan) * l, gl = touch * dip * (1 - std::fmax(0, pan)), gr = touch * dip * (1 + std::fmin(0, pan));
+        float la = x(K::l_amp), dip = la > .001f ? 1 - la * (.5f - .5f * l) : 1, pan = clamp(x(K::l_pan) * l + life * o.side * .22f + x(K::spread) * clamp((o.at - 60) / 30, -1, 1) * .7f, -1, 1), gl = touch * dip * (1 - std::fmax(0, pan)), gr = touch * dip * (1 + std::fmin(0, pan));
         for (int i = 0; i < n; i++) bl[i] += L[i] * env[i] * gl * .30f, br[i] += R[i] * env[i] * gr * .30f;
+        if (float hard = x(K::strike); hard > .001f && o.hit_t < .25f) {  // what comes before the tone
+            struct Hit { float hz, q, fall, tone, noise, drop; };
+            static const Hit kinds[] = {{5200, .8f, .0035f, 0, 1.1f, 0}, {3100, 2.2f, .009f, .25f, 1.5f, 24}, {1500, 1.4f, .014f, .35f, 1, 7}, {2600, .6f, .07f, 0, .55f, 0}, {180, .9f, .03f, 1, .3f, 19}, {2100, 5, .045f, .12f, 1.6f, 0}};
+            const Hit& k = kinds[std::clamp(pick(K::strike_type), 0, 5)];
+            float follow = std::exp2((o.at - 60) / 36), g = hard * hard * 1.1f * std::pow(o.vel, 1.3f), fall = std::exp(-1 / (k.fall * (1 + life * o.late * .2f) * rate)), e = std::exp(-o.hit_t / k.fall);
+            o.hf.set(k.hz * follow, k.q, rate);
+            for (int i = 0; i < n; i++, o.hit_t += 1 / rate) {
+                float up = k.fall > .04f ? std::fmin(1, o.hit_t * 160) : 1, s = o.hf(o.n()).band * k.noise;
+                if (k.tone > 0) o.hit_p += hz * semis(k.drop * e) / rate, o.hit_p -= (int)o.hit_p, s += std::sin(TAU * o.hit_p) * k.tone;
+                s *= e * up * g, e *= fall, bl[i] += s * gl, br[i] += s * gr;
+            }
+        }
+        if (o.qk > 1e-4f) {  // the impact: a boom that falls to 30 Hz, the thud of air in front of it, and its rumble
+            float amt = x(K::quake), len = x(K::quake_len), g = amt * (.35f + .65f * amt) * (.3f + .7f * o.vel) * .5f, fade = std::exp(-n * 4.6f / (len * rate)), e = o.qk, step = std::pow(fade, 1.f / n);
+            for (int i = 0; i < n; i++, o.qk_t += 1 / rate) {
+                float hz2 = 30 + 34 * std::exp(-o.qk_t / .16f) + 150 * std::exp(-o.qk_t / .018f);
+                o.qk_p += hz2 / rate, o.qk_p -= (int)o.qk_p;
+                if ((i & 7) == 0) o.qn.low(70 + 2600 * std::exp(-o.qk_t / .035f), rate);
+                float s = soft(std::sin(TAU * o.qk_p) * 1.7f) * 1.05f + o.qn.lp(o.n()) * (.5f * std::exp(-o.qk_t / .05f) + .35f);
+                s *= e * g * std::fmin(1, o.qk_t * 1500), e *= step, bl[i] += s, br[i] += s;
+            }
+            o.qk = e;
+        }
         if (o.body.n) {
             std::memset(L, 0, sizeof L), std::memset(R, 0, sizeof R);
             o.body.run(L, R, n, semis(key - o.to + x(K::a_fine) / 100 * 0), x(K::body_level));
@@ -425,7 +480,8 @@ struct Synth final : Engine {
         }
         bool silent = !o.body.n || o.rel < 1e-4f || (((int)(o.age * rate) / CHUNK) % 64 == 0 && o.body.left() < 2e-5f);
         bool quiet = o.amp.stage == Env::IDLE || (x(K::a_level) + x(K::b_level) + x(K::sub) + x(K::noise) < .001f && (o.body.n != 0 || !o.down));
-        if (silent && quiet) o.on = false;
+        if (silent && quiet && o.qk <= 1e-4f) o.on = false;
+        pic[0] = std::fmax(pic[0], o.qk * x(K::quake)), pic[1] = key, pic[2] = std::fmax(pic[2], std::fmin(1, std::fabs(o.to - o.at) / 7)), pic[3] = std::fmax(pic[3], o.amp.v);
         (void)t;
     }
 
@@ -441,6 +497,7 @@ struct Synth final : Engine {
             if (pick(K::arp)) arpeggio(m, m * per);
             else if (last_many) { for (int i = 0; i < last_many; i++) lift_voice(last_arp[i]); last_many = 0; }
             bool any = false;
+            pic[0] = pic[2] = pic[3] = 0;
             for (Voice& o : v) if (o.on) voice(o, m, t), any = true;
             float ring = mix(.45f, 1.55f, x(K::body_decay));
             for (Drum& d : drum) if (d.h) d.run(bl, br, m, rate, ring), any = true;
@@ -449,6 +506,7 @@ struct Synth final : Engine {
             for (int i = 0; i < m; i++) out[0][at + i] = bl[i], out[1][at + i] = br[i];
         }
         beat = (float)free_beat;
+        extra[0] = pic[0], extra[1] = clamp(pic[1] / 96, 0, 1), extra[2] = pic[2], extra[3] = pic[3];
         show(out[0], out[1], n);
     }
 
@@ -459,6 +517,7 @@ struct Synth final : Engine {
         static const float every[] = {1, 2, .5f, .25f};
         float pb = every[pick(K::pump_rate)], low = x(K::low), high = x(K::high), lc = x(K::locut);
         for (int c = 0; c < 2; c++) lo[c].set(low, 180, rate, false), hi[c].set(high, 4200, rate, true), cut_[c].set(lc, .7f, rate);
+        sp_lo.set(110, .7f, rate), sp_hp.set(150, .7f, rate), sp_lp.set(1600, .7f, rate), an.set(140, .7f, rate);
         dust_on += ((any || t.playing ? 1.f : 0.f) - dust_on) * .002f;
         Room::Set rs;
         rs.size = x(K::rev_size), rs.decay = .5f * std::exp2(rs.size * 5), rs.tone = x(K::rev_tone), rs.pre = .012f;
@@ -475,6 +534,8 @@ struct Synth final : Engine {
             if (low) a = lo[0](a), b = lo[1](b);
             if (high) a = hi[0](a), b = hi[1](b);
             if (lc > 11) a = cut_[0](a).high, b = cut_[1](b).high;
+            k = g_polish(x(K::polish));
+            if (k > .002f) shine.run(a, b, k, rate);
             k = g_cho(x(K::chorus));
             if (k > .002f) cho.run(a, b, k, .55f);
             k = g_pha(x(K::phaser));
@@ -489,8 +550,15 @@ struct Synth final : Engine {
             if (k > .002f) { double at = beat_at + i * t.tempo / 60 / sr; float d = 1 - k * (1 - duck((float)(std::fmod(at / pb, 1.0) + (at < 0)), .45f)); a *= d, b *= d; }
             k = g_glue(x(K::glue));
             if (k > .002f) gl.run(a, b, k, rate);
+            k = g_speak(x(K::speakers));
+            if (k > .002f) {  // the lows alone, bent till they have overtones, and only those put back
+                float y = soft(sp_lo((a + b) * .5f).low * 7);
+                y = sp_lp(sp_hp(y + .5f * y * y).high).low * k * .3f, a += y, b += y;
+            }
             k = g_width(wide);
             float mid = (a + b) * .5f, side = (a - b) * k;
+            k = g_anchor(x(K::anchor));
+            if (k > .002f) side = mix(side, an(side).high, k);
             float g = g_vol(vol);
             l[i] = ceiling((mid + side) * g), r[i] = ceiling((mid - side) * g);
         }

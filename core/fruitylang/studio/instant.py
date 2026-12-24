@@ -32,7 +32,9 @@ def _moved(studio: Studio, to: str) -> str:
 
 
 _KEY = r"[a-g][#b]? ?(?:major|minor|maj|min|m)"
-_ALIAS = {"dnb": "drum and bass", "d&b": "drum and bass", "lofi": "lo-fi", "lo fi": "lo-fi"}
+_ALIAS = {"dnb": "drum and bass", "d&b": "drum and bass", "lofi": "lo-fi", "lo fi": "lo-fi",
+          "garage": "uk garage", "jersey": "jersey club", "rnb": "r&b", "r and b": "r&b",
+          "afrohouse": "afro house", "film music": "cinematic"}  # fmt: skip
 
 
 def _genre_names() -> dict[str, str]:

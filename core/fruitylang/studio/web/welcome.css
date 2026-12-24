@@ -1,0 +1,17 @@
+/* The welcome at every start: see welcome.js. */
+#welcome { position: fixed; inset: 0; z-index: 9000; background: #000; color: var(--ink); overflow: hidden; user-select: none; transition: background .7s; animation: hiGone .4s 20s forwards; }
+#welcome.awake { animation: none; } #welcome.leaving { background: transparent; pointer-events: none; }
+@keyframes hiGone { to { opacity: 0; visibility: hidden; } }
+#welcome canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hi-text { position: absolute; left: 0; right: 0; top: calc(50% + 74px); display: grid; justify-items: center; gap: 10px; padding: 0 24px; text-align: center; transition: opacity .25s, translate .4s; } #welcome.leaving .hi-text { opacity: 0; translate: 0 14px; }
+.hi-name { display: flex; font-size: clamp(40px, 6.4vw, 78px); font-weight: 600; line-height: 1; letter-spacing: -.02em; } .hi-name i { font-style: normal; opacity: 0; translate: 0 .55em; rotate: 12deg; transform-origin: 0 100%; transition: opacity .3s, translate .8s var(--spring), rotate .8s var(--spring); transition-delay: calc(var(--i) * 38ms); }
+.hi-name i:hover { translate: 0 -.09em; color: var(--peel); transition-delay: 0s; }
+.hi-day { font-size: 17px; color: var(--dim); opacity: 0; transition: opacity .7s .35s; } #welcome.said .hi-name i { opacity: 1; translate: 0 0; rotate: 0deg; } #welcome.said .hi-name i:hover { translate: 0 -.09em; } #welcome.said .hi-day { opacity: 1; }
+.hi-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.hi-go button { display: grid; gap: 2px; min-width: 148px; max-width: 230px; padding: 12px 18px 13px; border-radius: 20px; background: #14120f; color: var(--ink); text-align: left; font-size: 15.5px; font-weight: 600; opacity: 0; translate: 0 26px; scale: .94; transition: opacity .35s, translate .75s var(--spring), scale .5s var(--spring), background .2s, color .2s; transition-delay: calc(.12s + var(--i) * 70ms); }
+.hi-go small { font-size: 12.5px; font-weight: 400; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .2s; }
+#welcome.said .hi-go button { opacity: 1; translate: 0 0; scale: 1; } #welcome.ready .hi-go button { transition-delay: 0s; } #welcome.ready .hi-go button:hover { scale: 1.045; background: #262019; } #welcome.ready .hi-go button:active { scale: .97; }
+.hi-go .hot, #welcome.ready .hi-go .hot:hover { position: relative; overflow: hidden; background: var(--peel); color: #1a0d03; } .hi-go .hot small { color: #54290a; }
+.hi-go .hot::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #1a0d03; opacity: .5; transform: scaleX(0); transform-origin: 0 0; } #welcome.counting .hi-go .hot::after { transform: none; transition: transform 9s linear; }
+@media (max-height: 620px) { .hi-text { top: calc(50% + 20px); gap: 6px; } }
+@media (prefers-reduced-motion: reduce) { #welcome *, #welcome { transition-duration: .01s !important; transition-delay: 0s !important; } }

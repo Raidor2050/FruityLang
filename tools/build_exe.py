@@ -165,6 +165,10 @@ def main() -> int:
         f"{CORE / 'fruitylang' / 'studio' / 'stock.json'}{SEP}fruitylang/studio",
         "--add-data",
         f"{CORE / 'fruitylang' / 'studio' / 'loud.json'}{SEP}fruitylang/studio",
+        "--add-data",
+        f"{CORE / 'fruitylang' / 'studio' / 'waves.json'}{SEP}fruitylang/studio",
+        "--add-data",
+        f"{CORE / 'fruitylang' / 'studio' / 'knowledge.txt'}{SEP}fruitylang/studio",
         "--add-data",  # the songs the genres start with, and how they sound
         f"{CORE / 'fruitylang' / 'studio' / 'scores.txt'}{SEP}fruitylang/studio",
         "--add-data",

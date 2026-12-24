@@ -27,6 +27,8 @@ PUT   /api/v1/studio?base=COPY       the same from a copy that may be old: what 
 GET   /api/v1/library                FL's synths, channel presets, samples, VSTs
 POST  /api/v1/library/load           {"path"}: add a sound to FL's channel rack (new channel)
 POST  /api/v1/create/say             {"text", "screen"?: "main", "about"?}: what was said, as commands ("then": the rest of the sentence)
+POST  /api/v1/create/know            {"text", "screen"?, "pattern"?}: the answer to a question about music, with orders that do it
+POST  /api/v1/create/tip             {"screen"?, "pattern"?, "skip"?}: what is worth tuning in the open song, with the change that does it
 POST  /api/v1/create/ears            {"on"}: listen on the Create tab; words and commands come as "speech" events
 GET   /api/v1/create/guide           everything that can be said, by kind
 POST  /api/v1/create/sounds          {"part"?, "hints"?, "plugin"?}: the presets that fit, the best first
@@ -106,6 +108,17 @@ This repository's `.mcp.json` registers it for Claude Code sessions opened here.
 `fl_history`, `studio_get`, `studio_set`, `studio_play`, `studio_stop`, `sounds_search`,
 `sound_load`. Changes go through the journal, so `fl_undo` (or `fruity undo`) reverts them,
 and an open Studio window updates live.
+
+## Added in 0.29.0
+
+| Route | What it does |
+| --- | --- |
+| `GET /studio/start?genre=`, `POST /studio/start` | A blank song's first steps: a small kit and sounds for chords; then `{"genre", "tempo", "bars"?, "hits": {"kick": [[step, velocity]]}, "chords"?, "keys"?}` onto the playlist. |
+| `POST /studio/bounce` | `{"clips": [id]}`: clips of notes become audio, on the same mixer tracks. Returns `clips` and `skipped` (already audio). |
+| `GET /files?path=` | A folder of this PC: `folders`, `files` (sounds and MIDI only), `up`, and `places` to begin. |
+| `GET /files/shape?path=` | What a file looks like: `peaks` of a sound, `notes` of a MIDI file, `seconds`. |
+| `GET /files/audio?path=` | Hear it before it's used. A MIDI file is played on the sounds it would get. |
+| `POST /files/use` | `{"path", "lane"?, "start"?}`: onto the playlist. A sound's clip is as long as the sound. |
 
 ## Added in 0.5.0
 

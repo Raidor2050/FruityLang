@@ -25,6 +25,21 @@ function lyText(k, n) {
   if (k.unit === "%") return Math.round(v * 100) + "%"; if (k.unit === "Hz") return v >= 1000 ? (v / 1000).toFixed(2) + " kHz" : v >= 20 ? Math.round(v) + " Hz" : v.toFixed(2) + " Hz";
   if (k.unit === "s") return v < 1 ? Math.round(v * 1000) + " ms" : v.toFixed(2) + " s"; return (k.kind === "int" ? String(v) : v.toFixed(1)) + (k.unit ? " " + k.unit : "");
 }
+/** The other way round: what someone typed, as the knob's 0 to 1. Null when it says nothing. A number alone is in the unit that shows now. */
+function lyRead(k, text, now = "") {
+  const said = String(text).trim().toLowerCase().replace(",", "."), names = k.list ? k.list.split(",").map(x => x.trim().toLowerCase()) : null; if (!said) return null;
+  if (names) { let i = names.indexOf(said); if (i < 0) i = names.findIndex(x => x.startsWith(said)); if (i < 0) i = names.findIndex(x => x.includes(said)); return i < 0 ? null : i / Math.max(1, names.length - 1); }
+  const m = /^([-+]?(?:\d+\.?\d*|\.\d+))\s*([a-z%]*)/.exec(said); if (!m) return null; let v = +m[1]; const u = m[2] || (/ (kHz|ms)$/.exec(now) || ["", ""])[1].toLowerCase();
+  if (k.unit === "%") v /= 100; else if (k.unit === "Hz") { if (u[0] === "k" && (m[2] || v < 21)) v *= 1000; } else if (k.unit === "s" && u === "ms") v /= 1000;
+  const lo = k.lo, hi = k.hi, n = k.kind === "exp" ? Math.log(Math.max(v, 1e-9) / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo); return Number.isFinite(n) ? Math.max(0, Math.min(1, k.kind === "cube" ? Math.cbrt(Math.max(0, n)) : n)) : null;
+}
+
+// ── what it is made for ──────────────────────────────────────────────────
+/** The genre a plugin was made for. An effect says what kind it is instead. */
+const lyGenre = (p) => (p.kind === "effect" ? (p.tag || "").split("|")[1] || "Effect" : p.genre || "Every genre");
+function lyBadge(p) {
+  const b = el("i", "ly-badge" + (p.kind === "effect" ? " fx" : p.genre ? "" : " all"), lyGenre(p)); b.style.setProperty("--g", "#" + p.look.split(" ")[0]); b.title = p.kind === "effect" ? `An effect: ${lyGenre(p).toLowerCase()}` : p.genre ? `Made for ${p.genre}` : "For every genre"; return b;
+}
 
 // ── the picture ──────────────────────────────────────────────────────────
 const LY_HEAD = `
@@ -76,7 +91,7 @@ function lySee(p, n = 0) {
 function lyPic(p) {
   if (LY.pics.has(p.id)) return LY.pics.get(p.id); const cv = el("canvas"); cv.width = 640; cv.height = 400; if (!lyPaint(cv, p, lySee(p))) return faceplate(p.name);
   const g = cv.getContext("2d"), s = g.createLinearGradient(0, 0, 0, 150); s.addColorStop(0, "#000b"); s.addColorStop(1, "#0000"); g.fillStyle = s; g.fillRect(0, 0, 640, 150);
-  g.fillStyle = "#" + p.look.split(" ")[1]; g.font = "600 44px Bahnschrift, 'Segoe UI', sans-serif"; g.fillText(p.name, 30, 62); g.globalAlpha = .75; g.font = "400 19px Bahnschrift, 'Segoe UI', sans-serif"; g.fillText(p.genre || (p.kind === "effect" ? "Effect" : "Every genre"), 32, 92);
+  g.fillStyle = "#" + p.look.split(" ")[1]; g.font = "600 44px Bahnschrift, 'Segoe UI', sans-serif"; g.fillText(p.name, 30, 62);
   const url = cv.toDataURL("image/jpeg", .86); LY.pics.set(p.id, url); return url;
 }
 /** The still comes alive while the pointer is on it. */
@@ -88,37 +103,64 @@ function lyWake(b, p) {
 // ── a knob ───────────────────────────────────────────────────────────────
 function lyKnob(k, value, base, live, done) {
   const n = k.list ? k.list.split(",").length : k.kind === "int" ? k.hi - k.lo + 1 : 0, snap = (v) => (n > 1 ? Math.round(v * (n - 1)) / (n - 1) : v), node = el("div", "ly-knob"), read = el("b"); let v = value, sent = -1, due = 0;
+  const mark = () => node.classList.toggle("moved", !k.say && Math.abs(snap(v) - snap(base())) > 1e-4);  // a dot: not where its sound put it
   if (n === 2 && k.list) {
-    const flip = btn("", "ly-flip", () => { v = v > .5 ? 0 : 1; show(); live(v); done(v); squash(flip); }), show = () => { flip.classList.toggle("on", v > .5); flip.ariaPressed = v > .5; }; flip.append(el("i")); node.classList.add("flat"); node.append(flip, el("span", "", k.name)); node.set = (x) => { v = x; show(); }; show(); return node;
+    const flip = btn("", "ly-flip", () => { v = v > .5 ? 0 : 1; show(); live(v); done(v); squash(flip); }), show = () => { flip.classList.toggle("on", v > .5); flip.ariaPressed = v > .5; mark(); }; flip.append(el("i")); node.classList.add("flat"); if (k.says) flip.title = k.says; node.append(flip, el("span", "", k.name)); node.set = (x) => { v = x; show(); }; show(); return node;
   }
-  node.tabIndex = 0; node.role = "slider"; node.ariaLabel = k.name; node.title = "Drag up or down, Shift for fine. Double-click puts it back";
+  node.tabIndex = 0; node.role = "slider"; node.ariaLabel = k.name; node.title = (k.says ? k.says + "\n" : "") + (k.say ? "Drag up or down, Shift for fine. Double-click puts it back" : "Drag up or down, Shift for fine. Click the value or press Enter to type one. Double-click puts it back");
   node.innerHTML = '<svg viewBox="0 0 60 60"><path class="rail" pathLength="100" d="M13.7 46.3a23 23 0 1 1 32.6 0"/><path class="arc" pathLength="100" d="M13.7 46.3a23 23 0 1 1 32.6 0"/><g><circle cx="30" cy="30" r="16"/><path d="M30 22v-6"/></g></svg>'; node.append(read, el("span", "", k.name));
-  const show = () => { node.style.setProperty("--p", v); read.textContent = lyText(k, v); node.ariaValueText = read.textContent; }, turn = (x, end) => { x = snap(Math.max(0, Math.min(1, x))); if (x !== v) { v = x; show(); } if (v !== sent && !due) due = setTimeout(() => { due = 0; if (v !== sent) { sent = v; live(v); } }, 16); if (end) { sent = v; live(v); done(+v.toFixed(5)); } };
+  const show = () => { node.style.setProperty("--p", v); read.textContent = lyText(k, v); node.ariaValueText = read.textContent; mark(); }, turn = (x, end) => { x = snap(Math.max(0, Math.min(1, x))); if (x !== v) { v = x; show(); } if (v !== sent && !due) due = setTimeout(() => { due = 0; if (v !== sent) { sent = v; live(v); } }, 16); if (end) { sent = v; live(v); done(+v.toFixed(5)); } };
   node.set = (x) => { if (!node.classList.contains("held")) { v = x; show(); } }; node.ondblclick = () => { turn(base(), true); spring($("g", node), [{ scale: .8 }, { scale: 1 }]); };
   let raw = v; drag(node, (dy, s) => { raw = s + dy / 150; turn(raw); }, () => v, () => turn(raw, true)); let w; node.addEventListener("wheel", (e) => { e.preventDefault(); e.stopPropagation(); turn(v + (e.deltaY < 0 ? 1 : -1) * (n > 1 ? 1 / (n - 1) : e.shiftKey ? .005 : .03)); clearTimeout(w); w = setTimeout(() => turn(v, true), 180); }, { passive: false });
-  node.onkeydown = (e) => { const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!by) return; e.preventDefault(); e.stopPropagation(); turn(v + by * (n > 1 ? 1 / (n - 1) : .02), true); }; show(); return node;
+  if (!k.say) { let from = null; read.classList.add("types"); read.addEventListener("pointerdown", (e) => (from = [e.clientX, e.clientY])); read.onclick = (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 4) lyType(node, k, read.textContent, (x) => turn(x, true), () => node.ondblclick()); }; }
+  node.onkeydown = (e) => { if (e.key === "Enter" && !k.say && e.target === node) { e.preventDefault(); e.stopPropagation(); return lyType(node, k, read.textContent, (x) => turn(x, true)); } const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!by) return; e.preventDefault(); e.stopPropagation(); turn(v + by * (n > 1 ? 1 / (n - 1) : .02), true); }; show(); return node;
+}
+/** A field over the knob for a value. Enter takes it, Escape leaves it as it was; `twice` is for a double-click that began here. */
+function lyType(node, k, now, take, twice) {
+  if ($("input", node)) return; const i = el("input", "ly-type"), at = performance.now(); let done = false; i.value = now; i.spellcheck = false; i.ariaLabel = `${k.name}, ${now}`; if (k.list) i.title = k.list.split(",").join(", ");
+  const end = (yes, focus) => { if (done) return; const v = yes ? lyRead(k, i.value, now) : null; if (yes === "asked" && v === null) return void i.animate([{ translate: "-3px" }, { translate: "3px" }, { translate: "-2px" }, { translate: "0" }], { duration: 220 }); done = true; i.remove(); if (v !== null && i.value !== now) take(v); if (focus) node.focus({ preventScroll: true }); };
+  i.onpointerdown = (e) => { e.stopPropagation(); if (twice && performance.now() - at < 350) { e.preventDefault(); end(false, true); twice(); } }; i.ondblclick = i.onclick = (e) => e.stopPropagation(); i.addEventListener("wheel", (e) => e.stopPropagation());
+  i.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); end("asked", true); } if (e.key === "Escape") { e.preventDefault(); end(false, true); } }; i.onblur = () => end(true); node.append(i); i.focus({ preventScroll: true }); i.select();
 }
 
 // ── the window ───────────────────────────────────────────────────────────
-const LY_PARTS = [["Oscillator A", "a_wave", "a_wide"], ["Oscillator B", "b_wave", "fm"], ["Sub and noise", "sub", "noise_tone"], ["Body", "body", "body_decay"], ["Filter", "f_type", "f_vel"], ["Volume over time", "e_a", "e_r"], ["Filter over time", "g_a", "g_r"], ["Pitch and touch", "p_amt", "vel"], ["LFO", "l_rate", "l_fade"], ["Vibrato", "vib", "vib_rate"], ["Voices", "mode", "chord"], ["Arp and drums", "arp", "kit"], ["Dirt", "drive_type", "dust"], ["Tone", "low", "locut"], ["Chorus and echo", "chorus", "d_tone"], ["Reverb", "rev", "shimmer"], ["Output", "pump", "volume"]];
+const LY_PARTS = [["Oscillator A", "a_wave", "a_wide"], ["Oscillator B", "b_wave", "fm"], ["Sub and noise", "sub", "noise_tone"], ["Body", "body", "body_decay"], ["Filter", "f_type", "f_vel"], ["Volume over time", "e_a", "e_r"], ["Filter over time", "g_a", "g_r"], ["Pitch and touch", "p_amt", "vel"], ["LFO", "l_rate", "l_fade"], ["Vibrato", "vib", "vib_rate"], ["Voices", "mode", "chord"], ["Arp and drums", "arp", "kit"], ["Dirt", "drive_type", "dust"], ["Tone", "low", "locut"], ["Chorus and echo", "chorus", "d_tone"], ["Reverb", "rev", "shimmer"], ["Output", "pump", "volume"], ["Life and attack", "life", "polish"], ["Impact and lows", "quake", "anchor"]];
 /** A plugin's window. `f`: {p, preset, knobs, at, key(note, vel), kept()} — kept() after a change that lasts. */
 function lyFace(f) {
   const p = f.p, synth = p.kind === "instrument", ink = p.look.split(" "), top = el("header"), name = el("div", "ly-name"), pill = el("div", "ly-pill"), main = el("div", "ly-main"), here = btn("", "ly-now", () => lyBrowse(f), "Presets"); f.el = el("div", "ly"); f.cv = el("canvas", "ly-scene"); f.see = lySee(p, f.preset); f.see.time = performance.now() / 1000; f.see.level = 0; f.live = new Map(); f.octave = f.octave ?? (p.id === "beatmaker" ? -1 : 0);
-  ["--c", "--c2", "--c3"].forEach((v, i) => f.el.style.setProperty(v, "#" + ink[i])); f.el.dataset.plugin = p.id; f.el.dataset.at = f.at; name.append(el("b", "", p.name), el("small", "", p.line)); top.append(name);
+  ["--c", "--c2", "--c3"].forEach((v, i) => f.el.style.setProperty(v, "#" + ink[i])); f.el.dataset.plugin = p.id; f.el.dataset.at = f.at; name.append(el("b", "", p.name), lyBadge(p)); top.append(name);
   const hub = p.id === "langlibrary", first = hub ? "home" : "play"; if (synth) { const seg = el("div", "ly-seg"); f.seg = seg; for (const [k, t] of [...(hub ? [["home", "Home"]] : []), ["play", "Play"], ["sound", "Sound"]]) seg.append(btn(t, k === first ? "on" : "", (e) => { if (f.page === k) return; f.page = k; [...seg.children].forEach(x => x.classList.toggle("on", x === e.currentTarget)); lyPage(f); })); top.append(seg); }
-  pill.append(btn("‹", "", () => lyPick(f, f.preset - 1), "Previous preset"), here, btn("›", "", () => lyPick(f, f.preset + 1), "Next preset")); top.append(pill); f.now = here; f.main = main; f.page = first; f.el.append(f.cv, top, main); if (synth) f.el.append(lyKeys(f)); lyPage(f, true); lyName(f);
+  pill.append(btn("‹", "", () => lyPick(f, f.preset - 1), "Previous sound: left arrow"), here, btn("›", "", () => lyPick(f, f.preset + 1), "Next sound: right arrow")); top.append(pill); if (lyLoose(p).length) top.append(f.vary = btn("Vary", "ly-vary", () => lyVary(f), "Small changes to a few knobs, new ones each time. Pick the sound again to undo them")); f.help = el("p", "ly-help"); f.now = here; f.main = main; f.page = first; f.el.append(f.cv, top, f.help, main); lyHelps(f); if (synth) f.el.append(lyKeys(f)); lyPage(f, true); lyName(f);
   LY.faces.add(f); if (!LY.raf) LY.raf = requestAnimationFrame(lyFrame); return f;
 }
 const lyName = (f) => { const s = f.p.presets[f.preset]; f.now.replaceChildren(el("b", "", s.name), el("small", "", s.group + (Object.keys(f.knobs).length ? ", changed" : ""))); };
+/** One calm line under the name: what the knob under the pointer does, or else what the plugin is. */
+function lyHelps(f) {
+  const { main, help, p } = f; let now = ""; const say = (id) => { if (now === id) return; now = id; const k = id && p.params[p.at.get(id)]; help.classList.toggle("says", !!k); help.replaceChildren(...(k ? [el("b", "", k.name), k.says || ""] : [p.line])); if (!still.matches) help.animate([{ opacity: 0 }, { opacity: 1 }], 160); }, of = (n) => n && n.closest && n.closest(".ly-knob")?.dataset.id || "", rest = () => say(of($(".ly-knob.held", main)) || (main.contains(document.activeElement) ? of(document.activeElement) : ""));
+  help.append(p.line); main.addEventListener("pointerover", (e) => { const id = of(e.target); if (id && !$(".ly-knob.held", main)) say(id); else if (!id) rest(); }); main.addEventListener("pointerleave", rest); main.addEventListener("focusin", (e) => { const id = of(e.target); if (id) say(id); }); main.addEventListener("focusout", (e) => { if (!main.contains(e.relatedTarget)) say(""); });
+}
+/** The knobs that can move a little and still be the same sound: no pitches, levels or switches. */
+function lyLoose(p) {
+  if (/Recorder/.test(p.tag || "")) return []; const free = p.params.slice(1).filter(k => /^(lin|exp|cube)$/.test(k.kind) && k.unit !== "st" && k.unit !== "ct" && !/_(level|tune)$|^[trv]\d+$|^(volume|out|gain|top|push|at|makeup|mix|sub|vel|mono|p_time|glide|b_sus|knee|locut|hicut)$/.test(k.id)); if (!p.macros) return free.map(k => k.id);
+  const deep = ["f_cut", "f_res", "f_env", "body_tone", "body_decay", "a_det", "b_det", "e_d", "e_r", "g_d", "noise_tone", "chorus", "delay", "rev", "drive"]; return [...p.params.slice(1, p.macros + 1).map(k => k.id), ...deep.filter(id => p.at.has(id))];
+}
+/** New each time, always from the sound as it was before the first Vary. */
+function lyVary(f) {
+  const p = f.p, was = f.varied || {}; for (const [id, v] of Object.entries(was)) if (v === null) delete f.knobs[id]; else f.knobs[id] = v; f.varied = {}; const big = (id) => /^m\d$/.test(id), can = lyLoose(p).filter(id => big(id) || !p.macros || (lyNow(f, id) > .02 && (!/^body_/.test(id) || lyNow(f, "body") > .01)));
+  const some = [], pool = [...can], many = 3 + Math.floor(Math.random() * 2); while (some.length < many && pool.length) { const near = some.length ? [] : pool.filter(id => f.live.has(id)), from = near.length ? near : pool, id = from[Math.floor(Math.random() * from.length)]; pool.splice(pool.indexOf(id), 1);  // the first is one you see
+    if (some.filter(big).length < 2 || !big(id)) some.push(id); }
+  for (const id of some) { const v = lyNow(f, id), far = (.05 + Math.random() * .1) * (big(id) ? 1.5 : id === "f_cut" ? .7 : 1), by = v < far ? far : v > 1 - far ? -far : Math.random() < .5 ? -far : far; f.varied[id] = f.knobs[id] ?? null; f.knobs[id] = +(v + by).toFixed(5); }
+  f.touch = performance.now(); f.flash = 1; lyName(f); for (const [id, node] of f.live) { node.set(lyNow(f, id)); if (some.includes(id)) spring($("svg", node) || node, [{ scale: 1.35 }, { scale: 1 }], { ms: 520 }); } spring(f.vary, [{ rotate: "-5deg" }, { rotate: "0deg" }], { ms: 500 }); f.kept({ knob: "vary" }); if (f.heard) f.heard();
+}
 const lyNow = (f, id) => f.knobs[id] ?? lyBase(f.p, f.preset, id);
 const lyTell = (f, id, v) => { mlTouch(`knob:${f.at}:${id}`, v); if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "knob", at: f.at, id, v })); };
-function lyTurn(f, id, v, last) { f.touch = performance.now(); if (!last) { f.moving = { ...f.moving, [id]: v }; return lyTell(f, id, v); } delete (f.moving || {})[id]; if (Math.abs(v - lyBase(f.p, f.preset, id)) < 1e-4) delete f.knobs[id]; else f.knobs[id] = v; lyName(f); f.kept({ knob: id }); }
+function lyTurn(f, id, v, last) { f.touch = performance.now(); if (!last) { f.moving = { ...f.moving, [id]: v }; return lyTell(f, id, v); } delete (f.moving || {})[id]; if (Math.abs(v - lyBase(f.p, f.preset, id)) < 1e-4) delete f.knobs[id]; else f.knobs[id] = v; if (f.varied) delete f.varied[id]; lyName(f); f.kept({ knob: id }); }
 const lyMade = (f, id) => { const k = f.p.params[f.p.at.get(id)], node = lyKnob(k, lyNow(f, id), () => lyBase(f.p, f.preset, id), (v) => lyTurn(f, id, v), (v) => lyTurn(f, id, v, true)); node.dataset.id = id; f.live.set(id, node); return node; };
 function lyPage(f, first) {
   const p = f.p, synth = p.kind === "instrument"; f.live.clear(); f.el.dataset.page = f.page; let nodes;
   if (f.page === "home") nodes = lyHome(f);
   else if (f.page === "sound") {
-    const all = el("div", "ly-deep"); for (const [t, a, b] of p.id === "beatmaker" ? BM_PARTS : LY_PARTS) { const box = el("section"), row = el("div"); for (let i = p.at.get(a); i <= p.at.get(b); i++) row.append(lyMade(f, p.params[i].id)); box.append(el("h4", "", t), row); all.append(box); } nodes = [all];
+    const all = el("div", "ly-deep"); for (const [t, a, b] of (p.id === "beatmaker" ? BM_PARTS : LY_PARTS).filter(x => p.at.has(x[1]) && p.at.has(x[2]))) { const box = el("section"), row = el("div"); for (let i = p.at.get(a); i <= p.at.get(b); i++) row.append(lyMade(f, p.params[i].id)); box.append(el("h4", "", t), row); all.append(box); } nodes = [all];
   } else if (p.id === "beatmaker") nodes = bmPlay(f);
   else { const row = el("div", "ly-row"), ids = p.params.slice(1, synth ? p.macros + 1 : 1 + Math.min(p.id === "timepeel" ? 14 : 16, p.params.length - 1)).map(k => k.id).filter(id => p.id !== "timepeel" || !/^[trv]\d+$/.test(id)); row.style.setProperty("--n", ids.length > 14 ? ids.length / 2 : ids.length); row.classList.toggle("two", ids.length > 14); row.append(...ids.map(id => lyMade(f, id))); nodes = p.id === "timepeel" ? [lySteps(f), row] : [row]; }
   f.main.replaceChildren(...nodes); if (f.page === "home") return lyHomeIn(f); if (first) return; [...f.main.querySelectorAll(f.page === "sound" ? "section" : ".ly-knob")].slice(0, 20).forEach((n, i) => spring(n, [{ opacity: 0, transform: "translateY(18px) scale(.9)" }, { opacity: 1, transform: "none" }], { ms: 480, delay: i * 18 }));
@@ -130,7 +172,7 @@ function lyHome(f) {
   LY.list.forEach((q, i) => {
     const t = btn("", "ly-tile" + (q === p ? " me" : "") + (q.kind === "effect" ? " fx" : ""), () => lyGo(f, q, t), q === p ? "You are here: play it" : q.kind === "effect" ? `${q.name}: put it on this sound` : `${q.name}: play this instead`), img = el("img");
     img.src = lyPic(q); img.alt = ""; img.draggable = false; t.style.setProperty("--c", "#" + q.look.split(" ")[0]); t.style.setProperty("--d", (i % 7) * -1.9 + "s");
-    t.append(img, el("b", "", q.name), el("small", "", q === p ? "You are here" : q.kind === "effect" ? "Effect" : q.genre || "Every genre")); lyWake(t, q); grid.append(t);
+    t.append(img, lyBadge(q), el("b", "", q.name), ...(q === p ? [el("small", "", "You are here")] : [])); lyWake(t, q); grid.append(t);
   });
   return [head, grid];
 }
@@ -142,25 +184,130 @@ function lyGo(f, q, tile) {
   const it = lyItem(f.at); if (!it || !f.at.startsWith("ch:")) return; const many = String(it.sound || "").split(/[\\/]/), lone = (many.at(-2) || "").toLowerCase() === lySafe(f.p.name).toLowerCase(), root = many.slice(0, lone ? -2 : -3).join("\\") + "\\", s = q.presets[0], path = `${root}${lySafe(q.name)}\\${lySafe(s.group)}\\${lySafe(s.name)}.fst`;
   if (q.kind === "effect") { addEffect(lyInsert(f.at), path, flyFrom(tile, { img: lyPic(q), label: q.name, color: "#" + q.look.split(" ")[0] }), null); return; }
   edit(() => { const x = lyItem(f.at); if (x) { x.sound = path; x.knobs = {}; x.name = s.name; } });
-  const nf = lyOpen(f.at); if (!nf) return; f.gone = true; LY.faces.delete(f); f.el.replaceWith(nf.el); for (const b of BOXES.values()) if (b.face === f) b.face = nf;
+  const nf = lyOpen(f.at); if (!nf) return; f.gone = true; if (LY.hot === f) LY.hot = nf; LY.faces.delete(f); f.el.replaceWith(nf.el); for (const b of BOXES.values()) if (b.face === f) b.face = nf;
   spring(nf.el, [{ opacity: 0, transform: "scale(.94)", filter: "brightness(2.4) saturate(1.6)" }, { opacity: 1, transform: "none", filter: "none" }], { ms: 620 });
 }
 /** Another preset: the knobs swing to it. */
 function lyPick(f, n, quiet) {
-  const many = f.p.presets.length; n = (n + many) % many; const by = n > f.preset ? 1 : -1; f.preset = n; f.knobs = {}; f.touch = performance.now(); lyName(f); for (const [id, node] of f.live) node.set(lyNow(f, id)); if (f.paintSteps) f.paintSteps();
-  if (f.told) f.told(); spring(f.now, [{ transform: `translateX(${by * 26}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { ms: 420 }); $$(".ly-list button", f.el).forEach(b => b.classList.toggle("on", +b.dataset.n === n)); f.flash = 1; if (!quiet) f.kept({ preset: n });
+  const many = f.p.presets.length; n = (n + many) % many; const by = n > f.preset ? 1 : -1; f.preset = n; f.knobs = {}; f.varied = null; f.touch = performance.now(); lyName(f); for (const [id, node] of f.live) node.set(lyNow(f, id)); if (f.paintSteps) f.paintSteps();
+  if (f.told) f.told(); spring(f.now, [{ transform: `translateX(${by * 26}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { ms: 420 }); $$(".ly-list button", f.el).forEach(b => b.classList.toggle("on", +b.dataset.n === n)); f.flash = 1; if (f.follow) f.follow(); if (!quiet) f.kept({ preset: n });
 }
-/** The presets, over the picture: groups on the left, the sounds of one on the right. */
+// ── the sounds of a plugin, to pick from ─────────────────────────────────
+const LY_ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", LY_COLS = 48;
+/** The quick filters: which of [bright, wide, long, hard], and from which end. Against this plugin's other sounds, so each finds something. */
+const LY_SIFT = [["Bright", 0, 1], ["Dark", 0, -1], ["Soft", 3, -1], ["Hard", 3, 1], ["Short", 2, -1], ["Long", 2, 1], ["Wide", 1, 1]];
+/** A sound's outline, all 0 to 1: its peaks, how full it is there, and what it `is`. Played and measured by tools/draw_waves.py. */
+function lyWave(p, n) {
+  const memo = p.drawn || (p.drawn = []); if (memo[n]) return memo[n]; const text = (p.waves || {})[p.presets[n].name];
+  if (typeof text === "string" && text.length === LY_COLS * 2 + 4) { const v = Float32Array.from(text, c => LY_ABC.indexOf(c) / 61); if (v.every(x => x >= 0)) return (memo[n] = { peak: v.slice(0, LY_COLS), full: v.slice(LY_COLS, LY_COLS * 2), is: [...v.slice(LY_COLS * 2)], real: true }); }
+  return (memo[n] = lyCalm(p, n));
+}
+/** A sound nobody measured yet: a calm outline from its knobs, the same each time. */
+function lyCalm(p, n) {
+  const at = (id, or) => (p.at.has(id) ? lyBase(p, n, id) : or), secs = (id, or) => { const k = p.params[p.at.get(id)]; return k ? k.lo + (k.hi - k.lo) * lyBase(p, n, id) ** 3 : or; }, mean = (re) => { const v = p.params.slice(1).filter(k => !k.list && re.test(k.id)).map(k => lyBase(p, n, k.id)); return v.length ? v.reduce((a, b) => a + b) / v.length : .5; };
+  const a = secs("e_a", .002), d = secs("e_d", 1), s = at("e_s", .7), r = secs("e_r", .15), few = p.params.slice(1, 13).map(k => lyBase(p, n, k.id)), peak = new Float32Array(LY_COLS), full = new Float32Array(LY_COLS);
+  for (let i = 0; i < LY_COLS; i++) {
+    const t = i / LY_COLS * 2, held = Math.min(t, 1.25), body = held < a ? held / a : s + (1 - s) * Math.exp(-(held - a) / Math.max(.02, d) * 3), env = t > 1.25 ? body * Math.exp(-(t - 1.25) / Math.max(.02, r) * 3) : body;
+    const wave = few.reduce((q, v, k) => q + Math.sin(i * (.25 + v * 1.3) + k * 2.1), 0) / Math.max(1, few.length); peak[i] = Math.max(.02, Math.min(1, env * (.8 + .45 * wave))); full[i] = peak[i] * .55;
+  }
+  const synth = p.at.has("f_cut"); return { peak, full, is: [synth ? at("f_cut", .5) * .8 + at("high", .5) * .2 : mean(/tone|high|air|hicut/), synth ? at("width", .5) * .6 + at("a_wide", .5) * .4 : mean(/width|cross/), synth ? peak.filter(x => x > .06).length / LY_COLS : mean(/decay|size|fb|release/), synth ? at("drive", 0) * .6 + (a < .02 ? .3 : 0) + at("f_res", 0) * .1 : mean(/drive|clip|juice|grit|push/)], real: false };
+}
+/** Is this sound one of the plugin's brighter (softer, longer) ones? */
+function lyFits(p, n, name) {
+  const [, axis, end] = LY_SIFT.find(x => x[0] === name), all = p.ranks || (p.ranks = [0, 1, 2, 3].map(k => { const v = p.presets.map((_, i) => lyWave(p, i).is[k]).sort((a, b) => a - b); return [v[Math.floor(v.length * .35)], v[Math.min(v.length - 1, Math.ceil(v.length * .65))]]; }));
+  const [lo, hi] = all[axis], v = lyWave(p, n).is[axis]; return hi - lo > .02 && (end > 0 ? v >= hi : v <= lo);
+}
+/** Its colours: from the plugin's deep one to its light one, the brighter the sound. */
+function lyTint(p, n) { const [c, c2, c3] = lyInk(p), t = .35 + .65 * lyWave(p, n).is[0], css = (x) => `rgb(${x.map(v => Math.round(v * 255)).join(" ")})`; return [css(c.map((v, i) => c3[i] + (v - c3[i]) * t)), css(c2)]; }
+/** `live`: {now (48 heights), mix} is the sound as it plays, over its outline. */
+function lyDrawWave(cv, p, n, { flat, live } = {}) {
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const g = sizeCanvas(cv, w, h), { peak, full } = lyWave(p, n), step = w / LY_COLS, wide = Math.max(1, step * .64), m = live ? live.mix : 0; let ink = "#000"; if (!flat) { const [a, b] = lyTint(p, n); ink = g.createLinearGradient(0, 0, w, 0); ink.addColorStop(0, b); ink.addColorStop(.35, a); ink.addColorStop(1, a); } g.fillStyle = ink;
+  for (const [part, alpha] of [[peak, .4], [full, 1]]) { g.globalAlpha = alpha; g.beginPath(); for (let i = 0; i < LY_COLS; i++) { const now = m ? live.now[i] * (part === full ? .6 : 1) : 0, tall = Math.max(1.2, Math.min(1, part[i] * (1 - m * .85) + now * m) * h); g.roundRect(i * step + (step - wide) / 2, (h - tall) / 2, wide, tall, wide / 2); } g.fill(); } g.globalAlpha = 1;
+}
+const lyKey = (p, n) => `${p.id}/${p.presets[n].group}/${p.presets[n].name}`;
+function lyHearts() { if (!LY.hearts) { try { LY.hearts = new Set(JSON.parse(localStorage.lyHearts || "[]")); } catch { LY.hearts = new Set(); } } return LY.hearts; }
+/** The heart on a sound. `then` runs after a click. */
+function lyHeart(p, n, then) {
+  const i = el("i", "ly-heart"), show = () => { const on = lyHearts().has(lyKey(p, n)); i.classList.toggle("on", on); i.ariaPressed = on; i.title = i.ariaLabel = on ? "Take it off your favourites" : "Keep it with your favourites"; }; i.role = "button"; i.ondblclick = (e) => e.stopPropagation();
+  i.onclick = (e) => { e.stopPropagation(); const all = lyHearts(), key = lyKey(p, n); if (!all.delete(key)) all.add(key); localStorage.lyHearts = JSON.stringify([...all]); show(); spring(i, [{ scale: .4 }, { scale: 1 }], { ms: 560 }); then(); }; i.of = (m) => { n = m; show(); }; show(); return i;
+}
+/** The presets, over the picture. "List" has groups on the left and the sounds of one on the right, "3D" is a row of cards to turn through. */
 function lyBrowse(f) {
-  const old = $(".ly-browse", f.el); if (old) return lyShut(f); const p = f.p, box = el("div", "ly-browse"), groups = [...new Set(p.presets.map(s => s.group))], side = el("div", "ly-groups"), list = el("div", "ly-list"), find = el("input", "find"); let group = p.presets[f.preset].group; find.placeholder = `Search ${p.presets.length} sounds`; find.ariaLabel = "Search presets"; find.spellcheck = false;
-  const look = (moved) => {
-    const q = find.value.trim().toLowerCase(); [...side.children].forEach(b => b.classList.toggle("on", !q && b.textContent === group)); const some = p.presets.map((s, n) => [s, n]).filter(([s]) => (q ? `${s.name} ${s.group}`.toLowerCase().includes(q) : s.group === group));
-    list.replaceChildren(...some.map(([s, n]) => { const b = btn(s.name, n === f.preset ? "on" : "", () => { lyPick(f, n); if (f.heard) f.heard(); }); b.dataset.n = n; b.ondblclick = () => lyShut(f); return b; })); if (!some.length) list.append(el("p", "", "Nothing by that name"));
-    if (moved) [...list.children].slice(0, 24).forEach((b, i) => spring(b, [{ opacity: 0, transform: "translateX(18px)" }, { opacity: 1, transform: "none" }], { ms: 360, delay: i * 12 })); $(".on", list)?.scrollIntoView({ block: "nearest" });
+  if ($(".ly-browse", f.el)) return lyShut(f); const p = f.p, box = el("div", "ly-browse"), groups = [...new Set(p.presets.map(s => s.group))], bar = el("div", "ly-bar"), sifts = el("div", "ly-sifts"), side = el("div", "ly-groups"), list = el("div", "ly-list"), find = el("input", "find"), said = el("small", "ly-many"), on = new Set(), live = { now: new Float32Array(LY_COLS), mix: 0 };
+  let group = p.presets[f.preset].group, some = [], lit = null, hearts = false, look = localStorage.lyLook === "deep" ? "deep" : "list"; find.placeholder = `Search ${p.presets.length} sounds`; find.ariaLabel = "Search presets"; find.spellcheck = false; said.ariaLive = "polite";
+  const words = () => find.value.trim().toLowerCase(), narrow = () => !!words() || on.size > 0 || hearts, take = (n) => { lyPick(f, n); if (f.heard) f.heard(); }, kept = () => { if (hearts) fill(); };
+  const draw = (b) => b && lyDrawWave($("canvas", b), p, +b.dataset.n, { flat: b.classList.contains("on") }), seen = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) { seen.unobserve(e.target); e.target.drawn = true; draw(e.target); } }, { root: list, rootMargin: "80px" });
+  const light = () => { const now = $(`button[data-n="${f.preset}"]`, list); if (now === lit) return; for (const b of [lit, now]) if (b) { b.classList.toggle("on", b === now); if (b.drawn) draw(b); } lit = now; };
+  const hall = lyHall(f, { take, kept, live, front: (n) => [...side.children].forEach(b => { const me = b.textContent === p.presets[n].group; if (b.classList.contains("on") !== me) { b.classList.toggle("on", me); if (me) side.scrollTo({ left: b.offsetLeft - side.offsetLeft - side.clientWidth / 2 + b.offsetWidth / 2, behavior: still.matches ? "auto" : "smooth" }); } }) });
+  const fill = (moved) => {
+    const q = words(), all = narrow(); some = p.presets.map((_, n) => n).filter(n => { const s = p.presets[n]; return (!q || `${s.name} ${s.group}`.toLowerCase().includes(q)) && [...on].every(x => lyFits(p, n, x)) && (!hearts || lyHearts().has(lyKey(p, n))) && (all || look === "deep" || s.group === group); }); said.textContent = all ? `${some.length} of ${p.presets.length}` : "";
+    const none = some.length ? null : el("p", "", hearts && !q && !on.size ? "No favourites yet. Click the heart on a sound to keep it here" : q && !on.size && !hearts ? "Nothing by that name" : "No sound is all of that. Take a filter off"); if (look === "deep") { seen.disconnect(); list.replaceChildren(); lit = null; [...side.children].forEach(b => b.classList.remove("on")); return hall.set(some, moved, none); }
+    [...side.children].forEach(b => b.classList.toggle("on", !all && b.textContent === group)); seen.disconnect(); list.replaceChildren(...some.map(n => { const s = p.presets[n], b = btn("", n === f.preset ? "on" : "", () => take(n)); b.append(el("span", "", s.name), ...(all ? [el("small", "", s.group)] : []), lyHeart(p, n, kept), el("canvas")); b.ariaLabel = `${s.name}, ${s.group}`; b.dataset.n = n; b.ondblclick = () => lyShut(f); return b; }), ...(none ? [none] : []));
+    lit = $(".on[data-n]", list); if (moved) [...list.children].slice(0, 24).forEach((b, i) => spring(b, [{ opacity: 0, transform: "translateY(26px) scale(.82) rotate(-1.5deg)" }, { opacity: 1, transform: "none" }], { ms: 540, delay: i * 16 })); for (const b of list.children) if (b.dataset.n) seen.observe(b); lit?.scrollIntoView({ block: "nearest" });
   };
-  side.append(...groups.map(g => btn(g, "", () => { group = g; find.value = ""; look(true); }))); find.oninput = () => look(); find.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Escape") lyShut(f); }; box.append(find, side, list); f.el.append(box); f.el.classList.add("browsing"); look(true); spring(box, [{ opacity: 0, transform: "translateY(-14px) scale(.97)" }, { opacity: 1, transform: "none" }], { ms: 420 }); find.focus({ preventScroll: true });
+  f.follow = () => { if (!box.isConnected) return; if (look === "deep") return hall.go(f.preset); const g = p.presets[f.preset].group; if (!narrow() && g !== group) { group = g; return fill(true); } light(); lit?.scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" }); };
+  f.next = (by) => { if (!some.length) return null; if (look === "list" && !narrow()) return f.preset + by; const away = look === "deep" ? hall.away() : -1, i = away >= 0 ? away : some.indexOf(f.preset); return some[i < 0 ? (by > 0 ? 0 : some.length - 1) : (i + by + some.length) % some.length]; };
+  f.stir = (dt) => {  // each frame: the cards turn, and the picked one moves with what is heard
+    const want = still.matches ? 0 : Math.min(1, f.see.level * 2.4), was = live.mix; live.mix += (want - live.mix) * Math.min(1, dt * 9); if (live.mix < .012) live.mix = 0; if (live.mix) for (let i = 0; i < LY_COLS; i++) { let v = 0; for (let k = Math.floor(i * 512 / LY_COLS); k < Math.floor((i + 1) * 512 / LY_COLS); k++) v = Math.max(v, Math.abs(f.see.wave[k])); live.now[i] += (Math.min(1, v * 1.15) - live.now[i]) * .45; }
+    if (look === "deep") hall.stir(dt, live.mix > 0 || was > 0); else if (lit && lit.drawn && (live.mix || was)) lyDrawWave($("canvas", lit), p, +lit.dataset.n, { flat: true, live });
+  };
+  f.shut = () => { seen.disconnect(); f.stir = f.next = f.follow = f.shut = null; };
+  const clear = () => { find.value = ""; on.clear(); hearts = false; [...sifts.children].forEach(b => { b.classList.remove("on"); b.ariaPressed = false; }); };
+  side.append(...groups.map(g => btn(g, "", () => { const was = narrow(); if (was) clear(); group = g; if (look === "deep") { if (was) fill(); hall.to(p.presets.findIndex(s => s.group === g)); } else fill(true); })));
+  for (const [name] of LY_SIFT) if (p.presets.some((_, n) => lyFits(p, n, name))) { const b = btn(name, "", () => { const now = !on.has(name), twin = { Bright: "Dark", Dark: "Bright", Soft: "Hard", Hard: "Soft", Short: "Long", Long: "Short" }[name]; if (now) { on.add(name); on.delete(twin); } else on.delete(name); [...sifts.children].forEach(x => { if (x.dataset.sift) { x.classList.toggle("on", on.has(x.dataset.sift)); x.ariaPressed = on.has(x.dataset.sift); } }); fill(true); }, `The ${{ Bright: "brighter", Dark: "darker", Soft: "softer", Hard: "harder", Short: "shorter", Long: "longer", Wide: "wider" }[name]} sounds of ${p.name}`); b.dataset.sift = name; b.ariaPressed = false; sifts.append(b); }
+  const mine = btn("Favourites", "ly-loved", () => { hearts = !hearts; mine.classList.toggle("on", hearts); mine.ariaPressed = hearts; fill(true); }, "Only the sounds you gave a heart"); mine.ariaPressed = false; sifts.append(mine, said);
+  const luck = btn("Surprise me", "ly-luck", () => { const from = (narrow() ? some : p.presets.map((_, n) => n)).filter(n => n !== f.preset); if (!from.length) return; take(from[Math.floor(Math.random() * from.length)]); if (look === "list") spring(lit, [{ scale: .7, rotate: "-4deg" }, { scale: 1, rotate: "0deg" }]); }, "Any of these sounds, by chance"), seg = el("div", "ly-seg");
+  for (const [k, t, tip] of [["list", "List", "Groups on the left, their sounds on the right"], ["deep", "3D", "Cards to turn through: wheel, drag or arrow keys"]]) { const b = btn(t, k === look ? "on" : "", () => { if (look === k) return; look = localStorage.lyLook = box.dataset.look = k; group = p.presets[f.preset].group; [...seg.children].forEach(x => { x.classList.toggle("on", x === b); x.ariaPressed = x === b; }); fill(true); }, tip); b.ariaPressed = k === look; seg.append(b); }
+  find.oninput = () => fill(); find.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Escape" || e.key === "Enter") lyShut(f); }; box.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); lyShut(f); } };
+  bar.append(find, luck, seg); box.dataset.look = look; box.append(bar, sifts, side, list, hall.el); f.el.append(box); f.el.classList.add("browsing"); fill(true); spring(box, [{ opacity: 0, transform: "translateY(-14px) scale(.97)" }, { opacity: 1, transform: "none" }], { ms: 420 }); [...bar.children, ...sifts.children].forEach((b, i) => spring(b, [{ opacity: 0, translate: "0 -10px" }, { opacity: 1, translate: "0 0" }], { ms: 420, delay: 40 + i * 18 })); find.focus({ preventScroll: true });
 }
-function lyShut(f) { const b = $(".ly-browse", f.el); f.el.classList.remove("browsing"); if (!b) return; b.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-10px)" }], { duration: 150 }).finished.then(() => b.remove()).catch(quietly); }
+function lyShut(f) { const b = $(".ly-browse", f.el); f.el.classList.remove("browsing"); if (f.shut) f.shut(); if (!b) return; b.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-10px)" }], { duration: 150 }).finished.then(() => b.remove()).catch(quietly); }
+/** The sounds as cards in depth. Only the eleven nearest the front exist; they are used again as it turns. Wheel and drag only look around, a click (or Enter) picks. */
+function lyHall(f, { take, kept, live, front }) {
+  const p = f.p, hall = el("div", "ly-hall"), POOL = 11, HALF = 5, cards = []; let some = [], pos = 0, to = 0, vel = 0, held = false, free = false, acc = 0, picked = 0, shown = -1, dirty = true; hall.tabIndex = 0; hall.role = "group";
+  const end = (v) => Math.max(0, Math.min(some.length - 1, v)), kick = () => { dirty = true; if (still.matches) { pos = to; lay(); } };
+  for (let k = 0; k < POOL; k++) { const c = el("div", "ly-card"), text = el("div"), o = { el: c, name: el("b"), small: el("small"), cv: el("canvas"), heart: lyHeart(p, 0, kept), n: -1 }; text.append(o.name, o.small); c.append(o.cv, text, o.heart); c.style.display = "none"; cards.push(o); hall.append(c); }
+  const away = (c) => { c.n = -1; c.on = false; c.el.classList.remove("on", "front"); c.el.style.display = "none"; };
+  const lay = () => {
+    dirty = false; const mid = Math.round(pos), flat = still.matches;
+    cards.forEach((c, k) => {
+      const i = mid - HALF + ((((k - mid + HALF) % POOL) + POOL) % POOL), n = some[i], d = i - pos, far = Math.abs(d), turn = Math.max(-1, Math.min(1, d)); if (n === undefined || far > HALF) { if (c.n >= 0) away(c); return; }
+      if (c.n !== n) { c.n = n; c.el.style.display = ""; const s = p.presets[n]; c.name.textContent = s.name; c.small.textContent = s.group; c.heart.of(n); c.el.dataset.n = n; lyDrawWave(c.cv, p, n); } const on = n === f.preset; if (c.on !== on) { c.on = on; c.el.classList.toggle("on", on); if (!on) lyDrawWave(c.cv, p, n); } c.el.classList.toggle("front", i === mid);
+      c.el.style.transform = flat ? `translate(-50%, -50%) translateX(${d * 27}cqw) scale(${i === mid ? 1 : .86})` : `translate(-50%, -50%) translateX(${turn * 13 + d * 8.5}cqw) translateZ(${-Math.min(1, far) * 15 - far * 5}cqw) rotateY(${turn * -46}deg)`; c.el.style.opacity = Math.max(0, Math.min(1, (HALF - far) / 1.6)); c.el.style.zIndex = 50 - Math.round(far * 4);
+    });
+    if (mid !== shown && some[mid] !== undefined) { shown = mid; front(some[mid]); const s = p.presets[some[mid]]; hall.ariaLabel = `${s.name}, ${s.group}, ${mid + 1} of ${some.length}. Enter picks it`; }
+  };
+  hall.addEventListener("wheel", (e) => { e.preventDefault(); e.stopPropagation(); acc += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 40 : 1); if (Math.abs(acc) < 40) return; to = end(Math.round(to) + Math.sign(acc) * Math.max(1, Math.round(Math.abs(acc) / 110))); acc = 0; free = true; kick(); }, { passive: false });
+  hall.onpointerdown = (e) => {
+    if (e.button || e.target.closest(".ly-heart")) return; e.preventDefault(); hall.focus({ preventScroll: true }); const card = e.target.closest(".ly-card"), x0 = e.clientX, was = pos, gap = Math.max(20, hall.clientWidth * .12); let moved = false, x = x0, t = e.timeStamp, v = 0;
+    const mv = (ev) => { if (!moved && Math.abs(ev.clientX - x0) < 5) return; moved = held = true; hall.classList.add("held"); const dt = Math.max(1, ev.timeStamp - t); v += ((ev.clientX - x) / dt - v) * .5; x = ev.clientX; t = ev.timeStamp; pos = to = Math.max(-.45, Math.min(some.length - .55, was - (x - x0) / gap)); vel = 0; dirty = true; if (still.matches) lay(); };
+    const up = (ev) => { removeEventListener("pointermove", mv); for (const k of ["pointerup", "pointercancel"]) removeEventListener(k, up); held = false; hall.classList.remove("held"); if (moved) { to = end(Math.round(pos - (ev.timeStamp - t < 80 ? v * 190 / gap : 0))); free = true; return kick(); } if (!card || ev.type === "pointercancel" || !hall.isConnected) return; const now = performance.now(); if (now - picked < 350) return lyShut(f); picked = now; take(+card.dataset.n); };
+    addEventListener("pointermove", mv); for (const k of ["pointerup", "pointercancel"]) addEventListener(k, up);
+  };
+  hall.onpointermove = (e) => { if (still.matches) return; const r = hall.getBoundingClientRect(); hall.style.perspectiveOrigin = `${50 + ((e.clientX - r.left) / r.width - .5) * 26}% ${46 + ((e.clientY - r.top) / r.height - .5) * 34}%`; };
+  hall.onkeydown = (e) => { if (e.key !== "Enter" || e.target !== hall || !some.length) return; e.preventDefault(); e.stopPropagation(); const n = some[end(Math.round(to))]; if (n === f.preset) lyShut(f); else take(n); };
+  return {
+    el: hall, away: () => (free ? end(Math.round(to)) : -1), to: (i) => { if (i < 0) return; if (Math.abs(i - pos) > 9) pos = i - Math.sign(i - pos) * 9; to = end(i); free = true; kick(); },
+    go(n) { const i = some.indexOf(n); free = false; if (i < 0) return kick(); if (Math.abs(i - pos) > 9) pos = i - Math.sign(i - pos) * 9; to = i; kick(); },
+    set(now, moved, none) { some = now; free = false; shown = -1; cards.forEach(away); $("p", hall)?.remove(); if (none) hall.append(none); to = Math.max(0, some.indexOf(f.preset)); vel = 0; pos = moved && !still.matches ? to + (to > some.length / 2 ? -1.6 : 1.6) * (some.length > 3) : to; lay(); if (moved) for (const c of cards) if (c.n >= 0) spring(c.el, [{ scale: .55, translate: "0 5cqw", opacity: 0 }, { scale: 1, translate: "0 0" }], { ms: 640, delay: Math.abs(some.indexOf(c.n) - to) * 45 }); dirty = true; },
+    stir(dt, loud) {
+      if (!held && !still.matches && (Math.abs(to - pos) > .0008 || Math.abs(vel) > .002)) { for (let k = 0; k < 3; k++) { vel += ((to - pos) * 170 - vel * 21) * dt / 3; pos += vel * dt / 3; } if (Math.abs(to - pos) <= .0008 && Math.abs(vel) <= .02) { pos = to; vel = 0; } dirty = true; }
+      if (dirty) lay(); if (loud) { const c = cards.find(x => x.n === f.preset); if (c) lyDrawWave(c.cv, p, c.n, { live }); }
+    },
+  };
+}
+/** The arrow keys go through the sounds of a plugin once its window was clicked, until a click elsewhere: right and down the next,
+ *  left and up the one before. While searching or filtering, only through what was found. A knob that has the
+ *  focus keeps up and down for itself. */
+window.addEventListener("pointerdown", (e) => { const own = e.target.closest && e.target.closest(".ly"); LY.hot = own ? [...LY.faces].find(f => f.el === own) || null : null; }, true);
+window.addEventListener("keydown", (e) => {
+  const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], was = LY.hot, t = e.target, f = was && !was.el.isConnected ? (LY.hot = [...LY.faces].find(x => x.at === was.at && !x.gone && x.el.isConnected) || was) : was; if (!by || !f || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  if (f.gone || !f.el.isConnected || !f.el.getClientRects().length || f.p.presets.length < 2) return; const flat = e.key === "ArrowLeft" || e.key === "ArrowRight", box = $(".ly-browse", f.el), find = box && $("input", box);
+  if (find && t === find ? flat && find.value : /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) return; if (!flat && t.closest && t.closest(".ly-knob")) return;
+  e.preventDefault(); e.stopImmediatePropagation(); const now = performance.now(); if (e.repeat && now - (LY.stepped || 0) < 110) return; LY.stepped = now; let to = f.preset + by;
+  if (find && f.next) { to = f.next(by); if (to === null) return; }
+  lyPick(f, to); if (f.heard) f.heard();
+}, true);
 /** Three octaves to play. Slide across them. */
 function lyKeys(f) {
   const box = el("div", "ly-keys"); let held = -1; const from = () => 48 + f.octave * 12, off = () => { if (held >= 0) { f.key(held, 0); f.down.delete(held); held = -1; } }; f.down = new Set();
@@ -191,7 +338,7 @@ function lyFrame(t) {
     const see = f.see, dpr = Math.min(1.5, devicePixelRatio || 1), w = Math.round(f.cv.clientWidth * dpr * .8), h = Math.round(f.cv.clientHeight * dpr * .8); if (f.cv.width !== w || f.cv.height !== h) { f.cv.width = w; f.cv.height = h; }
     if (!f.asked && t - (f.askedAt || 0) > (busy || playing ? 30 : 350)) { f.asked = true; f.askedAt = t; lyListen(f).finally(() => (f.asked = false)); }
     if (!f.beatAt) see.beat += dt * (+$("#bpm").value || 120) / 60; see.time += dt * (1 + see.level * .6); see.level += ((f.level || 0) + (f.flash || 0) * .5 - see.level) * ((f.level || 0) > see.level ? .5 : .12); f.flash = (f.flash || 0) * .9; f.level = (f.level || 0) * .94;
-    f.p.params.slice(0, 12).forEach((k, i) => { const to = i ? (f.moving || {})[k.id] ?? lyNow(f, k.id) : f.preset / Math.max(1, f.p.presets.length - 1); see.knobs[i] += (to - see.knobs[i]) * .2; }); see.dim = f.page === "sound" ? .5 : .62; lyPaint(f.cv, f.p, see);
+    f.p.params.slice(0, 12).forEach((k, i) => { const to = i ? (f.moving || {})[k.id] ?? lyNow(f, k.id) : f.preset / Math.max(1, f.p.presets.length - 1); see.knobs[i] += (to - see.knobs[i]) * .2; }); see.dim = f.page === "sound" ? .5 : .62; lyPaint(f.cv, f.p, see); if (f.stir) f.stir(dt);
     if (f.keys) { const mine = f.at.startsWith("ch:") && +f.at.slice(3) === playNow(); for (const k of f.keys.children) k.classList.toggle("down", f.down.has(+k.dataset.n) || (mine && RC.held.has(+k.dataset.n))); }
     if (f.paintSteps) { const s = Math.floor(see.beat * 4) % 32; if (s !== f.step) { f.step = s; f.paintSteps(); } }
     if (f.pads && f.pads[0].isConnected) bmLight(f);
@@ -217,7 +364,7 @@ function lyKeep(f, what) {
 }
 /** After an undo, or a knob turned in FL: every open window follows the song. */
 function lySync() {
-  for (const f of LY.faces) { if (f.at === "try" || f.gone) continue; const it = lyItem(f.at), got = it && lyOf(it.sound || it.preset); if (!got || got[0] !== f.p) continue; const same = got[1] === f.preset, k = it.knobs || {}; if (same && JSON.stringify(k) === JSON.stringify(f.knobs)) continue; f.preset = got[1]; f.knobs = { ...k }; lyName(f); for (const [id, node] of f.live) node.set(lyNow(f, id)); if (f.paintSteps) f.paintSteps(); }
+  for (const f of LY.faces) { if (f.at === "try" || f.gone) continue; const it = lyItem(f.at), got = it && lyOf(it.sound || it.preset); if (!got || got[0] !== f.p) continue; const same = got[1] === f.preset, k = it.knobs || {}; if (same && JSON.stringify(k) === JSON.stringify(f.knobs)) continue; f.preset = got[1]; f.knobs = { ...k }; f.varied = null; lyName(f); if (f.follow) f.follow(); for (const [id, node] of f.live) node.set(lyNow(f, id)); if (f.paintSteps) f.paintSteps(); }
 }
 /** Its knobs in the row below: the eight that matter most. */
 function lyDeck(at, room) {

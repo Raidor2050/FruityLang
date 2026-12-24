@@ -12,7 +12,7 @@ const REF = {
   vid: "down", loaded: "", ytReady: false, ytWant: null, playing: false, t: 0, d: 0, tAt: 0, one: 0, why: "", tried: new Set(), pinned: false, moved: 0, loud: +(localStorage.refVolume ?? 80),
   spin: 0, pv: null, pvKey: "", pvAt: 0, raf: 0, hear: null, lay: null, drawn: 0,
 };
-const REF_GENRES = { trap: "trap", drill: "drill", house: "house", trance: "trance", techno: "techno", dnb: "drum & bass", lofi: "lo-fi", boombap: "boom bap", futurebass: "future bass", synthwave: "synthwave", reggaeton: "reggaeton", afrobeats: "afrobeats", amapiano: "amapiano" };
+const REF_GENRES = { trap: "trap", drill: "drill", house: "house", trance: "trance", techno: "techno", dnb: "drum & bass", lofi: "lo-fi", boombap: "boom bap", futurebass: "future bass", synthwave: "synthwave", reggaeton: "reggaeton", afrobeats: "afrobeats", amapiano: "amapiano", garage: "UK garage", jersey: "jersey club", phonk: "phonk", afrohouse: "afro house", rnb: "R&B", disco: "disco", dubstep: "dubstep", cinematic: "cinematic" };
 const REF_PARTS = { drums: ["Drums", "#3fd6dd"], bass: ["Bass", "#ff6fa8"], chords: ["Chords", "#ffc46b"], melody: ["Melody", "#b18cff"] };
 const REF_ICON = {
   prev: '<path d="M15 4.6v10.8L7.4 10zM5 4.6h1.8v10.8H5z"/>', next: '<path d="M5 4.6v10.8l7.6-5.4zM13.2 4.6H15v10.8h-1.8z"/>', play: '<path d="M6.5 4.2v11.6c0 .7.8 1.1 1.4.7l8.6-5.8c.5-.3.5-1.1 0-1.4L7.9 3.5c-.6-.4-1.4 0-1.4.7z"/>',
@@ -177,7 +177,7 @@ function refShown() { if (REF.open && REF.mode === "song") refRender(); refBar()
 /** Into the MIDI library: its data and a MIDI file per part, so nobody has to be asked again. */
 function refKeep(s) { if (!s || !(s.key || s.tempo)) return; delete REF.mine.library; const { to, ...rest } = s; api("POST", "/songs/library", { ...rest, genre: s.genre || REF.genre || "", bars: REF.bars }, { quiet: true }).catch(quietly); }
 function refGuess(names) {
-  const t = (names || []).join(" ").toLowerCase(); for (const [id, r] of [["drill", /drill/], ["trap", /trap/], ["boombap", /boom bap/], ["dnb", /drum and bass|jungle/], ["techno", /techno/], ["trance", /trance/], ["synthwave", /synth/], ["house", /house|disco|edm|electro|dance/], ["futurebass", /future bass/], ["reggaeton", /reggaeton|latin/], ["amapiano", /amapiano/], ["afrobeats", /afro|dancehall/], ["lofi", /lo-?fi|chill|r&b|soul|jazz/], ["trap", /hip.?hop|rap/]]) if (r.test(t)) return id; return "";
+  const t = (names || []).join(" ").toLowerCase(); for (const [id, r] of [["drill", /drill/], ["phonk", /phonk/], ["trap", /trap/], ["jersey", /jersey club|baltimore club/], ["garage", /uk garage|speed garage|2-?step/], ["dubstep", /dubstep|brostep/], ["afrohouse", /afro.?house/], ["boombap", /boom bap/], ["dnb", /drum and bass|jungle/], ["techno", /techno/], ["trance", /trance/], ["synthwave", /synth/], ["house", /house|edm|electro|\bdance/], ["disco", /disco|funk|boogie/], ["futurebass", /future bass/], ["reggaeton", /reggaeton|latin/], ["amapiano", /amapiano/], ["afrobeats", /afro|dancehall/], ["rnb", /r&b|rnb|neo.?soul/], ["cinematic", /soundtrack|orchestral|cinematic|epic/], ["lofi", /lo-?fi|chill|soul|jazz/], ["trap", /hip.?hop|rap/]]) if (r.test(t)) return id; return "";
 }
 /** What plays next: the songs YouTube puts after this one, else the rest of the list. */
 async function refQueue() {

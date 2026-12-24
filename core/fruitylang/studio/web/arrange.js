@@ -64,7 +64,7 @@ function realForms() {
   });
   return [pick, box];
 }
-const GENRE = { trap: "Trap", drill: "Drill", house: "House", trance: "Trance", techno: "Techno", dnb: "Drum & bass", lofi: "Lo-fi", boombap: "Boom bap", futurebass: "Future bass", synthwave: "Synthwave", reggaeton: "Reggaeton", afrobeats: "Afrobeats", amapiano: "Amapiano" };
+const GENRE = { trap: "Trap", drill: "Drill", house: "House", trance: "Trance", techno: "Techno", dnb: "Drum & bass", lofi: "Lo-fi", boombap: "Boom bap", futurebass: "Future bass", synthwave: "Synthwave", reggaeton: "Reggaeton", afrobeats: "Afrobeats", amapiano: "Amapiano", garage: "UK garage", jersey: "Jersey club", phonk: "Phonk", afrohouse: "Afro house", rnb: "R&B", disco: "Disco", dubstep: "Dubstep", cinematic: "Cinematic" };
 const head = (t, extra) => { const h = el("h4", "", ""); h.append(el("span", "", t)); if (extra) h.append(extra); return h; };
 
 // ── sections ─────────────────────────────────────────────────────────────

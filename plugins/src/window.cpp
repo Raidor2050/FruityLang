@@ -108,6 +108,9 @@ struct Window final : View {
     std::vector<float> shown, hot;  // each knob as drawn, on its way to where it is
     std::vector<std::string> groups;
     float mx = -1, my = -1, scale = 1, loud = 0, browse = 0, flash = 0, lit[128]{}, pad_v[12]{}, scroll = 0, scroll_to = 0, deep = 0, deep_to = 0, open_fade = 0, name_in = 1;
+    std::string said;     // what the knob under the pointer does
+    int says_of = 0;
+    float told = 0;
     double start = 0, last = 0;
     bool browsing = false, sound = false, tracking = false, home = false;
     const bool hub = which() == 0;  // The LangLibrary: a Home page of every plugin, and any instrument of them inside it
@@ -301,6 +304,7 @@ struct Window final : View {
         if (k.kind == LIST && k.count == 2) {  // on or off
             bool on = e->knob(i) > .5f, near_ = spot(x - w / 2, y - r, w, r * 2 + 24, SWITCH, i);
             h += ((near_ || on ? 1.f : 0.f) - h) * .22f;
+            if (near_) says_of = i;
             float sw = std::min(46.f, r * 1.7f), sh = sw * .56f;
             pill(x - sw / 2, y - sh / 2, sw, sh, on ? tint[0] : Color{1, 1, 1}, (on ? .9f : .13f) * fade);
             g->FillEllipse({{x - sw / 2 + sh / 2 + (sw - sh) * v, y}, sh * .34f, sh * .34f}, pen(on ? Color{0, 0, 0} : Color{1, 1, 1}, fade));
@@ -309,6 +313,7 @@ struct Window final : View {
         }
         bool near_ = spot(x - w / 2, y - r - 6, w, r * 2 + 30, KNOB, i) || (held == i && held_what == KNOB);
         h += ((near_ ? 1.f : 0.f) - h) * .2f;
+        if (near_) says_of = i;
         bool both = k.kind != LIST && k.lo < 0 && k.lo == -k.hi;
         g->FillEllipse({{x, y}, r - 7, r - 7}, pen({0, 0, 0}, .62f * fade));
         arc(x, y, r, 0, 1, 3, {1, 1, 1}, .13f * fade);
@@ -322,7 +327,12 @@ struct Window final : View {
 
     void header() {
         text(def->name, 30, 18, 420, 40, 31, {1, 1, 1}, 1, 0, 600);
-        text(def->line, 31, 55, hub ? 335.f : 430.f, 18, hub ? 12.f : 13.f, {1, 1, 1}, .6f);
+        // the line under the name says what the knob under the pointer does
+        told += ((says_of > 0 ? 1.f : 0.f) - told) * .25f;
+        if (says_of > 0) said = name_of(says_of) + ": " + def->says(says_of);
+        text(def->line, 31, 55, hub ? 335.f : 430.f, 18, hub ? 12.f : 13.f, {1, 1, 1}, .6f * (1 - told));
+        if (told > .02f) pill(24, 74, std::min(700.f, 24 + 6.7f * said.size()), 22, {0, 0, 0}, .72f * told, 8), text(said, 34, 74, 690, 22, 13, tint[1], told);
+        says_of = 0;
         float x = 590, y = 24, w = 340, h = 42;
         int n = std::clamp(e->preset.load(), 0, (int)def->presets.size() - 1);
         if (n != was_preset) name_in = was_preset < 0 ? 1.f : 0.f, was_preset = n;
@@ -400,7 +410,7 @@ struct Window final : View {
         }
     }
     // ── Home (The LangLibrary): every plugin FruityLang makes, each a moving picture ──
-    static constexpr int COLS = 6;
+    static constexpr int COLS = 8;
     static constexpr float TX = 30, TY = 102, TG = 10, TW = (900 - TG * (COLS - 1)) / COLS, TH = TW * 5 / 8;
     static void tile_at(int i, float& x, float& y) { x = TX + (i % COLS) * (TW + TG), y = TY + (i / COLS) * (TH + TG); }
     static Color ink_of(const Def& d, int n) {
@@ -532,7 +542,7 @@ struct Window final : View {
         }
         return {{"Oscillator A", K::a_wave, K::a_wide}, {"Oscillator B", K::b_wave, K::fm}, {"Sub and noise", K::sub, K::noise_tone}, {"Body", K::body, K::body_decay}, {"Filter", K::f_type, K::f_vel},
             {"Volume over time", K::e_a, K::e_r}, {"Filter over time", K::g_a, K::g_r}, {"Pitch and touch", K::p_amt, K::vel}, {"LFO", K::l_rate, K::l_fade}, {"Vibrato", K::vib, K::vib_rate}, {"Voices", K::mode, K::chord},
-            {"Arp and drums", K::arp, K::kit}, {"Dirt", K::drive_type, K::dust}, {"Tone", K::low, K::locut}, {"Chorus and echo", K::chorus, K::d_tone}, {"Reverb", K::rev, K::shimmer}, {"Output", K::pump, K::volume}};
+            {"Arp and drums", K::arp, K::kit}, {"Dirt", K::drive_type, K::dust}, {"Tone", K::low, K::locut}, {"Chorus and echo", K::chorus, K::d_tone}, {"Reverb", K::rev, K::shimmer}, {"Output", K::pump, K::volume}, {"Life and attack", K::life, K::polish}, {"Impact and lows", K::quake, K::anchor}};
     }
     void sound_page(float fade) {  // every knob the engine has, in the order the sound goes through them
         const std::vector<Part> parts = parts_of();

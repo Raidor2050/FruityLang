@@ -565,7 +565,7 @@ function openExport(p) {
 async function startSong(body) {
   tryStop(); closePop(); if (!await saveFirst("starting a new song")) return; job("working", body.genre ? "Cooking it up" : "New song");
   try { const r = await api("POST", "/project/new", body, { quiet: true }); job("done", r.name); } catch (e) { job("error", e.message); return; }
-  await arrive();
+  await arrive(); if (!Object.keys(body).length) bgOpen();
 }
 /** A genre picked in the side panel. An empty playlist gets a whole song; one with music in it is
     listened to and gets what that genre has and it doesn't. Nothing in it is replaced. */
@@ -617,6 +617,7 @@ function wireWidths() {
 }
 async function loadLibrary() {
   $$("#kinds button").forEach(b => b.classList.toggle("on", b.dataset.kind === libKind)); $("#lib-search").hidden = libKind === "genres";
+  if (libKind === "files" && !FLS.at) { $("#lib-list").replaceChildren(el("div", "empty", "Looking")); return flGo(localStorage.fileAt); }
   if (libKind === "genres") { if (!GEN) try { GEN = await api("GET", "/templates"); } catch { return; } }
   else if ((libKind === "free" || libKind === "sample") && !LIB) { $("#lib-list").replaceChildren(el("div", "empty", "Looking through your sounds")); try { LIB = await api("GET", "/library"); } catch { return; } }
   renderLibrary();
@@ -643,7 +644,8 @@ function songRow(g, s) {
   go.append(el("b", "", s.name), el("small", "", `${s.tempo} BPM · ${s.key} · ${s.bars} bars`), el("span", "", s.about)); row.append(ear, go); return row;
 }
 const TIP = {
-  genres: "Pick a genre, or one of its two songs. Each is written out: beat, bass, chords, hook, mix and arrangement, on FruityLang's own plugins. The round button lets you hear it first.",
+  files: "Sounds and MIDI files on this PC. Click to hear, drag onto the playlist. A copy is kept with FruityLang, so your song still plays if you move the file.",
+  genres: "Pick a genre, or one of its songs. Each is written out: beat, bass, chords, hook, mix and arrangement, on FruityLang's own plugins. The round button lets you hear it first.",
   free: "Free to use in anything (CC0, from Sonic Pi and VCSL). Click to hear, drag to use.",
   sample: "Click to hear. Drag onto a track, or onto a channel to swap its sound.",
   instrument: "Drag into the rack, or onto a channel to swap its sound. A VST3 on this PC plays right here.",
@@ -651,6 +653,7 @@ const TIP = {
 };
 async function renderLibrary() {
   const list = $("#lib-list"), q = $("#lib-search").value.trim(), kind = libKind; $("#lib-tip").textContent = TIP[kind]; list.className = kind;
+  if (kind === "files") return flDraw(list, q);
   if (kind === "genres") {
     if (!GEN) return;
     const has = P && P.clips.length, how = el("div", "seg gen-how");
