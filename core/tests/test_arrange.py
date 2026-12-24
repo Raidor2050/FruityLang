@@ -67,8 +67,10 @@ def test_each_genre_and_each_click_has_its_own_arrangement() -> None:
             assert all(song.song_bar(b) for b in range(song.length())), (genre, arr.name)
             last = arr.name
             names.append(last)
+        assert len(set(names)) == 2  # its written songs take turns, each with its own layout
+        for seed in range(4):  # and shuffling goes on from there
+            song = edits.apply(song, [{"do": "arrange", "seed": seed}])
             shapes.add((genre, tuple((s.name, s.bars) for s in song.sections)))
-        assert len(set(names)) >= 2
     assert len(shapes) > 40
 
 

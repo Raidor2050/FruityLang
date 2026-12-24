@@ -1,0 +1,476 @@
+# FruityLang's own songs, one block each. All of it was written for FruityLang.
+# = genre | name | what it is like | tempo | key | how the 16ths swing
+# form: see arrange.py. Drums: steps. chords [sound] {rhythm} voicings, a bar each, ";" halves a bar.
+# tunes: note/length in 16ths, "!" loud, "," soft, "~" ties into the next, "r" a rest, "|" a bar.
+# arp [sound] (which note of the chord, "^" an octave up, "." nothing)
+
+= trap | Cold Lobby | Haunted bells over minor ninths and an 808 that answers them | 140 | C minor | 0
+form Intro 4 cm~|Hook 8 Bbcmf|Verse 8 lbc|Verse 8 Bbcf|Break 4 cm>u|Hook 16 Bbcmf|Outro 4 cm~
+mix kick=1.1 snare=-0.7 hat=3.6 open=4.1 perc=12 bass=-0 chords=-0.7 lead=2.8 pad=-1.4 arp=4.1 counter=1.1 impact=3.1 crash=3.4 master=0.1
+kick X.....x...X.....X..x......X...x.
+snare ........X...............X.....o.
+hat x.x.x.x.xxx.x.x.x.x.xoxoxxxxx.x.
+open ..............x.................
+perc ...o.........o.....o........o...
+light.hat x...x...x...x.x.
+light.snare ........X.......
+bass [Trapdoor: Trapdoor 808] C2/5! r/1 C2/3 r/1 C2/4! Eb2/2 | C2/3! r/1 G1/2 r/2 Bb1/6! B1/2 | Ab1/5! r/1 Ab1/3 r/1 Ab1/4! C2/2 | G1/4! r/2 G1/4! F2/2 D2/2 B1/2
+bass2 C2/6! C2/2 r/2 C3/2 Bb2/2 G2/2 | C2/3! r/1 G1/2 r/2 Bb1/6! B1/2 | Ab1/6! Ab1/2 r/2 Ab2/2 G2/2 Eb2/2 | G1/4! r/2 G1/4! B1/2 D2/2 F2/2
+chords [Trapdoor: Dark Piano] {X-----x---x-----} Eb3 G3 Bb3 D4 | Eb3 G3 Bb3 D4 | C3 G3 D4 Eb4 | B2 F3 Ab3 D4
+pad [Trapdoor: Phantom Choir]
+lead [Trapdoor: Haunted Bell] G4/2! Eb5/2 D5/2 C5/4! r/2 D5/2, Eb5/2 | G5/2! Eb5/2 D5/2 Bb4/2 G4/2 Bb4/4! r/2 | C5/3! Eb5/3 G5/2 Ab5/2! G5/2 Eb5/2, D5/2, | B4/6! D5/2 F5/3! Ab5/3 G5/2,
+lead2 G4/2! Eb5/2 D5/2 C5/4! r/2 D5/2, Eb5/2 | G5/2! Bb5/2 Ab5/2 G5/2 Eb5/2 D5/4! r/2 | Eb5/3! G5/3 C6/2 Bb5/2! Ab5/2 G5/2, Eb5/2, | D5/4! F5/2 Ab5/2 G5/6! r/2
+arp [The LangLibrary: Glass Bells] (. . 3^ . . 2^ . . 1^ . . . 2^ . . .)
+counter [Trapdoor: Ghost Flute] r/8 G5/6, F5/2, | Eb5/10 r/6 | r/8 Eb5/4 D5/4 | D5/6 B4/8 r/2
+
+= trap | Red Eye | A sad guitar, a gliding 808 and hats that never sit still | 146 | F# minor | 0
+form Intro 4 c~|Hook 8 Bbcmf|Verse 8 Bbcf|Hook 8 Bbcmf|Break 4 cmu>|Hook 16 Bbcmf|Outro 4 c~
+mix kick=0.8 snare=0.2 hat=3.1 open=2.9 perc=11.9 bass=-0.1 chords=-5.9 lead=3.9 pad=2.3 arp=1.6 counter=3.9 impact=2.9 crash=3.4 master=-0.2
+kick X..x......X..x..X.........X.....
+snare ........X...............X.......
+hat x.xxx.x.x.x.xxxxx.x.xxx.x.xox.xx
+open ......x...............x.........
+perc ............o..o............o..o
+light.hat x.x.x.x.x.x.x.x.
+light.snare ........X.......
+bass [Trapdoor: Gliding 808] F#1/3! F#1/5! r/2 F#1/3 F#2/3~ | E2/2 C#2/6! r/2 A1/3 C#2/3 | D2/3! D2/5! r/2 D2/3 D3/3~ | C#3/2 C#2/6! r/2 E#2/3 G#1/3
+chords [Trapdoor: Night Guitar] {X--x--x-x--x--x-} C#4 E4 G#4 ; A3 C#4 E4 | C#4 E4 G#4 ; B3 E4 G#4 | A3 C#4 F#4 ; A3 D4 F#4 | B3 C#4 G#4 ; B3 C#4 E#4
+pad [Trapdoor: Fog]
+lead [The LangLibrary: Sad Guitar] C#5/3! E5/3 F#5/4! E5/2 C#5/4 | B4/3! C#5/3 G#4/6! r/4 | A4/3! C#5/3 F#5/4! G#5/2 A5/4 | G#5/6! E#5/4 C#5/4 r/2
+lead2 C#5/3! E5/3 F#5/4! G#5/2 A5/4 | G#5/3! F#5/3 E5/6! C#5/4, | F#5/3! A5/3 C#6/4! B5/2 A5/4 | G#5/4! B5/2 G#5/4 E#5/4 r/2
+arp [Trapdoor: Plugg Bell] (2^ . . 1^ . . 0^ . . 1^ . . . . 2^ .)
+counter [Trapdoor: Siren Lead] r/12 F#5/4, | r/12 E5/4, | r/12 D5/4, | C#5/12, r/4
+
+= drill | Grey Estate | Cold strings, late snares and a bass that slides between every phrase | 142 | D minor | 0
+form Intro 4 cm|Hook 8 Bbcmf|Verse 8 Bbcf|Verse 8 Bbf|Break 4 cm~u|Hook 16 Bbcmf|Outro 4 c~
+mix kick=0.5 snare=-1.8 hat=5 open=2.7 perc=12 bass=-0.1 chords=-5.6 lead=6.1 pad=-0 arp=1.3 counter=2.5 impact=2.9 crash=3 master=1.6
+kick X.....X.........X...X.....x.....
+snare ......X.......X.......X.....X...
+hat x..x..x.x..x..x.x..x..xxx.x..x.x
+open ..............................x.
+perc ...o......o.........o.....o....o
+light.hat x..x..x.x..x..x.
+light.snare ......X.......X.......X.....X...
+bass [Slidewinder: Brixton Slide] D2/5! r/1 D2/4! D3/2~ C3/2~ A2/2 | Bb1/4! r/2 Bb1/3 D2/3~ F2/4 | G1/5! r/1 G1/4! G2/2~ F2/2~ D2/2 | A1/4! r/2 A1/3 C#2/3~ E2/4
+bass2 D2/3! D2/3 r/2 D2/2! F2/2~ A2/4 | Bb1/6! Bb2/2~ A2/2~ F2/2 D2/4 | G1/3! G1/3 r/2 G1/2! Bb1/2~ D2/4 | A1/6! A2/2~ G2/2~ E2/2 C#2/4
+chords [Slidewinder: Staccato Strings] {X..x..X...x..x..} D4 F4 A4 | D4 F4 Bb4 | D4 G4 Bb4 | C#4 G4 A4
+pad [Slidewinder: Winter Choir]
+lead [Slidewinder: Empty Hall Piano] A5/3! F5/3 D5/2 E5/3! F5/3 A4/2 | Bb4/3! D5/3 F5/2 E5/4! D5/4 | G5/3! F5/3 D5/2 Bb4/3! D5/3 G5/2 | E5/4! C#5/4 A4/6 r/2
+lead2 A5/3! Bb5/3 A5/2 F5/3! E5/3 D5/2 | F5/3! D5/3 Bb4/2 D5/4! F5/4 | Bb5/3! A5/3 G5/2 D5/3! F5/3 G5/2 | A5/4! G5/2 E5/2 C#5/6 r/2
+arp [Slidewinder: Sleet] (0^ . . 2^ . . 1^ . 0^ . . 2^ . . 1^ .)
+counter [Slidewinder: Ghost Voice] D5/12, r/4 | F5/8, D5/8, | D5/12, r/4 | C#5/10, r/6
+
+= drill | Night Bus North | A drill guitar in thirds and a short, angry bass | 144 | G# minor | 0
+form Intro 4 c>|Hook 8 Bbcmf|Verse 8 lbc|Verse 8 Bbcf|Hook 8 Bbcmf|Break 4 m~|Hook 8 Bbcmf|Outro 4 c~
+mix kick=0 snare=-1.7 hat=3.8 open=4.4 perc=11.5 bass=2.1 chords=-5.3 lead=4.2 pad=0.6 arp=-0.1 counter=6.9 impact=2.9 crash=3 master=2.2
+kick X..X........X...X.....X...X.....
+snare ......X.......X.......X.......X.
+hat x.xx..x.xx..x.x.x.xx..x.xx.xx.xx
+open ............x...................
+perc ..........o..o............o..o..
+light.hat x..x..x.x..x..x.
+light.snare ......X.......X.
+bass [Slidewinder: Short Slide] G#1/3! G#1/3! r/2 G#1/2 B1/2~ D#2/4 | E1/3! E1/3! r/2 E2/2~ D#2/2~ B1/4 | F#1/3! F#1/3! r/2 F#1/2 A#1/2~ C#2/4 | D#2/3! D#2/3! r/2 D#2/2 F##2/2~ A#1/4
+chords [Slidewinder: Drill Guitar] {X..X..x.x..x..x.} D#4 G#4 B4 | E4 G#4 B4 | C#4 F#4 A#4 | D#4 F##4 A#4
+pad [Slidewinder: Cold Strings]
+lead [Slidewinder: Night Flute] D#5/6! B4/2 C#5/4! D#5/4 | E5/6! D#5/2 B4/6 r/2 | C#5/6! F#5/2 C#5/4! A#4/4 | D#5/4! F##5/4 A#5/6 r/2
+lead2 D#5/6! G#5/2 F#5/4! D#5/4 | E5/4! F#5/2 G#5/2 B5/6! r/2 | A#5/6! F#5/2 G#5/4! A#5/4 | A#5/4! D#6/4 F##5/6 r/2
+arp [Slidewinder: Icicle] (2^ . 1^ . 0^ . . 1^ . 2^ . . 1^ . 0^ .)
+counter [Slidewinder: Tremolo Strings] G#4/16, | B4/16, | A#4/16, | A#4/8, C##5/6, r/2
+
+= house | Velvet Rope | Deep house: minor ninths that move in parallel over a talking bassline | 123 | F minor | 0.12
+form Intro 4 ktc~|Groove 8 Bbcf|Break 4 cmu>|Drop 16 Bbcmf|Break 8 cm~|Drop 16 Bbcmf|Outro 8 kt
+mix kick=3 snare=0.3 hat=7.5 open=-0.6 perc=12 bass=4.5 chords=3 lead=3.5 pad=5.4 arp=12 counter=7.2 impact=3 crash=3.4 master=3.8
+kick X...X...X...X...X...X...X...X.x.
+snare ....X.......X.......X.......X...
+hat x.o.x.oox.o.x.oox.o.x.oox.oox.oo
+open ..X...X...X...X.
+perc ...o..o....o.o.....o..o...o..o..
+light.kick X...X...X...X...
+light.hat ..x...x...x...x.
+bass [House Keys: Jackin Bass] F1/2! r/2 F1/1, r/1 F2/2 r/1 F1/2 Ab1/2 r/1 Eb2/2 | F1/2! r/2 F1/1, r/1 F2/2 r/1 C2/2 Eb2/2 r/1 F2/2 | Db2/2! r/2 Db2/1, r/1 Ab1/2 r/1 Db2/2 F2/2 r/1 Ab1/2 | Eb2/2! r/2 Eb2/1, r/1 Bb1/2 r/1 Eb2/2 G1/2 r/1 C2/2
+chords [House Keys: Minor Nine Stab] {..X..x....X..x..} Eb3 Ab3 C4 G4 | Eb3 Ab3 C4 G4 ; F3 Bb3 D4 A4 | F3 Ab3 C4 Eb4 | G3 Bb3 Db4 F4
+pad [House Keys: Deep Electric]
+lead [House Keys: Diva Chop] r/2 C5/2! Eb5/2 r/2 C5/3! Bb4/3 r/2 | Ab4/2! C5/2 r/4 G4/4! r/4 | r/2 Ab4/2! C5/2 r/2 Eb5/3! C5/3 r/2 | Bb4/2! Db5/2 r/2 F5/2 G5/4! r/4
+lead2 r/2 C5/2! Eb5/2 r/2 G5/3! F5/3 r/2 | Eb5/2! C5/2 r/4 Bb4/4! r/4 | r/2 Eb5/2! F5/2 r/2 Ab5/3! G5/3 r/2 | F5/2! Eb5/2 Db5/2 Eb5/2 F5/4! r/4
+arp [House Keys: Deep Electric] (. 2^ . . 1^ . 3 . . 2^ . 1^ . . 3 .)
+counter [House Keys: Disco Strings] G5/8, F5/8, | Eb5/8, D5/8, | C5/16, | Bb4/8, Db5/8,
+
+= house | Sunday Piano | Hands-up piano house with a gospel turn at the end of the line | 126 | A minor | 0.06
+form Intro 4 c|Groove 8 Bbcf|Build 4 cmu>|Drop 16 Bbcmf|Break 8 cm~|Build 4 cu>|Drop 16 Bbcmf|Outro 4 kt
+mix kick=3.1 snare=0 hat=6.7 open=-0.8 perc=12 bass=3.3 chords=1.6 lead=4.3 pad=3.5 arp=0.7 counter=1.6 impact=3 crash=3.4 master=1.2
+kick X...X...X...X...
+snare ....X.......X.......X.......X..o
+hat o.x.o.x.o.x.o.xoo.x.o.x.oxx.o.xo
+open ..X...X...X...X.
+perc o..o..o.o..o..o.
+light.kick X...X...X...X...
+light.hat ..x...x...x...x.
+bass [House Keys: Organ Bass] A1/2! r/1 A1/2 r/1 A2/2 r/2 A1/2 r/2 G1/2 | F1/2! r/1 F1/2 r/1 F2/2 r/2 F1/2 r/2 E1/2 | D2/2! r/1 D2/2 r/1 A1/2 r/2 D2/2 F1/2 F#1/2 | G1/2! r/1 G1/2 r/1 G2/2 r/2 E2/2 G#1/2 B1/2
+chords [House Keys: Piano House] {X..X..x..X.x..x.} C4 E4 G4 A4 | C4 E4 A4 ; B3 E4 G4 | A3 C4 F4 ; A3 D4 F#4 | B3 D4 G4 ; B3 D4 E4 G#4
+pad [House Keys: Disco Strings]
+lead [House Keys: Funk Lead] E5/3! D5/3 C5/2 A4/2 C5/2 D5/2 r/2 | E5/3! G5/3 E5/4! r/2 D5/2, C5/2, | D5/3! F5/3 A5/2 G5/2! F5/2 D5/2 r/2 | E5/3! D5/3 B4/4! G#4/2, B4/2, r/2
+lead2 A5/3! G5/3 E5/2 D5/2 E5/2 G5/2 r/2 | A5/3! C6/3 A5/4! r/2 G5/2, E5/2, | F5/3! A5/3 C6/2 B5/2! A5/2 F#5/2 r/2 | G5/3! E5/3 D5/4! B4/2, G#4/2, r/2
+arp [The LangLibrary: Crystal Pluck] (0^ . 1^ 2^ . 1^ . 2^ 0^ . 1^ 2^ . 1^ 2^ .)
+counter [House Keys: Gospel Organ] E5/16, | E5/16, | F5/8, F#5/8, | G5/8, G#5/8,
+
+= trance | First Light | Uplifting trance that starts on the four and climbs for eight bars | 138 | A minor | 0
+form Intro 4 kt|Groove 8 Bbcf|Break 8 cm~|Build 8 cmu>|Drop 16 Bbcmf|Break 4 c~|Drop 16 Bbcmf|Outro 8 kt
+mix kick=3.1 snare=0.5 hat=5.9 open=-0.8 perc=3.4 bass=3.5 chords=-2.3 lead=4.6 pad=5.6 arp=1.2 counter=7.3 impact=4 crash=4.8 master=1.2
+kick X...X...X...X...
+snare ....X.......X...
+hat o.xoo.xoo.xoo.xx
+open ..X...X...X...X.
+perc x.o.x.o.x.o.x.oo
+light.kick X...X...X...X...
+light.hat ..x...x...x...x.
+bass [Skyhook: Rolling Bass] r/1 F1/1 F1/1! F1/1 r/1 F1/1 F1/1! F1/1 r/1 F1/1 F1/1! F1/1 r/1 F1/1 F2/1! F1/1 | r/1 G1/1 G1/1! G1/1 r/1 G1/1 G1/1! G1/1 r/1 G1/1 G1/1! G1/1 r/1 G1/1 G2/1! G1/1 | r/1 A1/1 A1/1! A1/1 r/1 A1/1 A1/1! A1/1 r/1 A1/1 A1/1! A1/1 r/1 A1/1 A2/1! A1/1 | r/1 E1/1 E1/1! E1/1 r/1 E1/1 E1/1! E1/1 r/1 C2/1 C2/1! C2/1 r/1 C2/1 C3/1! C2/1 | r/1 D2/1 D2/1! D2/1 r/1 D2/1 D2/1! D2/1 r/1 D2/1 D2/1! D2/1 r/1 D2/1 D3/1! D2/1 | r/1 F1/1 F1/1! F1/1 r/1 F1/1 F1/1! F1/1 r/1 F1/1 F1/1! F1/1 r/1 F1/1 F2/1! F1/1 | r/1 G1/1 G1/1! G1/1 r/1 G1/1 G1/1! G1/1 r/1 G1/1 G1/1! G1/1 r/1 G1/1 G2/1! G1/1 | r/1 E1/1 E1/1! E1/1 r/1 E1/1 E1/1! E1/1 r/1 E1/1 E1/1! E1/1 r/1 G#1/1 G#1/1! B1/1
+chords [Skyhook: Classic Pluck] {X.xX.xX.xX.xX.x.} A3 C4 E4 A4 | B3 D4 G4 | C4 E4 A4 | B3 E4 G4 ; C4 E4 G4 | A3 D4 F4 A4 | A3 C4 F4 A4 | B3 D4 G4 B4 | B3 E4 G#4 B4
+pad [Skyhook: Stratosphere]
+lead [Skyhook: Uplift Saw] E5/6! C5/2 A4/4 C5/4 | D5/6! B4/2 G4/4 B4/4 | C5/6! D5/2 E5/8! | G5/6! E5/2 E5/4 D5/4 | F5/6! E5/2 D5/4 F5/4 | A5/6! G5/2 F5/4 E5/4 | D5/6! E5/2 G5/8! | E5/6! G#5/2 B5/8!
+lead2 E5/3! E5/3 C5/2 A5/8! | G5/3! G5/3 D5/2 B5/8! | A5/3! B5/3 C6/2 B5/4! A5/4 | G5/6! E5/2 C6/8! | A5/3! A5/3 F5/2 D6/8! | C6/6! B5/2 A5/4 F5/4 | G5/3! A5/3 B5/2 D6/8! | B5/6! G#5/2 E6/8!
+arp [Skyhook: Crystal Gate] (0^ 2^ 1^ 2^ 0^ 2^ 1^ 2^ 0^ 2^ 1^ 2^ 0^ 2^ 1^ 2^)
+counter [Skyhook: Breakdown Choir] A4/16, | B4/16, | C5/16, | B4/8, C5/8, | D5/16, | C5/16, | B4/16, | B4/8, G#4/8,
+
+= trance | Glass Horizon | A melancholy pluck line and an offbeat bass, made for the breakdown | 134 | B minor | 0
+form Intro 4 c>|Groove 8 Bbcf|Break 8 cm~|Build 4 cmu>|Drop 16 Bbcmf|Break 8 m~|Build 4 cu>|Drop 16 Bbcmf|Outro 4 c~
+mix kick=3.2 snare=0.7 hat=6.5 open=-1.2 perc=2.6 bass=5.5 chords=1 lead=5.3 pad=5.3 arp=6.5 counter=7.6 impact=4.2 crash=4.8 master=2.2
+kick X...X...X...X...
+snare ....X.......X..o
+hat ooxoooxoooxoooxo
+open ..X...X...X...X.
+perc ...x..x....x..x.
+light.kick X...X...X...X...
+light.hat ..x...x...x...x.
+bass [Skyhook: Offbeat Bass] r/2 B1/2! r/2 B1/2 r/2 B1/2! r/2 F#2/2 | r/2 G1/2! r/2 G1/2 r/2 G1/2! r/2 D2/2 | r/2 E2/2! r/2 E2/2 r/2 E2/2! r/2 B1/2 | r/2 F#1/2! r/2 F#1/2 r/2 A#1/2! r/2 C#2/2
+chords [Skyhook: Dream Pluck] {X..x..x.X..x..x.} D4 F#4 C#5 ; D4 F#4 B4 | D4 G4 B4 | D4 G4 B4 ; E4 G4 C#5 | E4 F#4 C#5 ; E4 F#4 A#4
+pad [Skyhook: Trance Gate Pad]
+lead [Skyhook: Sunrise Lead] F#5/4! D5/2 B4/6 C#5/4 | D5/4! B4/2 G4/6 A4/4 | B4/4! D5/2 E5/6! G5/4 | F#5/8! E5/4 C#5/4
+lead2 F#5/4! B5/2 A5/6! F#5/4 | G5/4! F#5/2 D5/6! E5/4 | G5/4! B5/2 C#6/6! B5/4 | A#5/8! C#6/4 F#5/4
+arp [Skyhook: Rolling Sixteens] (0 1 2 0^ 1 2 0^ 1^ 2 0^ 1^ 0^ 2 1 2 1)
+counter [Skyhook: Breakdown Choir] B4/16, | D5/16, | B4/16, | A#4/16,
+
+= techno | Concrete | A dub chord, a rumble and one acid line that will not let go | 134 | F minor | 0
+form Intro 4 kt|Groove 8 Bbf|Groove 8 Bbcf|Break 4 cmu>|Peak 16 Bbcmf|Break 8 c~|Peak 16 Bbcmf|Outro 4 k
+mix kick=3.3 snare=11.8 hat=6.9 open=-1 perc=5.8 bass=3.2 chords=5.2 lead=-4.3 pad=3.8 arp=3.3 counter=6.4 impact=3 crash=1.9 master=1.2
+kick X...X...X...X...
+snare ............o...............o.oo
+hat oxoooxoooxoooxoo
+open ..X...X...X...X.
+perc ...x..x.....x.....x..x.....x..x.
+light.kick X...X...X...X...
+light.perc ...x..x.....x...
+bass [Steelworks: Rumble] r/1 F1/1, F1/1! F1/1 r/1 F1/1, F1/1! F1/1 r/1 F1/1, F1/1! F1/1 r/1 F1/1, F1/1! Ab1/1 | r/1 F1/1, F1/1! F1/1 r/1 F1/1, F1/1! F1/1 r/1 F1/1, F1/1! F1/1 r/1 Gb1/1, Gb1/1! Eb1/1
+chords [Steelworks: Dub Chord] {..X...........x.} C4 Eb4 Ab4 | C4 Eb4 Ab4 | Db4 Eb4 Ab4 | Db4 F4 Bb4
+pad [Steelworks: Concrete Drone]
+lead [Steelworks: Acid Box] F3/1! F3/1 Ab3/1, F3/2~ F4/1! r/1 Eb3/1 F3/1! F3/1 C4/2~ Bb3/1 Ab3/1! F3/1 Gb3/1 | F3/1! r/1 F3/1 Eb4/2~ F4/1! F3/1 F3/1 Ab3/1! F3/2~ C3/1 Eb3/1 F3/1! F4/1 Gb3/1
+lead2 F3/1! F3/1 Ab3/1, F3/2~ F4/1! r/1 Eb4/1 F4/1! F3/1 C4/2~ Db4/1 C4/1! F3/1 Gb3/1 | F3/1! F4/1 F3/1 Ab4/2~ F4/1! F3/1 Eb4/1 C4/1! F3/2~ Bb3/1 C4/1 F3/1! F4/1 Eb4/1
+arp [Steelworks: Ping] (. . . 2^ . . 0^ . . . 1^ . . 2^ . .)
+counter [Steelworks: Alarm] r/14 C5/2, | r/16 | r/14 Db5/2, | r/16
+
+= techno | After the Lights | Hypnotic arpeggio, a Detroit chord and a slow bend upward | 130 | D minor | 0
+form Intro 4 c~|Groove 8 Bbcf|Groove 8 Bbcmf|Break 8 cm>u|Peak 16 Bbcmf|Strip 4 ktb|Peak 16 Bbcmf|Outro 4 kt
+mix kick=3.3 snare=-0.3 hat=4.3 open=1.2 perc=12 bass=3.4 chords=3 lead=-0.1 pad=3.6 arp=3.6 counter=1 impact=3 crash=1.9 master=2.1
+kick X...X...X...X...
+snare ....o.......X...
+hat x.xox.xox.xox.xo
+open ..x...X...x...X.
+perc o..o..o..o..o.o.
+light.kick X...X...X...X...
+light.hat x.x.x.x.x.x.x.x.
+bass [Steelworks: Pulse Bass] D2/1! r/2 D2/1 r/2 D2/1, D2/1 r/1 D2/1! r/1 D2/1 r/1 F2/1 r/1 C2/1 | D2/1! r/2 D2/1 r/2 D2/1, D2/1 r/1 D2/1! r/1 D2/1 r/1 A1/1 r/1 C2/1 | Bb1/1! r/2 Bb1/1 r/2 Bb1/1, Bb1/1 r/1 Bb1/1! r/1 Bb1/1 r/1 D2/1 r/1 F2/1 | C2/1! r/2 C2/1 r/2 C2/1, C2/1 r/1 C2/1! r/1 C2/1 r/1 E2/1 r/1 C2/1
+chords [Steelworks: Detroit Stab] {X..X.....x..x...} C4 F4 A4 E5 | C4 F4 A4 E5 | A3 D4 F4 C5 | Bb3 E4 G4 D5
+pad [Steelworks: Night Shift]
+lead [Steelworks: Hypnotic Loop] D4/1! A4/1 D5/1 F4/1! A4/1 E5/1 D4/1! A4/1 D5/1 F4/1! A4/1 C5/1 D4/1! A4/1 E5/1 F5/1 | D4/1! A4/1 D5/1 F4/1! A4/1 E5/1 D4/1! A4/1 D5/1 F4/1! A4/1 G5/1 F5/1! E5/1 C5/1 A4/1 | D4/1! Bb4/1 D5/1 F4/1! Bb4/1 C5/1 D4/1! Bb4/1 D5/1 F4/1! Bb4/1 F5/1 D4/1! Bb4/1 D5/1 C5/1 | E4/1! G4/1 C5/1 E4/1! G4/1 D5/1 E4/1! G4/1 C5/1 E4/1! G4/1 E5/1 D5/1! C5/1 G4/1 A4/1
+arp [Steelworks: Ping] (3^ . . . . . 2^ . . . . 3^ . . . .)
+counter [Steelworks: Screech] r/8 A4/8, | r/16 | r/8 F4/8, | G4/16,
+
+= dnb | Rain on Glass | Liquid drum and bass: jazz chords that rain down over a warm sub | 174 | Eb major | 0
+form Intro 8 cm~|Build 4 tcmu>|Drop 16 Bbcf|Drop 16 Bbcmf|Break 8 cm~u|Drop 16 Bbcmf|Outro 8 tc
+mix kick=0.7 snare=1.1 hat=3.1 open=4.7 perc=11.6 bass=1.2 chords=0.4 lead=2.4 pad=0.5 arp=1.3 counter=6.8 impact=3.2 crash=2.3 master=2
+kick X.........X.....X.........X.....
+snare ....X.......X..o.o..X..o....X...
+hat x.xox.xox.xox.xox.xox.xoxoxox.xo
+open x...............................
+perc ..o..o....o..o....o..o....o..oo.
+light.hat x.x.x.x.x.x.x.x.
+light.perc ..o..o....o..o..
+bass [Breakneck: Liquid Sub] C2/6! r/2 C2/2 r/2 G1/4 | F1/6! r/2 F1/2 r/2 C2/4 | Ab1/6! r/2 Ab1/2 r/2 Eb2/4 | Bb1/6! r/2 Bb1/2 B1/2~ C2/4
+bass2 C2/6! r/2 Eb2/2 r/2 G2/4 | F1/6! r/2 F2/2 r/2 C2/4 | Ab1/6! r/2 C2/2 r/2 Eb2/4 | Bb1/4! D2/2 F2/2 Bb1/2 B1/2~ C2/4
+chords [Breakneck: Liquid Keys] {X-----x---X-----} Eb4 G4 Bb4 D5 | Eb4 G4 Ab4 C5 | C4 Eb4 G4 Bb4 | C4 D4 F4 Ab4
+pad [Breakneck: Liquid Skies]
+lead [Breakneck: Dew Pluck] G5/2! Bb5/2 r/2 F5/2 r/2 G5/2 D5/4 | C5/2! Eb5/2 r/2 G5/4! r/2 F5/4 | Eb5/2! G5/2 r/2 C6/2 r/2 Bb5/2 G5/4 | F5/2! Ab5/2 r/2 G5/4! F5/2 D5/4
+lead2 G5/2! Bb5/2 D6/2 Bb5/2 r/2 G5/2 F5/4 | Eb5/2! G5/2 r/2 C6/4! Bb5/2 Ab5/4 | G5/2! C6/2 Eb6/2 D6/2 r/2 C6/2 Bb5/4 | Ab5/2! F5/2 r/2 Bb5/4! C6/2 D6/4
+arp [Breakneck: Liquid Bell] (0^ . . 1^ . . 2^ . . 3 . . 1^ . 2^ .)
+counter [The LangLibrary: Silk Choir] G5/16, | Eb5/16, | G5/16, | F5/16,
+
+= dnb | Undertow | A dark roller: phase reese, rave stab and a dub siren | 174 | F minor | 0
+form Intro 8 tc>|Build 4 cmu>|Drop 16 Bbcf|Break 8 cm~|Build 4 tcu>|Drop 16 Bbcmf|Outro 4 tc
+mix kick=0.8 snare=1 hat=2.7 open=3.6 perc=12 bass=3.5 chords=-1.2 lead=5.2 pad=1.9 impact=3.2 crash=2.3 master=1.9
+kick X.........X.....X..X......X.....
+snare ....X.......X..o....X..o.o..X...
+hat xoxoxoxoxoxoxoxoxoxoxoxoxoxoxxxo
+open ........x...............x.......
+perc ......o.......o.......o..o....o.
+light.hat x.x.x.x.x.x.x.x.
+light.snare ....X.......X...
+bass [Breakneck: Phase Reese] F1/7! r/1 F1/2 Ab1/4! F1/2 | F1/5! r/1 Eb1/2 F1/8! | Db2/7! r/1 Db2/2 C2/4! Ab1/2 | C2/5! r/1 E1/2 G1/8!
+bass2 F1/3! r/1 F2/2 F1/2 r/2 Ab1/4! C2/2 | F1/3! r/1 Eb2/2 C2/2 F1/8! | Db2/3! r/1 Db3/2 C3/2 r/2 Ab2/4! F2/2 | C2/3! r/1 Bb1/2 G1/2 E1/8!
+chords [Breakneck: Rave Chord] {X..x......X..x..} C4 F4 Ab4 | C4 F4 Ab4 | Db4 F4 Ab4 | C4 E4 Bb4
+pad [Breakneck: Jungle Mist]
+lead [Breakneck: Siren Dub] C5/4! r/2 Eb5/2 C5/4! r/4 | Ab4/4! r/2 Bb4/2 C5/6! r/2 | F5/4! r/2 Eb5/2 Db5/4! r/4 | E5/4! r/2 G5/2 C5/6! r/2
+arp [Breakneck: Rave Piano] (. . 0^ . 2^ . . 1^ . . 0^ . 2^ . 1^ .)
+counter [Breakneck: Foghorn] r/16 | r/8 F2/8 | r/16 | r/8 C2/8
+
+= lofi | Window Seat | Two-five-one in C with rain on the tape and a kalimba that hums along | 78 | C major | 0.3
+form Intro 4 c~|Loop 8 Bbc|Loop 8 Bbcmf|Breather 4 cm|Loop 16 Bbcmf|Outro 4 c~
+mix kick=0.8 snare=-1.2 hat=6.4 open=12 perc=12 bass=0.3 chords=1.8 lead=5.3 pad=0.6 arp=5 counter=1.6 impact=3.8 crash=3.7 master=1.9
+kick X......x..X.....X.x....x..X.....
+snare ....X.......X.......X.......X..o
+hat x.o.x.o.x.oxx.o.x.o.x.oox.o.x.ox
+open ..............................o.
+perc ...o......o........o......o..o..
+light.snare ....X.......X...
+light.hat x.o.x.o.x.o.x.o.
+bass [Rain Check: Sofa Bass] D2/5! r/1 D2/2 A1/4 C2/2 C#2/2 | G1/5! r/1 G1/2 D2/4 B1/4 | C2/5! r/1 C2/2 G1/4 B1/4 | A1/5! r/1 A1/2 E2/4 C#2/4
+chords [Rain Check: Rainy Rhodes] {X-----x---x-----} C4 E4 F4 A4 | B3 E4 F4 A4 | B3 D4 E4 G4 | C#4 F4 G4 Bb4
+pad [Rain Check: Tape Clouds]
+lead [Rain Check: Tea Kalimba] A4/2! C5/2 E5/4 D5/2, C5/2, A4/4 | B4/2! D5/2 F5/4 E5/4 r/4 | G5/4! E5/2 D5/2 B4/4 G4/4 | A4/2! C#5/2 E5/2 G5/2 F5/4 r/4
+lead2 E5/2! F5/2 A5/4 G5/2, F5/2, E5/4 | D5/2! F5/2 A5/4 B5/4 r/4 | G5/4! B5/2 A5/2 G5/4 E5/4 | C#5/2! E5/2 G5/2 Bb5/2 A5/4 r/4
+arp [Rain Check: Dusty Harp] (. . 0^ . . . 1^ . . . 2^ . 3 . . .)
+counter [Rain Check: Muted Horn] r/8 A4/8, | G4/12, r/4 | r/8 G4/8, | E4/8, C#4/6, r/2
+
+= lofi | Last Train Home | The four that turns minor, slow drums and a sleepy guitar | 72 | F major | 0.26
+form Intro 4 cm~|Loop 8 lbc|Loop 16 Bbcmf|Breather 4 c~|Loop 8 Bbcmf|Outro 4 cm~
+mix kick=0.8 snare=-1.2 hat=5.4 open=12 perc=12 bass=3.7 chords=3.1 lead=7.7 pad=1.1 arp=5.3 counter=3.1 impact=3.8 crash=3.7 master=4.7
+kick X.....x...X.....X.....xx..X.....
+snare ....X.......X.......X.......X...
+hat x.xox.xox.xox.xox.xox.xoxoxox.xo
+open ......o.........................
+perc ..........o..o............o.....
+light.snare ....X.......X...
+light.hat x.x.x.x.x.x.x.x.
+bass [Rain Check: Upright Nap] Bb1/6! r/2 F2/4 D2/4 | Bb1/6! r/2 Db2/4 F2/4 | A1/6! r/2 E2/4 C2/4 | D2/6! r/2 A1/2 D2/2 C2/2 B1/2
+chords [Rain Check: Bedroom Piano] {X---x---x---x---} A3 C4 D4 F4 | Ab3 C4 Db4 F4 | G3 C4 E4 ; A3 C4 E4 G4 | F3 A3 C4 E4 ; F#3 A3 C4 Eb4
+pad [Rain Check: Old Film]
+lead [Rain Check: Window Guitar] F5/3! D5/3 C5/2 A4/6 r/2 | Ab4/3! C5/3 Db5/2 F5/6 r/2 | E5/3! C5/3 G4/2 A4/4 C5/4 | D5/3! E5/3 C5/2 A4/4 F#4/2 r/2
+lead2 A5/3! F5/3 D5/2 C5/6 r/2 | F5/3! Eb5/3 Db5/2 C5/6 r/2 | G5/3! E5/3 C5/2 E5/4 G5/4 | F5/3! E5/3 D5/2 C5/4 Eb5/2 r/2
+arp [Rain Check: Vibes After Dark] (3 . . . 2^ . . . 1^ . . . . . 0^ .)
+counter [Rain Check: Whistling Home] r/8 F5/8, | r/8 F5/8, | E5/12, r/4 | r/8 A5/6, r/2
+
+= boombap | Corner Store | Soul keys, a walking upright and a flute that finishes the sentence | 90 | G minor | 0.26
+form Intro 4 cm|Verse 8 Bbcf|Hook 8 Bbcmf|Verse 8 Bbcf|Break 4 c~|Hook 16 Bbcmf|Outro 4 cm~
+mix kick=3 snare=0.5 hat=5.9 open=3.8 perc=12 bass=1.3 chords=-0.3 lead=3.4 pad=-1 arp=3.9 counter=2.6 impact=2.8 crash=2.2 master=2.6
+kick X.....X..x......X..x..X..x......
+snare ....X.......X..o....X..o....X...
+hat x.x.x.x.x.x.x.xox.x.x.xox.x.x.x.
+open ..............................x.
+perc ....o.......o...
+light.hat x.x.x.x.x.x.x.x.
+light.snare ....X.......X...
+bass [Cratedigger: Upright Walk] G1/3! r/1 G1/2 Bb1/2 D2/4! F2/2 E2/2 | Eb2/3! r/1 Eb2/2 D2/2 C2/4! G1/2 Bb1/2 | C2/3! r/1 C2/2 Eb2/2 G1/4! Bb1/2 B1/2 | D2/3! r/1 D2/2 C2/2 A1/4! F#1/4
+chords [Cratedigger: Soul Rhodes] {X--x--x---X--x--} Bb3 D4 F4 A4 | G3 Bb3 D4 F4 | Bb3 D4 Eb4 G4 | F#3 C4 F4 Bb4
+pad [Cratedigger: Soul Strings]
+lead [Cratedigger: Flute Sample] D5/2! F5/2 G5/4! F5/2 D5/2 C5/2 r/2 | Bb4/2! D5/2 C5/4! Bb4/2 G4/4 r/2 | Eb5/2! D5/2 Eb5/2 G5/4! F5/2 Eb5/2 r/2 | D5/4! C5/2 A4/2 F#4/6 r/2
+lead2 G5/2! A5/2 Bb5/4! A5/2 G5/2 F5/2 r/2 | G5/2! F5/2 D5/4! Bb4/2 D5/4 r/2 | C5/2! Eb5/2 G5/2 Bb5/4! A5/2 G5/2 r/2 | F#5/4! A5/2 C6/2 Bb5/2 A5/4 r/2
+arp [Cratedigger: Vibraphone] (. . 3 . . 2^ . . . 1^ . . 0^ . . .)
+counter [Cratedigger: Mute Trumpet] r/10 D5/2, F5/4, | r/16 | r/10 G5/2, F5/4, | r/16
+
+= boombap | Brass Knuckle | Hard horns, a dusty piano loop and drums that knock | 94 | E minor | 0.18
+form Intro 2 c|Hook 8 Bbcmf|Verse 16 Bbcf|Hook 8 Bbcmf|Break 4 c~|Hook 8 Bbcmf|Outro 4 Bb
+mix kick=2.6 snare=0.7 hat=5.2 open=4.4 perc=12 bass=0.5 chords=-0.9 lead=3.6 pad=0.2 arp=1.6 counter=1.5 impact=2.8 crash=2.2 master=4.1
+kick X..X....x.X.....X..X......X..x..
+snare ....X.......X.......X.......X.oo
+hat x.x.xxx.x.x.x.x.x.x.xxx.x.x.x.xo
+open ......x.........................
+perc ........o.....o.........o.....o.
+light.hat x.x.x.x.x.x.x.x.
+light.snare ....X.......X...
+bass [Cratedigger: Moog Walk] E2/3! E2/2 r/3 E2/2! G2/2 A2/2 B1/2 | C2/3! C2/2 r/3 C2/2! B1/2 A1/2 G1/2 | A1/3! A1/2 r/3 A1/2! C2/2 E2/2 F#2/2 | B1/3! B1/2 r/3 B1/2! D#2/2 F#2/2 A2/2
+chords [Cratedigger: Dusty Grand] {X--X----x-X-----} G3 B3 D4 F#4 | E3 G3 B3 D4 | G3 C4 E4 B4 | A3 D#4 G4 C5
+pad [Cratedigger: Smoke]
+lead [Cratedigger: Stab Horns] B4/2! r/1 B4/3! r/2 D5/2 E5/4! r/2 | E5/2! r/1 D5/3! r/2 B4/2 G4/4! r/2 | A4/2! r/1 C5/3! r/2 E5/2 G5/4! r/2 | F#5/2! r/1 D#5/3! r/2 A4/2 B4/4! r/2
+lead2 E5/2! r/1 E5/3! r/2 G5/2 B5/4! r/2 | A5/2! r/1 G5/3! r/2 E5/2 D5/4! r/2 | C5/2! r/1 E5/3! r/2 G5/2 A5/4! r/2 | B5/2! r/1 A5/3! r/2 F#5/2 D#5/4! r/2
+arp [Cratedigger: Harp Loop] (0^ . 1^ . 2^ . 3 . . . . . 2^ . 1^ .)
+counter [Cratedigger: Smoky Organ] B4/16, | B4/16, | C5/16, | B4/8, D#5/8,
+
+= futurebass | Sugar Rush | Swelling chords with a borrowed turn and a vocal that skips | 150 | Ab major | 0
+form Intro 4 cm~|Verse 8 lbcm|Build 4 cmu>|Drop 16 Bbcmf|Break 4 c~|Build 4 cmu>|Drop 16 Bbcmf|Outro 4 c~
+mix kick=3.9 snare=-0.2 hat=3.3 open=2.9 perc=12 bass=-0.5 chords=1.8 lead=6.4 pad=1.8 arp=-1.9 counter=5.2 impact=3.7 crash=3.8 master=0.5
+kick X.....x...x.....X.....x...x...x.
+snare ........X...............X.......
+hat x.x.x.x.x.x.xxx.x.x.x.x.x.xxx.xx
+open ....x.......x.......x.......x...
+perc ...o..o.......o....o..o......o..
+light.hat x.x.x.x.x.x.x.x.
+light.snare ........X.......
+bass [Kaleido: Soft Sub] Db2/6! r/2 Db2/2 r/2 Db2/4! | Eb2/6! r/2 Eb2/2 r/2 Eb2/2 E2/2 | F2/6! r/2 F2/2 r/2 C2/4! | Bb1/6! r/2 Bb1/2 r/2 Eb2/4!
+chords [Kaleido: Candy Wall] {X-.X-.X-.X-.X-X-} F3 Ab3 C4 Eb4 G4 | G3 Bb3 C4 Eb4 G4 | Ab3 C4 Eb4 F4 G4 | Ab3 Bb3 Db4 F4 C5 ; G3 Bb3 Db4 E4 C5
+pad [Kaleido: Aurora]
+lead [Kaleido: Vox Chop] C5/2! Eb5/2 r/2 Ab5/2! G5/2 Eb5/2 r/2 C5/2 | Bb4/2! Eb5/2 r/2 G5/2! F5/2 Eb5/4 r/2 | C5/2! Eb5/2 r/2 Ab5/2! Bb5/2 Ab5/2 r/2 G5/2 | F5/2! Ab5/2 r/2 C6/2! Bb5/2 G5/2 E5/2 r/2
+lead2 Ab5/2! G5/2 Eb5/2 C6/2! Bb5/2 Ab5/2 r/2 G5/2 | Bb5/2! G5/2 Eb5/2 C6/2! Bb5/2 G5/4 r/2 | Eb6/2! C6/2 Ab5/2 C6/2! Bb5/2 Ab5/2 r/2 G5/2 | F5/2! Ab5/2 C6/2 Db6/2! C6/2 Bb5/2 G5/2 r/2
+arp [Kaleido: Bubble Pluck] (4 . 2^ . 3 . 4 1^ . 2^ . 4 . 3 . 2^)
+counter [Kaleido: Sugar Bell] r/12 Eb6/2, C6/2, | r/12 Eb6/2, Bb5/2, | r/12 F6/2, Eb6/2, | r/12 C6/2, Bb5/2,
+
+= futurebass | Neon Koi | Kawaii keys, a quarter-note swell and a lead that bends into every note | 142 | D major | 0
+form Intro 4 c>|Verse 8 lbcm|Build 4 tcu>|Drop 16 Bbcmf|Break 8 cm~|Build 4 cmu>|Drop 16 Bbcmf|Outro 4 m
+mix kick=1.4 snare=0.7 hat=3 open=3.3 perc=12 bass=2.2 chords=0.6 lead=5 pad=-0.8 arp=-0.5 counter=6.7 impact=3.7 crash=3.8 master=1
+kick X.....X...X.....X..X......X...X.
+snare ........X...............X.....o.
+hat x.xxx.x.x.xxx.x.x.xxx.x.xxxxx.x.
+open ............x...............x...
+perc o....o....o..o..o....o....o..o..
+light.hat x.x.x.x.x.x.x.x.
+light.snare ........X.......
+bass [Kaleido: Future Reese] G1/6! r/2 G1/4! B1/2 r/2 | A1/6! r/2 A1/4! C#2/2 r/2 | B1/6! r/2 B1/4! A1/2 r/2 | E2/4! r/2 E1/4! A1/4! r/2
+chords [Kaleido: Quarter Swell] {X---X---X---X---} F#3 A3 B3 D4 F#4 | G3 A3 C#4 E4 | A3 C#4 D4 F#4 | G3 B3 D4 F#4 ; G3 C#4 E4 A4
+pad [Kaleido: Vocal Chords]
+lead [Kaleido: Bendy Lead] F#5/3! A5/3 F#5/2 E5/2 D5/4! r/2 | E5/3! F#5/3 E5/2 C#5/2 A4/4! r/2 | D5/3! E5/3 F#5/2 A5/2 B5/4! r/2 | G5/3! F#5/3 D5/2 E5/6! r/2
+lead2 B5/3! A5/3 F#5/2 A5/2 D6/4! r/2 | C#6/3! B5/3 A5/2 E5/2 A5/4! r/2 | F#5/3! A5/3 B5/2 C#6/2 D6/4! r/2 | B5/3! A5/3 G5/2 E5/6! r/2
+arp [Kaleido: Pixel Arp] (0^ 1^ 2^ 3 1^ 2^ 3 2^ 0^ 1^ 2^ 3 2^ 1^ 0^ 1^)
+counter [Kaleido: Kawaii Keys] r/4 A5/2, F#5/2, r/8 | r/4 E5/2, C#5/2, r/8 | r/4 F#5/2, D5/2, r/8 | r/4 G5/2, E5/2, r/8
+
+= synthwave | Coastline 86 | Top-down chords, gated snare and a chrome solo | 100 | D minor | 0
+form Intro 4 bc>|Verse 8 Bbcf|Chorus 8 Bbcmf|Verse 8 Bbcf|Bridge 4 cmu~|Chorus 16 Bbcmf|Outro 4 bc~
+mix kick=0.6 snare=0.8 hat=4.2 open=4.8 perc=2.3 bass=2.3 chords=-3.1 lead=5 pad=3.9 arp=4 counter=7.7 impact=4.1 crash=3.1 master=1.3
+kick X...X...X...X...X...X...X...X.X.
+snare ....X.......X.......X.......X...
+hat x.xxx.xxx.xxx.xx
+open ..............x...............x.
+perc ..........................o.x.X.
+light.kick X.......X.......
+light.hat x.x.x.x.x.x.x.x.
+bass [Sunset Grid: Octave Bass] D2/2! D3/2 D2/2 D3/2 D2/2! D3/2 C2/2 C3/2 | Bb1/2! Bb2/2 Bb1/2 Bb2/2 Bb1/2! Bb2/2 A1/2 A2/2 | F1/2! F2/2 F1/2 F2/2 F1/2! F2/2 E1/2 E2/2 | G1/2! G2/2 G1/2 G2/2 A1/2! A2/2 C#2/2 C#3/2
+chords [Sunset Grid: Skyline Brass] {X-----x---x-----} F3 A3 D4 E4 | F3 Bb3 D4 | F3 A3 C4 G4 | G3 Bb3 D4 ; G3 A3 C#4 E4
+pad [Sunset Grid: Outrun Pad]
+lead [Sunset Grid: Chrome Lead] A5/6! G5/2 F5/4 E5/4 | F5/6! D5/2 Bb4/8! | C5/4! F5/4 A5/4 G5/4 | Bb5/6! A5/2 G5/4 E5/4
+lead2 D6/6! C6/2 A5/4 F5/4 | G5/4! F5/2 D5/2 F5/8! | A5/4! C6/4 F6/4 E6/4 | D6/6! Bb5/2 A5/4 C#6/4
+arp [Sunset Grid: Grid Runner] (0^ 1^ 2^ 1^ 3 1^ 2^ 1^ 0^ 1^ 2^ 1^ 3 1^ 2^ 1^)
+counter [Sunset Grid: VHS Dream] D5/16, | D5/16, | C5/16, | D5/8, C#5/8,
+
+= synthwave | Night Pursuit | A running bass, pulsing arps and a chorus that opens the road | 118 | E minor | 0
+form Intro 4 b|Verse 8 Bbf|Chorus 8 Bbcmf|Break 4 cb~|Verse 8 Bbcf|Build 4 cmu>|Chorus 16 Bbcmf|Outro 4 b
+mix kick=1.2 snare=0.8 hat=4.6 open=3.6 perc=1.4 bass=1.3 chords=2.6 lead=4.9 pad=3.8 arp=7.1 counter=5.4 impact=4.1 crash=3.1 master=1.5
+kick X...X...X...X...
+snare ....X.......X...
+hat xoxoxoxoxoxoxoxo
+open ..x...x...x...x.
+perc ..............................xx
+light.kick X...X...X...X...
+light.hat x.x.x.x.x.x.x.x.
+bass [Sunset Grid: Pulse Runner] E2/1! E2/1 E2/1 E2/1 G2/1! E2/1 E2/1 E2/1 E2/1! E2/1 E2/1 E2/1 D2/1! D2/1 E2/1 E2/1 | C2/1! C2/1 C2/1 C2/1 E2/1! C2/1 C2/1 C2/1 C2/1! C2/1 C2/1 C2/1 B1/1! B1/1 C2/1 C2/1 | A1/1! A1/1 A1/1 A1/1 C2/1! A1/1 A1/1 A1/1 A1/1! A1/1 A1/1 A1/1 E2/1! E2/1 A1/1 A1/1 | B1/1! B1/1 B1/1 B1/1 D2/1! B1/1 B1/1 B1/1 B1/1! B1/1 B1/1 B1/1 D#2/1! D#2/1 F#2/1 F#2/1
+chords [Sunset Grid: FM Electric] {X..x..x...X.x...} G3 B3 D4 F#4 | G3 B3 C4 E4 | G3 C4 E4 ; F#3 A3 C4 E4 | F#3 A3 B3 E4 ; F#3 A3 B3 D#4
+pad [Sunset Grid: Miami Dusk]
+lead [Sunset Grid: Neon Lead] B4/4! E5/4 F#5/2 G5/6! | F#5/2! G5/2 E5/4 C5/8! | A4/4! E5/4 G5/2 F#5/6! | E5/4! D#5/4 F#5/6! r/2
+lead2 G5/4! B5/4 A5/2 G5/6! | F#5/2! G5/2 B5/4 E5/8! | C6/4! B5/4 A5/2 E5/6! | F#5/4! A5/4 B5/6! r/2
+arp [Sunset Grid: Night Drive] (0^ . 2^ . 1^ . 2^ . 3 . 2^ . 1^ . 2^ .)
+counter [Sunset Grid: Hero Brass] E4/12, r/4 | G4/12, r/4 | A4/12, r/4 | B4/8, A4/6, r/2
+
+= reggaeton | Marea | A warm marimba hook over dembow and a round bass | 92 | B minor | 0
+form Intro 4 cm|Verse 8 Bbcf|Chorus 8 Bbcmf|Verse 8 lbc|Build 4 cmu>|Chorus 16 Bbcmf|Outro 4 cm~
+mix kick=1.4 snare=0.6 hat=8.4 open=12 perc=12 bass=-2.3 chords=-0.9 lead=5.1 pad=2.6 arp=1.8 counter=2.9 impact=3.1 crash=2.6 master=1.5
+kick X...X...X...X...
+snare ...X..X....X..X.
+hat x.o.x.o.x.o.x.oox.o.x.o.x.oox.oo
+open ..............o.
+perc o..o..o.o..o..o...o.o..oo..o..o.
+light.snare ...X..X....X..X.
+light.hat x.x.x.x.x.x.x.x.
+bass [Calor: Bajo Redondo] B1/3! B1/3 F#2/2 B1/3! B1/3 D2/2 | G1/3! G1/3 D2/2 G1/3! G1/3 B1/2 | E2/3! E2/3 B1/2 E2/3! E2/3 G1/2 | F#1/3! F#1/3 C#2/2 F#1/3! A#1/3 C#2/2
+chords [Calor: Guitarra] {..x...x...x...x.} D4 F#4 B4 | D4 F#4 B4 ; D4 G4 B4 | D4 G4 B4 ; E4 G4 C#5 | C#4 F#4 A4 ; C#4 F#4 A#4
+pad [Calor: Atardecer]
+lead [Calor: Marimba Caliente] F#5/3! F#5/3 D5/2 E5/3! D5/3 B4/2 | D5/3! D5/3 B4/2 C#5/3! B4/3 r/2 | G5/3! G5/3 E5/2 F#5/3! E5/3 C#5/2 | E5/3! C#5/3 A#4/2 F#4/6 r/2
+lead2 B5/3! A5/3 F#5/2 E5/3! F#5/3 D5/2 | B5/3! A5/3 G5/2 F#5/3! D5/3 r/2 | G5/3! B5/3 G5/2 E5/3! F#5/3 G5/2 | F#5/3! E5/3 C#5/2 A#4/6 r/2
+arp [Calor: Kalimba Sol] (. 2^ . . 1^ . . 0^ . 2^ . . 1^ . 0^ .)
+counter [Calor: Voz] r/12 B4/4, | r/12 D5/4, | r/12 E5/4, | C#5/10, r/6
+
+= reggaeton | Luz Baja | Slow, late and minor: a piano, a dirty bass and a perreo lead | 96 | C# minor | 0
+form Intro 4 c~|Verse 8 Bbcf|Chorus 8 Bbcmf|Break 4 cm~|Verse 8 Bbf|Chorus 16 Bbcmf|Outro 4 c
+mix kick=1.3 snare=0.3 hat=5.5 open=12 perc=12 bass=-1.9 chords=0 lead=4.5 pad=-0.1 arp=2.5 counter=3.2 master=1
+kick X...X...X...X...X...X...X...X.x.
+snare ...X..X....X..X....X..X....X..XX
+hat xox.xox.xox.xox.xox.xox.xoxxxox.
+open ......o.......o.
+perc ..o..o....o..o....o..o....o.oo..
+light.snare ...X..X....X..X.
+light.hat x...x...x...x...
+bass [Calor: Bajo Sucio] C#2/3! r/3 G#1/2 C#2/3! E2/3 G#1/2 | A1/3! r/3 E2/2 A1/3! C#2/3 E2/2 | F#1/3! r/3 C#2/2 F#1/3! A1/3 C#2/2 | G#1/3! r/3 D#2/2 G#1/3! B#1/3 D#2/2
+chords [Calor: Piano Montuno] {X..x..x...x..x..} E4 G#4 B4 D#5 | E4 G#4 C#5 | E4 F#4 A4 C#5 | D#4 F#4 G#4 B#4
+pad [The LangLibrary: Dusk Strings]
+lead [Calor: Perreo Lead] G#4/2! C#5/2 r/2 D#5/2 E5/4! D#5/2 r/2 | C#5/2! E5/2 r/2 C#5/2 A4/4! G#4/2 r/2 | A4/2! C#5/2 r/2 F#5/2 E5/4! C#5/2 r/2 | D#5/2! F#5/2 r/2 D#5/2 B#4/6! r/2
+lead2 C#5/2! E5/2 r/2 G#5/2 F#5/4! E5/2 r/2 | E5/2! G#5/2 r/2 E5/2 C#5/4! B4/2 r/2 | C#5/2! F#5/2 r/2 A5/2 G#5/4! E5/2 r/2 | F#5/2! G#5/2 r/2 F#5/2 D#5/6! r/2
+arp [Calor: Requinto] (0^ . . 1^ . . 2^ . . 3 . . 2^ . 1^ .)
+counter [Calor: Flauta] r/8 G#5/8, | r/8 E5/8, | r/8 F#5/8, | r/6 G#5/8, r/2
+
+= afrobeats | Golden Hour Lagos | Highlife guitar, warm Rhodes and a log bass that dances around the kick | 104 | F# major | 0.1
+form Intro 4 tcm|Verse 8 Bbcf|Chorus 8 Bbcmf|Verse 8 lbc|Break 4 tcm|Chorus 16 Bbcmf|Outro 4 cm~
+mix kick=2.1 snare=0 hat=6.3 open=12 perc=11.2 bass=0.9 chords=1.3 lead=4.2 pad=1.8 arp=-0.9 counter=3.3 impact=3.3 crash=2 master=2.7
+kick X..x..X...X.....X..x..X...X..x..
+snare ...X..X.....X......X..X.....X.o.
+hat x.ox.xo.x.ox.xoox.ox.xo.xoox.xo.
+open ..............o.
+perc ..o..o.x..o..o.x..o..oxx..o..o.x
+light.hat x.ox.xo.x.ox.xo.
+light.snare ...X..X.....X...
+bass [Palmwine: Round Bass] B1/3! r/3 B1/2 r/2 F#2/2 D#2/2 C#2/2 | A#1/3! r/3 A#1/2 r/2 C#2/2 F2/2 A#1/2 | G#1/3! r/3 G#1/2 r/2 D#2/2 B1/2 G#1/2 | C#2/3! r/3 C#2/2 r/2 G#1/2 B1/2 C#2/2
+chords [Palmwine: Afro Rhodes] {X--x--..x-x-.x..} D#4 F#4 A#4 C#5 | C#4 F4 G#4 C#5 | D#4 F#4 B4 | C#4 F#4 B4 ; C#4 F4 B4
+pad [Palmwine: Golden Hour]
+lead [Palmwine: Highlife Guitar] F#5/2! A#5/2 C#6/2 A#5/2 B5/2 A#5/2 F#5/4 | F5/2! G#5/2 C#6/2 G#5/2 A#5/2 G#5/2 F5/4 | D#5/2! F#5/2 B5/2 F#5/2 G#5/2 F#5/2 D#5/4 | C#5/2! F#5/2 G#5/2 A#5/2 G#5/4 r/4
+lead2 C#6/2! A#5/2 F#5/2 A#5/2 D#6/2 C#6/2 A#5/4 | C#6/2! G#5/2 F5/2 G#5/2 C#6/2 A#5/2 G#5/4 | B5/2! F#5/2 D#5/2 F#5/2 B5/2 A#5/2 F#5/4 | G#5/2! A#5/2 B5/2 A#5/2 G#5/2 F#5/2 r/4
+arp [Palmwine: Balafon] (0^ . 1^ 2^ . 1^ 0^ . 2^ . 1^ 0^ . 1^ 2^ .)
+counter [Palmwine: Afro Sax] r/8 C#5/4, D#5/4, | C#5/8, r/8 | r/8 B4/4, D#5/4, | C#5/10, r/6
+
+= afrobeats | Kora Skies | A falling kora line over chords that never quite land | 108 | A major | 0.08
+form Intro 4 c~|Verse 8 lbcm|Chorus 8 Bbcmf|Verse 8 Bbcf|Break 4 tcm|Chorus 16 Bbcmf|Outro 4 tc
+mix kick=1.1 snare=0.3 hat=5.5 open=12 perc=12 bass=0.1 chords=-0.2 lead=2.8 pad=-0.6 arp=1.5 counter=3.5 impact=3.3 crash=2 master=3
+kick X...X..x..X.X...X...X..x..X.X..x
+snare ...X...X..X....X...X...X..X...X.
+hat xoxoxoxoxoxoxoxo
+open ......o.......o.
+perc o..o..o...o.o...o..o..o...o.o.o.
+light.hat x.x.x.x.x.x.x.x.
+light.snare ...X...X..X.....
+bass [Palmwine: Log Bass] D2/2! r/1 D2/2 r/3 D2/2 A1/2 F#1/2 A1/2 | E2/2! r/1 E2/2 r/3 E2/2 B1/2 G#1/2 B1/2 | C#2/2! r/1 C#2/2 r/3 C#2/2 G#1/2 E2/2 C#2/2 | F#1/2! r/1 F#1/2 r/3 F#2/2 E2/2 C#2/2 A1/2
+chords [Palmwine: Sunny Piano] {X..x..x...x.x...} C#4 E4 F#4 A4 | D4 E4 G#4 B4 | B3 E4 G#4 | C#4 E4 A4 ; C#4 E4 A#4
+pad [Palmwine: Church Organ]
+lead [Palmwine: Kora] A5/2! F#5/1 E5/1 C#5/2 E5/2 F#5/2 E5/2 C#5/2 A4/2 | B5/2! G#5/1 E5/1 D5/2 E5/2 G#5/2 E5/2 D5/2 B4/2 | G#5/2! E5/1 C#5/1 B4/2 C#5/2 E5/2 C#5/2 B4/2 G#4/2 | A4/2! C#5/2 E5/2 A5/2 F#5/4 r/4
+lead2 C#6/2! A5/1 F#5/1 E5/2 F#5/2 A5/2 F#5/2 E5/2 C#5/2 | D6/2! B5/1 G#5/1 E5/2 G#5/2 B5/2 G#5/2 E5/2 D5/2 | B5/2! G#5/1 E5/1 C#5/2 E5/2 G#5/2 E5/2 C#5/2 B4/2 | E5/2! F#5/2 A5/2 C#6/2 A#5/4 r/4
+arp [Palmwine: Palm Muted] (. 2 . 1^ . . 0^ . 2 . . 1^ . 0^ . .)
+counter [Palmwine: Choir Shout] r/12 A4/2, r/2 | r/12 B4/2, r/2 | r/12 G#4/2, r/2 | A4/2, r/2 A4/2, r/10
+
+= amapiano | Pretoria Drive | Jazzy Rhodes, rolling shakers and a log drum with something to say | 112 | F minor | 0.1
+form Intro 4 tc|Groove 8 ktcmf|Drop 16 Bbcf|Break 4 cm~|Drop 16 Bbcmf|Outro 4 tc
+mix kick=0.9 snare=3.7 hat=3.6 open=12 perc=12 bass=0.3 chords=1.5 lead=4.9 pad=2.1 impact=3.5 crash=2.2 master=0.9
+kick X...X...X...X...
+snare ......x...x...x.......x...x..xx.
+hat xoxxxoxxxoxxxoxxxoxxxoxxxoxxxxox
+open ......o.......o.
+perc ..o....o..o....x..o..o.o..o....x
+light.hat xoxxxoxxxoxxxoxx
+light.perc ..o....o..o....x
+bass [Timber: Classic Log] F1/2! r/1 F1/1 F2/2 r/1 F1/2! r/1 C2/2 Eb2/2 F2/2 | r/2 F1/2! r/1 Ab1/2 r/1 F1/2! C2/2 r/1 Bb1/1 Ab1/2 | Db2/2! r/1 Db2/1 Db3/2~ C3/1 Ab2/2! r/1 F2/2 Eb2/2 Db2/2 | r/2 C2/2! r/1 E2/2 r/1 C2/2! G1/2 r/1 Bb1/1 C2/2
+bass2 F1/1! F1/1 r/1 F2/2 r/1 F1/2! r/1 Eb2/1 F2/1 r/1 Ab2/2 F2/2 | r/2 F1/2! F1/1 r/1 Ab1/2 C2/2! Eb2/2 r/1 C2/1 Ab1/2 | Db2/1! Db2/1 r/1 Db3/2 r/1 Ab2/2! r/1 F2/1 Ab2/1 r/1 Db2/2 F2/2 | r/2 C2/2! C2/1 r/1 E2/2 G2/2! E2/2 r/1 Bb1/1 G1/2
+chords [Timber: Lounge Rhodes] {X--x----..x--x--} Ab3 C4 Eb4 G4 | Ab3 C4 Eb4 G4 ; Ab3 B3 D4 G4 | F3 Ab3 C4 Eb4 G4 | G3 Bb3 E4 ; E3 Bb3 Db4 Ab4
+pad [Timber: Pretoria Night]
+lead [Timber: Flute Solo] C5/3! Eb5/3 G5/4! F5/2 Eb5/2 r/2 | C5/3! Bb4/3 Ab4/4 r/6 | Ab4/3! C5/3 Eb5/4! F5/2 G5/2 r/2 | E5/3! G5/3 Bb5/4 Ab5/2 G5/2 r/2
+lead2 G5/3! Ab5/3 C6/4! Bb5/2 Ab5/2 r/2 | G5/3! F5/3 Eb5/4 r/6 | F5/3! Ab5/3 C6/4! Eb6/2 C6/2 r/2 | Bb5/3! Ab5/3 G5/4 E5/2 C5/2 r/2
+arp [Timber: Private School Guitar] (. . 2^ . . 1^ . 3 . . 2^ . 1^ . . .)
+counter [Timber: Soulful Strings] Eb5/16, | Eb5/8, D5/8, | Eb5/16, | E5/16,
+
+= amapiano | Sunday Log | Private school piano, a deep log drum and a sax at the end of the street | 113 | C minor | 0.08
+form Intro 8 tc~|Drop 8 Bbcf|Drop 8 Bbcmf|Break 8 cm~|Drop 16 Bbcmf|Outro 4 tc
+mix kick=1 snare=4.1 hat=3.8 open=12 perc=12 bass=0.9 chords=-1.3 lead=6 pad=1.8 arp=2.6 counter=7.5 impact=3.5 crash=2.2 master=1.4
+kick X...X...X...X...
+snare ....x..x..x.....x...x..x..x..x..
+hat xxoxxxoxxxoxxxox
+open ..o...o...o...o.
+perc o..o...oo..o...oo..o..ooo..o.o.o
+light.hat xxoxxxoxxxoxxxox
+light.perc o..o...oo..o...o
+bass [Timber: Deep Log] Ab1/2! r/2 Ab1/1 Ab2/2 r/1 Ab1/2! C2/2 Eb2/2 r/2 | G1/2! r/2 G1/1 G2/2 r/1 G1/2! B1/2 D2/2 r/2 | C2/2! r/2 C2/1 C3/2 r/1 C2/2! Bb1/2 G1/2 r/2 | F1/2! r/2 F1/1 F2/2 r/1 F1/2! Ab1/2 Bb1/2 r/2
+chords [Timber: Amapiano Piano] {X--x---x--x-x---} G3 C4 Eb4 G4 | F3 B3 Eb4 Ab4 | Eb3 Bb3 D4 G4 | Eb3 Ab3 C4 G4
+pad [Timber: Dust Road]
+lead [Timber: Sax Solo] r/4 G4/2! C5/2 Eb5/4! D5/2 C5/2 | B4/4! D5/2 F5/2 Eb5/4 r/4 | r/4 G5/2! F5/2 Eb5/4! D5/2 Bb4/2 | C5/4! Ab4/2 G4/2 F4/4 r/4
+lead2 r/4 Eb5/2! G5/2 C6/4! Bb5/2 G5/2 | Ab5/4! F5/2 D5/2 B4/4 r/4 | r/4 C5/2! D5/2 G5/4! F5/2 Eb5/2 | F5/4! Eb5/2 C5/2 Ab4/4 r/4
+arp [Timber: Wooden Bell] (0^ . . 2^ . . 1^ . . 3 . . 2^ . . .)
+counter [Timber: Soft Jazz Keys] r/10 Eb5/2, G5/4, | r/10 D5/2, F5/4, | r/10 D5/2, G5/4, | r/10 C5/2, Eb5/4,

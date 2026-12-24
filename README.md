@@ -47,7 +47,7 @@ needed for natural language.
 - **Song screen** (the arrow on the left edge): watch a song from YouTube with its key, tempo and
   chords beside it, and send drums, bass, chords and a melody of FruityLang's own over them to the
   playlist, in any key. Songs you look up are kept as MIDI files in a library.
-- **Arrange** (side panel): every click on a genre makes a different arrangement. Shuffle (any,
+- **Arrange** (side panel): a genre starts with the layout its song was written with. Shuffle (any,
   short, medium or long), pick a form to copy, and edit the sections: drag, repeat, double, halve,
   shuffle, rename, remove or loop them. A song can hold several arrangements like FL's own (open,
   copy, new, rename, delete). **Hear five new ones** makes five so you can jump
@@ -65,7 +65,7 @@ needed for natural language.
 - **Loop session** (Record tab): a loop of 1 to 16 bars where each go becomes a layer, from keys,
   a MIDI keyboard or the microphone. The side panel becomes pads of the channel rack. Put it on
   the playlist when it's good.
-- **Sounds** (B): 13 genres that write a whole song, free sample pools, your own samples, synths
+- **Sounds** (B): 13 genres with two written songs each that you can hear before you start from one, free sample pools, your own samples, synths
   and effects. Drag them in.
 - **Add channel** under the rack: audio clips, instruments, VSTs or your own file, with filters.
 - **Right-click a channel or step** to fill every 2, 4, 8... steps from there.

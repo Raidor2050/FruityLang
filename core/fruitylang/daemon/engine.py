@@ -706,7 +706,8 @@ class Engine:
             case "project.state":
                 return self.studio.files.state()
             case "project.new":
-                how = {k: p[k] for k in ("seed", "key", "tempo", "chords", "name") if p.get(k)}
+                known = ("seed", "key", "tempo", "chords", "name", "score")
+                how = {k: p[k] for k in known if p.get(k)}
                 return self.studio.new(p.get("genre"), **how)
             case "song.find":
                 return {"files": self.studio.find_song(str(p.get("query", "")))}

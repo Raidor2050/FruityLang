@@ -540,7 +540,7 @@ async function openSongs() {
   add("Your songs", r.songs); add("Not saved, but kept for you", r.kept); add("FL Studio projects, brought in as a copy", r.projects);
 }
 async function startSong(body) {
-  closePop(); if (!await saveFirst("starting a new song")) return; job("working", body.genre ? "Cooking it up" : "New song");
+  tryStop(); closePop(); if (!await saveFirst("starting a new song")) return; job("working", body.genre ? "Cooking it up" : "New song");
   try { const r = await api("POST", "/project/new", body, { quiet: true }); job("done", r.name); } catch (e) { job("error", e.message); return; }
   await arrive();
 }
@@ -598,8 +598,29 @@ async function loadLibrary() {
   else if ((libKind === "free" || libKind === "sample") && !LIB) { $("#lib-list").replaceChildren(el("div", "empty", "Looking through your sounds")); try { LIB = await api("GET", "/library"); } catch { return; } }
   renderLibrary();
 }
+/** One of a genre's written songs: hear its best bars, or start from it. */
+const GTRY = { name: "", src: null, gain: null, turn: 0 };
+const tryRow = (name) => [...document.querySelectorAll(".gen-song")].find(x => x.dataset.name === name);
+function tryStop() {
+  GTRY.turn++; tryRow(GTRY.name)?.classList.remove("on", "sounding"); GTRY.name = ""; const { src, gain } = GTRY; GTRY.src = null; if (!src) return;
+  const A = ctx(); src.onended = null; gain.gain.setTargetAtTime(0, A.currentTime, .03); src.stop(A.currentTime + .2);
+}
+async function tryHear(name) {
+  const again = GTRY.name === name; tryStop(); if (again) return; const turn = GTRY.turn; GTRY.name = name; tryRow(name)?.classList.add("on");
+  try {
+    const r = await fetch(`/api/v1/templates/${encodeURIComponent(name)}/hear`, { headers: { "X-Fruity-Token": TOKEN } }); if (!r.ok) throw new Error("gone");
+    const A = ctx(), buf = await A.decodeAudioData(await r.arrayBuffer()); if (turn !== GTRY.turn) return; if (playing) stopSong();
+    const s = A.createBufferSource(), g = A.createGain(), row = tryRow(name); s.buffer = buf; s.connect(g).connect(RC.bus); s.onended = tryStop; s.start(); GTRY.src = s; GTRY.gain = g;
+    if (row) { row.style.setProperty("--long", buf.duration + "s"); row.classList.add("sounding"); }
+  } catch { if (turn === GTRY.turn) { tryStop(); toast("That song can't be heard right now", true); } }
+}
+function songRow(g, s) {
+  const row = el("div", "gen-song"), ear = btn("", "gs-hear", () => tryHear(s.name)), go = btn("", "gs-go", () => startSong({ genre: g.id, score: s.name }));
+  row.dataset.name = s.name; ear.append(el("i")); ear.title = `Hear ${s.name}`; ear.setAttribute("aria-label", ear.title); go.title = `Start a song from ${s.name}`;
+  go.append(el("b", "", s.name), el("small", "", `${s.tempo} BPM · ${s.key} · ${s.bars} bars`), el("span", "", s.about)); row.append(ear, go); return row;
+}
 const TIP = {
-  genres: "Each brings sounds, beats, chords, bass, a lead, a mix and a full arrangement.",
+  genres: "Pick a genre, or one of its two songs. Each is written out: beat, bass, chords, hook, mix and arrangement, on FruityLang's own plugins. The round button lets you hear it first.",
   free: "Free to use in anything (CC0, from Sonic Pi and VCSL). Click to hear, drag to use.",
   sample: "Click to hear. Drag onto a track, or onto a channel to swap its sound.",
   instrument: "Drag into the rack, or onto a channel to swap its sound. A VST3 on this PC plays right here.",
@@ -612,8 +633,8 @@ async function renderLibrary() {
     const has = P && P.clips.length, how = el("div", "seg gen-how");
     if (has) { $("#lib-tip").textContent = genNew ? TIP.genres : "FruityLang listens to your song and adds what the genre has and yours doesn't, in your key and over your chords. Your own parts stay as they are."; for (const [t, v] of [["Add to this song", false], ["New song", true]]) how.append(btn(t, v === genNew ? "on" : "", () => { genNew = v; renderLibrary(); })); }
     list.replaceChildren(...(has ? [how] : []), ...GEN.genres.map((g, i) => {
-      const b = btn("", "genre" + (has && !genNew && P.genre === g.id ? " now" : ""), () => pickGenre(g, b)), eq = el("i", "eq"); b.style.setProperty("--c", COLORS[i % COLORS.length]); b.style.setProperty("--beat", 60 / g.tempo + "s");
-      eq.append(...Array.from({ length: 5 }, () => el("u"))); b.append(el("b", "", g.name), eq, el("span", "", g.about), el("small", "", `${g.tempo} BPM`)); b.oncontextmenu = (e) => openMenu(e, [...(has ? [["Add to this song", () => { genNew = false; pickGenre(g, b); }]] : []), ["Start a new song", () => startSong({ genre: g.id })]]); if (list.dataset.how !== String(genNew)) popIn(b, i * 28); return b;
+      const set = el("div", "gen-set"), b = btn("", "genre" + (has && !genNew && P.genre === g.id ? " now" : ""), () => pickGenre(g, b)), eq = el("i", "eq"); b.style.setProperty("--c", COLORS[i % COLORS.length]); b.style.setProperty("--beat", 60 / g.tempo + "s");
+      eq.append(...Array.from({ length: 5 }, () => el("u"))); b.append(el("b", "", g.name), eq, el("span", "", g.about), el("small", "", `${g.tempo} BPM`)); b.oncontextmenu = (e) => openMenu(e, [...(has ? [["Add to this song", () => { genNew = false; pickGenre(g, b); }]] : []), ["Start a new song", () => startSong({ genre: g.id })]]); if (list.dataset.how !== String(genNew)) popIn(set, i * 28); set.style.setProperty("--c", COLORS[i % COLORS.length]); set.append(b); if (!has || genNew) set.append(...(g.songs || []).map(s => songRow(g, s))); return set;
     })); list.dataset.how = genNew; return;
   }
   const sounds = kind === "free" || kind === "sample"; let items;

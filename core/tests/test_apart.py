@@ -166,7 +166,7 @@ def test_a_genre_sounds_without_fl_on_the_pc(alone: Engine, genre: str) -> None:
     s = alone.studio
     s.put(edits.apply(model.Project(), genres.compose(genre, seed=1)).model_dump())
     rack = s.project.rack
-    assert len(rack) == 8 and all(Path(r.sound).is_file() for r in rack)
+    assert len(rack) == 14 and all(Path(r.sound).is_file() for r in rack)
     assert not any("Fruity" in x.name for m in s.project.mixer.values()
                    for x in m.effects.values() if x)  # fmt: skip
     short = s.project.model_copy(deep=True)

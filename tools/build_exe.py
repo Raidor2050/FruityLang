@@ -165,6 +165,10 @@ def main() -> int:
         f"{CORE / 'fruitylang' / 'studio' / 'stock.json'}{SEP}fruitylang/studio",
         "--add-data",
         f"{CORE / 'fruitylang' / 'studio' / 'loud.json'}{SEP}fruitylang/studio",
+        "--add-data",  # the songs the genres start with, and how they sound
+        f"{CORE / 'fruitylang' / 'studio' / 'scores.txt'}{SEP}fruitylang/studio",
+        "--add-data",
+        f"{CORE / 'fruitylang' / 'studio' / 'hear'}{SEP}fruitylang/studio/hear",
         # FruityLang's own plugins, played in the app (tools/build_plugins.py makes it)
         "--add-binary",
         f"{sound}{SEP}fruitylang/studio/sound",

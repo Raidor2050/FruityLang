@@ -62,7 +62,8 @@ def test_what_was_there_stays_and_the_genre_joins_it(studio: Studio) -> None:
     assert all(c.lane > 1 for c in new) and max(c.start + c.bars for c in new) == 16
     # the bass follows the song's own chords
     bass = next(x for x in p.patterns if x.name == "House bass")
-    first = [min(n[2] for n in next(iter(bass.roll.values())) if n[0] // 16 == b) for b in range(4)]
+    played = sorted(next(iter(bass.roll.values())))
+    first = [next(n[2] for n in played if n[0] // 16 == b) for b in range(4)]
     assert [n % 12 for n in first] == [7, 3, 10, 5]
 
 
@@ -106,7 +107,7 @@ def test_another_genre_only_silences_the_last_ones_rhythm(studio: Studio) -> Non
     assert {c.id for c in before.clips} <= {c.id for c in p.clips}  # all still there
     muted = {c.pattern for c in p.clips if c.mute}
     assert "chords" not in muted and "lead" not in muted and {"beat", "bass"} <= muted
-    old = [(c.start, c.start + c.bars) for c in before.clips if c.pattern == "bass"]
+    old = [(c.start, c.start + c.bars) for c in before.clips if c.pattern in ("bass", "bass2")]
     new = next(x.id for x in p.patterns if x.name == "House bass")
     now = [c for c in p.clips if c.pattern == new]
     assert sum(b - a for a, b in old) == pytest.approx(sum(c.bars for c in now))  # pyright: ignore

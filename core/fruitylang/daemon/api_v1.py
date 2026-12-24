@@ -1138,14 +1138,27 @@ def build(
 
         return wrap(lambda: {"genres": genres.listing(), "pools": pools.credits()})
 
+    @api.get("/templates/{name}/hear")
+    def template_hear(name: str) -> FileResponse:
+        """A few bars of a written song, as it sounds."""
+        from fruitylang.studio import scores
+
+        file = next((scores.heard(s) for s in scores.every() if s.name == name), None)
+        if file is None or not file.is_file():
+            raise HTTPException(404, f"there's no song '{name}' to hear")
+        return FileResponse(file, media_type="audio/ogg", headers={"Cache-Control": "no-store"})
+
     @api.post("/project/new")
     def project_new(body: OptBody = None) -> Any:
-        """{"genre"?, "key"?: "A minor", "tempo"?, "chords"?: ["Am", "F"], "name"?, "seed"?}"""
+        """{"genre"?, "key"?: "A minor", "tempo"?, "chords"?: ["Am", "F"], "name"?, "seed"?,
+        "score"?: one of the genre's written songs by name, see /templates}"""
         b = body or {}
         return wrap(
             lambda: engine.studio.new(
                 b.get("genre"),
-                **{k: b[k] for k in ("seed", "key", "tempo", "chords", "name") if b.get(k)},
+                **{
+                    k: b[k] for k in ("seed", "key", "tempo", "chords", "name", "score") if b.get(k)
+                },
             )
         )
 

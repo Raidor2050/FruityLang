@@ -134,8 +134,9 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 
 | Route | What it does |
 | --- | --- |
-| `GET /templates` | Genres that write a whole song, and who made the free sounds. |
-| `POST /project/new` | `{"genre"?, "key"?, "tempo"?, "chords"?, "name"?, "seed"?}`: a new song. |
+| `GET /templates` | Genres that write a whole song, the two written `songs` of each, and who made the free sounds. |
+| `GET /templates/{name}/hear` | A few bars of one of those songs, as an ogg file. |
+| `POST /project/new` | `{"genre"?, "key"?, "tempo"?, "chords"?, "name"?, "seed"?, "score"?}`: a new song. `score` is the name of one of the genre's songs. |
 | `GET /project`, `/project/list` | Is this song open and current in FL; songs you can open. |
 | `POST /project/save` | `{"name"?, "replace"?}`: saves the song as `~/FruityLang/Songs/<name>.flang`. Another name makes a file of its own; `exists` in the answer means another song is called that and nothing was written. `GET /project` has `song`: `{"path", "changed"}`. |
 | `POST /project/load` | `{"path"}`: a saved or kept song or an `.flp`, which is read and never changed. |

@@ -76,7 +76,7 @@ def test_every_genre_builds_and_reads_back(genre: str) -> None:
 def test_given_chords_are_played() -> None:
     e = genres.compose("trance", chords=["Am", "F", "C", "G"], key="A minor")
     roll = next(x["roll"]["6"] for x in e if x.get("id") == "chords")
-    assert {n % 12 for s, _, notes, _ in roll if s < 16 for n in notes} == {9, 0, 4}
+    assert {n % 12 for s, _, n, _ in roll if s < 16} == {9, 0, 4}
 
 
 def test_listening_finds_tempo_and_chords() -> None:

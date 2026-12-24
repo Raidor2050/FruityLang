@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### 0.25.0 · Twenty-six songs (24 December 2026)
+
+- **Every genre starts from a written song.** There are two for each of the 13 genres, all written for FruityLang: a hook
+  and a second one that answers it, chords as a player would voice them, a bassline of its own, and drums for that style.
+  They replace the old ones, which were put together from patterns by chance.
+- **Hear it first.** In Sounds > Genres, the round button beside a song plays its best bars at once. Click the song to
+  start from it, or click the genre to have one picked. Clicking again gives you the other.
+- **FruityLang's own sounds all the way.** Every part has its preset picked for that song from FruityLang's plugins, and
+  the drums come from its own kits.
+- **More in the arrangement.** Pad, arpeggio, a second voice, risers and impacts have tracks of their own. They come in one
+  after another, so the last drop is the biggest. The intro is short, so you get to the good part quickly.
+- **Mixed by measuring.** Each part was measured and set where it belongs, and the songs come out about equally loud.
+- **Adding a genre to your song** uses the written parts too, moved onto your own chords.
+- The key can still be anything, and so can the tempo. `fruity new house --song "Velvet Rope"` starts from one by name.
+
 ### 0.24.0 · Passthrough (24 December 2026)
 
 - **Any sound on a deck, live.** Passthrough, at the top right of Mix/DJ, lists what plays on your PC. Put one app on a

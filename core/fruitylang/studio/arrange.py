@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from fruitylang.studio import model
+from fruitylang.studio import model, scores
 from fruitylang.studio.measured import MEASURED
 from fruitylang.studio.roles import DRUMS, role
 
@@ -196,7 +196,7 @@ class Part:
 
 
 def forms(genre: str) -> dict[str, str]:
-    return {**known(genre), **FORMS.get(genre, {}), **ANY}
+    return {**scores.forms(genre), **known(genre), **FORMS.get(genre, {}), **ANY}
 
 
 def parse(form: str) -> list[Part]:
@@ -370,6 +370,9 @@ def sort_out(song: model.Project, names: dict[str, str]) -> Kit:
         if keys <= recorded:
             out.voices += [c.model_copy() for c in song.clips if c.pattern == p.id]
             continue
+        if song.genre and p.id in EXTRA:
+            out.layers.setdefault(EXTRA[p.id], []).append(p)
+            continue
         groups: dict[str, set[str]] = {}
         for k in sorted(keys):
             groups.setdefault(kinds[k], set()).add(k)
@@ -454,10 +457,19 @@ def _fill(full: model.Pattern, stops: set[str], on: str) -> model.Pattern:
 # ── from a form to clips ───────────────────────────────────────────────────
 
 TRACKS = {"k": 0, "l": 0, "B": 0, "f": 0, "t": 1, "u": 1, "b": 2, "c": 3, "m": 4}
-TRACK_NAMES = ["Drums", "Tops and builds", "Bass", "Chords", "Lead", "Automation"]
+TRACK_NAMES = ["Drums", "Tops and builds", "Bass", "Chords", "Lead"]
+# what a written genre song has besides (see scores.py), by the ids of its patterns. No form names
+# these: they come in where they always do, so the second drop is bigger than the first.
+EXTRA = {"pad": "p", "arp": "a", "counter": "n", "crash": "x", "riser": "r"}
+TRACKS |= {"p": 5, "a": 6, "n": 7, "x": 8, "r": 8}
+EXTRA_NAMES = ["Pad", "Arp", "Second voice", "Rises and hits"]
 
 
-def _section(have: Kit, p: Part, start: float, take: int) -> list[model.Clip]:
+def _section(
+    have: Kit, p: Part, start: float, take: int, after: Part | None = None, on: bool = False
+) -> list[model.Clip]:
+    """The clips of one section. `take`: how many like it came before; `after`: the next one;
+    `on`: the one before was as full as this."""
     from fruitylang.studio.edits import new_id
 
     out: list[model.Clip] = []
@@ -470,10 +482,10 @@ def _section(have: Kit, p: Part, start: float, take: int) -> list[model.Clip]:
         melodic = {x for x in "cmb" if have.layers.get(x)}
         layers |= melodic or {"l"}
 
-    def put(x: str, at: float, to: float) -> None:
+    def put(x: str, at: float, to: float, more: int = 0) -> None:
         takes = have.layers[x]
         if to - at > 0.01:
-            pat = takes[take % len(takes)].id
+            pat = takes[(take + more) % len(takes)].id
             at += start
             out.append(
                 model.Clip(
@@ -488,12 +500,31 @@ def _section(have: Kit, p: Part, start: float, take: int) -> list[model.Clip]:
     for x in "kltBbcm":
         if x in layers:
             end = p.bars - (fill if x in "klB" else roll if x == "t" else 0)
+            if x in "bm" and "p" in have.layers and p.bars >= 16 and len(have.layers[x]) > 1:
+                mid = p.bars // 2  # a written song: the hook, then its answer
+                put(x, mid / 2 if x in p.late else 0, mid)
+                put(x, mid, end, 1)
+                continue
             put(x, p.bars / 2 if x in p.late else 0, end)
     if fill:
         put("f", p.bars - fill, p.bars)
     if roll:
         put("u", p.bars - roll, p.bars)
         out[-1].offset = 4 - roll  # a short one is only its busy end
+    full, half = "B" in layers, p.bars / 2 if p.bars >= 8 else 0
+    calm = not layers & set("kltB")
+    if "p" in have.layers and "c" in layers and (calm or "m" in layers or roll):
+        put("p", 0, p.bars)
+    if "a" in have.layers and (("m" in layers and full) or roll or p.name == "Outro"):
+        put("a", half if full and not take else 0, p.bars)
+    if "n" in have.layers and "m" in layers and full and (take or p.bars >= 16):
+        put("n", 0 if take else half, p.bars)
+    if "x" in have.layers and full and not on:
+        for at in range(0, p.bars, 16):
+            put("x", at, at + min(2, p.bars))
+    if "r" in have.layers and after and "B" in after.layers and not full and p.bars >= 4:
+        long = min(have.layers["r"][0].bars, p.bars)
+        put("r", p.bars - long, p.bars)
     return out
 
 
@@ -593,6 +624,7 @@ def shuffle(
     avoid: str = "",
     genre: str = "",
     most: int = 0,
+    exact: bool = False,
 ) -> None:
     """Arrange the song's patterns anew. An arrangement somebody made is never written over: the
     result goes into a new one, and later shuffles replace that one until it's worked on or kept."""
@@ -615,7 +647,8 @@ def shuffle(
     parts = parse(choices[name])
     if form is None or most:  # one asked for by name comes at its real length
         parts = shorter(parts, most or 104)
-    parts = vary(parts, rnd, length)
+    if not exact:
+        parts = vary(parts, rnd, length)
     target = _filter(song)
     if song.clips and not (song.take and song.take == signature(song)):
         add(song, name, copy=False)
@@ -625,18 +658,22 @@ def shuffle(
     song.clips, song.automation, song.sections = [], [], []
     at = 0
     seen: dict[str, int] = {}
-    for p in parts:
-        kind = "B" if "B" in p.layers else p.name
+    for i, p in enumerate(parts):
+        kind = "Bm" if {"B", "m"} <= set(p.layers) else "B" if "B" in p.layers else p.name
         seen[kind] = seen.get(kind, -1) + 1
-        song.clips += _section(have, p, at, seen[kind])
+        after = parts[i + 1] if i + 1 < len(parts) else None
+        on = i > 0 and "B" in parts[i - 1].layers and seen[kind] > 0
+        song.clips += _section(have, p, at, seen[kind], after, on)
         song.sections.append(model.Section(name=p.name, start=at, bars=p.bars))
         at += p.bars
-    song.lanes = [model.Lane(name=n) for n in TRACK_NAMES]
+    more = EXTRA_NAMES if "x" in have.layers else EXTRA_NAMES[:3] if "p" in have.layers else []
+    song.lanes = [model.Lane(name=n) for n in (*TRACK_NAMES, *more, "Automation")]
+    moves = len(song.lanes) - 1
     if have.voices:  # what was recorded stays where it was sung
         rows = sorted({c.lane for c in have.voices})
         song.lanes += [model.Lane(name=f"Recording {i + 1}") for i in range(len(rows))]
         for c in have.voices:
-            lane = len(TRACK_NAMES) + rows.index(c.lane)
+            lane = moves + 1 + rows.index(c.lane)
             song.clips.append(c.model_copy(update={"id": new_id("c"), "lane": lane}))
     while len(song.lanes) < 8:
         song.lanes.append(model.Lane(name=f"Track {len(song.lanes) + 1}"))
@@ -646,7 +683,7 @@ def shuffle(
             model.Automation(
                 id=old.id if old else new_id("a"),
                 name=old.name if old else free("Chords filter", taken),
-                target=target, points=_sweep(parts), lane=5, start=0, bars=at,
+                target=target, points=_sweep(parts), lane=moves, start=0, bars=at,
             )
         )  # fmt: skip
     song.take = signature(song)
@@ -861,6 +898,7 @@ def act(song: model.Project, e: dict[str, Any], names: Callable[[], dict[str, st
             shuffle(
                 song, names(), rnd, form=e.get("form") or None, length=e.get("length") or None,
                 avoid=str(e.get("avoid") or ""), genre=str(e.get("genre") or ""),
+                exact=bool(e.get("exact")),
             )  # fmt: skip
         case "new" | "copy":
             base = base_name(here.name) if how == "copy" else "Arrangement"
@@ -907,5 +945,5 @@ def listing(genre: str) -> dict[str, Any]:
         ]}  # fmt: skip
     else:
         real = None
-    own = {**FORMS.get(genre, {}), **ANY}
+    own = {**scores.forms(genre), **FORMS.get(genre, {}), **ANY}
     return {"genre": genre, "real": real, "forms": [card(n, f) for n, f in own.items()]}

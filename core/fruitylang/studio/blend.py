@@ -10,10 +10,10 @@ are muted, and the new genre's play in the same places.
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, cast
 
-from fruitylang.studio import analysis, catalog, drums, genres, model
+from fruitylang.studio import analysis, catalog, drums, genres, model, scores
 from fruitylang.studio.arrange import channel_kind, digest
 from fruitylang.studio.edits import apply, new_id, row_cells
 from fruitylang.studio.record import free_insert, is_take
@@ -256,6 +256,7 @@ class _Work:
     heard: Heard
     channel: dict[str, int]
     lane: int
+    score: scores.Score | None = None  # the written song its parts come from
     clips: list[str] = field(default_factory=list[str])
     lanes: list[int] = field(default_factory=list[int])
     patterns: list[str] = field(default_factory=list[str])
@@ -382,7 +383,8 @@ def _tune(w: _Work, part: str, spans: list[Span], rnd: random.Random) -> None:
     prog = h.prog[:n]
     scale, root = genres.SCALES[h.scale], 48 + h.root
     notes = (
-        genres.play_bass(g, prog) if part == "bass"
+        genres.over(w.score, part, prog, scale, root) if w.score
+        else genres.play_bass(g, prog) if part == "bass"
         else genres.play_chords(g, prog) if part == "chords"
         else genres.play_lead(g, scale, root, prog, rnd)
     )  # fmt: skip
@@ -395,12 +397,15 @@ def _tune(w: _Work, part: str, spans: list[Span], rnd: random.Random) -> None:
     w.put(p, w.track(f"{g.name} {part}"), _merge(spans), h.start)
 
 
-def _instrument(song: model.Project, g: genres.Genre, part: str) -> tuple[model.Project, int]:
+def _instrument(
+    song: model.Project, g: genres.Genre, part: str, like: scores.Score | None
+) -> tuple[model.Project, int]:
     """The genre's own sound for a part, on a new channel, mixed as the genre does."""
-    path, name = str(catalog.sound(genres.tune(g.id, part))), f"{g.name} {part}"
+    sound = like.sounds[part] if like else genres.tune(g.id, part)
+    path, name = str(catalog.sound(sound)), f"{g.name} {part}"
     i, insert = len(song.rack), free_insert(song, [])
     _room, echo, hall, loud = genres.MIX[g.id]
-    level = {**genres.LEVELS, **loud}[part]
+    level = genres.sits(part, sound) if like else {**genres.LEVELS, **loud}[part]
     changes: list[dict[str, Any]] = [
         {"do": "instrument", "index": i, "name": name, "sound": path, "color": genres.COLOR[part],
          "insert": insert, "volume": level, "cut": part == "bass"},
@@ -425,6 +430,9 @@ def blend(studio: Studio, genre: str, seed: int | None = None) -> dict[str, Any]
         raise ValueError(f"no genre '{genre}'. There's {', '.join(genres.BY_ID)}")
     g, rnd = genres.BY_ID[genre], random.Random(seed)
     in_fl = not studio.project.rack and bool(studio.channels())
+    like = rnd.choice(scores.of(genre)) if genres.ours() and not in_fl else None
+    if like:
+        g = replace(g, beat=like.beat, light=like.light, swing=like.swing)
     names = studio.names()
     song = studio.project.model_copy(deep=True)
     if not song.clips:
@@ -462,11 +470,11 @@ def blend(studio: Studio, genre: str, seed: int | None = None) -> dict[str, Any]
             for part in parts:
                 channel[part] = drums.channel_for(song, part, genre)
             for part in tonal:
-                song, channel[part] = _instrument(song, g, part)
+                song, channel[part] = _instrument(song, g, part, like)
         lane = drums.first_free(song)
         if lane + len(tonal) + 1 > drums.MAX_LANES:
             raise ValueError("there are no free tracks left on the playlist")
-        w = _Work(song, g, h, channel, lane)
+        w = _Work(song, g, h, channel, lane, like)
         start, end = float(h.start), float(h.start + h.bars)
         if parts:
             _drums(w, parts, whole, rnd)

@@ -172,7 +172,8 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
         "Start a new song (the old one is kept). genre: trap, drill, house, trance, techno, dnb, "
         "lofi, boombap, futurebass, synthwave, reggaeton, afrobeats, amapiano: gives sounds, "
         "beats, "
-        "chords, bass, lead, mix and an arrangement (each song gets a different one). "
+        "chords, bass, lead, mix and an arrangement: one of the genre's two written songs, or "
+        "the one named in score. "
         "key 'A minor', tempo and chords (names, "
         "one per bar, up to 16, e.g. ['Am','F','C','G']) override the genre's. No genre = blank.",
         _schema(
@@ -181,6 +182,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], Handler]] = [
                 "key": STR,
                 "tempo": {"type": "number"},
                 "name": STR,
+                "score": STR,
                 "chords": {"type": "array", "items": STR},
             }
         ),

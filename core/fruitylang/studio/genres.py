@@ -18,7 +18,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from fruitylang.studio import assets, catalog, kits, suite
+from fruitylang.studio import assets, catalog, kits, scores, suite
 
 SCALES = {
     "minor": [0, 2, 3, 5, 7, 8, 10], "major": [0, 2, 4, 5, 7, 9, 11],
@@ -235,7 +235,23 @@ BY_ID = {g.id: g for g in GENRES}
 
 def listing() -> list[dict[str, Any]]:
     return [
-        {"id": g.id, "name": g.name, "about": g.about, "tempo": g.tempo, "scale": g.scale}
+        {
+            "id": g.id,
+            "name": g.name,
+            "about": g.about,
+            "tempo": g.tempo,
+            "scale": g.scale,
+            "songs": [
+                {
+                    "name": s.name,
+                    "about": s.about,
+                    "tempo": s.tempo,
+                    "key": s.key_name,
+                    "bars": s.length,
+                }
+                for s in scores.of(g.id)
+            ],
+        }
         for g in GENRES
     ]
 
@@ -383,7 +399,9 @@ PUSH = {"trap": 8.0, "drill": 6.0, "house": 9.5, "trance": 9.0, "techno": 8.5, "
         "afrobeats": 6.0, "amapiano": 8.0}  # fmt: skip
 
 
-def mixed(genre: str, ch: dict[str, str], used: dict[int, int]) -> list[dict[str, Any]]:
+def mixed(
+    genre: str, ch: dict[str, str], used: dict[int, int], more: float = 0.0
+) -> list[dict[str, Any]]:
     """The mix of a song made of our own plugins: an EQ on every track, the bass held steady,
     room for the kick, and a master that finishes it. `used`: the first free slot of an insert."""
     bass, chords, lead, back, last = MIXED[genre]
@@ -409,7 +427,7 @@ def mixed(genre: str, ch: dict[str, str], used: dict[int, int]) -> list[dict[str
             "insert": 0,
             "slot": 1,
             "effect": "Cold Press: " + last,
-            "knobs": {"push": round(PUSH[genre] / 18, 3)},
+            "knobs": {"push": round(max(0.0, min(1.0, (PUSH[genre] + more) / 18)), 3)},
         },
     ]
 
@@ -591,6 +609,145 @@ def swung(row: list[int], swing: float) -> list[list[Any]]:
     return [[i + late[i], 1 - late[i], 60, v] for i, v in enumerate(row) if v]
 
 
+# ── what a written song has besides ────────────────────────────────────────
+
+# channel -> (its part, what `voices` calls it, colour, pan)
+MORE: dict[str, tuple[str, str, str, float]] = {
+    "Pad": ("pad", "pad", COLOR["pad"], 0.0),
+    "Arp": ("arp", "arp", "#5fd0ff", 0.2),
+    "Counter melody": ("counter", "strings", "#ffb36b", -0.18),
+    "Riser": ("riser", "riser", "#ff6370", 0.0),
+    "Impact": ("impact", "impact", "#ff8f8f", 0.0),
+    "Crash": ("crash", "", "#e8f04f", 0.0),
+}
+CALM = ("lofi", "boombap")  # no risers or impacts: a drum fill says enough
+MORE_OF = {name: part for name, (part, *_) in MORE.items()}
+# how the last beats before a new section go: the end of a two-bar beat
+ENDS: dict[str, dict[str, str]] = {
+    "": {"kick": "........", "snare": "x.x.xxXX"},
+    "trap": {"kick": "X.......", "snare": "X..xX.XX", "hat": "xxx....."},
+    "drill": {"kick": "X..X....", "snare": "..X..XXX", "hat": "x..x...."},
+    "house": {"kick": "X...X...", "snare": "X..x.xXX", "open": "..X....."},
+    "techno": {"kick": "X.......", "perc": "x.xxXxXX", "hat": "xxxx...."},
+    "dnb": {"kick": "X..X....", "snare": "..X.X.XX"},
+    "lofi": {"kick": "X.......", "snare": "X..o..xo", "hat": "x.o....."},
+    "boombap": {"kick": "X.X.....", "snare": "X..xo.Xx", "hat": "x.x....."},
+    "synthwave": {"kick": "X...X...", "snare": "X.x.xxXX", "perc": "..x.x.XX"},
+    "reggaeton": {"kick": "X.......", "snare": "...X.XXX", "perc": "o.xx.x.x"},
+    "afrobeats": {"kick": "X..x....", "snare": "...X..XX", "perc": "xoxxX.Xx"},
+    "amapiano": {"kick": "X.......", "snare": "x..x.x..", "perc": "xoxxXoXX"},
+}
+
+
+def over(
+    s: scores.Score, part: str, prog: list[Chord], scale: list[int], root: int
+) -> list[list[Any]]:
+    """A part of a written song, over other chords."""
+    pcs = {(root + x) % 12 for x in scale}
+    late = s.swing
+    turn = [(c.root, c.tones) for c in prog]
+    return [
+        [at + (late if at % 2 == 1 else 0), long, note, hard]
+        for at, long, note, hard in scores.fitted(s, part, turn, pcs)
+    ]
+
+
+def _balance(
+    edits: list[dict[str, Any]], s: scores.Score, ch: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Every part as loud as it was measured to need: on its channel, and what doesn't fit there on
+    its mixer fader (0.8 is no change, all the way up is 5.6 dB)."""
+    out: list[dict[str, Any]] = []
+    parts = {i: p for p, i in ch.items()}
+    for e in edits:
+        part = parts.get(str(e.get("index")), "") if e["do"] == "instrument" else ""
+        if part not in s.mix:
+            continue
+        now = math.expm1(2.4 * e["volume"]) * 10 ** (s.mix[part] / 20)
+        e["volume"] = round(max(0.1, min(1.0, math.log1p(now) / 2.4)), 3)
+        rest = now / math.expm1(2.4 * e["volume"])
+        if rest > 1.02:
+            fader = min(1.0, math.log1p(rest * math.expm1(2.4)) / 3)
+            out.append({"do": "strip", "insert": int(ch[part]) + 1, "volume": round(fader, 3)})
+    return out
+
+
+def sits(part: str, sound: str) -> float:
+    """The volume that puts a sound where its part belongs."""
+    from fruitylang.studio import voices
+
+    group = {"808": "808", "Log Drums": "log"}.get(voices.group_of(sound), "bass")
+    return voices.level({"bass": group, "counter": "strings"}.get(part, part), sound)
+
+
+def _more(s: scores.Score, genre: str, first: int) -> list[dict[str, Any]]:
+    """The channels a written song has besides the eight every genre has."""
+    out: list[dict[str, Any]] = []
+    some = list(MORE.items())[: 3 if genre in CALM else None]
+    for i, (name, (part, _, color, pan)) in enumerate(some, first):
+        if part == "crash":
+            sound, volume = str(kits.piece(genre, "ride")), 0.42
+        else:
+            full = s.sounds.get(part) or f"The LangLibrary: {name}"
+            sound, volume = str(catalog.sound(full)), sits(part, full)
+        out += [
+            {"do": "instrument", "index": i, "name": name, "sound": sound, "color": color,
+             "insert": i + 1, "volume": volume, "pan": pan},
+            {"do": "strip", "insert": i + 1, "color": color, "name": name},
+        ]  # fmt: skip
+    return out
+
+
+def _around(ch: dict[str, str], genre: str) -> list[dict[str, Any]]:
+    """Their mix: out of the way of the hook, in the same room, and back for the kick."""
+    _, echo, hall, _ = MIX[genre]
+    behind, back = "Paring: " + MIXED[genre][1], MIXED[genre][3]
+    pump = [("Breather: Classic Pump", back)] if back else []
+    chain: dict[str, list[tuple[str, float]]] = {
+        "pad": [(behind, 1.0), ("reverb", hall), *pump],
+        "arp": [(behind, 1.0), ("Boomerang: Dotted Eighth", echo), ("reverb", hall * 0.8), *pump],
+        "counter": [(behind, 1.0), ("reverb", hall)],
+        "riser": [(behind, 1.0), ("reverb", hall)],
+        "impact": [("reverb", hall * 0.7)],
+        "crash": [("Paring: Hats, Clean", 1.0), ("reverb", hall * 0.6)],
+    }
+    return [
+        {"do": "effect", "insert": int(ch[part]) + 1, "slot": slot, "effect": fx, "mix": mix,
+         **({"knobs": {"mix": 1.0}} if fx.startswith("Boomerang") else {})}
+        for part, some in chain.items() if part in ch
+        for slot, (fx, mix) in enumerate(some)
+    ]  # fmt: skip
+
+
+def _written(s: scores.Score, ch: dict[str, str], by: int, rnd: random.Random
+             ) -> list[dict[str, Any]]:  # fmt: skip
+    """The tunes of a score as patterns, `by` semitones from where it was written."""
+    names = {"bass": "Bass", "bass2": "Bass 2", "chords": "Chords", "pad": "Pad", "lead": "Hook",
+             "lead2": "Hook, answer", "arp": "Arp", "counter": "Second voice"}  # fmt: skip
+    colors = {part: color for part, _, color, _ in MORE.values()} | COLOR
+    out: list[dict[str, Any]] = []
+    for what, name in names.items():
+        if not s.notes.get(what):
+            continue
+        part, late = what.rstrip("2"), s.swing
+        roll = [
+            [at + (late if at % 2 == 1 else 0), long - (late if at % 2 == 1 and long < 1.5 else 0),
+             note + by, max(1, min(127, hard + rnd.randint(-4, 4)))]
+            for at, long, note, hard in s.notes[what]
+        ]  # fmt: skip
+        out.append({"do": "pattern", "id": what, "name": name, "color": colors[part],
+                    "bars": s.bars[what], "roll": {ch[part]: roll}})  # fmt: skip
+    if "crash" not in ch:
+        return out
+    return [
+        *out,
+        {"do": "pattern", "id": "crash", "name": "Impact", "color": colors["crash"], "bars": 2,
+         "rows": {ch["crash"]: "X" + "." * 31}, "roll": {ch["impact"]: [[0, 8, 60, 100]]}},
+        {"do": "pattern", "id": "riser", "name": "Riser", "color": colors["riser"], "bars": 4,
+         "roll": {ch["riser"]: [[0, 63.5, 60, 100]]}},
+    ]  # fmt: skip
+
+
 # ── the song ───────────────────────────────────────────────────────────────
 
 
@@ -603,8 +760,11 @@ def compose(
     chords: list[str] | None = None,
     name: str | None = None,
     avoid: str = "",
+    score: str = "",
+    plain: bool = False,
 ) -> list[dict[str, Any]]:
-    """A whole song as edits for a blank project.
+    """A whole song as edits for a blank project: one of the genre's written ones (scores.py),
+    `score` by its name. With `chords`, or `plain`, or for FL's own synths, it's made up here.
 
     `key` ("A minor"), `tempo` and `chords` (names, one per bar, up to 16) carry another song's
     harmony into this genre; without them they're chosen here. `avoid` names the arrangement
@@ -617,6 +777,15 @@ def compose(
     g = BY_ID[genre]
     rnd = random.Random(seed)
     tone, mode = (rnd.randint(*g.key_range), None) if key is None else parse_key(key)
+    written = None
+    if ours() and not chords and not plain:
+        some = scores.of(genre)
+        written = next((s for s in some if s.name == score), None) or rnd.choice(
+            [s for s in some if not avoid.startswith(s.name)] or some
+        )
+        if key is None:  # around where it was written, so its sounds stay in their best range
+            tone = (written.root + rnd.choice((-2, -1, 0, 0, 0, 1, 2))) % 12
+            mode = written.key.split()[1]
     mode = mode or g.scale
     scale, root = SCALES[mode], 48 + tone
     if chords:
@@ -625,7 +794,7 @@ def compose(
         prog = [diatonic(scale, root, d, g.seventh) for d in rnd.choice(g.progression)]
     if len(prog) < 4:
         prog = (prog * 4)[:4]
-    bpm = tempo or g.tempo
+    bpm = tempo or (written.tempo if written else g.tempo)
     found = samples()
     name = name or f"{g.name} {KEYS[tone]} {mode}"
     edits: list[dict[str, Any]] = [
@@ -641,7 +810,7 @@ def compose(
         levels |= dict(zip(("bass", "chords", "lead"), UP[genre], strict=True))
     parts = list(DRUMS)
     for i, part in enumerate(parts):
-        hit = str(drum(part, genre, found))
+        hit = str(kits.piece(genre, part) if written else drum(part, genre, found))
         edits.append(
             {"do": "instrument", "index": i, "name": part.title() if part != "open" else "Open hat",
              "sound": hit, "color": COLOR[part],
@@ -649,6 +818,9 @@ def compose(
              "cut": part in ("open",)}
         )  # fmt: skip
     tonal = [(x, x.title(), tune(genre, x)) for x in ("bass", "chords", "lead")]
+    if written:
+        tonal = [(x, x.title(), written.sounds[x]) for x, _, _ in tonal]
+        levels |= {x: sits(x, sound) for x, _, sound in tonal}
     for part, label, sound in tonal:
         i = len(parts)
         parts.append(part)
@@ -656,10 +828,14 @@ def compose(
             {"do": "instrument", "index": i, "name": label, "sound": str(catalog.sound(sound)),
              "color": COLOR[part], "insert": i + 1, "volume": levels[part], "cut": part == "bass"}
         )  # fmt: skip
+    if written:
+        extra = _more(written, genre, len(parts))
+        edits += extra
+        parts += [str(MORE_OF[e["name"]]) for e in extra if e["do"] == "instrument"]
     ch = {p: str(i) for i, p in enumerate(parts)}
 
     # mix
-    for part in parts:
+    for part in parts[:8]:
         edits.append({"do": "strip", "insert": int(ch[part]) + 1, "color": COLOR[part],
                       "name": "Open hat" if part == "open" else part.title()})  # fmt: skip
     chords_insert = int(ch["chords"]) + 1
@@ -678,43 +854,63 @@ def compose(
     ]  # fmt: skip
     if ours():
         free = {chords_insert: 1 + len(g.chord_fx), lead: 2, int(ch["snare"]) + 1: 1}
-        edits += mixed(genre, ch, free)
+        push = written.mix.get("master", 0.0) if written else 0.0
+        edits += mixed(genre, ch, free, push)
     else:
         edits += [
             {"do": "effect", "insert": 0, "slot": 0, "effect": "Fruity Soft Clipper"},
             {"do": "effect", "insert": 0, "slot": 1, "effect": "limiter"},
         ]
 
+    if written:
+        edits += _around(ch, genre) + _balance(edits, written, ch)
+
     # patterns
+    beat, light = (written.beat, written.light) if written else (g.beat, g.light)
+    swing = written.swing if written else g.swing
+
     def drums(pid: str, label: str, beat: dict[str, str], color: str, bars: int = 2) -> None:
         e: dict[str, Any] = {"do": "pattern", "id": pid, "name": label, "color": color,
                              "bars": bars}  # fmt: skip
         cells = {ch[p]: row_cells(row, bars * 16) for p, row in beat.items()}
         for c in cells.values():  # a little human
             c[:] = [max(1, min(127, v + rnd.randint(-7, 7))) if v else 0 for v in c]
-        if g.swing:
-            e["roll"] = {k: swung(v, g.swing) for k, v in cells.items()}
+        if swing:
+            e["roll"] = {k: swung(v, swing) for k, v in cells.items()}
         else:
             e["rows"] = cells
         edits.append(e)
 
-    drums("beat", "Beat", g.beat, COLOR["kick"])
-    drums("light", "Light beat", g.light, COLOR["hat"])
-    fill = {p: row_cells(r, 32) for p, r in g.beat.items()}
-    fill["kick"] = [v if i < 24 else 0 for i, v in enumerate(fill["kick"])]
-    fill["snare"] = [v if i < 24 else 0 for i, v in enumerate(fill["snare"])]
-    for i, v in zip(range(24, 32), (70, 0, 80, 0, 90, 96, 104, 116), strict=True):
-        fill["snare"][i] = v
-    edits.append({"do": "pattern", "id": "fill", "name": "Fill", "color": COLOR["perc"], "bars": 2,
-                  "rows": {ch[p]: r for p, r in fill.items()}})  # fmt: skip
-    for part, notes in (
-        ("bass", play_bass(g, prog)),
-        ("chords", play_chords(g, prog)),
-        ("lead", play_lead(g, scale, root, prog, rnd)),
-    ):
-        edits.append({"do": "pattern", "id": part, "name": part.title(), "color": COLOR[part],
-                      "bars": len(prog), "roll": {ch[part]: notes}})  # fmt: skip
+    drums("beat", "Beat", beat, COLOR["kick"])
+    drums("light", "Light beat", light, COLOR["hat"])
+    fill = {p: row_cells(r, 32) for p, r in beat.items()}
+    ends = ENDS.get(genre, ENDS[""]) if written else ENDS[""]
+    for p, end in ends.items():
+        fill[p] = fill[p][: 32 - len(end)] + row_cells(end, len(end))
+    e: dict[str, Any] = {"do": "pattern", "id": "fill", "name": "Fill", "color": COLOR["perc"],
+                         "bars": 2}  # fmt: skip
+    if swing:
+        e["roll"] = {ch[p]: swung(r, swing) for p, r in fill.items()}
+    else:
+        e["rows"] = {ch[p]: r for p, r in fill.items()}
+    edits.append(e)
+    if written:
+        by = scores.moved(written, key, tone, mode != "major")
+        edits += _written(written, ch, by, rnd)
+    else:
+        like = None if plain or not ours() else rnd.choice(scores.of(genre))
+        for part, notes in (
+            (x, over(like, x, prog, scale, root)) for x in ("bass", "chords", "lead")
+        ) if like else (
+            ("bass", play_bass(g, prog)),
+            ("chords", play_chords(g, prog)),
+            ("lead", play_lead(g, scale, root, prog, rnd)),
+        ):  # fmt: skip
+            edits.append({"do": "pattern", "id": part, "name": part.title(), "color": COLOR[part],
+                          "bars": len(prog), "roll": {ch[part]: notes}})  # fmt: skip
 
-    e: dict[str, Any] = {"do": "arrange", "seed": rnd.randrange(1 << 30), "avoid": avoid}
+    e = {"do": "arrange", "seed": rnd.randrange(1 << 30), "avoid": avoid}
+    if written:
+        e |= {"form": written.name, "exact": True}
     edits += [e, {"do": "arrange", "how": "keep"}]
     return effects(edits)

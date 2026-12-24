@@ -54,9 +54,10 @@ def new(
     tempo: Annotated[float | None, typer.Option()] = None,
     chords: Annotated[str | None, typer.Option(help="e.g. 'Am F C G', one per bar")] = None,
     name: Annotated[str | None, typer.Option()] = None,
+    song: Annotated[str | None, typer.Option(help="One of the genre's songs, by name.")] = None,
 ) -> None:
     """Start a song, blank or in a genre: `fruity new trance --key "A minor"`."""
-    params = {"genre": genre, "key": key, "tempo": tempo, "name": name,
+    params = {"genre": genre, "key": key, "tempo": tempo, "name": name, "score": song,
               "chords": chords.split() if chords else None}  # fmt: skip
     r = _run(ctx, "project.new", {k: v for k, v in params.items() if v})
     _out(ctx, f"{r['name']}, {r['length']} bars. `fruity open` puts it in FL")
@@ -66,6 +67,8 @@ def genres(ctx: typer.Context) -> None:
     """The genres `fruity new` can build."""
     for g in _run(ctx, "templates", {})["genres"]:
         typer.echo(f"  {g['id']:<12} {g['tempo']:>5} BPM  {g['about']}")
+        for s in g.get("songs", []):
+            typer.echo(f"  {'':<12} {s['tempo']:>5} BPM  {s['name']}: {s['about']}")
 
 
 def open_(

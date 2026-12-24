@@ -514,7 +514,8 @@ def add(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
 def channel_for(song: model.Project, part: str, genre: str) -> int:
     """The song's channel with this drum's sample: the one it has, or a new one."""
     path = str(sound(part, genre))
-    have = next((i for i, r in enumerate(song.rack) if r.sound.lower() == path.lower()), None)
+    same = {path.lower(), str(kits.piece(genre, part)).lower()}  # FL's, or FruityLang's own kit
+    have = next((i for i, r in enumerate(song.rack) if r.sound.lower() in same), None)
     if have is not None:
         return have
     color, level, pan = _look(part, genre)

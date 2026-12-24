@@ -113,7 +113,7 @@ def test_the_same_drum_is_loaded_once(engine: Engine) -> None:
     first = drums.add(studio, {"id": "house-four-on-the-floor", "bars": 4})
     assert len(studio.project.rack) == before  # the song has those four already
     again = drums.add(studio, {"id": "house-ride-lift", "bars": 4, "start": 4})
-    assert len(studio.project.rack) == before + 1  # only the ride is new
+    assert len(studio.project.rack) == before  # nor another ride: its crash channel has it
     assert not set(first["lanes"]) & set(again["lanes"])
 
 

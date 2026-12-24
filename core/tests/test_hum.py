@@ -26,7 +26,7 @@ TUNE = [
 def studio(tmp_path: Path) -> Iterator[Studio]:
     fl = FakeFL(project=demo_project())
     eng = make_engine(fl, fake=True, tmp=tmp_path)
-    eng.studio.new("house", seed=5)
+    eng.studio.new("house", seed=5, key="A minor")
     yield eng.studio
     eng.close()
     fl.stop()
@@ -74,11 +74,11 @@ def test_a_quiet_room_is_no_tune() -> None:
 
 def test_it_lands_on_the_track_with_the_lead_playing_it(studio: Studio) -> None:
     before = len(studio.project.clips)
-    out = studio.recorder.hum(sing(TUNE, 124), 7, 0, 124, 0.5)
+    out = studio.recorder.hum(sing(TUNE, 124), 4, 0, 124, 0.5)
     song = studio.project
     clip = next(c for c in song.clips if c.id == out["clip"])
     assert len(song.clips) == before + 1
-    assert (clip.lane, clip.start, clip.bars) == (7, 0, 2)
+    assert (clip.lane, clip.start, clip.bars) == (4, 0, 2)
     assert song.rack[int(out["channel"])].name == "Lead"
     pattern = song.pattern(clip.pattern)
     assert pattern is not None and pattern.name == "Hum 1"
@@ -184,7 +184,7 @@ def test_an_empty_track_hums_in_the_nearest_tracks_sound(studio: Studio) -> None
     lead = next(i for i, x in enumerate(song["lanes"]) if x["name"] == "Lead")
     song["clips"] = [c for c in song["clips"] if c["lane"] != lead]
     studio.put(song)
-    out = studio.recorder.hum(sing(TUNE, 124), lead + 1, 0, 124, 0.5)
+    out = studio.recorder.hum(sing(TUNE, 124), lead, 0, 124, 0.5)
     chords = next(i for i, x in enumerate(studio.project.lanes) if x.name == "Chords")
     assert studio.project.rack[int(out["channel"])].name == "Chords" and out["from"] == chords
 

@@ -817,7 +817,7 @@ class Studio:
         heard = listen(data, tempo)
         title = re.sub(r"\s*[\[(].*?[\])]", "", name).strip() or "From audio"
         song = edits.apply(model.Project(), genres.compose(
-            "house", key=heard.key, tempo=heard.tempo, name=title, seed=1))  # fmt: skip
+            "house", key=heard.key, tempo=heard.tempo, name=title, seed=1, plain=True))  # fmt: skip
         song.patterns, song.clips, song.automation, song.sections = [], [], [], []
         song.genre, song.arrangements[0].name = "", "Arrangement 1"
         drums = {i: {s: (v, 0) for s, v in enumerate(heard.drums[part]) if v}
