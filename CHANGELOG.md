@@ -2,6 +2,33 @@
 
 ## [Unreleased]
 
+### 0.30.0 · Seven new instruments, and your kalimba (25 December 2026)
+
+**Play your kalimba.** Open Kimbala and press "Play your kalimba": 42 songs, from Hot Cross Buns to Greensleeves, Canon and
+Arirang, and six made for FruityLang. The notes rise from underneath to the tine they belong to, for 17 or 21 keys, melody
+only or both thumbs. "Wait for me" stands still until the note is heard; "Keep time" tells how early or late you were. What
+you played goes onto the piano roll, or the song as it is written. Without a kalimba, click the tines.
+
+**Listen.** The other new button in Kimbala: play anything on a real kalimba, and it becomes notes on that sound's piano roll,
+as played or on the grid, and in the song's tempo if you like. Chords too. It says when your kalimba is tuned high or low.
+
+**Clips in the playlist's tempo and key, or their own.** Right-click a clip of notes or audio on the main playlist and choose
+for each: the playlist's or the original. "Match the track above" gives it the tempo and key of the clip above it, and puts
+its first beat on the beat. A clip that follows the playlist keeps following when the tempo changes. Audio is always made
+anew from the original recording, so switching back and forth costs nothing. Pitching a sound is cleaner too.
+
+**Seven new instruments and effects, 345 presets.**
+- Kimbala: a kalimba with real tines, wood and buzz.
+- VoiceNox: everything a singer needs in one window, from tuning and breaths to the last polish.
+- Pawyano: Chiyo, a small white cat, sits down at the piano.
+- Oxy: classics and modern sounds for a 49 key keyboard, eight knobs that always do something.
+- AlleyWoop: a church choir, a full arena and a bouncing ball for a drum kit.
+- StationWagon: pens, clicks and paper, all in tune.
+- Dopamine: answer a few questions with pictures and get a sound, or build your own from wavetables, filters and envelopes.
+  100 presets built on 43 studies of what people enjoy in sound; the Why page says what those do and don't show.
+
+That makes 37 plugins and 1,192 presets.
+
 ### 0.29.0 · A good start (25 December 2026)
 
 **A blank song asks how you want to start.** Put down a chord, pick a VST, hum a tune, record your voice, pick a genre, or tap

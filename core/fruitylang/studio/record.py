@@ -167,8 +167,9 @@ class Recorder:
             whole = max(1, min(model.MAX_PATTERN, math.ceil(bars - 1e-6)))
             row = [100] + [0] * (whole * model.STEPS_PER_BAR - 1)
             pattern = model.Pattern(
-                id=new_id("p"), name=name, color=color, bars=whole, rows={str(index): row}
-            )
+                id=new_id("p"), name=name, color=color, bars=whole, rows={str(index): row},
+                own=model.Own(tempo=song.tempo or 0, key=song.key, asked=bool(song.key)),
+            )  # fmt: skip
             out = self.place(song, pattern, lane, start, min(bars, whole))
             s.put(song.model_dump())
         return {**out, "channel": index, "insert": insert, "path": str(path)}

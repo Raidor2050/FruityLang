@@ -54,7 +54,8 @@ def test_what_was_there_stays_and_the_genre_joins_it(studio: Studio) -> None:
     made = blend.blend(studio, "house", seed=1)
     p = studio.project
     assert made["added"] == ["drums", "bass", "lead"]  # the chords are the user's
-    assert p.pattern("own") == before.pattern("own")
+    mine, was = p.pattern("own"), before.pattern("own")
+    assert mine and was and mine.model_copy(update={"own": was.own}) == was
     assert next(c for c in p.clips if c.id == "c1") == before.clips[0]
     assert p.rack[0].sound == before.rack[0].sound and p.name == "Mine"
     assert p.genre == "house" and p.key == "G minor" and p.tempo == 124

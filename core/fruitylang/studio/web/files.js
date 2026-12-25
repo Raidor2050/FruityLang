@@ -65,6 +65,26 @@ async function flUse(path, lane = freeLane(), start = Math.floor(startBar)) {
   if (r.tempo) say(`${r.parts.join(", ")} from a MIDI file.`, [[`Use its tempo, ${r.tempo}`, () => sendTempo(r.tempo)], ["Dismiss", dismiss]]);
 }
 
+// ── whose tempo, whose key ───────────────────────────────────────────────
+/** A row of a clip's menu: the playlist's or its own. Nothing is lit where the clips differ. */
+function ftRow(clips, what, name) {
+  const row = el("div", "fit-row"), of = (c) => { const p = P.patterns.find(x => x.id === c.pattern), o = (p && p.own) || {}; const said = o[what === "tempo" ? "paced" : "keyed"]; return said || (what === "tempo" && auIs(p) ? "own" : what === "key" && auIs(p) ? "own" : "song"); };
+  const now = new Set(clips.map(of)), one = now.size === 1 ? [...now][0] : "", own = clips.length === 1 ? (P.patterns.find(x => x.id === clips[0].pattern) || {}).own || {} : {}, was = what === "tempo" ? (own.tempo ? `${Math.round(own.tempo * 10) / 10} BPM` : "") : own.key || "";
+  row.append(el("span", "", name), ...[["song", "Playlist", what === "tempo" ? `${Math.round((P.tempo || 120) * 10) / 10} BPM` : P.key || "The key of the song"], ["own", "Original", was || (what === "tempo" ? "The tempo it was made in" : "The key it was made in")]].map(([v, t, tip]) => { const b = btn(t, one === v ? "on" : "", () => { $("#menu").hidden = true; ftDo(clips, { [what]: v }); }, tip); b.ariaPressed = one === v; return b; })); return row;
+}
+function ftMenu(clips) {
+  const some = clips.filter(c => c.pattern && P.patterns.some(p => p.id === c.pattern)); if (!some.length || !P.rack.length) return [];
+  const box = el("div", "fit"), up = some.some(c => P.clips.some(x => x.lane < c.lane)), b = btn("Match the track above", "", () => { $("#menu").hidden = true; ftDo(some, { above: true }); }, up ? "The tempo, key and beat of the clip above it" : "There's no clip on a track above"); b.disabled = !up;
+  box.append(ftRow(some, "tempo", "Tempo"), ftRow(some, "key", "Key"), b); return [box];
+}
+async function ftDo(clips, how) {
+  if (ftDo.busy) return; ftDo.busy = true; job("working", how.above ? "Matching the track above" : "Fitting it"); let r;
+  try { await save(); r = await api("POST", "/studio/fit", { clips: clips.map(c => c.id), ...how }, { quiet: true }); } catch (e) { return job("error", e.message); } finally { ftDo.busy = false; }
+  await pullSong(r.clips); await loadChannels(); landClips(r.clips); const t = r.told[0] || {}, n = r.told.length, bpm = `${Math.round(t.tempo * 10) / 10} BPM`;
+  job("done", n > 1 ? `${n} clips fitted` : how.above ? `Matched to ${t.above}: ${[t.no_tempo ? "" : bpm, t.no_key ? "" : t.key].filter(Boolean).join(", ")}` : how.tempo ? bpm : t.key || "Its own key");
+  if (n === 1 && how.above && (t.no_key || t.no_tempo)) say(t.no_key && t.no_tempo ? "It has no clear tempo or key of its own, so only its place could change." : t.no_key ? "No clear key was heard in it, so its pitch stayed." : "It's too short to have a tempo, so its length stayed.", [["Undo", () => { dismiss(); timeTravel(undo, redo); }], ["Dismiss", dismiss]]);
+}
+
 // ── notes into audio ─────────────────────────────────────────────────────
 /** One recording that starts with its clip: there is nothing to turn into sound. */
 const auIs = (p) => !!p && !Object.values(p.roll || {}).some(n => n.length) && Object.entries(p.rows).every(([ch, row]) => row.every((v, i) => !v || !i) && isSample((P.rack[ch] || {}).sound) && (p.bars > 1 || P.rack[ch].cut));

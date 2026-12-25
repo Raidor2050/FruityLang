@@ -13,6 +13,8 @@
 Engine* make_synth(const Def& d);
 Engine* make_beatmaker(const Def& d);
 Engine* make_mix(const Def& d);
+Engine* make_voicenox(const Def& d);
+Engine* make_dopamine(const Def& d);
 
 namespace {
 
@@ -371,6 +373,8 @@ Engine* Engine::make(const Def& d) {
         case Def::TAKEONE: return new TakeOne(d);
         case Def::BEATMAKER: return make_beatmaker(d);
         case Def::PARING: case Def::GRIP: case Def::COLDPRESS: return make_mix(d);
+        case Def::VOICENOX: return make_voicenox(d);
+        case Def::DOPAMINE: return make_dopamine(d);
         default: return make_synth(d);
     }
 }

@@ -1,5 +1,6 @@
 // The synth behind The LangLibrary and every genre plugin.
 #include "body.h"
+#include "things.h"
 #include "engine.h"
 #include "waves.h"
 #include <array>
@@ -118,6 +119,7 @@ struct Voice {
     Line comb[2];
     OnePole nz[2], cd[2];
     Body body;
+    Things things;
     Noise n;
 };
 
@@ -280,6 +282,8 @@ struct Synth final : Engine {
             float touch = mix(1, o.vel, x(K::vel));
             o.body.strike(kind, o.to, touch, x(K::body_tone), x(K::body_decay), rate, rnd.bits());
         } else o.body.n = 0;
+        if (int kind = pick(K::thing)) o.things.start(kind, o.to, mix(1, o.vel, x(K::vel)), x(K::thing_tone), x(K::thing_ring), rate, rnd.bits());
+        else o.things.kind = 0;
     }
     void hit(int key, float vel) {
         auto& all = kits();
@@ -466,20 +470,25 @@ struct Synth final : Engine {
             }
             o.qk = e;
         }
-        if (o.body.n) {
+        if (o.body.n || o.things.kind) {
             std::memset(L, 0, sizeof L), std::memset(R, 0, sizeof R);
-            o.body.run(L, R, n, semis(key - o.to + x(K::a_fine) / 100 * 0), x(K::body_level));
+            if (o.things.kind) {
+                o.things.run(L, R, n, semis(key - o.to), o.down || o.held);
+                for (int i = 0; i < n; i++) L[i] *= x(K::thing_level), R[i] *= x(K::thing_level);
+            }
+            if (o.body.n) o.body.run(L, R, n, semis(key - o.to + x(K::a_fine) / 100 * 0), x(K::body_level));
             float a = o.in, b = x(K::e_a) > .005f ? a + (1 - a) * (1 - std::exp(-n * 2.2f / (x(K::e_a) * rate))) : 1, r0 = o.rel;
             bool gone = !o.down && !o.held;
-            float r1 = gone ? r0 * std::exp(-n * 4.6f / (std::fmax(x(K::e_r), o.body.holds ? .01f : .06f) * rate)) : r0;
+            float r1 = gone ? r0 * std::exp(-n * 4.6f / (std::fmax(x(K::e_r), o.body.holds || o.things.kind ? .01f : .06f) * rate)) : r0;
             for (int i = 0; i < n; i++) {
                 float f = (float)i / n, g = mix(a, b, f) * mix(r0, r1, f) * dip;
                 bl[i] += L[i] * g * touch * .42f * (1 - std::fmax(0, pan)), br[i] += R[i] * g * touch * .42f * (1 + std::fmin(0, pan));
             }
             o.in = b, o.rel = r1;
         }
-        bool silent = !o.body.n || o.rel < 1e-4f || (((int)(o.age * rate) / CHUNK) % 64 == 0 && o.body.left() < 2e-5f);
-        bool quiet = o.amp.stage == Env::IDLE || (x(K::a_level) + x(K::b_level) + x(K::sub) + x(K::noise) < .001f && (o.body.n != 0 || !o.down));
+        if (o.things.kind && (o.rel < 1e-4f || o.things.done())) o.things.kind = 0;
+        bool silent = (!o.body.n || o.rel < 1e-4f || (((int)(o.age * rate) / CHUNK) % 64 == 0 && o.body.left() < 2e-5f)) && !o.things.kind;
+        bool quiet = o.amp.stage == Env::IDLE || (x(K::a_level) + x(K::b_level) + x(K::sub) + x(K::noise) < .001f && (o.body.n != 0 || pick(K::thing) || !o.down));
         if (silent && quiet && o.qk <= 1e-4f) o.on = false;
         pic[0] = std::fmax(pic[0], o.qk * x(K::quake)), pic[1] = key, pic[2] = std::fmax(pic[2], std::fmin(1, std::fabs(o.to - o.at) / 7)), pic[3] = std::fmax(pic[3], o.amp.v);
         (void)t;

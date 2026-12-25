@@ -153,7 +153,7 @@ function laneDown(e, body, li) {
 /** What the menu of a clip says when several are picked. */
 function manyMenu(e, c) {
   const items = pickedOnes(); if (items.length < 2 || !isPicked(c.id)) return null; const n = clipCount(items.length), off = items.every(x => x.mute), at = cutSpot(e, c);
-  return [[`${off ? "Unmute" : "Mute"} ${n}`, () => muteItems(items)], ["Duplicate to the right", () => repeatItems(items)], [`Copy ${n}`, () => copyItems(items)], [`Cut ${n}`, () => copyItems(items, true)], ...auMenu(items), ...(at !== null ? [["Split all of them here", () => splitItems(items, at)]] : []), [`Delete ${n}`, () => removeItems(items), "danger"]];
+  return [[`${off ? "Unmute" : "Mute"} ${n}`, () => muteItems(items)], ["Duplicate to the right", () => repeatItems(items)], [`Copy ${n}`, () => copyItems(items)], [`Cut ${n}`, () => copyItems(items, true)], ...ftMenu(items), ...auMenu(items), ...(at !== null ? [["Split all of them here", () => splitItems(items, at)]] : []), [`Delete ${n}`, () => removeItems(items), "danger"]];
 }
 
 // ── keys ─────────────────────────────────────────────────────────────────

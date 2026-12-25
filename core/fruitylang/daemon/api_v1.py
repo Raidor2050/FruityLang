@@ -38,6 +38,7 @@ from fruitylang.studio import (
     orders,
     singing,
     skins,
+    tines,
     voices,
     wishes,
 )
@@ -1255,6 +1256,15 @@ def build(
 
         return wrap(lambda: bounce.bounce(engine.studio, body))
 
+    @api.post("/studio/fit")
+    def studio_fit(body: JsonBody) -> Any:
+        """{"clips": [id, ...], "tempo"?: "song" | "own", "key"?: "song" | "own", "above"?: true}:
+        clips of notes or audio in the playlist's tempo and key, in the ones they were made in, or
+        as the clip on the track above them."""
+        from fruitylang.studio import fitting
+
+        return wrap(lambda: fitting.fit(engine.studio, body))
+
     @api.get("/library/audio")
     def library_audio(path: str) -> Any:
         """The audio of a library sample, to preview it (free sounds download on first use)."""
@@ -1411,6 +1421,19 @@ def build(
                     engine.studio.turns.hush()
                 here.demo(bool(body["demo"]), float(body.get("tempo") or 120))
             return {"at": "try"}
+
+        return wrap(go)
+
+    @api.post("/suite/tines")
+    def suite_tines(data: Upload, rate: float, step: float = 0.0) -> Any:
+        """The body is a kalimba recording (32-bit floats, one channel): its notes, in seconds, how
+        its tuning is off in cents, and with `step` (a sixteenth of the song) the player's own."""
+
+        def go() -> dict[str, Any]:
+            import numpy as np
+
+            got = tines.listen(np.frombuffer(data[: len(data) // 4 * 4], "<f4"), rate)
+            return got | {"step": tines.beat([n[0] for n in got["notes"]], step)}
 
         return wrap(go)
 

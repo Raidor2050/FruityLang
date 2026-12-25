@@ -115,6 +115,7 @@ and an open Studio window updates live.
 | --- | --- |
 | `GET /studio/start?genre=`, `POST /studio/start` | A blank song's first steps: a small kit and sounds for chords; then `{"genre", "tempo", "bars"?, "hits": {"kick": [[step, velocity]]}, "chords"?, "keys"?}` onto the playlist. |
 | `POST /studio/bounce` | `{"clips": [id]}`: clips of notes become audio, on the same mixer tracks. Returns `clips` and `skipped` (already audio). |
+| `POST /studio/fit` | `{"clips": [id], "tempo"?: "song" or "own", "key"?: "song" or "own", "above"?: true}`: clips in the playlist's tempo and key, in the ones they were made in, or as the clip on the track above. Returns `told`: what each is in now. |
 | `GET /files?path=` | A folder of this PC: `folders`, `files` (sounds and MIDI only), `up`, and `places` to begin. |
 | `GET /files/shape?path=` | What a file looks like: `peaks` of a sound, `notes` of a MIDI file, `seconds`. |
 | `GET /files/audio?path=` | Hear it before it's used. A MIDI file is played on the sounds it would get. |
@@ -240,6 +241,7 @@ what was done to FL (tempo, levels, scripts). Edits to the song are undone in th
 | `POST /studio/genre` | `{"genre", "seed"?}`: listens to the open song (key, a chord a bar, tempo, which parts there are) and adds what the genre has and it doesn't, on new tracks. Nothing is replaced; another genre's beat and bass that nobody changed are muted. Answers with `added`, `found` (`key`, `chords`, `bars`), `clips`, `lanes`, `muted` and `tempo` as `[before, after]`. MCP: `song_genre`. |
 | `GET /suite` | FruityLang's own plugins: `id`, `name`, `kind`, `params`, `presets`, `look`. They play in the app without FL. |
 | `POST /suite/try`, `DELETE /suite/try` | `{"plugin", "preset", "knobs"?}`: hear one without putting it in the song, and stop. |
+| `POST /suite/tines?rate=&step=` | The body is a kalimba recording (32-bit floats, one channel). Returns `notes` (`[start, length, note, velocity]` in seconds), `cents` (how it is tuned) and `step` (the player's own sixteenth). |
 | `GET /suite/scope?at=` | 32-bit floats: left and right level, the beat, eight facts about the sound, then its last 512 samples. |
 | `POST /record/hum/voice` | `{"clip", "split"?}`: a hummed clip plays its notes or its recording. With `split` the notes stay and the recording gets a track of its own. |
 | `GET /fl/traffic` | `?seconds=`: what went to FL: messages a second, how long FL took for each kind, how long the slowest waited, and how many knob values never had to be sent. See [the rules](fl-rules.md). |

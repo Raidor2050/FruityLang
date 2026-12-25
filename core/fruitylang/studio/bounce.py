@@ -129,8 +129,9 @@ def bounce(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                 if ch < len(song.rack) and song.rack[ch].sound and not song.rack[ch].mute:
                     groups[song.rack[ch].insert or 0].append(ch)
             fresh = model.Pattern(
-                id=new_id("p"), name=f"{pat.name} audio"[:60], color=pat.color, bars=bars
-            )
+                id=new_id("p"), name=f"{pat.name} audio"[:60], color=pat.color, bars=bars,
+                own=model.Own(tempo=tempo, key=song.key, asked=bool(song.key)),
+            )  # fmt: skip
             for insert, channels in groups.items():
                 x = _render(studio, _only(song, clip, channels), tempo)
                 x = _trim(x, int(clip.bars * 240 / tempo * RATE))

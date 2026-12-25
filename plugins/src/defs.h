@@ -36,15 +36,17 @@ struct Def {
     int index = 0;
     std::string id, name, tag, line, look;  // look: "scene colour colour colour knob"
     std::string genre;                      // FruityLang's genre id, when it has one
-    enum Role : uint8_t { SYNTH, HALO, BOOMERANG, JUICER, PULP, BREATHER, DRIFT, TIMEPEEL, TAKEONE, BEATMAKER, PARING, GRIP, COLDPRESS } role = SYNTH;
+    enum Role : uint8_t { SYNTH, HALO, BOOMERANG, JUICER, PULP, BREATHER, DRIFT, TIMEPEEL, TAKEONE, BEATMAKER, PARING, GRIP, COLDPRESS, VOICENOX, DOPAMINE } role = SYNTH;
     std::vector<Param>* params = nullptr;
     std::vector<Macro> macros;
     std::vector<Preset> presets;
     int find(const std::string& id) const;
     std::string says(int i) const;  // what a knob does, in a line
-    bool effect() const { return role != SYNTH && role != BEATMAKER; }
+    bool effect() const { return role != SYNTH && role != BEATMAKER && role != DOPAMINE; }
 };
 
+std::vector<Param>& voicenox_knobs();  // voicenox.cpp
+std::vector<Param>& dopamine_knobs();  // dopamine.cpp
 std::vector<Def>& plugins();   // parsed once from the plugins.txt inside the DLL
 std::string describe();        // all of it as JSON
 const char* resource(int id, size_t& size);  // a file packed into the DLL
@@ -55,6 +57,8 @@ int which();                   // which plugin this copy of the DLL is (see PICK
 #define SYNCS "Free,4 bars,2 bars,1 bar,1/2,1/4 dot,1/4,1/8 dot,1/4 trip,1/8,1/8 trip,1/16,1/16 trip,1/32"
 #define ECHOES "1/2,1/4 dot,1/4,1/8 dot,1/4 trip,1/8,1/8 trip,1/16"
 #define KITS "Off,Trap,Drill,House,Trance,Techno,Drum and bass,Lo-fi,Boom bap,Future bass,Synthwave,Reggaeton,Afrobeats,Amapiano"
+// Things that aren't synths or strings (things.h). This list is saved by position too: it never grows, a new one would.
+#define THINGS "Off,Steel tine,Bamboo tine,Buzz tine,Glass tine,Meow,Purr,Trill,Collar bell,Paw kit,Church choir,Dribble,Swish,Court horn,Court kit,Click pen,Nib,Pencil,Marker,Stapler,Glass pen,Desk kit,Tonewheel,Reed piano,Clav,String machine,Choir tape"
 #define KNOB(id, name, unit, kind, lo, hi, def) X(id, name, unit, kind, lo, hi, def, "")
 #define PCT(id, name, def) X(id, name, "%", LIN, 0, 1, def, "")
 #define PICKS(id, name, def, all) X(id, name, "", LIST, 0, 0, def, all)
@@ -91,7 +95,8 @@ int which();                   // which plugin this copy of the DLL is (see PICK
     PCT(pump, "Pump", 0) PICKS(pump_rate, "Pump Rate", 0, "1/4,1/2,1/8,1/16") PCT(glue, "Glue", 0) PCT(width, "Width", .5f) KNOB(volume, "Volume", "dB", DB, -36, 12, 0) \
     PCT(life, "Life", 0) PCT(strike, "Strike", 0) PICKS(strike_type, "Strike With", 0, "Click,Pick,Key,Breath,Thump,Chiff") PCT(spread, "Key Spread", 0) PCT(polish, "Polish", 0) \
     PCT(quake, "Impact", 0) KNOB(quake_len, "Impact Length", "s", CUBE, .05f, 5, .9f) KNOB(fall, "Fall Away", "st", LIN, 0, 36, 0) \
-    PCT(speakers, "Small Speakers", 0) PCT(anchor, "Solid Lows", 0)
+    PCT(speakers, "Small Speakers", 0) PCT(anchor, "Solid Lows", 0) \
+    PICKS(thing, "Object", 0, THINGS) PCT(thing_level, "Object Level", .8f) PCT(thing_tone, "Object Tone", .5f) PCT(thing_ring, "Object Ring", .5f)
 
 namespace K {
 enum {

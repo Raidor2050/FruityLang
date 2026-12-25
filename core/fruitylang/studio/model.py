@@ -25,6 +25,22 @@ def _midi(v: int) -> int:
     return max(0, min(127, int(v)))
 
 
+class Own(BaseModel):
+    """The tempo and key a pattern was made in, and which ones it plays in now (fitting.py)."""
+
+    tempo: float = Field(default=0, ge=0, le=999)  # 0: not known yet
+    key: str = ""
+    first: float = 0  # a recording: its first beat, in seconds
+    asked: bool = False  # a recording: it was listened to, whatever came of it
+    beat: float = Field(default=0, ge=0, le=64)  # how long a bar of its own is now; 0: as it lies
+    shift: int = Field(default=0, ge=-48, le=48)  # semitones from its own key
+    turned: str = ""  # its own key's scale, when the song's key change gave it another
+    paced: Literal["", "song", "own", "above"] = ""  # whose tempo was picked for it
+    keyed: Literal["", "song", "own", "above"] = ""
+    to: float = 0  # "above": the tempo it follows
+    room: tuple[float, float] | None = None  # (bars, bars it would be) where another clip is near
+
+
 class Pattern(BaseModel):
     id: str
     name: str = "Pattern"
@@ -44,6 +60,7 @@ class Pattern(BaseModel):
     # hummed: wav (the recording), twin (the pattern that plays it, or the notes of one that
     # does), voice ("1" on the one that plays it)
     hum: dict[str, str] = Field(default_factory=dict)
+    own: Own = Field(default_factory=Own)
 
     @field_validator("color")
     @classmethod
@@ -128,6 +145,7 @@ class Instrument(BaseModel):
     pan: float | None = Field(default=None, ge=-1, le=1)
     source: str = ""  # the recording as it was, when `sound` is a re-pitched copy
     pitch: int = Field(default=0, ge=-24, le=24)
+    stretch: float = Field(default=1, ge=0.25, le=4)  # and how much longer that copy is
     cut: bool = False  # a new note stops the last one (808s, hats)
     mute: bool = False
     solo: bool = False

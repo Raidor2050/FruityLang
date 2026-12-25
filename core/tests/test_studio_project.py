@@ -35,6 +35,8 @@ def test_key_changes_move_notes_but_not_drums() -> None:
     assert up.patterns[0].rows == song.patterns[0].rows
     assert (up.key, up.original_key) == ("D major", "C major")
     home = keys.change(up, "C major", up.key, names)
+    for p in home.patterns:
+        p.own = model.Own()  # it remembers which key it was made in
     assert home.patterns == song.patterns and home.original_key == "C major"
     minor = keys.change(song, "C minor", "C major", names)
     assert [n[2] for n in minor.patterns[0].roll["1"]] == [60, 63]  # the third goes minor

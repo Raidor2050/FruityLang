@@ -353,7 +353,9 @@ def put(out: model.Project, song: dict[str, Any], lane: int, tempo: float) -> li
         bars = max(1, min(model.MAX_PATTERN, math.ceil(song["seconds"] * tempo / 240)))
         row = [100] + [0] * (bars * model.STEPS_PER_BAR - 1)
         p = model.Pattern(id=new_id("p"), name=NAMES[name], color=COLORS[name], bars=bars,
-                          rows={str(index): row})  # fmt: skip
+                          rows={str(index): row},
+                          own=model.Own(tempo=song.get("tempo") or 0, key=song.get("key") or "",
+                                        asked=True))  # fmt: skip
         while len(out.lanes) <= lane:
             out.lanes.append(model.Lane(name=f"Track {len(out.lanes) + 1}"))
         if out.lanes[lane].name == f"Track {lane + 1}":

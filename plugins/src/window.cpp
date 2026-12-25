@@ -393,7 +393,7 @@ struct Window final : View {
     void play_page(float fade) {
         if (def->role == Def::BEATMAKER) return beat_page(fade);
         std::vector<int> all;
-        int to = def->effect() ? def->role == Def::TIMEPEEL ? 10 : e->count : K::m1 + (int)def->macros.size();
+        int to = def->effect() ? def->role == Def::TIMEPEEL ? 10 : def->role == Def::VOICENOX ? 13 : e->count : def->role == Def::DOPAMINE ? 9 : K::m1 + (int)def->macros.size();
         for (int i = 1; i < to; i++) if (def->role != Def::TAKEONE || i > 1) all.push_back(i);
         int n = (int)all.size();
         float y = def->effect() ? 524.f : 462.f, r = n > 10 ? 25.f : n > 9 ? 28.f : 32.f, gap = 900.f / n;

@@ -72,6 +72,10 @@ def mark(p: model.Project) -> str:
             ins.pop("solo")
         if not ins["held"]:
             ins.pop("held")
+    for ins in doc["rack"]:
+        ins.pop("stretch")  # newer than 0.29, and it is in the sound's own file
+    for pat in doc["patterns"]:
+        pat.pop("own")
     for item in [*doc["rack"], *doc["mixer"].values()]:
         item.pop("fresh", None)
         item.pop("late", None)

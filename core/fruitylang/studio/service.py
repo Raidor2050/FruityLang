@@ -23,6 +23,7 @@ from fruitylang.studio import (
     blend,
     catalog,
     edits,
+    fitting,
     foreign,
     genres,
     hand,
@@ -116,6 +117,7 @@ class Studio:
         self._library: list[assets.Sound] | None = None
         self.lock = threading.RLock()
         self.rev = 0
+        self._fits = 0  # which change of tempo the clips are being fitted to
         self._run = secrets.token_hex(3)  # copies of an earlier run mean nothing to this one
         self.song = 0  # counts the songs opened: an edit of the last one isn't for this one
         self.copies = Copies()
@@ -224,6 +226,7 @@ class Studio:
                 project.linked, project.built, project.base = old.linked, old.built, old.base
             if project.linked == old.linked:
                 model.mark_changes(old, project)
+            fitting.born(old, project)
             self.project = project
             model.save(project, self.path)
             self.rev += 1
@@ -741,13 +744,45 @@ class Studio:
             out = self.engine.op("transport.set_tempo", {"bpm": bpm})
         with self.lock:
             told = "result" in out and not self.files.stale()
-            self.project = self.project.model_copy(update={"tempo": bpm})
+            song = self.project.model_copy(update={"tempo": bpm})
+            if self.project.tempo and self.project.tempo != bpm:
+                song = song.model_copy(deep=True)
+                fitting.born(self.project, song)
+            self.project = song
             if told:
                 self.hand.agreed(self.project)
             model.save(self.project, self.path)
         if self.player.alone:
             self.player.refresh()
+        self._refit()
         return out
+
+    def _refit(self) -> None:
+        """Clips that follow the playlist's tempo, or keep to their own, after it changed.
+        Recordings are made anew, which takes a while, so it happens beside everything else."""
+        if not any(p.own.paced for p in self.project.patterns):
+            return
+        self._fits += 1
+        mine = self._fits
+
+        def go() -> None:
+            for _ in range(20):
+                song = self.project.model_copy(deep=True)
+                rev = self.rev
+                try:
+                    if not fitting.follow(song):
+                        return
+                except Exception:
+                    log.exception("fitting clips to the new tempo")
+                    return
+                with self.lock:
+                    if mine != self._fits:
+                        return
+                    if rev == self.rev and song.tempo == self.project.tempo:
+                        self.put(song.model_dump())
+                        return
+
+        threading.Thread(target=go, name="fitting", daemon=True).start()
 
     def channels(self) -> list[dict[str, Any]]:
         """FL's channel rack, or nothing while FL is away. The song's when it does without FL."""
@@ -766,6 +801,10 @@ class Studio:
                 self.project, data, self.rack(), name=name, start=start, lane=lane,
                 grow=bool(self.project.rack),
             )  # fmt: skip
+            had = {p.id for p in self.project.patterns}
+            for p in project.patterns:
+                if p.id not in had:
+                    p.own.tempo = float(report.get("tempo") or 120)
             return {**self.put(project.model_dump()), **report}
 
     # ── keys ──────────────────────────────────────────────────────────────

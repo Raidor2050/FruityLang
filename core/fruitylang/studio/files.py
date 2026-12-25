@@ -85,6 +85,7 @@ def fingerprint(p: model.Project) -> str:
         pat.pop("source", None)  # FL's file has no use for these
         pat.pop("hum", None)
         pat.pop("genre", None)
+        pat.pop("own", None)
     for lane in [*doc["lanes"], *(x for a in doc["arrangements"] for x in a["lanes"])]:
         if not lane["solo"]:  # newer than 0.9.4
             lane.pop("solo")
@@ -92,6 +93,7 @@ def fingerprint(p: model.Project) -> str:
     for ins in doc["rack"]:
         ins.pop("solo")
         ins.pop("held")  # what it silences is in "mute"
+        ins.pop("stretch")  # it is in the sound's own file
     if not doc["swing"]:  # newer than 0.26
         doc.pop("swing")
     for strip in doc["mixer"].values():
