@@ -186,3 +186,16 @@ def test_next_to_silence_has_no_key_and_no_tempo(tmp_path: Path) -> None:
     path = tmp_path / "quiet.wav"
     soundfile.write(path, np.zeros(RATE * 8), RATE)
     assert fitting.hear(str(path), 120) == {"tempo": 0.0, "key": "", "first": 0.0}
+
+
+def test_a_page_that_never_heard_of_it_doesnt_wipe_the_first_tempo() -> None:
+    s = Studio(song())
+    old = s.project.model_copy(deep=True)
+    s.project.tempo = 90
+    fitting.born(old, s.project)
+    sent = s.project.model_copy(deep=True)
+    for p in sent.patterns:
+        p.own = model.Own()
+    fitting.born(s.project, sent)
+    assert [p.own.tempo for p in sent.patterns] == [p.own.tempo for p in s.project.patterns]
+    assert sent.patterns[0].own.tempo == 120

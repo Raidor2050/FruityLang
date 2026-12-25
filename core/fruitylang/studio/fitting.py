@@ -500,6 +500,10 @@ def fit(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
 
 def born(old: model.Project, new: model.Project) -> None:
     """The song gets another tempo: notes that never had one of their own were made in the old."""
+    was = {p.id: p.own.tempo for p in old.patterns if p.own.tempo}
+    for p in new.patterns:  # an open page that hasn't heard of it yet sends the song without it
+        if not p.own.tempo and p.id in was and not is_audio(new, p):
+            p.own.tempo, p.own.beat = was[p.id], 1.0
     if not old.tempo or old.tempo == new.tempo:
         return
     had = {p.id for p in old.patterns}
