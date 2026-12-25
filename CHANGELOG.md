@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 0.32.0 · not out yet
+
+- **Add to the rack, from the Plugins tab:** when the channel rack is empty, the plugin gets a pattern of its own, named after the sound and already open.
+
+
 ### 0.31.0 · Create talks, and shows what's next (26 December 2026)
 
 **Your microphone, without the noise.** Recordings could have tiny gaps in them, many every second, which sounded like a

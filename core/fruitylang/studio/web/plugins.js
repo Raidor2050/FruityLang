@@ -213,7 +213,7 @@ async function setStage(p, from) {
 async function usePlugin(p, preset, from, knobs) {
   const shot = $("#stage-pic"), src = staged && pid(staged) === pid(p) && shot.offsetWidth ? shot : $(`#plug-list .plug[data-pid="${CSS.escape(pid(p))}"]`) || from, fly = src && flyFrom(src, { img: await artURL(p).catch(() => ""), label: preset ? preset.preset.split("/").pop() : p.name, color: LY.list.some(x => x.id === p.ours) ? "#" + LY.list.find(x => x.id === p.ours).look.split(" ")[0] : hue(p.group || p.name) }), turned = knobs && Object.keys(knobs).length;
   lyRest();
-  if (p.kind !== "effect") { const ch = await addSound(preset ? preset.path : p.path, undefined, fly || undefined); if (!ch) return; if (turned && P.rack[ch.index]) edit(() => (P.rack[ch.index].knobs = knobs)); if (!fly) { goView("rack"); arriveRow(ch.index); } return; }
+  if (p.kind !== "effect") { const first = !P.rack.length && !CH.length, ch = await addSound(preset ? preset.path : p.path, undefined, fly || undefined); if (!ch) return; if (turned && P.rack[ch.index]) edit(() => (P.rack[ch.index].knobs = knobs)); if (first) firstPattern(ch); if (!fly) { goView("rack"); arriveRow(ch.index); } return; }
   if (!MX.length) try { MX = await api("GET", "/mixer", undefined, { quiet: true }); } catch { MX = []; }
   const put = (i) => { closePop(); goView("mixer"); loadMixer().then(() => addEffect(i, preset ? preset.path || preset.name : p.path || p.name, fly, turned ? knobs : null)); }; if (MX.length < 2) return put(MX[0]?.index ?? 0);
   const list = el("div", "pick-list"); list.append(...MX.map(m => btn(m.name, "", () => put(m.index)))); openPop(from || $("#stage-info .btn.hot"), [el("h3", "", "On which track?"), list], "picker track-pop");

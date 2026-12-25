@@ -297,6 +297,12 @@ function newPattern(copy) {
   edit(() => P.patterns.push({ ...base, id, name: copy ? freeName(copy.name, P.patterns.map(x => x.name)) : P.patterns.some(x => x.name === `Pattern ${n + 1}`) ? freeName("Pattern", P.patterns.map(x => x.name)) : `Pattern ${n + 1}`, color: COLORS[n % COLORS.length] }));
   if (view === "playlist" && !inCollage("rack")) goView("rack"); const chip = $(`#patterns .chip[data-id="${id}"]`); chip?.scrollIntoView({ block: "nearest", inline: "nearest" }); popIn(chip);
 }
+/** The first sound of an empty rack starts in a pattern of its own, open and named after it. */
+function firstPattern(ch) {
+  const id = uid("p"), n = P.patterns.length, name = ch.name.slice(0, 24); sel = id; selClip = null;
+  edit(() => P.patterns.push({ id, name: P.patterns.some(x => x.name === name) ? freeName(name, P.patterns.map(x => x.name)) : name, color: COLORS[n % COLORS.length], bars: 1, rows: {}, notes: {}, roll: {} }));
+  popIn($(`#patterns .chip[data-id="${id}"]`));
+}
 /** Open a pattern where it is best edited: notes in the piano roll, drums in the rack. */
 function openPattern(id) { sel = id; R.auto = ""; const p = pat(id); const to = p && Object.keys(p.roll || {}).length ? "roll" : "rack", calm = inCollage(to) && inCollage(view); goView(to); if (calm || to === view) renderAll(); }
 
