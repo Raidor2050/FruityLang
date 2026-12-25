@@ -79,6 +79,29 @@ def card(version: str, text: str) -> Path:
     return out
 
 
+def site(version: str) -> None:
+    """The website says which version it offers. Its download links always lead to the newest."""
+    page = ROOT / "site" / "index.html"
+    text = page.read_bytes().decode("utf-8")
+    size = f"{round(EXE.stat().st_size / 1048576)} MB"
+    for pattern, new in (
+        (r'(<span class="version">)[^<]*(</span>)', f"Version {version}"),
+        (r'(<span id="size">)[^<]*(</span>)', size),
+    ):
+        text, n = re.subn(pattern, rf"\g<1>{new}\g<2>", text)
+        if not n:
+            raise SystemExit(f"nothing to fill in on the website for {new!r}")
+    page.write_bytes(text.encode("utf-8"))
+    if read("git", "status", "--porcelain", "--", "site/index.html"):
+        run("git", "commit", "-m", f"Website: offers {version}", "--", "site/index.html")
+    run("git", "fetch", "-q", "origin", "gh-pages")
+    if read("git", "rev-parse", "HEAD:site") != read("git", "rev-parse", "origin/gh-pages^{tree}"):
+        message = f"Website: offers {version}"
+        new = read("git", "commit-tree", "HEAD:site", "-p", "origin/gh-pages", "-m", message)
+        run("git", "push", "origin", f"{new}:refs/heads/gh-pages")
+    run("git", "push", "origin", "HEAD")
+
+
 def make_folder() -> None:
     """Everything a new computer needs, in one folder to copy."""
     files = FOLDER / "files"
@@ -158,6 +181,7 @@ def main() -> int:
     shutil.copy2(EXE, installer)  # the same program: under this name it installs itself
     files = [str(EXE), str(installer), str(card(a.version, text))]
     run("gh", "release", "create", tag, *files, "--title", tag, "--notes", text)
+    site(a.version)  # last, so the page never names a version nobody can download yet
     print(f"\n{a.version} is out. Installed copies offer it within a few hours.")
     return 0
 
