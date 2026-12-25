@@ -74,6 +74,3 @@ h2 .l { display: inline-block; font-variation-settings: "wdth" 50, "wght" 200; o
   .pin:not(.hero, .last)::before { content: ""; position: absolute; z-index: -1; inset: 34% 0 0; background: linear-gradient(transparent, #000000e0 34%); }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; } }
-/* the app's welcome in small: a string to pluck, see string.js */
-#string { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-#pluck { position: fixed; z-index: 2; left: 50%; bottom: calc(var(--nav) + 58px); translate: -50% 0; margin: 0; font-size: 15px; color: var(--dim); opacity: 0; transition: opacity .6s; pointer-events: none; } #pluck.on { opacity: 1; } @media (max-width: 860px) { #pluck { display: none; } }
