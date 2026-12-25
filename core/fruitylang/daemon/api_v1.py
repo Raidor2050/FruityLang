@@ -35,9 +35,11 @@ from fruitylang.studio import (
     knowledge,
     mainlist,
     making,
+    nextstep,
     orders,
     singing,
     skins,
+    speaking,
     tines,
     voices,
     wishes,
@@ -822,10 +824,37 @@ def build(
 
     @api.post("/record/audio")
     def record_audio(
-        data: Upload, lane: int, start: float, bars: float, insert: int | None = None
-    ) -> Any:
-        """The body is a WAV: a channel, a mixer track and a clip are made for it."""
-        return wrap(lambda: engine.studio.recorder.audio(data, lane, start, bars, insert))
+        data: Upload, lane: int, start: float, bars: float, insert: int | None = None,
+        clean: bool = False, noise: float = 15, low: float = 45, sound: str = "",
+    ) -> Any:  # fmt: skip
+        """The body is a WAV: a channel, a mixer track and a clip are made for it. `clean`: without
+        the room's noise; the take as it was is kept beside it.
+        `noise`: how many dB of it; `low`: nothing below that many Hz; `sound`: a VoiceNox preset
+        for the take's own mixer track."""
+        go = engine.studio.recorder.audio
+        return wrap(lambda: go(data, lane, start, bars, insert, clean, noise, low, sound))
+
+    @api.post("/record/raw")
+    def record_raw(body: JsonBody) -> Any:
+        """{"clip", "raw"}: a cleaned take as it was recorded, or cleaned again."""
+        return wrap(lambda: engine.studio.recorder.raw(str(body["clip"]), bool(body.get("raw"))))
+
+    @api.post("/record/check")
+    def record_check(data: Upload) -> Any:
+        """The body is a WAV of a few seconds of the microphone, with a pause and some talking:
+        {"ok", "say", "tips": [what to do], "floor", "peak", "hum"}. Nothing of it is kept."""
+
+        def go() -> dict[str, Any]:
+            import io
+
+            import soundfile  # pyright: ignore[reportMissingTypeStubs]
+
+            from fruitylang.studio import cleaning
+
+            x, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=True)  # pyright: ignore
+            return cleaning.look(x.mean(axis=1), int(rate))  # pyright: ignore
+
+        return wrap(go)
 
     @api.post("/record/notes")
     def record_notes(body: JsonBody) -> Any:
@@ -892,6 +921,25 @@ def build(
         [{"label", "say"}], "here"?: a tip seen in this song, "ask"?: what to ask instead}. "say" is
         an order for /create/say that has something to do on that screen."""
         return wrap(lambda: knowledge.answer(engine.studio, body))
+
+    @api.post("/create/talk")
+    def create_talk(body: JsonBody) -> Any:
+        """One turn of a talk with Create (studio/speaking.py)."""
+        return wrap(lambda: speaking.talk(engine.studio, body))
+
+    @api.get("/create/talk/sound")
+    def create_talk_sound(id: str, take: int = 0) -> Any:
+        """An example of a talk, as a WAV file. It is made beside the song, which stays as it is."""
+        try:
+            data = speaking.sound(id, take)
+        except ValueError as e:
+            return refuse(404, "not_found", str(e))
+        return Response(data, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+    @api.post("/studio/next")
+    def studio_next(body: OptBody = None) -> Any:
+        """What to do next to finish the song on the main playlist (studio/nextstep.py)."""
+        return wrap(lambda: nextstep.look(engine.studio, body or {}))
 
     @api.post("/create/tip")
     def create_tip(body: OptBody = None) -> Any:

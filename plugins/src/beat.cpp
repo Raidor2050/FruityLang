@@ -182,6 +182,7 @@ struct Bass {
 struct Beat final : Engine {
     using Engine::Engine;
     double sr = 44100, free_beat = 0;
+    bool asleep = true;  // nothing is heard: the next hit finds every knob where it is now, not on its way there
     float rate = 44100, still = 1e9f, duck_env = 0, vis[PADS]{};
     int made = 0;
     std::vector<float> val;
@@ -202,7 +203,7 @@ struct Beat final : Engine {
             sr = r, rate = (float)r, made = 1;
             room.size(rate), drv.rate(rate);
             for (Glide* g : {&g_vol, &g_dl, &g_bl, &g_drive, &g_width, &g_room}) g->rate(rate, 20);
-            g_vol.v = g_dl.v = g_bl.v = 1, g_width.v = .5f;
+            g_vol.v = g_dl.v = g_bl.v = 1, g_width.v = .5f, asleep = true;
             val.assign(count, 0);
             for (int& k : bass_of) k = -1;
             Waves::all(), kits();
@@ -213,7 +214,7 @@ struct Beat final : Engine {
         for (Hit& h : hit_) h.s = nullptr;
         b.gate = false, b.amp = 0, held.clear(), duck_env = 0;
         for (int& k : bass_of) k = -1;
-        room.clear();
+        room.clear(), asleep = true;
         for (auto& l : lit) l = 0;
         for (float& v : vis) v = 0;
     }
@@ -382,12 +383,15 @@ struct Beat final : Engine {
             still = any ? 0 : still + m;
             float* o0 = out[0] + at, *o1 = out[1] + at;
             if (still > rate * 5) {
+                asleep = true;
                 for (int i = 0; i < m; i++) o0[i] = o1[i] = bo[i] = 0;
                 g_vol(db(x(BK::volume))), g_room(roomy);
                 show(bo, bo, m);
                 continue;
             }
             float dlev = db(x(BK::d_level)), blev = db(x(BK::b_level)), vol = db(x(BK::volume)), dirt = x(BK::drive) * .62f + k.sat;
+            if (any && asleep) g_vol.land(vol), g_dl.land(dlev), g_bl.land(blev), g_drive.land(dirt), g_width.land(wide), g_room.land(roomy);
+            asleep = true;
             for (int i = 0; i < m; i++) {
                 float a = dl[i], c = dr[i];
                 if (k.crush > .001f) cr.run(a, c, k.crush, k.crush * .5f);
@@ -404,6 +408,7 @@ struct Beat final : Engine {
                 duck_env *= duck_k;
                 float bv = bo[i] * bg * .62f, g = g_vol(vol) * .36f;  // room above it, like the other plugins
                 o0[i] = ceiling((a + bv) * g), o1[i] = ceiling((c + bv) * g);
+                if (std::fabs(o0[i]) + std::fabs(o1[i]) > 3e-4f) asleep = false;
                 top[0] = std::fmax(top[0], std::fabs(o0[i])), top[1] = std::fmax(top[1], std::fabs(o1[i]));
                 bo[i] = bv * 1.4f;
             }

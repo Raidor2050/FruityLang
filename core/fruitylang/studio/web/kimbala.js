@@ -17,19 +17,17 @@ function klSay(f, text, acts = []) { if (!f.kl) return; f.kl.say.replaceChildren
 function klLook(f, state) { f.kl.bar.dataset.state = state; f.kl.b.querySelector("b").textContent = state === "on" ? "Done" : "Listen"; f.kl.b.ariaPressed = state === "on"; }
 
 async function klStart(f) {
-  if (KL.on || KL.busy) return; const turn = ++KL.turn, id = localStorage.mic, c = ctx(); let stream = null; klSay(f, "Opening the microphone…"); if (f.demo) lyDemo(false);
+  if (KL.on || KL.busy) return; const turn = ++KL.turn, c = ctx(); let stream = null, reel = null; klSay(f, "Opening the microphone…"); if (f.demo) lyRest();
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(id ? { deviceId: { ideal: id } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 } } });
-    if (!RC.hasTape) { await c.audioWorklet.addModule("/studio/tape.js"); RC.hasTape = true; } if (turn !== KL.turn || f.gone) throw new DOMException("left", "AbortError");
-    const mute = c.createGain(); mute.gain.value = 0; KL.from = c.createMediaStreamSource(stream); KL.node = new AudioWorkletNode(c, "tape", { channelCount: 1, channelCountMode: "explicit" }); KL.from.connect(KL.node).connect(mute).connect(c.destination);
-    Object.assign(KL, { f, on: true, stream, parts: [], seen: [], take: null, rate: c.sampleRate, t: performance.now(), at0: patStep(), asked: 0 }); KL.node.port.onmessage = (m) => klTape(m.data[1]); stream.getAudioTracks()[0].onended = () => klDone();
+    stream = await navigator.mediaDevices.getUserMedia(micWish()); reel = await micTape(stream, (_, data) => { if (KL.reel === reel) klTape(data); }); if (turn !== KL.turn || f.gone) throw new DOMException("left", "AbortError");
+    Object.assign(KL, { f, on: true, stream, reel, parts: [], seen: [], take: null, rate: c.sampleRate, t: performance.now(), at0: patStep(), asked: 0 }); stream.getAudioTracks()[0].onended = () => klDone();
     klLook(f, "on"); klSay(f, playing ? "Listening. Play along, with headphones on" : "Listening. Your first note starts the pattern"); spring(f.kl.b, [{ scale: .9 }, { scale: 1 }]); klLoop();
   } catch (e) {
-    if (stream) stream.getTracks().forEach(t => t.stop()); if (e.name === "AbortError") return;
+    if (reel) reel.stop(); if (stream) stream.getTracks().forEach(t => t.stop()); if (e.name === "AbortError") return;
     klSay(f, e.name === "NotFoundError" ? "No microphone found. Plug one in and try again" : e.name === "NotAllowedError" ? "Windows is keeping the microphone from FruityLang" : e.name === "NotReadableError" ? "Another program is using the microphone" : "The microphone didn't start", e.name === "NotAllowedError" ? [["Open Windows settings", () => api("POST", "/system/mic_settings").catch(quietly)]] : []);
   }
 }
-function klShut() { KL.turn++; KL.on = false; if (KL.stream) KL.stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); try { KL.from.disconnect(); KL.node.disconnect(); } catch { /* already */ } KL.stream = KL.from = KL.node = null; }
+function klShut() { KL.turn++; KL.on = false; if (KL.stream) KL.stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); if (KL.reel) KL.reel.stop(); KL.stream = KL.reel = null; }
 function klTape(data) {
   if (!KL.on) return; KL.parts.push(data); let top = 0; for (const v of data) top = Math.max(top, Math.abs(v)); KL.level = Math.max(top, KL.level * .85);
   if (KL.parts.length * data.length / KL.rate > KL_LONG) return klDone(); if (performance.now() - KL.asked > 420 && !KL.busy) { KL.asked = performance.now(); klPeek(); }

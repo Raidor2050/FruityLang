@@ -36,14 +36,15 @@ struct BallThing {
         F[0] = std::fmax(F[0], hz * 1.04f), F[1] = std::fmax(F[1], F[0] * 1.32f), F[2] = std::fmax(F[2], F[1] * 1.2f);  // high notes: the jaw opens to follow
         if (hz * 2 > 480 && hz * 2 < 1080) F[0] = mix(F[0], hz * 2, .7f * clamp(tone * 2.5f - 1.4f, 0, 1) * vel);  // belted: the second harmonic rings loudest
         for (int k = 0; k < 5; k++) G[k] = db(G[k]) * std::pow(F[k] / F[0], 1 + push);  // a push of breath brightens the voice
-        float sum = 0, all = 0, wide = mix(15, 13, man);
+        float sum = 0, all = 0, wide = mix(15, 13, man) * mix(.6f, 1, clamp(tone * 2, 0, 1));  // a hushed choir blends closer
         for (int i = 0; i < VOX; i++) {
             int seat = (i * 7 + 3) % VOX;  // neighbours in pitch don't stand side by side
-            cents[i] = ((i + .5f) / VOX * 2 - 1) * wide + from(-3, 3), weight[i] = from(.7f, 1.15f), oct[i] = 1;
+            float far = (i + .5f) / VOX * 2 - 1;  // most sing true, a few at the edges spread the sound
+            cents[i] = far * (.45f + .7f * far * far) * wide + from(-1.5f, 1.5f), weight[i] = from(.8f, 1.15f) * (1.35f - .7f * std::fabs(far)), oct[i] = 1;
             sum += cents[i] * weight[i], all += weight[i];
             float pan = clamp((seat + .5f) / VOX * 2 - 1 + from(-.06f, .06f), -1, 1) * .92f;
-            pl[i] = std::sqrt(.5f * (1 - pan)), pr[i] = std::sqrt(.5f * (1 + pan));
-            ph[i] = rnd.up(), vp[i] = rnd.up(), vr[i] = from(4.7f, 6.1f), vd[i] = from(9, 30) * mix(.7f, 1.2f, vel) * mix(1.1f, .8f, man);
+            pl[i] = std::sqrt(.5f * std::fmax(0.f, 1 - pan)), pr[i] = std::sqrt(.5f * std::fmax(0.f, 1 + pan));
+            ph[i] = rnd.up(), vp[i] = rnd.up(), vr[i] = from(4.7f, 6.1f), vd[i] = from(9, 30) * mix(.7f, 1.2f, vel) * mix(.7f, 1, clamp(tone * 2, 0, 1)) * mix(1.1f, .8f, man);
             late[i] = from(0, mix(.085f, .012f, vel));
         }
         for (int i = 0; i < VOX; i++) cents[i] -= sum / all;
@@ -54,7 +55,7 @@ struct BallThing {
             static const float tuned[8] = {0, -5.5f, 5.5f, 2.2f, -2.2f, 0, -3.4f, 3.4f}, side[8] = {0, -.8f, .8f, -.35f, .35f, 0, -.55f, .55f};
             int k = i & 7;
             cents[i] = tuned[k], oct[i] = k == 5 ? .5f : 1, weight[i] = (k == 5 ? tone * 1.5f : 1) * (i < 8 ? 1 : -1), vp[i] = 0, vr[i] = 5, vd[i] = 0;
-            pl[i] = std::sqrt(.5f * (1 - side[k])), pr[i] = std::sqrt(.5f * (1 + side[k])), late[i] = 0;
+            pl[i] = std::sqrt(.5f * std::fmax(0.f, 1 - side[k])), pr[i] = std::sqrt(.5f * std::fmax(0.f, 1 + side[k])), late[i] = 0;
             ph[i] = i < 8 ? rnd.up() : ph[k] + mix(.5f, .2f, tone), ph[i] -= (int)ph[i];
         }
         static const float at[5] = {430, 900, 1750, 2900, 4600};
@@ -88,7 +89,7 @@ struct BallThing {
                 drift[i] += ((which ? 9 : 60) * rnd() - drift[i]) * std::fmin(1, dt * 9);
                 vp[i] += vr[i] * (1 + .004f * drift[i]) * dt, vp[i] -= (int)vp[i];
                 float c = cents[i] + drift[i] + vd[i] * std::sin(TAU * vp[i]) * grow;
-                c -= which ? 70 * scoop - (off ? -90 * std::fmin(1, gone / .15f) : 0) : (18 + 2 * vd[i]) * scoop;
+                c -= which ? 70 * scoop - (off ? -90 * std::fmin(1, gone / .15f) : 0) : (18 + 2 * vd[i]) * scoop * (ring < .34f ? .3f : 1);  // a stab has no time to climb
                 step[i] = std::fmin(.4f, hz * oct[i] * ratio * (1 + c * .00057779f) / rate);
             }
             float to = off ? (gone > late[i] * .8f ? 0 : amp[i]) : t >= late[i] ? weight[i] * swell * stab : 0;
@@ -139,7 +140,7 @@ struct BallThing {
     float bend = 0, drop = 0, fast = .02f, touch = .004f, hit = 0, hit_t = 9, next = 0, gap = 0, keep = .76f, force = 0, fat = 0, blown = 0, blow_t = .1f, sq = 0, sqf = 0, sqto = 0, sqt = 0, sqa = 0, sqp = 0, sqw = 0;
     int bounces = 0;
     void mode(float f, float a, float secs, float pan = 0) {
-        if (modes < MODES && f < rate * .42f) m[modes++] = {f, a, 6.9f / secs, 0, 0, std::sqrt(1 - pan), std::sqrt(1 + pan)};
+        if (modes < MODES && f < rate * .42f) m[modes++] = {f, a, 6.9f / secs, 0, 0, std::sqrt(std::fmax(0.f, 1 - pan)), std::sqrt(std::fmax(0.f, 1 + pan))};
     }
     /** air: kind 0 low, 1 band, 2 high; grains a second makes it many small hits (hands, cords of a net). */
     Air& air(float f, float q, int kind, float a, float up, float fall, float at = 0, int grains = 0, float side = .5f) {
@@ -171,29 +172,29 @@ struct BallThing {
         blow_t = secs * .8f, blown = 1, level = .42f;
     }
     void kit(int key) {
-        float v = vel, b = .5f + tone, d = .55f + .9f * ring;
+        float v = vel, b = .5f + tone, d = .55f + .9f * ring, air_in = std::exp2((tone - .5f) * .7f);  // pumped up hard it sits higher, half flat it sags
         level = key == 11 ? 1.4f : 1, touch = .0022f * (1.5f - .7f * v), drop = 0, fast = .02f;
         auto rebound = [&](float after, float much) { gap = after, keep = .62f, next = after, bounces = 1 + (int)(ring * 5), hit = much * clamp(ring * 1.5f - .3f, 0, 1); };
         switch (key) {
             case 0:  // kick: the ball at full weight
-                mode(49, .95f, .60f * d), mode(98, .20f, .14f), mode(410, .10f * b, .05f), mode(970, .10f * b, .035f, .1f), mode(1572, .06f * b, .025f, -.1f), mode(2111, .04f * b, .02f);
-                drop = 3.4f, fast = .021f, fat = .9f, air(3400, .7f, 1, .5f * b, .0003f, .006f), rebound(.118f, .16f); break;
+                mode(49 * air_in, .95f, .60f * d), mode(98 * air_in, .20f, .14f), mode(410, .10f * b, .05f), mode(970, .10f * b, .035f, .1f), mode(1572, .06f * b, .025f, -.1f), mode(2111, .04f * b, .02f);
+                drop = 3.4f, fast = .021f, fat = .9f, air(3400, .7f, 1, .5f * b, .0003f, .006f), rebound(.118f, .30f); break;
             case 1:  // rim: iron, and the bracket behind it
                 level = 1.4f, mode(523, .10f, .22f * d, -.2f), mode(1214, .15f, .26f * d, .25f), mode(1893, .12f, .20f * d, -.35f), mode(2951, .11f * b, .16f * d, .4f), mode(4127, .08f * b, .11f * d, -.4f), mode(5630, .05f * b, .08f * d, .3f), mode(310, .14f, .04f);
                 touch = .0007f, air(4800, 1, 1, .5f, .0002f, .004f); break;
             case 2:  // snare: a hard pass onto the boards, and the gym answering
-                mode(186, .85f, .13f * d), mode(410, .22f, .085f, .1f), mode(970, .16f * b, .05f, -.2f), mode(1572, .10f * b, .04f, .2f), mode(2111, .06f * b, .03f, -.1f), mode(590, .16f, .04f), drop = .9f, fast = .012f, touch = .0012f, fat = .4f;
+                mode(186 * air_in, .85f, .13f * d), mode(410 * air_in, .22f, .085f, .1f), mode(970, .16f * b, .05f, -.2f), mode(1572, .10f * b, .04f, .2f), mode(2111, .06f * b, .03f, -.1f), mode(590, .16f, .04f), drop = .9f, fast = .012f, touch = .0012f, fat = .4f;
                 air(2300 + 1800 * tone, .55f, 1, 1.15f, .0003f, .045f), air(5600, .7f, 1, .55f * b, .0006f, .13f * d, .001f, 0, .8f), air(1500, .8f, 1, .30f * d, .006f, .20f * d, .019f, 0, 1); break;
             case 3:  // clap: a few rows of the crowd
                 air(1350, 1.3f, 1, 1.5f, .0004f, .0065f, 0, 420, 1).to = 2300, air(1500 + 700 * tone, .8f, 1, .62f, .004f, .17f * d, .014f, 0, 1), air(4600, .8f, 1, .22f * b, .003f, .10f * d, .012f, 0, 1); break;
             case 4:  // snap: two fingers on the leather
                 mode(1480, .34f, .035f, -.1f), mode(2376, .20f * b, .03f, .1f), mode(740, .16f, .03f), touch = .0008f, air(2600, 2.4f, 1, 1.0f, .0003f, .022f * d, 0, 0, .7f); break;
             case 5:  // low tom: from the rafters
-                ball(66, 1.0f * d, .10f * b), drop = 1.4f, fast = .035f, fat = .55f, air(2600, .7f, 1, .22f * b, .0004f, .008f), rebound(.20f, .30f), level = .85f; break;
+                ball(66 * air_in, 1.0f * d, .10f * b), drop = 1.4f, fast = .035f, fat = .55f, air(2600, .7f, 1, .22f * b, .0004f, .008f), rebound(.20f, .44f), level = .85f; break;
             case 6:  // hat: a short squeak of rubber
                 squeak(4300, 5400, .030f * d, .10f * b), air(8800, 1.1f, 1, .95f, .0004f, .030f * d, 0, 0, .35f), air(6200, 2, 1, .30f * b, .0004f, .016f); break;
             case 7:  // tom: waist high
-                ball(124, .42f * d, .16f * b), drop = .8f, fast = .025f, fat = .4f, air(2900, .7f, 1, .25f * b, .0004f, .008f), rebound(.142f, .32f), level = .8f; break;
+                ball(124 * air_in, .42f * d, .16f * b), drop = .8f, fast = .025f, fat = .4f, air(2900, .7f, 1, .25f * b, .0004f, .008f), rebound(.142f, .46f), level = .8f; break;
             case 8:  // shaker: through the net
                 air(5200, .9f, 1, .55f, .016f, .040f * d, 0, 0, .8f), air(7400, 1.2f, 1, .7f * b, .006f, .055f * d, .008f, 150, .9f); break;
             case 9:  // perc: a sneaker stopping dead

@@ -76,7 +76,7 @@ struct CatThing {
         if ((n.bits() & 63) == 0) lean = n();
         wander += (lean - wander) * std::fmin(1, dt * 9);
         shake += dt * (5.4f + quirk * .5f), shake -= (int)shake;
-        float st0 = -scoop * std::exp(-at / .036f) + (kind == 2 ? 0 : .38f * vel) * std::exp(-(at - .14f) * (at - .14f) * 260) - 2.6f * std::pow(close, 5.f) + .05f * wander + late * .11f * std::sin(TAU * shake);
+        float st0 = -scoop * std::exp(-at / .031f) + (kind == 2 ? 0 : .20f * vel * std::fmin(1, .4f + len)) * std::exp(-(at - .14f) * (at - .14f) * 260) - 1.0f * std::pow(close, 7.f) + .015f + .05f * wander + late * .11f * std::sin(TAU * shake);
         float rolls = 0;
         if (kind == 2) rolls = std::exp(-std::fmax(0, at - .18f - .30f * ring) * 14), roll += dt * (23 + 60 * std::fmin(at, .16f)), roll -= (int)roll;
         float wob = std::sin(TAU * roll), f = f0 * ratio * semis(st0 + rolls * wob * .7f) * (1 + n() * (.0022f + .006f * std::exp(-at * 18) + .006f * close));  // never quite steady: a throat, not a wave
@@ -174,11 +174,11 @@ struct CatThing {
     void set(int key) {
         //                     thump: Hz, falls, in, lasts, loud | rub: Hz, sharp, lasts, loud, swells, ridges | claw, Hz | bits a second, Hz, last | rub: 0 low 1 band 2 high, pats
         static const Hit all[12] = {
-            {52, 2.8f, .016f, .34f, 1.3f,   420, .7f, .035f, 1.1f, 0, 0,   1.1f, 1900, 0, 0, 0, 0, 0},        // kick: a big soft paw on the floorboards
-            {410, .3f, .004f, .05f, .75f,   2600, 2.2f, .024f, 1.2f, 0, 0, 2.4f, 3400, 0, 0, 0, 1, 0},         // rim: one claw on wood
-            {186, .55f, .012f, .14f, .95f,  3000, .5f, .19f, 2.3f, 0, 34, 1.6f, 4300, 0, 0, 0, 1, 0},        // snare: a swipe down the scratching post
-            {240, .3f, .006f, .05f, .16f,   1250, 1.0f, .13f, 2.6f, 0, 0, .3f, 2600, 0, 0, 0, 1, 3},        // clap: three pats, not quite together
-            {620, .5f, .003f, .035f, .30f,  2300, 3.2f, .040f, 1.8f, 0, 0, 1.2f, 5200, 0, 0, 0, 1, 0},         // snap: a claw let go of the rope
+            {52, 2.8f, .016f, .34f, 1.3f,   420, .7f, .035f, 1.0f, 0, 0,   .8f, 1900, 0, 0, 0, 0, 0},        // kick: a big soft paw on the floorboards
+            {410, .3f, .004f, .05f, .75f,   2600, 2.2f, .026f, 1.1f, 0, 0, 1.5f, 3400, 0, 0, 0, 1, 0},         // rim: one claw on wood
+            {186, .55f, .012f, .15f, .95f,  3000, .5f, .19f, 2.1f, 0, 34, 1.1f, 4300, 0, 0, 0, 1, 0},        // snare: a swipe down the scratching post
+            {240, .3f, .006f, .05f, .16f,   1250, 1.0f, .13f, 4.2f, 0, 0, .3f, 2600, 0, 0, 0, 1, 3},        // clap: three pats, not quite together
+            {620, .5f, .003f, .035f, .30f,  2300, 3.2f, .044f, 1.5f, 0, 0, .8f, 5200, 0, 0, 0, 1, 0},         // snap: a claw let go of the rope
             {78, .9f, .03f, .36f, .95f,     330, .9f, .06f, .9f, 0, 0,     .5f, 1500, 0, 0, 0, 0, 0},        // low tom: landing in the big box
             {0, 0, 1, 1, 0,                 9000, .7f, .035f, .34f, 0, 0,  .7f, 7600, 0, 0, 0, 2, 0},        // hat: the collar, once
             {142, .7f, .02f, .24f, .90f,    560, .9f, .05f, 1.0f, 0, 0,    .7f, 1900, 0, 0, 0, 0, 0},         // tom: the small box

@@ -61,7 +61,7 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
     Handler* handler = nullptr;
     double rate = 44100;
     double loose[EXTRAS] = {.5, 0, 0};
-    int seen = 0;
+    int seen = 0, late = -1;  // late: the delay the host was last told of
     std::atomic<int> asked[32]{};  // notes from the window, for the audio thread
     std::atomic<unsigned> put{0};
     unsigned took = 0;
@@ -132,7 +132,10 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
     }
     Result __stdcall getBusArrangement(int32_t, int32_t i, uint64_t& a) override { return i ? BAD : (a = 3, OK); }
     Result __stdcall canProcessSampleSize(int32_t size) override { return size == 0 ? OK : NO; }
-    uint32_t __stdcall getLatencySamples() override { return 0; }
+    uint32_t __stdcall getLatencySamples() override { return (uint32_t)(late = engine->latency()); }
+    void delayed() {  // on the window's thread: a switch made it later or sooner, so the host lines it up again
+        if (int now = engine->latency(); late >= 0 && now != late && handler) late = now, handler->restartComponent(1 << 3);
+    }
     uint32_t __stdcall getTailSamples() override { return (uint32_t)(engine->tail() * rate); }
     uint32_t __stdcall getProcessContextRequirements() override { return 1 << 2 | 1 << 6 | 1 << 10; }  // place, tempo, playing
     Result __stdcall setupProcessing(Setup& s) override {
@@ -187,7 +190,10 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
                 if (d.eventsIn->getEvent(i, e) != OK) continue;
                 until = e.at < at ? at : e.at > d.n ? d.n : e.at;
             }
-            if (out && until > at) {
+            if (out && until > at && def().effect() && !(in[0] && in[1])) {  // a host that gives it nothing to work on
+                for (int c = 0; c < 2; c++) memset(out[c] + at, 0, sizeof(float) * (until - at));
+                at = until;
+            } else if (out && until > at) {
                 float* o[2] = {out[0] + at, out[1] + at};
                 const float* q[2] = {in[0] ? in[0] + at : nullptr, in[1] ? in[1] + at : nullptr};
                 Timing now = t;
@@ -245,7 +251,7 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
     double __stdcall normalizedParamToPlain(uint32_t id, double v) override { return id && id < (uint32_t)engine->count ? (*def().params)[id].value(v) : v; }
     double __stdcall plainParamToNormalized(uint32_t id, double v) override { return id && id < (uint32_t)engine->count ? (*def().params)[id].norm((float)v) : v; }
     double __stdcall getParamNormalized(uint32_t id) override { return id < (uint32_t)engine->count ? engine->knob(id) : id - BEND < (uint32_t)EXTRAS ? loose[id - BEND] : 0; }
-    Result __stdcall setParamNormalized(uint32_t id, double v) override { return apply(id, v), OK; }
+    Result __stdcall setParamNormalized(uint32_t id, double v) override { return apply(id, v), delayed(), OK; }
     Result __stdcall setComponentHandler(Handler* h) override {
         if (handler) handler->release();
         if ((handler = h)) h->addRef();
@@ -266,11 +272,12 @@ struct Plugin final : Component, Processor, Controller, Needs, MidiMap, Panel {
     void turn(int i, double v) override {
         engine->turn(i, (float)v);
         if (handler) handler->performEdit(i, v);
+        delayed();
     }
     void play(int key, float vel) override { asked[put % 32] = key << 8 | (int)(vel * 127), put++; }
     void drop(int i) override { if (handler) handler->endEdit(i); }
     void tick(const Engine* in_window) override {  // a preset moved the other knobs: FL has to look at them again
-        shown = in_window;
+        shown = in_window, delayed();
         int now = engine->changed;
         bool names = swapped.exchange(false);
         if ((now != seen || names) && handler) handler->restartComponent(1 << 2 | (names ? 1 << 4 : 0));  // values, and titles

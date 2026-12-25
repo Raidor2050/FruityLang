@@ -28,6 +28,9 @@ GET   /api/v1/library                FL's synths, channel presets, samples, VSTs
 POST  /api/v1/library/load           {"path"}: add a sound to FL's channel rack (new channel)
 POST  /api/v1/create/say             {"text", "screen"?: "main", "about"?}: what was said, as commands ("then": the rest of the sentence)
 POST  /api/v1/create/know            {"text", "screen"?, "pattern"?}: the answer to a question about music, with orders that do it
+POST  /api/v1/create/talk            {"text", "pattern"?, ...}: what Create says back: an answer, a next step, and sounds that show it
+GET   /api/v1/create/talk/sound      ?id=&take=: one of those sounds, as a WAV
+POST  /api/v1/studio/next            {...what the page is showing}: how far the song is, and what to do next, in order
 POST  /api/v1/create/tip             {"screen"?, "pattern"?, "skip"?}: what is worth tuning in the open song, with the change that does it
 POST  /api/v1/create/ears            {"on"}: listen on the Create tab; words and commands come as "speech" events
 GET   /api/v1/create/guide           everything that can be said, by kind
@@ -205,7 +208,9 @@ Each of these has a CLI command (`fruity --help`) and an MCP tool.
 | Route | What it does |
 | --- | --- |
 | `POST /record/ready` | `{"start": bar}`. Brings FL up to date and its tempo to the song's. Returns `backing` (`fl`, `studio` or `none`), `fl` (can FL sound this song's channels) and `tempo`. |
-| `POST /record/audio?lane=&start=&bars=&insert=` | Body: a WAV that starts on its first beat. Makes a channel, a mixer track (the next free one without `insert`), a pattern and a clip. |
+| `POST /record/audio?lane=&start=&bars=&insert=&clean=` | Body: a WAV that starts on its first beat. Makes a channel, a mixer track (the next free one without `insert`), a pattern and a clip. With `clean=true` the room's noise is taken out (`cleaned`: how many dB), and the take as it was is kept beside it; `noise` (dB, 15) and `low` (Hz, 45) say how much. `sound` puts a VoiceNox preset on the take's own mixer track. |
+| `POST /record/raw` | `{"clip", "raw": true}`: a cleaned take as it was recorded; `false` brings the clean one back. |
+| `POST /record/check` | Body: a WAV of a few seconds of the microphone, with a pause and some talking. `ok`, `say`, `tips`, `floor` and `peak` in dB, and `hum` (50, 60 or 0). Nothing is kept. |
 | `POST /record/hum?lane=&start=&tempo=&zero=&free=` | Body: a WAV of a hummed or sung tune. Its notes, in the song's key and on its grid, become a clip on that track. `zero` is when bar `start` begins, in seconds of the recording; with `free=true` any beat, and the first note is the first beat. The WAV isn't kept. |
 | `POST /record/notes` | `{"channel", "notes": [[step, length, note, velocity]], "lane", "start", "bars", "insert"?, "more"?}`: a pattern and a clip. `more` is `{channel: notes}` for what other channels played in the same take. |
 | `POST /record/mixer` | `{"clip", "insert"}`: the mixer track that take goes to; 0 is a new one. When other patterns play the same sound, the take gets a copy of it (`copied` names it) and they stay as they were. |

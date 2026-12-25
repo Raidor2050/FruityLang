@@ -26,7 +26,7 @@ function knTell(text, small, acts, more = "") {
   clearInterval(KN.hold); let left = Math.ceil(`${text} ${more}`.split(" ").length * 330 / 4000); KN.hold = setInterval(() => { if (!CR.on || left-- <= 0 || !s.classList.contains("kn")) return clearInterval(KN.hold); stWake(); }, 4000);
 }
 /** Before anything else is said (crSay). */
-function knClear(s) { s.classList.remove("kn"); s.querySelectorAll(".kn-more, .kn-quip").forEach(n => n.remove()); }
+function knClear(s) { s.classList.remove("kn"); s.querySelectorAll(".kn-more, .kn-quip, .spk-takes").forEach(n => n.remove()); }
 
 /** An answer's button: the order, on the screen and the loop it was meant for, or not at all. */
 function knDo(say, at) {
@@ -38,6 +38,7 @@ function knMoved(at, acts = []) {
   return crSay(`That was about ${there}`, "Nothing was changed", [...acts, ...(main === PM.on ? [] : [["Go there", () => crDo({ do: "screen", what: main ? "main" : "loop" })]])]);
 }
 async function knAnswer(cmd, small) {
+  if (SPK.on) return spkTurn(cmd.text, { always: true });  // it talks: out loud, with an example
   const at = knWhere(), turn = ++KN.ask; let r;
   try { await save(); r = await api("POST", "/create/know", { text: cmd.text, ...at }, { quiet: true }); } catch (e) { return crSay(e.message, small, [], true); }
   if (turn !== KN.ask || !CR.on) return;
@@ -106,6 +107,7 @@ function knBefore() { clearTimeout(KN.timer); knHide(); KN.orders++; return { to
 /** It is done. Only when the song really changed is there something to remark on, or to look at. */
 function knAfter(cmd, was) {
   if (undo.length === was.many && undo.at(-1) === was.top && redo.length === was.back || $("#cr-say")?.classList.contains("bad")) return;
+  if (SPK.on) return;  // it says itself what comes next
   if (cmd.do !== "main" && cmd.do !== "tuneup") knQuip(cmd);
   if (!KN_STILL.has(cmd.do) && KN.orders >= 3 && Math.random() < .5) KN.timer = setTimeout(knLook, KN_REST);
 }

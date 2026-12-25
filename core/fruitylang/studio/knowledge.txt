@@ -1520,3 +1520,313 @@ Of about 1,300 popular songs one website took apart, the commonest four-chord lo
 # izotope.com, reverb.com, attackmagazine.com (compressors, layers) · till.com, phys.org (tubes) · soundonsound.com, sonarworks.com (oversampling)
 # musictech.net, sonoport.github.io (drums from nothing) · roland.com, splice.com (amapiano) · audient.com, production-expert.com (vocals)
 # hooktheory.com, Cambridge: a corpus analysis of rock harmony (chords)
+
+# ── the words themselves, for a talk; the pages are listed at the end ──
+
+[chord-what] harmony | - | chords
+? what chord; triad; what is a triad; chord definition; notes in chord; build chord
+A chord is three or more notes heard together. Start on any note of a scale, skip one, take the next, skip one, take the next: that is a triad, a root, a third and a fifth. A seventh is one more skip.
+> Add chords = add chords
+
+[interval-what] harmony | - | -
+? interval; what interval; semitone; half step; whole step; semitone half step
+An interval is the distance between two notes, counted in semitones. One semitone is the step from a key on the piano to its nearest neighbour, black or white. Two of them are a whole step, twelve an octave.
+
+[octave-what] harmony | - | -
+? octave; what octave; octave up; octave frequency
+An octave is twelve semitones: the same note, higher. Its frequency is exactly double. A at 220 Hz and A at 440 Hz blend so well that both get the same name.
+
+[root-note] harmony | - | chords, bass
+? root; root note; what root; tonic; home note
+The root is the note a chord is built on and named after: A in A minor. The tonic is the home note of the whole key. Hold the low A while you play in A minor and everything will lean on it.
+
+[harmony-what] harmony | - | chords
+? harmony; what harmony; harmony melody difference
+Harmony is what sounds together, melody is what you hum. Chords support the tune and tell you how to feel about it: the same three notes can sound glad over one chord and sad over another.
+
+[verse-what] arrangement | - | -
+? verse; what verse; verse chorus difference; difference verse chorus
+A verse keeps its music and changes its words, so it tells the story. A chorus usually keeps both, so it is what people sing along to. Most choruses are fuller and higher than the verse before.
+> Now a verse = now a verse
+
+[outro-what] arrangement | - | -
+? outro; what outro; end song; ending; how end song; coda
+An outro lets the listener go. Take parts away one after another, or stop hard on the home chord. For DJs, end on plain drums for 8 or 16 bars, so the next song has something to mix with.
+> Now an outro = now an outro
+
+[turnaround] harmony | - | chords
+? turnaround; what turnaround; last bar chord
+A turnaround is a bar or two at the end of a section that leads back to its start. It often ends on the five chord, or runs one, six, two, five. Without it a loop just stops and starts again.
+
+[pickup] melody | - | lead
+? pickup; pickup note; upbeat; anacrusis; what upbeat
+A pickup is a note or two before beat one, leading into it: the “Oh” in “Oh say can you see”. Melodies that start before the bar feel as if they were already on their way.
+
+[downbeat] drums | - | -
+? downbeat; what downbeat; beat bar; what bar; count beat; bar measure
+The beat is the pulse you tap. A bar is a group of beats, four in most pop, and the downbeat is the first of them. New chords, crashes and sections nearly always land there.
+
+[meter] drums | - | -
+? time signature; 3/4; 6/8; waltz; what time signature; meter
+The top number counts, the bottom one says what is counted. 4/4 has four beats. 3/4 is a waltz: one, two, three. 6/8 has the same six eighths, but in two groups of three, so it rocks from side to side.
+
+[bpm-what] drums | - | -
+? tempo rhythm; beat per minute; bpm meaning; difference tempo rhythm; rhythm
+Tempo is how fast the beat goes, in beats per minute. At 120 there are two a second. Rhythm is the pattern you play over that beat: one song can have a slow tempo and a very busy rhythm.
+
+[legato] melody | - | lead, bass
+? legato; staccato; legato staccato; short note connected; what legato
+Legato notes run into each other, staccato ones are cut short with air between them. Same tune, other character. On a synth, notes that overlap a little can slide from one to the next.
+> Shorter lead notes = shorter notes on the lead
+
+[timbre] sound | - | -
+? timbre; tone colour; tone color; what timbre; why instrument sound different
+Timbre is why a flute and a violin on the same note don't sound alike. It comes from which overtones are there, how strong each one is, and how all of that changes from the first instant to the last.
+
+[formant] sound | - | vocal
+? formant; what formant; chipmunk; chipmunk voice; voice vowel; formant shift
+Formants are the resonances of the mouth and throat that make an A an A, at any pitch. Move a voice up and its formants go too: that is the chipmunk. Keep them where they were and it stays the same person.
+
+[flanger] mixing | - | -
+? flanger chorus; flanger phaser; difference flanger phaser
+All three mix a sound with a moving copy. A flanger's copy is 1 to 10 ms late, which whooshes like a jet. A chorus waits longer, about 15 to 35 ms, and thickens. A phaser shifts phases instead of time, and swirls.
+
+[exciter] mixing | - | -
+? exciter; aural exciter; what exciter; harmonic exciter
+An exciter makes new highs. It takes the top of a sound, distorts it a little, and mixes the fresh overtones back in. An EQ can only turn up what is there already. A little goes far.
+
+[expander] mixing | - | drums, vocal
+? expander; expander gate; downward expander; what expander; difference expander compressor
+A compressor turns down what is louder than its threshold. An expander turns down what is quieter, so breaths and hiss sink away. A gate is the extreme case: below the line, silence.
+
+[transient] mixing | - | drums
+? transient; what transient; transient shaper; attack drum
+A transient is the first few milliseconds of a hit, the click before the tone. It tells the ear what was struck and where the beat is. Fast compression and long reverb bury it.
+> Punchier drums = make the drums punchier
+
+[wet-dry] mixing | - | -
+? wet dry; dry wet; mix knob; wet knob; dry signal; send insert; send return
+Dry is the sound as it was, wet is only the effect. The mix knob blends them. Fully wet makes sense on a shared reverb track that several sounds are sent to; right on a sound itself, 10 to 30 percent is often enough.
+
+[decibel] mixing | - | -
+? decibel; what decibel; db; how much db; twice loud
+Decibels compare levels. 6 dB more doubles the wave's height, but it takes around 10 dB before most people call something twice as loud. One dB on a single sound is about the smallest change you notice.
+
+[hertz] sound | - | -
+? hertz; hz; what hertz; what frequency; frequency
+Hertz counts vibrations a second. Young ears hear about 20 to 20,000 Hz. Each octave doubles: 55, 110, 220, 440. Roughly, the sub is under 60, the body around 200, voices speak clearly at 2,000 to 5,000.
+
+[white-pink] sound | - | -
+? white pink noise; difference white pink noise
+White noise has the same energy at every hertz, which sounds bright and hissy. Pink noise has the same energy in every octave, falls 3 dB with each, and seems balanced. That is why people compare mixes to pink.
+
+[twelve-notes] harmony | - | -
+? twelve note; 12 note; why twelve; why 12 note; 12 note octave
+Go up by pure fifths and after twelve steps you are nearly back where you began, seven octaves higher. It misses by a quarter of a semitone. Today that gap is spread over all twelve, so every key sounds equally good.
+
+[leading-tone] harmony | - | lead
+? leading tone; leading note; seventh degree; what leading tone
+The leading tone is the note one semitone below home, B in C major. It badly wants to go up. That pull is why the five chord, which contains it, sends you back to the one.
+
+[enharmonic] harmony | - | -
+? enharmonic; c sharp d flat; sharp flat; difference sharp flat; f sharp g flat
+C sharp and D flat are the same key on the piano. The name depends on the scale: each letter gets used once, so E flat major is written with flats. FruityLang writes sharps nearly everywhere.
+
+[scale-key] harmony | - | -
+? difference scale key; key scale difference; scale vs key
+A scale is a row of notes. A key is a scale with a home: the song rests on that note. C major and A minor share a scale and differ in their home. C major and C minor share the home: those are called parallel.
+
+[mono-poly] sound | - | bass, lead
+? monophonic; polyphonic; monophonic polyphonic; voices synth; what polyphonic
+A monophonic synth plays one note at a time, a polyphonic one plays chords. Mono suits basses and leads: the new note cuts the old one off, so nothing piles up, and it can slide.
+
+[what-synth] sound | - | -
+? preset; what preset
+A synthesizer builds sound from electricity or numbers. An oscillator makes a steady tone, a filter carves it, envelopes shape it in time. A preset is a saved position of all the knobs, and a fine place to start.
+
+[sequencer] craft | - | drums
+? sequencer; step sequencer; drum machine; what sequencer; what drum machine
+A step sequencer is a row of boxes, usually sixteen to a bar. Click a box and the sound plays there. Drum machines made it popular. In FruityLang that is the channel rack.
+> Open the rack = open the channel rack
+
+[topline] melody | pop | vocal
+? topline; topliner; what topline
+The topline is the sung melody with its words, written over a finished beat. A topliner writes only that. Leave room for it: a beat that is already full has nowhere to put a voice.
+
+[acapella] craft | - | vocal
+? acapella; a cappella; cappella; mashup; what mashup; remix; what remix
+A cappella is voices alone. A remix builds a new song around parts of an old one, a mashup lays one song's voice over another's music. To put them out you need permission from whoever owns them.
+
+[vocal-chop] sound | futurebass, house | vocal
+? vocal chop; chop vocal; what vocal chop
+A vocal chop is a sung syllable played like an instrument: cut short, tuned to the key, spread over the keys. Pick open vowels, tune it, and let one note ring at the end of each phrase.
+> Add a vocal chop = add a vocal chop
+
+[beatmatch] craft | house, techno, trance | -
+? beatmatching; beatmatch; mix two song; dj beatmatch; mix in key; harmonic mixing
+Bring both songs to one tempo, put beat one on beat one, then swap the basses so only one plays at a time. Songs in the same or a neighbouring key blend best. On Mix/DJ, Sync does the first two.
+> Open the decks = open the decks
+
+[dynamics-words] melody | classical | -
+? forte; fortissimo; pianissimo; crescendo; accelerando; ritardando
+From soft to loud the scores say pianissimo, piano, forte, fortissimo. Crescendo is growing louder, accelerando faster, ritardando slower. Rubato borrows time from one note and gives it to another.
+
+[drum-names] drums | - | drums
+? hi hat; hihat; what hi hat; rimshot; what rimshot; crash; what crash; ride crash; tom; shaker; what shaker
+The kick is the low one, the snare the sharp one with wires. Hi-hats are two cymbals that tick or hiss. A ride keeps time, a crash marks a start, toms are the tuned ones for fills, a shaker is just rhythm and air.
+
+[write-chords] harmony | - | chords
+? write chord; chord go together; which chord go together; how write chord; make chord progression; choose chord
+Stay in one key and every chord of it can follow every other. Start on home, visit the four or the six, use the five to come back. Four chords are plenty. Then change one of them and listen to what it does.
+> Write chords = write chords
+
+[write-bass] melody | - | bass
+? write bass; how write bass; bass follow chord
+Put the root of each chord on the kick's hits first. Then add its fifth or the octave, leave holes, and use a note a step away to walk into the next chord. Check it with the kick, never alone.
+> Write a bass = add a bass
+> Lock it to the kick = lock the bass to the kick
+
+[start-song] craft | - | -
+? where start; blank page; first step
+Start with whatever is in your head: a tune, a groove, a mood. Got nothing? Lay down drums, add a bass, then two or four chords, then one thing to hum. Don't mix yet. Eight good bars come first.
+> Add drums = add drums
+
+# ── FruityLang itself: how to do things here ──
+
+[app-export] app | - | -
+? export; how export; save mp3; make mp3; wav; export wav; export song; bounce; render; export stem; export midi
+Press Export at the top: MP3, WAV, FLAC or OGG, a file for each sound, MIDI, or an FL Studio project. It can take the whole song, only some bars, or the loop. You can go on working while it is made.
+> Export it = export it
+
+[app-save] app | - | -
+? save song; how save; how save song; open old song; find song; where song saved; autosave
+Songs are in the list behind the name at the top: open, rename, duplicate, search, or start a new one. A deleted song can be brought back from there too. You can also just say “save it”.
+> Save it = save it
+
+[app-views] app | - | -
+? open tab; switch view; tab shortcut; shortcut; keyboard shortcut; where shortcut
+The numbers 1 to 9 switch between the views, and Ctrl and Tab goes to the next. Press the question mark key for all shortcuts. Here in Create you can say it too: “open the mixer”.
+> Open the mixer = open the mixer
+
+[app-undo] app | - | -
+? undo; how undo; take back; go back change; made mistake; redo
+Say “undo”, or press Ctrl and Z. It tells you what it took back. A whole request, even one with several changes, goes back in one step, so try things without fear.
+
+[app-piano-roll] app | - | -
+? piano roll; what piano roll; edit note; how edit note; draw note; change note
+The piano roll shows notes as bars: up is higher, longer is longer. Click to add one, drag to pick several, right-drag to rub them out. Right-click for whole chords that fit. A button at the top keeps every note in the key.
+> Open the piano roll = open the piano roll
+
+[app-rack] app | - | drums
+? channel rack; what channel rack; step grid; add sound; add channel
+The channel rack lists the sounds of your song with a row of sixteen steps for each. Click steps for drums, open the piano roll for tunes. Under it, Add channel brings in instruments, clips or your own file.
+> Open the rack = open the channel rack
+
+[app-mixer] app | - | -
+? where mixer; use mixer; how use mixer; add effect; how add effect; where effect; mixer track
+Every sound plays through a mixer track with a fader and slots for effects. Click a slot to add one, drag it to another place to reorder. Or stay here and say what you want: “add reverb to the snare”.
+> Open the mixer = open the mixer
+
+[app-arrange] app | - | -
+? make whole song; finish loop
+Say “now a chorus” and I write the next section from your loop. When you like the parts, “send it” copies them to the main playlist. Or say “make a whole song” and change what you don't like.
+> Now a chorus = now a chorus
+> Make a whole song = make a whole song
+
+[app-tempo-key] app | - | -
+? change tempo; how change tempo; set key; set tempo; transpose song
+Say “make it 140” or “change the key to F minor”. On the page, T opens the tempo and Y the key. Moving the key moves every note with it, and the drums stay as they are.
+
+[app-record] app | - | vocal
+? record; how record; record microphone; record guitar; where record
+Open Record, pick your microphone or an instrument, choose a track at the bottom and press the button, or Space. It counts you in, and what you recorded lands on that track. Headphones keep the song out of the take.
+> Open Record = open the record tab
+
+[app-midi] app | - | -
+? midi keyboard; connect keyboard; midi controller; connect midi; plug in controller; learn knob; midi learn
+Plug it in and it is set up by itself. To link a knob to anything on the screen, press Ctrl and L, touch the one, then move the other. The keys of your computer play notes too: the keyboard button is at the top left.
+
+[app-import] app | - | -
+? import; import sample; own sample; add sample; own file; add audio; import midi; drag file; load sample
+Drag a sound or a MIDI file onto the playlist. The Files tab in the right panel shows your own folders with waveforms, and plays what you click. Put a sound on the rack to play it as an instrument.
+
+[app-vst] app | - | -
+? load vst; third party plugin; own plugin; add vst; install vst
+VST3 plugins you have installed can be loaded here, and their windows open inside FruityLang. Look under Plugins/VSTs. FL Studio's own plugins only live in FL: for those I play the nearest sound I have.
+
+[app-fl] app | - | -
+? fl studio; open fl studio; need fl studio; export fl studio; flp; fl project
+You don't need FL Studio. If you have it, Export can write an FL Studio 21 project and open it there, and Settings has a live link that keeps both in step. That link is off until you switch it on.
+
+[app-loop-main] app | - | -
+? play main playlist; hear song; see playlist; where song; where playlist; switch playlist
+Say “now on the main playlist” and we work on the song itself. “Now on the loop” brings you back here. The two buttons at the top do the same, and I always tell you which one I changed.
+> To the main playlist = now on the main playlist
+
+[app-sections] app | - | -
+? move section; copy section; swap section; delete section; edit arrangement; repeat section
+On the main playlist you can say “swap the verse and the drop”, “copy the drop to the end” or “move the drums to bar 9”. The Arrange panel at the side does it by hand: drag, repeat, double, shuffle.
+
+[app-automation] app | - | -
+? draw automation; write automation; automate filter
+Right-click a knob and choose to automate it: a line appears on the playlist and you bend it. Or switch on Write automation and turn the knob, or one on your controller, while the song plays.
+
+[app-genre] app | - | -
+? choose genre; change genre; start genre; which genre; genre here; demo song; template
+There are 21 genres with written songs you can hear before you start from one: press B for the panel, then Genres. Or say “make it house”. The drums, tempo and sounds change, and it is all yours to edit.
+
+[app-dj] app | - | -
+? dj here; use deck; two deck; dj controller; ddj; how dj; mix song together
+Mix/DJ has two decks for songs you own. Each is listened to on your computer for its beats and key, and Sync puts them on one beat. A controller such as the DDJ-200 is set up when you plug it in.
+> Open the decks = open the decks
+
+[app-audio-clip] app | - | -
+? turn into audio; bounce clip; freeze; convert audio; midi audio; audio clip; clip tempo
+Right-click a clip on the main playlist. “Turn into audio” makes a recording of it in the same place. The same menu lets a clip follow the playlist's tempo and key, or keep its own.
+
+[app-humming] app | - | lead
+? sing melody; turn voice into note; hum into note; melody in head; tune in head
+Say “let me hum the lead” and sing it, loosely is fine. I turn it into notes in the song's key. On the playlist, H does the same on the track you picked. Your recording can be kept too.
+> Hum a lead = let me hum the lead
+
+[app-claude] app | - | -
+? claude; what claude; prompt; use prompt; ai; internet; offline; need internet; privacy; send my data
+Create itself works offline: your voice, your song and these answers stay on this computer. Only the prompt, which Ctrl and K opens, and the Ask Claude button go to Claude Code, and only when you press them.
+
+[app-create] app | - | -
+? what create; how create work; how talk to you; help me
+Tell me what you want to hear: “add a warm pad”, “darker bass”, “now a drop”. Ask me anything about music and I play you examples. I answer, you decide.
+
+[app-speak] app | - | -
+? speak button; what speak; turn off voice; change voice; voice speed; stop talking; your voice
+The Speak button switches my voice on and off. The small arrow beside it has the voices Windows has on this computer, and how fast I talk. Click, type or press the microphone and I stop at once.
+
+[app-kalimba] app | - | -
+? kalimba song; learn kalimba; play kalimba; kalimba here; teach kalimba; real kalimba
+Open Kimbala and press “Play your kalimba”: 42 songs, for 17 or 21 keys. It can wait until your note is right. “Listen” writes down whatever you play on a real one.
+
+[app-metronome] app | - | -
+? metronome; click track; how metronome; turn on metronome; count in
+M switches the metronome on and off, and right-click on it sets how loud it clicks. For recording there is a count-in beside the record button, so you get a bar or two to breathe.
+> Metronome on = turn the metronome on
+
+[app-update] app | - | -
+? update; how update; new version; which version; install update
+Open Settings: it looks for the newest version each time and says when there is one. Your songs stay as they are.
+
+[app-presets] app | - | -
+? change sound; different sound; find preset; swap sound; how change sound; choose sound; other sound; replace sound
+Say “next sound”, or how it should be: “a darker bass”, “a wide pad”. In the rack, the arrows beside a sound try similar ones. All of FruityLang's own sounds were measured, so words like dark or wide mean something.
+
+[app-plugins] app | - | -
+? plugin list; own instrument
+FruityLang has 37 plugins of its own: 25 instruments and 12 effects, with about 1,200 sounds. Ask me about any of them by name, such as “what is VoiceNox” or “what is Halo”. The rest are your VST3s.
+> Show the plugins = open the plugins
+
+# Pages read for the two parts above, on 26 December 2026:
+# viva.pressbooks.pub/openmusictheory, milnepublishing.geneseo.edu (meter, glossary) · education.nsw.gov.au, musicnotes.com (pickup, downbeat, coda)
+# izotope.com, soundonsound.com, splice.com, synthnotes.ucsd.edu (flanger, chorus, phaser) · help.apple.com/logicpro, wikipedia.org (exciter)
+# soundonsound.com, waves.com, sonarworks.com (gates, expanders) · hyperphysics.gsu.edu, sweetwater.com (white and pink noise)
+# hyperphysics.gsu.edu, ccrma.stanford.edu/~jos, cmtext.indiana.edu (decibels, loudness) · phon.ucl.ac.uk, ccrma.stanford.edu (formants)
+# math.ucr.edu/home/baez, wikipedia.org (Pythagorean comma) · musicradar.com, landr.com, izotope.com, mixedinkey.com (basslines)
+# The part about FruityLang is from its own README, CHANGELOG and plugins/src/plugins.txt.

@@ -59,7 +59,7 @@ function goView(v) {
   lastView = view; view = v; document.body.dataset.view = v; localStorage.view = v;
   input.value = drafts[v] || ""; grow();
   const old = answers[v]; box.hidden = !old; if (old) { box.className = old.cls; box.replaceChildren(...old.nodes); } showPanel(); syncCollage(true);
-  movePuck(); renderMaster(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord(); if (left === "create") leaveCreate(); if (v === "create") enterCreate(); if (left === "dj") leaveDj(); if (v === "dj") enterDj(); if (left === "space") { document.body.classList.remove("asking"); leaveSpace(); } if (v === "space") enterSpace();
+  movePuck(); renderMaster(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "plugins") lyRest(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord(); if (left === "create") leaveCreate(); if (v === "create") enterCreate(); if (left === "dj") leaveDj(); if (v === "dj") enterDj(); if (left === "space") { document.body.classList.remove("asking"); leaveSpace(); } if (v === "space") enterSpace();
   if (!inCollage(v)) spring(viewBox(v), [{ opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)` }, { opacity: 1, transform: "none" }], { ms: 640 });
   if (!calm) spring($("#ask"), [{ transform: "scale(.94, .84)" }, { transform: "none" }]);
 }

@@ -27,7 +27,7 @@ struct DeskThing {
     void mode(float f, float amp, float t60, float pan) {
         if (n >= MODES || f > rate * .42f || f > 16000) return;
         re[n] = im[n] = 0, hz[n] = f, fall[n] = std::exp(-6.9f / (std::fmax(t60, .008f) * rate));
-        l[n] = amp * std::sqrt(.5f * (1 - pan)) * 1.414f, r[n] = amp * std::sqrt(.5f * (1 + pan)) * 1.414f, n++;
+        l[n] = amp * std::sqrt(.5f * std::fmax(0.f, 1 - pan)) * 1.414f, r[n] = amp * std::sqrt(.5f * std::fmax(0.f, 1 + pan)) * 1.414f, n++;
     }
     void add(float at, int k, float f, float q, float up, float down, float gain, float pan = 0, float f2 = 0, float slide = .1f, float pan2 = 9, float grains = 0) {
         if (puffs < PUFFS) puff[puffs++] = {at, up, down, f, f2 > 0 ? f2 : f, slide, q, gain, pan, pan2 > 2 ? pan : pan2, grains, 0, k, false, {}};
@@ -164,9 +164,9 @@ struct DeskThing {
             gap = word > 0 ? nib ? .012f + .03f * noise.up() : .006f : nib ? .14f + .16f * noise.up() : .20f + .10f * noise.up();
         }
         float v = 0;
-        if (sx < 1) { float q = std::sin(PI * clamp(sx, 0, 1)); v = q * std::sqrt(q), sx += many / (sd * rate); }
+        if (sx < 1) { float q = std::fmax(0, std::sin(PI * clamp(sx, 0, 1))); v = q * std::sqrt(q), sx += many / (sd * rate); }
         else gap -= many / rate;
-        float want = v * press * let, pan = mix(pan0, pan1, clamp(sx, 0, 1)), gl = std::sqrt(.5f * (1 - pan)) * 1.414f, gr = std::sqrt(.5f * (1 + pan)) * 1.414f, was = level, up = (strokes & 1 ? .92f : 1.12f) * bright * (.72f + .4f * v);
+        float want = v * press * let, pan = mix(pan0, pan1, clamp(sx, 0, 1)), gl = std::sqrt(.5f * std::fmax(0.f, 1 - pan)) * 1.414f, gr = std::sqrt(.5f * std::fmax(0.f, 1 + pan)) * 1.414f, was = level, up = (strokes & 1 ? .92f : 1.12f) * bright * (.72f + .4f * v);
         level = want;
         if (want + was < 1e-5f) return;
         tip[0].set((nib ? 1150 : 760) * up, nib ? 1.1f : .8f, rate), tip[1].set((nib ? 2500 : 1750) * up, nib ? 1.5f : .9f, rate), tip[2].set((nib ? 5200 : 3900) * up, nib ? 3.5f : .8f, rate), rough.low(nib ? 90 : 260 * (.3f + v), rate), dull.low((500 + (nib ? 5200 : 3600) * v) * bright, rate);  // the faster it moves, the brighter it rubs
@@ -239,7 +239,7 @@ struct DeskThing {
             if (at < dt && p.up <= 0) p.e = 1;
             f = std::fmin(f, rate * .42f), p.f.set(f, p.q, rate);
             float same = 1.73f / (p.kind == 0 ? std::sqrt(PI * f * p.q / rate) : p.kind == 1 ? std::sqrt(PI * f * p.q / rate) : std::sqrt(1 - 1.9f * f / rate));  // as loud whatever its band and the sample rate
-            float x = clamp(at / (p.up + p.fall * 3), 0, 1), pan = mix(p.pan, p.pan2, x), g = p.gain * same, gl = g * std::sqrt(.5f * (1 - pan)) * 1.414f, gr = g * std::sqrt(.5f * (1 + pan)) * 1.414f;
+            float x = clamp(at / (p.up + p.fall * 3), 0, 1), pan = mix(p.pan, p.pan2, x), g = p.gain * same, gl = g * std::sqrt(.5f * std::fmax(0.f, 1 - pan)) * 1.414f, gr = g * std::sqrt(.5f * std::fmax(0.f, 1 + pan)) * 1.414f;
             float each = p.grains > 0 ? std::fmin(1, p.grains / rate) : 1, tall = std::fmin(1 / std::sqrt(each), 3.2f) / 3;
             for (int i = 0; i < many; i++) {
                 float in = each >= 1 ? noise() : noise.up() < each ? std::copysign(std::fmin(1 / (noise.up() + 1e-3f), 5), noise()) * tall * .58f : 0;  // paper crackles by a power law: many small, a few big

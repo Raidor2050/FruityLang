@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 FILE = Path(__file__).with_name("knowledge.txt")
 TOPICS = ("mixing", "mastering", "sound", "drums", "harmony", "melody", "arrangement",
-          "classical", "history", "industry", "craft")  # fmt: skip
+          "classical", "history", "industry", "craft", "app")  # fmt: skip
 
 
 # ── the facts ────────────────────────────────────────────────────────────

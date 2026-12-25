@@ -20,7 +20,7 @@ struct Body {
         re[n] = std::cos(ph), im[n] = std::sin(ph), hz[n] = f;
         fall[n] = std::exp(-6.9f / (std::fmax(t60, .01f) * rate));
         pan = clamp(pan, -1, 1);
-        l[n] = amp * std::sqrt(.5f * (1 - pan)) * 1.4f, r[n] = amp * std::sqrt(.5f * (1 + pan)) * 1.4f;
+        l[n] = amp * std::sqrt(.5f * std::fmax(0.f, 1 - pan)) * 1.4f, r[n] = amp * std::sqrt(.5f * std::fmax(0.f, 1 + pan)) * 1.4f;
         n++;
     }
     void tune(float ratio) {

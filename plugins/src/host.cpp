@@ -37,8 +37,9 @@ struct Hit {  // one note of a sample channel
 struct Late {  // holds sound back a while, so what comes the slow way isn't behind the rest
     std::vector<float> l, r;
     int at = 0, n = 0;
+    void size(int want) { if (want != n) n = want, at = 0, l.assign(n, 0), r.assign(n, 0); }
     void run(float* a, float* b, int m, int want) {
-        if (want != n) n = want, at = 0, l.assign(n, 0), r.assign(n, 0);
+        size(want);
         if (!n) return;
         for (int i = 0; i < m; i++) {
             std::swap(l[at], a[i]), std::swap(r[at], b[i]);
@@ -82,12 +83,13 @@ struct Rack {
     std::vector<Bus> buses{1};
     std::vector<Event> notes;  // by when they start
     std::vector<std::tuple<double, int, int>> ends;  // beat, track, key
-    double beat = 0, from = 0, to = 4, tempo = 120;
+    double beat = 0, from = 0, to = 4, tempo = 120, began = 0;  // began: where it was started, or came round
     size_t at = 0;
     bool on = false, loop = true, over = false;
     float rest = 0;  // how long nothing has been heard
     int lag = 0;    // samples everything is late by, all the same
     struct { double ph = 0, step = 0; float amp = 0, fall = 1; } tick;  // the metronome's click
+    Late clicks;  // as late as the song
     float cut = 0;  // FL takes over: from 1 to 0 in a moment, then nothing rings on
 };
 struct Live {
@@ -274,6 +276,15 @@ void line_up(Rack& k) {  // plugins that look ahead are late: everything else wa
     for (size_t i = 1; i < k.buses.size(); i++) most = std::max(most, k.buses[i].in + k.buses[i].own);
     k.buses[0].in = most, k.lag = most + k.buses[0].own;
 }
+void lay_out(Rack& k) {  // room for that, before anything plays
+    line_up(k);
+    for (Track& x : k.tracks) if (x.play || x.wave) x.late.size(k.buses[(size_t)x.bus < k.buses.size() ? x.bus : 0].in - (x.play ? x.play->latency() : 0));
+    for (Bus& u : k.buses) {
+        if (&u != &k.buses[0]) u.late.size(k.buses[0].in - u.in - u.own);
+        for (size_t j = 0; j < u.fx.size(); j++) u.dry[j].size(u.fx[j]->latency());
+    }
+    k.clicks.size(k.lag);
+}
 struct Moment {  // what the crew works on: every channel first, then every mixer track but the master
     Rack& k;
     int n;
@@ -287,13 +298,16 @@ void sound(Track& x, int n, const Timing& t) {
     if (x.play) work(x.play, none, o, n, t);
     else ring(x, x.a, x.b, n);
 }
-void effects(Bus& u, int n, const Timing& t) {
+void effects(Bus& u, int n, Timing t) {
     float c[64], d[64];
+    double per = t.tempo / 60 / live.rate;
+    t.beat -= u.in * per;  // what comes in now was played that long ago: a pump stays on its beat
     for (size_t j = 0; j < u.fx.size(); j++) {
         float* o[2] = {c, d};
         const float* in[2] = {u.l.data(), u.r.data()};
         work(u.fx[j], in, o, n, t);
         if (j < u.dry.size()) u.dry[j].run(u.l.data(), u.r.data(), n, u.fx[j]->latency());
+        t.beat -= u.fx[j]->latency() * per;
         float m = u.mix[j];
         for (int s = 0; s < n; s++) u.l[s] += (c[s] - u.l[s]) * m, u.r[s] += (d[s] - u.r[s]) * m;
     }
@@ -374,6 +388,7 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
             ol[s] += p, or_[s] += q;
         }
     }
+    float c[64]{}, d[64]{};
     if (on && live.metro && !live.aside) {
         double beat = std::ceil(was - 1e-6), spb = live.rate * 60 / k.tempo;
         int from = (int)((beat - was) * spb);
@@ -383,15 +398,19 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
         } else from = 0;
         for (int i = std::max(0, from); i < n && k.tick.amp > .0005f; i++) {
             float v = k.tick.amp * (float)std::sin(k.tick.ph);
-            l[i] += v, r[i] += v, k.tick.ph += k.tick.step, k.tick.amp *= k.tick.fall;
+            c[i] = d[i] = v, k.tick.ph += k.tick.step, k.tick.amp *= k.tick.fall;
         }
+    }
+    if (!live.aside) {
+        k.clicks.run(c, d, n, k.lag);
+        for (int i = 0; i < n; i++) l[i] += c[i], r[i] += d[i];
     }
     if (!k.on) return;
     k.beat += n / live.rate * k.tempo / 60;
     if (k.beat >= k.to) {
         if (k.loop && k.to > k.from) {
             double past = k.beat - k.to;
-            let_go(k), find(k, k.from), chase(k), k.beat = k.from + past;
+            let_go(k), find(k, k.from), chase(k), k.beat = k.from + past, k.began = k.from;
         } else let_go(k), k.on = false, k.over = true;
     }
 }
@@ -514,6 +533,7 @@ void speak() {  // the speaker's own thread
                 if (live.through) live.through->prepare(live.rate);
                 for (Track& x : live.rack.tracks) if (x.play) x.play->prepare(live.rate);
                 for (Bus& u : live.rack.buses) for (Engine* e : u.fx) e->prepare(live.rate);
+                lay_out(live.rack);
             }
             l.resize(size), r.resize(size), ac->Start(), live.works = true, live.wait = size * 1000.f / f->nSamplesPerSec;
             while (live.go && !live.again) {
@@ -774,6 +794,7 @@ API void lang_rack(const TrackIn* t, int tracks, const BusIn* b, int buses) {
         }
         for (Bus& u : k.buses) u.l.resize(64), u.r.resize(64), u.dry.resize(u.fx.size());
         k.moved = false;  // the levels are as given: the automation sets its own again
+        lay_out(k);
     }
     speaker(tracks || live.play || live.through);
 }
@@ -822,7 +843,7 @@ API void lang_play(double beat, int on) {
     Rack& k = live.rack;
     if (on && k.cut > 0) clear(k);
     let_go(k), k.over = false;
-    if (on) find(k, beat), chase(k);
+    if (on) find(k, beat), chase(k), k.began = beat;
     else for (Track& x : k.tracks) for (Hit& h : x.hits) h.down = 1.f / (float)(live.rate * .03);
     k.on = on != 0;
     if (!on) for (Curve& c : k.curves) c.held = false;
@@ -833,7 +854,8 @@ API double lang_now(float* tracks, int n, float* buses, int m) {
     Rack& k = live.rack;
     for (int i = 0; i < n; i++) tracks[i] = i < (int)k.tracks.size() ? std::exchange(k.tracks[i].peak, 0.f) : 0;
     for (int i = 0; i < m; i++) buses[i] = i < (int)k.buses.size() ? std::exchange(k.buses[i].peak, 0.f) : 0;
-    return k.over ? -1 : k.beat;
+    double heard = k.beat - (k.on ? k.lag / live.rate * k.tempo / 60 : 0);  // what is on the speakers, not what is being made
+    return k.over ? -1 : std::max(std::min(k.began, k.beat), heard);
 }
 API void lang_hit(int track, int key, float vel) {  // a key on one channel, into the mixer like the song
     std::lock_guard hold(live.lock);
@@ -855,4 +877,5 @@ API void lang_rate(double rate) {
     live.rate = rate;
     for (Track& x : live.rack.tracks) if (x.play) x.play->prepare(rate);
     for (Bus& u : live.rack.buses) for (Engine* e : u.fx) e->prepare(rate);
+    lay_out(live.rack);
 }

@@ -1,6 +1,6 @@
 [project]
 name = "fruitylang"
-version = "0.30.0"
+version = "0.31.0"
 description = "Say what you want your track to be, and FruityLang sets up FL Studio for you."
 readme = "README.md"
 requires-python = ">=3.11"

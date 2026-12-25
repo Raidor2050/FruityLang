@@ -641,7 +641,7 @@ function showPlay() {
 }
 function setPlaying() {
   renderSpace();
-  if (playing && DR.on) drumHush();
+  if (playing && DR.on) drumHush(); if (playing && LY.stage && LY.stage.demo) lyRest();
   const on = playing || TRY.playing || LS.on; showPlay(); document.body.classList.toggle("sounding", on); lastStep = -1; movePlayhead();
   if (!playing) { $$(".cell.now").forEach(c => c.classList.remove("now")); R.now = null; GLIDE.n = 0; if (shows("roll")) { rollLine(); drawRoll(); } meters({}); analyzeSoon(0); }
 }

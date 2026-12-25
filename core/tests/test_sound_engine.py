@@ -104,3 +104,28 @@ def test_a_pitched_sample_stays_clean(tmp_path: Path, hear: Hear) -> None:
 def test_speakers_and_keyboards_can_be_asked(hear: Hear) -> None:
     assert all(s["id"] and s["name"] for s in Here.speakers())
     assert Here.played() == []
+
+
+def test_very_high_notes_never_break_the_engine() -> None:
+    """The glass pen stood further than fully right up there: no number came out, and everything
+    after it was silent until the next start."""
+    import numpy as np
+
+    from fruitylang.studio import catalog, model
+    from fruitylang.studio.here import Here
+
+    here = Here()
+    if not here.able:
+        pytest.skip("needs the built plugins")
+    for name in ("Glass Pen", "The Stationery Shop"):
+        try:
+            path = catalog.sound(f"StationWagon: {name}")
+        except (ValueError, FileNotFoundError):
+            continue
+        song = model.Project(tempo=120)
+        song.rack.append(model.Instrument(name="S", sound=str(path), insert=1))
+        roll = {"0": [(i * 2.0, 1.5, n, 100) for i, n in enumerate((96, 100, 108, 60))]}
+        song.patterns.append(model.Pattern(id="p", bars=1, roll=roll))
+        song.clips.append(model.Clip(id="c", pattern="p", lane=0, start=0, bars=1))
+        x = here.render(song, 120.0, 44100)
+        assert np.isfinite(x).all() and np.abs(x[44100:88200]).max() > 1e-3

@@ -13,7 +13,7 @@ async function djLiveOn(n, src) {
   const d = DK[n], o = LV.on[1 - n]; if (!src) return; if (d.row && !d.row.live && d.on) { toast(`Deck ${n + 1} is playing. Stop it first`); squash($(`#dj-info${n}`)); return; }
   if (LV.on[n]) djLiveOff(n, true); if (o && o.src.id === src.id) djLiveOff(1 - n, true); lvLetUp(src.id); await djSound(); const turn = ++d.loading, got = { src, turn }; djWait(n, true);
   try {
-    if (src.kind === "mic") got.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(src.device ? { deviceId: { exact: src.device } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: { ideal: 0 } } });
+    if (src.kind === "mic") got.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(src.device ? { deviceId: { exact: src.device } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: { ideal: .01 } } });
   } catch (e) { djWait(n, false); return toast(e.name === "NotAllowedError" ? "Windows or FruityLang isn't allowed to use the microphone" : "That microphone can't be opened", true); }
   if (turn !== d.loading) { if (got.stream) got.stream.getTracks().forEach(t => t.stop()); return; } djWait(n, false); LV.on[n] = got;
   const id = `live:${src.id}:${++LV.n}`, x = DK[1 - n], tempo = x.row && hasBeat(x) ? bpmNow(x) : 120, row = { id, live: src.kind === "mic" ? "mic" : "app", title: src.name, artist: src.kind === "mic" ? "Microphone" : "Live", tempo, down: 0, camelot: "", key: "", cues: Array(8).fill(null), phrases: [], parts: {}, energy: 5, seconds: 0 };

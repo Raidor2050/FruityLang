@@ -17,7 +17,7 @@ const KT_LATE = .065, KT_NEAR = .2;  // seconds: what the ears need, and how far
 const klnNum = (n) => ({ 0: 1, 2: 2, 4: 3, 5: 4, 7: 5, 9: 6, 11: 7 })[n % 12], klnDots = (n) => (n >= 84 ? "¨" : n >= 72 ? "˙" : n < 60 ? "." : ""), klnName = (n) => NOTE[n % 12] + (Math.floor(n / 12) - 1);
 
 function klnOpen(f) {
-  if (KLN.f) klnClose(); if (KL.on) return; if (f.demo) lyDemo(false);
+  if (KLN.f) klnClose(); if (KL.on) return; if (f.demo) lyRest();
   const box = el("div", "kt"), side = el("div", "kt-side"), list = el("div", "kt-list"), cv = el("canvas", "kt-cv"), bar = el("div", "kt-bar"), say = el("p", "kt-say"), find = el("input", "kt-find"); find.placeholder = `Find in ${KT_SONGS.length} songs`; find.spellcheck = false; find.oninput = () => klnList(find.value); find.onkeydown = (e) => e.stopPropagation();
   const two = (name, now, rows, pick) => { const s = el("div", "kt-two"); s.ariaLabel = name; rows.forEach(([v, t, tip]) => { const b = btn(t, v === now() ? "on" : "", () => { pick(v); [...s.children].forEach((x, i) => x.classList.toggle("on", rows[i][0] === now())); }, tip); s.append(b); }); return s; };
   const speed = el("input"); speed.type = "range"; speed.min = 40; speed.max = 120; speed.step = 5; speed.value = KLN.speed * 100; speed.title = "How fast"; const told = el("small", "", ""), tell = () => { told.textContent = KLN.song ? `${Math.round(KLN.song[3] * KLN.speed)} BPM` : ""; }; KLN.tell = tell; speed.oninput = () => { KLN.speed = localStorage.klnSpeed = speed.value / 100; tell(); };

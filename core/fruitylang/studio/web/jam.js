@@ -6,36 +6,36 @@
 //
 // The ears: while the microphone is on, its sound goes to the daemon a tenth of a second at a time
 // (studio/hearing.py), with the loop that plays taken out of it by the browser's echo cancelling.
+// Quiet voices are brought up here: the browser would turn the microphone itself up in Windows.
 "use strict";
 
-const VO = { stream: null, ctx: null, node: null, bits: [], opening: false, level: 0, turn: 0 };
+const VO = { stream: null, reel: null, up: 1, bits: [], opening: false, level: 0, turn: 0 };
 const JAM = { sig: "", busy: false };
 const JAM_KINDS = [["Intro", "intro"], ["Verse", "verse"], ["Build up", "build"], ["Drop", "drop"], ["Breakdown", "breakdown"], ["Chorus", "chorus"], ["Bridge", "bridge"], ["Outro", "outro"]];
 
 // ── the microphone, to the daemon ────────────────────────────────────────
 async function voiceOn() {
-  if (VO.stream || VO.opening) return !!VO.stream; VO.opening = true; const turn = ++VO.turn, id = localStorage.mic;
-  let stream = null, c = null;
+  if (VO.stream || VO.opening) return !!VO.stream; VO.opening = true; const turn = ++VO.turn;
+  let stream = null, reel = null;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(id ? { deviceId: { ideal: id } } : {}), echoCancellation: { ideal: "all" }, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 } } });
-    c = new AudioContext({ sampleRate: 16000 }); await c.audioWorklet.addModule("/studio/tape.js"); await c.resume();
+    stream = await navigator.mediaDevices.getUserMedia(micWish({ echoCancellation: { ideal: "all" }, noiseSuppression: true }));
+    reel = await micTape(stream, (_, data) => voiceSend(data), { rate: 16000 });
     if (turn !== VO.turn || !CR.on) throw new DOMException("left", "AbortError");
-    const from = c.createMediaStreamSource(stream), node = new AudioWorkletNode(c, "tape", { channelCount: 1, channelCountMode: "explicit" }), mute = c.createGain();
-    mute.gain.value = 0; from.connect(node).connect(mute).connect(c.destination); node.port.onmessage = (m) => voiceSend(m.data[1]);
     stream.getAudioTracks()[0].onended = () => { voiceOff(); crListen(false); crSay("The microphone was unplugged", "", [], true); };
-    Object.assign(VO, { stream, ctx: c, node, bits: [] }); return true;
+    Object.assign(VO, { stream, reel, up: 1, bits: [] }); return true;
   } catch (e) {
-    if (stream) stream.getTracks().forEach(t => t.stop()); if (c) c.close().catch(quietly);
+    if (stream) stream.getTracks().forEach(t => t.stop()); if (reel) reel.stop();
     if (e.name !== "AbortError") crSay(e.name === "NotFoundError" ? "No microphone found. Plug one in, or type what to make" : e.name === "NotAllowedError" ? "Windows is keeping the microphone from FruityLang" : e.name === "NotReadableError" ? "Another program is using the microphone" : "The microphone didn't start", "", e.name === "NotAllowedError" ? [["Open Windows settings", () => api("POST", "/system/mic_settings").catch(quietly)]] : [["Try again", () => crListen(true)]], true);
     return false;
   } finally { if (turn === VO.turn) VO.opening = false; }
 }
 function voiceOff() {
-  VO.turn++; VO.opening = false; if (VO.stream) VO.stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); if (VO.ctx) VO.ctx.close().catch(quietly);
-  Object.assign(VO, { stream: null, ctx: null, node: null, bits: [], level: 0 });
+  VO.turn++; VO.opening = false; if (VO.stream) VO.stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); if (VO.reel) VO.reel.stop();
+  Object.assign(VO, { stream: null, reel: null, bits: [], level: 0 });
 }
 function voiceSend(data) {
-  let sum = 0; for (const v of data) sum += v * v; VO.level += (Math.min(1, Math.sqrt(sum / data.length) * 9) - VO.level) * .5;
+  if (!VO.reel) return; let sum = 0, top = 0; for (const v of data) { sum += v * v; top = Math.max(top, Math.abs(v)); }
+  const rms = Math.sqrt(sum / data.length); if (rms > .003) VO.up += (Math.max(1, Math.min(8, .09 / rms)) - VO.up) * (rms * VO.up > .09 ? .3 : .06); const up = Math.min(VO.up, .95 / Math.max(top, .01)), was = data; data = was.map(v => v * up); sum *= up * up; VO.level += (Math.min(1, Math.sqrt(sum / data.length) * 9) - VO.level) * .5;
   if (CR.phase === "idle") { const i = $("#cr-mic i"); if (i) i.style.transform = `scale(${(1 + VO.level * .9).toFixed(3)})`; }
   if (CR.phase === "humming" || !LIVE || LIVE.readyState !== 1) { VO.bits = []; return; }
   VO.bits.push(data); if (VO.bits.length < 2) return; const pcm = new Int16Array(VO.bits.length * data.length); let k = 0;

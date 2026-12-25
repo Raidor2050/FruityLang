@@ -15,7 +15,7 @@
     PCT(hush, "Room Noise", .5f) PCT(breath, "Breaths", .35f) KNOB(body, "Body", "dB", DB, -9, 9, 0) PCT(mud, "Mud", .35f) KNOB(front, "Presence", "dB", DB, -9, 9, 1.5f) \
     KNOB(hicut, "High Cut", "Hz", EXP, 1500, 20000, 20000) PCT(peaks, "Peaks", .5f) PCT(warm, "Warmth", .15f) \
     KNOB(pre, "Pre-delay", "s", CUBE, 0, .2f, .03f) KNOB(decay, "Reverb Length", "s", EXP, .3f, 8, 1.8f) PICKS(e_time, "Echo Time", 2, ECHOES) \
-    PCT(e_fb, "Echo Repeats", .3f) PCT(duck, "Duck", .5f) KNOB(out, "Output", "dB", DB, -24, 12, 0)
+    PCT(e_fb, "Echo Repeats", .3f) PCT(duck, "Duck", .5f) KNOB(out, "Output", "dB", DB, -24, 12, 0) PICKS(live, "Live", 0, "Off,On")
 namespace NK { enum {
 #define X(id, ...) id,
     NOX_KNOBS
@@ -176,8 +176,8 @@ struct Choir {  // the marks and the moments all voices share
     bool wide = false;
     Noise dice;
     const Tables* tb = nullptr;
-    void size(float r) {
-        tb = &tables(), rate = r, late = std::floor(r * .0215f), ear.size(r), hop = (float)(Finder::HOP * ear.down), mid.size((int)(r * .3f)), side.size((int)(r * .3f)), clear();
+    void size(float r, float wait) {
+        tb = &tables(), rate = r, late = wait, ear.size(r), hop = (float)(Finder::HOP * ear.down), mid.size((int)(r * .3f)), side.size((int)(r * .3f)), clear();
     }
     void clear() {
         mid.clear(), side.clear(), ear.clear(), now = (int64_t)(rate * .3f), many = 1, said = 0, wide = false, quiet = std::floor(rate * .006f), marks[0] = {(double)now - late - std::floor(rate * .06f), false}, heard = (double)now;
@@ -229,6 +229,7 @@ struct Choir {  // the marks and the moments all voices share
         need(s + gap * .6);
         double best = mark(many - 1).at;
         for (int64_t i = many - 1, e = std::max<int64_t>(many - 250, 0); i >= e; i--) { if (std::fabs(mark(i).at - s) < std::fabs(best - s)) best = mark(i).at; if (mark(i).at < s - gap * 2) break; }
+        if (late < rate * .02f && best < s - .6 * gap && mark(many - 1).voiced) return best + std::round((s - best) / gap) * gap;  // Live: not sung yet, so where it will be
         return best < s - 1.2 * gap ? s : best;
     }
     void run(Head& v, float& l, float& r, double lag, float throat, int harmony, float cents, float loose) {
@@ -424,14 +425,19 @@ struct VoiceNox final : Fx {
     int kinds[2]{};  // a harmony switched off still fades on its own notes
     Follow env, all_in, hiss, voice, sib, mid_env, mud_env, loud, peak, ducker, lit[2];
     std::vector<float> seen;
+    static constexpr int EASED[8] = {NK::locut, NK::hicut, NK::body, NK::front, NK::air, NK::decay, NK::pre, NK::duck};
+    float eased[8]{};
+    bool easing = true;
     float ride = 0, sung = -20, noise = -50, least = 0, least2 = 0, gate = 1, gate_to = 1, calm = 1, calm_to = 1, press = 0, deepest = 0, grab = 0, bite = 0, muddy = 0, solid = 0, heard = 0, beat_sec = .5f;
     int windowed = 0, open_for = 0, plain = 0, stereo = 0, echoing = 0, slowly = 0, settled = 0;
-    float steady = 1, rode = 1, k_press = 0, throat = 1, k_in = 1, k_out = 1, up_env = 0, dn_env = 0, k10 = 0, k60 = 0, k90 = 0, k900 = 0, k_grab = 0, k_let = 0, k_ess = 0, k_ess2 = 0, k_slow = 0;
+    float steady = 1, rode = 1, due = 0, k_press = 0, throat = 1, k_in = 1, k_out = 1, up_env = 0, dn_env = 0, hide = 1, k10 = 0, k60 = 0, k90 = 0, k900 = 0, k_grab = 0, k_let = 0, k_ess = 0, k_ess2 = 0, k_slow = 0;
 
-    int latency() const override { return (int)std::floor(rate * .0215f) + 15 + (int)(rate * .0012f) + Roof::N / 2; }
+    // the delay the pieces need. Live has under half of it: the pitch heard is then older than the sound, so fast vibrato is followed less closely
+    float wait() const { return std::floor(rate * (knob(NK::live) > .5f ? .008f : .0215f)); }
+    int latency() const override { return (int)wait() + 15 + (int)(rate * .0012f) + Roof::N / 2; }
     double tail() const override { return 14; }
     void setup() override {
-        choir.size(rate), room.size(rate), plate.size(rate), echo.size(rate), roof.size(rate);
+        choir.size(rate, wait()), room.size(rate), plate.size(rate), echo.size(rate), roof.size(rate);
         for (Glide* g : {&g_in, &g_out, &g_twin, &g_harm, &g_room, &g_plate, &g_echo, &g_warm, &g_pan, &g_throat, &g_steady, &g_sing[0], &g_sing[1]}) g->rate(sr, 20);
         hiss_in.set(4800, .7f, rate), mudband.set(300, 1, rate);
         edge.set(6000, .7f, rate);
@@ -443,7 +449,7 @@ struct VoiceNox final : Fx {
     }
     void reset() override {
         if (!choir.tb) return;
-        choir.clear(), tuner.clear(), room.clear(), plate.clear(), echo.clear(), roof.clear(), lead = {};
+        choir.late = wait(), hide = 1, choir.clear(), tuner.clear(), room.clear(), plate.clear(), echo.clear(), roof.clear(), lead = {};
         for (auto& h : beside) h = {};
         for (auto& c : cut) for (auto& f : c) f.clear();
         for (auto& c : shut) for (auto& f : c) f.clear();
@@ -459,15 +465,22 @@ struct VoiceNox final : Fx {
     }
     void block(int, const Timing& t) override {
         if (seen != val) {
-            seen = val;
-            for (auto& c : cut) c[0].set(x(NK::locut), .5412f, rate), c[1].set(x(NK::locut), 1.3066f, rate);
-            for (auto& c : shut) c[0].set(x(NK::hicut), .5412f, rate), c[1].set(x(NK::hicut), 1.3066f, rate);
-            body.set(x(NK::body), 170, .7f, rate), front.set(x(NK::front), 3600, .75f, rate), air.set(x(NK::air) * 10, 10500, .6f, rate, true);
+            if (seen.empty()) for (int i = 0; i < 8; i++) eased[i] = x(EASED[i]);
+            seen = val, easing = true;
             throat = semis(x(NK::throat)), k_in = db(x(NK::gain)), k_out = db(x(NK::out));
-            float d = x(NK::decay), pre = x(NK::pre);
-            room.set(.5f, std::fmin(1.1f, .25f + d * .28f), 5200, pre * .4f), plate.set(1.05f, d, 9500, pre);
         }
-        rode = db(ride);
+        if (easing) {  // another preset while someone sings: these slide over, or it clicks
+            easing = false;
+            for (int i = 0; i < 8; i++) {
+                float to = x(EASED[i]), d = to - eased[i];
+                if (std::fabs(d) < .0005f * std::fmax(1, std::fabs(to))) eased[i] = to; else eased[i] += d * std::fmin(1, 32 / (rate * (i < 5 ? .012f : .05f))), easing = true;
+            }
+            for (auto& c : cut) c[0].set(eased[0], .5412f, rate), c[1].set(eased[0], 1.3066f, rate);
+            for (auto& c : shut) c[0].set(eased[1], .5412f, rate), c[1].set(eased[1], 1.3066f, rate);
+            body.set(eased[2], 170, .7f, rate), front.set(eased[3], 3600, .75f, rate), air.set(eased[4] * 10, 10500, .6f, rate, true);
+            room.set(.5f, std::fmin(1.1f, .25f + eased[5] * .28f), 5200, eased[6] * .4f), plate.set(1.05f, eased[5], 9500, eased[6]);
+        }
+        rode = db(ride), due = wait();
         muddy += (clamp((decibel(mud_env.v) - decibel(mid_env.v) + 7) * 1.3f, 0, 9) * x(NK::mud) * (mid_env.v > .003f) - muddy) * std::fmin(1, 384 / rate);
         g_steady.k = pace(.004f, rate);
         mud.set(-muddy, 300, .9f, rate), beat_sec = (float)(60 / t.tempo);
@@ -546,7 +559,10 @@ struct VoiceNox final : Fx {
         }
         bool along = tw > .001f || sings;
         int many = along ? 4 : choir.wide ? 2 : 1;
-        float open = gate * calm, v[4] = {a * open, b * open, L * open, R * open}, high[4];
+        if (choir.late != due) {  // Live was switched: out, over, and in again
+            if ((hide -= 200 / rate) <= 0) { hide = 0, choir.late = due, lead.on = false; for (auto& h : beside) h.on = false; }
+        } else if (hide < 1) hide = std::fmin(1, hide + 200 / rate);
+        float open = gate * calm * hide, v[4] = {a * open, b * open, L * open, R * open}, high[4];
 
         // S sounds: only their own band steps back, against how loud the voice is
         for (int i = 0; i < many; i++) { auto e = ess[i](v[i]); high[i] = e.high + ess[i].k * e.band; }
@@ -562,7 +578,8 @@ struct VoiceNox final : Fx {
         mud_env(mudband(v[0]).band, up_env, dn_env), mid_env(v[0], up_env, dn_env);
         for (int i = 0; i < many; i++) {
             v[i] = air(i, front(i, mud(i, body(i, v[i]))));
-            if (x(NK::hicut) < 19500) v[i] = shut[i][1](shut[i][0](v[i]).low).low;
+            if (eased[1] >= 19500) { shut[i][0].a = shut[i][1].a = 0, shut[i][0].b = shut[i][1].b = v[i]; continue; }  // ready to come in without a step
+            v[i] = shut[i][1](shut[i][0](v[i]).low).low;
         }
 
         // level: a slow hand that lets go fast half way and gently after, then a quick one for what slips through
@@ -588,7 +605,7 @@ struct VoiceNox final : Fx {
         if (along) o[0] += v[2], o[1] += v[3];
 
         // the space around it steps back while there is singing
-        float held = clamp(ducker((o[0] + o[1]) * .5f, up_env, k_let * .35f) * 4.5f, 0, 1) * x(NK::duck), wl = 0, wr = 0, ea = 0, eb = 0, p, q;
+        float held = clamp(ducker((o[0] + o[1]) * .5f, up_env, k_let * .35f) * 4.5f, 0, 1) * eased[7], wl = 0, wr = 0, ea = 0, eb = 0, p, q;
         float rm = g_room(x(NK::room)), pl = g_plate(x(NK::plate)), ec = g_echo(x(NK::echo));
         room.run(o[0] * rm, o[1] * rm, p, q), wl += p * 1.1f, wr += q * 1.1f;
         if (ec > .0005f || echoing > 0) {

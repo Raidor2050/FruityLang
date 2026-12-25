@@ -11,7 +11,7 @@ Engine::Engine(const Def& d) : def(d), count((int)d.params->size()), p(new std::
 void Engine::load(int n) {
     if (n < 0 || n >= (int)def.presets.size()) return;
     const Preset& from = def.presets[n];
-    for (int i = 1; i < count; i++) p[i] = from.norm[i];
+    for (int i = 1; i < count; i++) if (i != def.stays) p[i] = from.norm[i];
     p[0] = def.presets.size() > 1 ? (float)n / (def.presets.size() - 1) : 0;
     preset = n, changed++;
 }
@@ -33,6 +33,7 @@ bool Engine::restore(const std::string& all) {
     size_t start = all.find("LANG1 ");  // a host may put a length or its own words before it
     if (start == std::string::npos) return false;
     size_t at = all.find('\n', start);
+    if (def.stays > 0) turn(def.stays, (float)(*def.params)[def.stays].norm((*def.params)[def.stays].def));  // saved before there was one
     while (at != std::string::npos && at + 1 < all.size()) {
         size_t from = at + 1, eq = all.find('=', from);
         at = all.find('\n', from);

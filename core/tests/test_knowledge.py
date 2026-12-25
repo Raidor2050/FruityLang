@@ -43,7 +43,7 @@ def test_every_button_is_an_order_create_understands() -> None:
         for label, say in f.does:
             got = [c for c, _ in create.parse_all(say)]
             assert label and got, (f.name, say)
-            assert all(c.do not in ("none", "ask", "app") or c.what == "master" for c in got), (f.name, say)  # fmt: skip
+            assert all(c.do not in ("none", "ask") and c.what != "know" for c in got), (f.name, say)  # fmt: skip
 
 
 @pytest.mark.parametrize(("said", "fact"), ANSWERS.items())

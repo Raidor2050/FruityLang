@@ -379,9 +379,16 @@ function lyDeck(at, room) {
 // ── on the stage of the Plugins view: try it before it's in the song ─────
 async function lyTry(p, more = {}) { const f = LY.stage; return api("POST", "/suite/try", { plugin: p.id, preset: f ? f.preset : 0, knobs: f ? f.knobs : {}, ...more }, { quiet: true }); }
 function lyStage(p, pic) {
-  lyLeave(); const f = lyFace({ p, preset: 0, knobs: {}, at: "try", key: (note, v) => { if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "try", note, velocity: v })); }, kept: () => { lyTry(p).catch(quietly); if (f.told) f.told(); } }); LY.stage = f; f.heard = () => { if (!f.demo) lyDemo(true); }; pic.append(f.el); lyTry(p).catch(quietly); return f;
+  lyLeave(); const f = lyFace({ p, preset: 0, knobs: {}, at: "try", key: (note, v) => { if (LIVE && LIVE.readyState === 1) LIVE.send(JSON.stringify({ do: "try", note, velocity: v })); }, kept: () => { lyTry(p).catch(quietly); if (f.told) f.told(); } }); LY.stage = f; f.heard = () => { if (LY.hear !== false) lyDemo(true); }; pic.append(f.el); lyTry(p).catch(quietly); return f;
 }
-async function lyDemo(on) { const f = LY.stage; if (!f) return; f.demo = on; if (f.hear) { f.hear.textContent = on ? "Stop" : "Hear it"; f.hear.classList.toggle("on", on); } if (on && playing) stop(); try { await lyTry(f.p, { demo: on, tempo: +$("#bpm").value || 120 }); } catch (e) { f.demo = false; toast(e.message, true); } }
+/** The switch under the stage: while it is on, the preset you pick is what plays. */
+function lyHear() {
+  const f = LY.stage, b = btn("Hear it", "btn ly-hear", () => { LY.hear = !f.demo; lyDemo(LY.hear); }); for (let i = 0; i < 4; i++) b.prepend(el("i")); f.hear = b; lyHearing(f); if (LY.hear) lyDemo(true); return b;
+}
+function lyHearing(f) { if (!f.hear) return; f.hear.classList.toggle("on", !!f.demo); f.hear.ariaPressed = !!f.demo; f.hear.title = f.demo ? "On: pick any preset and it plays. Press to stop" : "Plays the preset you pick, a few bars round and round. Press again to stop"; }
+/** Away from the Plugins view, or the song starts: quiet. Coming back, the next pick is heard again. */
+function lyRest() { if (LY.stage && LY.stage.demo) lyDemo(false); LY.hear = LY.hear === false ? false : null; }
+async function lyDemo(on) { const f = LY.stage; if (!f) return; f.demo = on; lyHearing(f); if (on && playing) stop(); try { await lyTry(f.p, { demo: on, tempo: +$("#bpm").value || 120 }); } catch (e) { f.demo = false; toast(e.message, true); } }
 function lyLeave() { const f = LY.stage; if (!f) return; LY.stage = null; LY.left = { id: f.p.id, preset: f.preset, knobs: { ...f.knobs } }; f.gone = true; f.el.remove(); api("DELETE", "/suite/try", undefined, { quiet: true }).catch(quietly); }
 
 // ── Beatmaker: twelve pads that light with their drums, and the bass as a wave ──

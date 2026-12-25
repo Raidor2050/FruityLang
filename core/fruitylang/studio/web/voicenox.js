@@ -3,7 +3,7 @@
 "use strict";
 
 const VX_KEYS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], VX_SCALES = [["Any note", 0xFFF], ["Major", 0xAB5], ["Minor", 0x5AD], ["Major five", 0x295], ["Minor five", 0x4A9], ["Harmonic", 0x9AD], ["Blues", 0x4E9]];
-const VX_CARDS = [["Clean", ["gain", "ride", "locut", "hush", "breath", "deess"], 5], ["Tune", ["tune", "speed", "key", "scale", "vib", "throat"], -1], ["Tone", ["body", "mud", "front", "air", "hicut", "warm"], 4], ["Level", ["level", "peaks", "out"], 3], ["Wide", ["twin", "harm", "harm2", "h_level"], -1], ["Space", ["room", "plate", "pre", "decay", "echo", "e_time", "e_fb", "duck"], -1]];
+const VX_CARDS = [["Clean", ["gain", "ride", "locut", "hush", "breath", "deess"], 5], ["Tune", ["tune", "speed", "key", "scale", "vib", "throat"], -1], ["Tone", ["body", "mud", "front", "air", "hicut", "warm"], 4], ["Level", ["level", "peaks", "out", "live"], 3], ["Wide", ["twin", "harm", "harm2", "h_level"], -1], ["Space", ["room", "plate", "pre", "decay", "echo", "e_time", "e_fb", "duck"], -1]];
 const VX_LIVE = { 3: "How far it is held down", 4: "How much S is taken out", 5: "Open while you sing, closed between the words" }, VX_LONG = 6;  // seconds across the lane
 const vxAt = (f, id) => (f.moving || {})[id] ?? lyNow(f, id), vxKey = (f) => Math.round(vxAt(f, "key") * 11), vxScale = (f) => Math.round(vxAt(f, "scale") * 6);
 const vxIn = (f, n) => (VX_SCALES[vxScale(f)][1] >> ((n - vxKey(f) + 120) % 12)) & 1;
@@ -54,7 +54,7 @@ LY_OWN.voicenox = {
     const vx = f.vx; if (!vx) return;
     // another sound keeps the singer's key. An undo brings its own back
     if (f.preset !== vx.preset) { const mine = vx.mine; vx.preset = f.preset; if (mine && performance.now() - (f.touch || 0) < 600) for (const [id, v] of Object.entries(mine)) if (f.knobs[id] === undefined) vxTurn(f, id, v); }
-    vx.mine = Object.fromEntries(["key", "scale"].filter(id => f.knobs[id] !== undefined).map(id => [id, f.knobs[id]]));
+    vx.mine = Object.fromEntries(["key", "scale", "live"].filter(id => f.knobs[id] !== undefined).map(id => [id, f.knobs[id]]));
     if (f.page === "all") { for (const m of vx.meters || []) m.style.setProperty("--v", Math.max(0, Math.min(1, f.see.extra[m.of])).toFixed(3)); return; }
     const k = vxKey(f), s = vxScale(f), now = `${k}/${s}`; if (now !== vx.shown) { vx.shown = now; vx.keys.forEach((b, i) => { b.classList.toggle("on", i === k); b.classList.toggle("in", !!vxIn(f, i + 60)); b.ariaPressed = i === k; }); vx.scales.forEach((b, i) => { b.classList.toggle("on", i === s); b.ariaPressed = i === s; }); }
     vxDraw(f, dt);

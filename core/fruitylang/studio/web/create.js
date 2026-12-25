@@ -43,10 +43,10 @@ function crBuild() {
       <button type="button" id="cr-loop" aria-label="Play the loop" title="Play or stop the loop (Space)"><svg viewBox="0 0 12 12"><path class="i-play" d="M3 1.8v8.4L10 6z"/><path class="i-stop" d="M2.6 2.6h6.8v6.8H2.6z"/></svg></button>
       <button type="button" id="cr-done" class="btn hot" title="Put everything on the main playlist: the drums on one track, each tune on its own">Send to main playlist</button>
     </form></div>`;
-  $("#cr-mic").onclick = () => (CR.phase === "humming" ? crHumDone() : CR.phase === "singing" ? sgDone() : CR.phase === "playing" ? piDone() : crListen(!CR.ears.on));
+  $("#cr-mic").onclick = () => spkMic() || (CR.phase === "humming" ? crHumDone() : CR.phase === "singing" ? sgDone() : CR.phase === "playing" ? piDone() : crListen(!CR.ears.on));
   $("#cr-loop").onclick = () => (PM.on ? pmPlay() : jamStaged() ? jamAll(false) : crLoop(!crLooping()));
   $("#cr-done").onclick = () => crDo(PM.on ? { do: "screen", what: "loop" } : { do: "send" }); $("#cr-one").onclick = () => crDo({ do: "send", hints: ["only"] }); $("#cr-all").onclick = () => jamAll(!jamStaged());
-  box.append(headUi(CR_HOST)); $(".h3d", box).prepend(knButton(), bkButton()); knMark(); bkSet({}, true); pmBuild();
+  box.append(headUi(CR_HOST)); $(".h3d", box).prepend(knButton(), bkButton()); $(".h3d", box).append(...spkButton()); knMark(); spkMark(); bkSet({}, true); pmBuild();
   $("#cr-line").onsubmit = (e) => { e.preventDefault(); const t = $("#cr-text"), v = t.value.trim(); if (!v) return; t.value = ""; stGhost(); stKeep(v); crTyped(v); };
   stBuild();
   const cv = $("#cr-tunnel");
@@ -58,10 +58,10 @@ function enterCreate() {
   crBuild(); CR.on = true; if (CR.pid && !pat(CR.pid)) crForget(); if (!CR.pid && jamList().length) crKeep(jamList()[0].pattern); JAM.sig = "";
   if (CR.pid && !jamList().some(j => j.pattern === CR.pid)) jamDo({ do: "join", pattern: CR.pid });
   crParts(); crFacts(); crCaption(); crMark(); stEnter(); if (!CR.raf) CR.raf = requestAnimationFrame(crFrame);
-  api("GET", "/create/ears", undefined, { quiet: true }).then((s) => { CR.ears = s; crMark(); if (CR.wantEars && s.able) crListen(true); else if (!CR.model?.parts.length) crSay(s.able ? "Press the microphone, then say what to make" : s.why || "Type what to make", "", crIdeas()); }).catch(quietly);
+  api("GET", "/create/ears", undefined, { quiet: true }).then((s) => { CR.ears = s; crMark(); if (CR.wantEars && s.able) crListen(true); else if (!CR.model?.parts.length) crSay(s.able ? "Press the microphone, then say what to make" : s.why || "Type what to make", "", crIdeas()); }).catch(quietly).then(spkEnter);
 }
 function leaveCreate() {
-  knLeave(); CR.on = false; CR.era++; CR.chain = Promise.resolve(); voiceOff(); if (CR.phase === "playing") piDone(); if (SG.on) sgCancel(); if (CR.phase === "humming" || CR.phase === "waiting") crHumCancel(); if (CR.ears.on) { CR.wantEars = true; crListen(false, true); }
+  knLeave(); spkLeave(); CR.on = false; CR.era++; CR.chain = Promise.resolve(); voiceOff(); if (CR.phase === "playing") piDone(); if (SG.on) sgCancel(); if (CR.phase === "humming" || CR.phase === "waiting") crHumCancel(); if (CR.ears.on) { CR.wantEars = true; crListen(false, true); }
   mnClose(); pmForget(); MN.ask = MN.was = null; if (CRH.on) crHead(false); if (crLooping() || jamStaged()) stop(); CR.playingMine = CR.staged = false; CR.mic = false; if (view !== "record") closeMic();
 }
 const crLooping = () => playing && mode === "pattern" && sel === CR.pid && !!CR.pid;
@@ -111,13 +111,16 @@ function crHeard(e) {
   if (!CR.on || ((CR.phase === "humming" || CR.phase === "singing") && !e.command)) return;
   if (!e.final) { stHeard(e.text); CR.heard = e.text; $("#cr-say small") && ($("#cr-say small").textContent = e.text); return; }
   if (MN.ask && /^(yes|yeah|yep|sure|please do|do it|ok|okay)\b/i.test(e.text || "")) return mnYes(e.text);
+  if (SPK.on && e.text) { CR.heard = ""; return spkHeard(e); }
   CR.heard = ""; if (!e.command) { if (e.live) { $("#cr-say small").textContent = `“${e.text}”`; return; } if (e.text) crSay("Didn't catch that", `“${e.text}”`, crIdeas()); return; }
   crDo(e.command, e.text);
 }
 /** The part "it" is: only right after it was made or changed by name. */
 const crAbout = () => (CR.last && CR.last.part && crPat() ? CR.last.part : "");
-async function crTyped(text) {
+/** `plain`: an order for certain, also while Create talks (speak.js). */
+async function crTyped(text, plain) {
   if (MN.ask && /^(yes|yeah|yep|sure|please do|do it|ok|okay)\b/i.test(text)) return mnYes(text);
+  if (SPK.on && !plain && await spkTurn(text)) return;
   let cmd; try { cmd = await api("POST", "/create/say", { text, screen: PM.on ? "main" : "loop", about: crAbout() }, { quiet: true }); } catch (e) { return crSay(e.message, "", [], true); }
   crDo(cmd, text); for (const more of cmd.then || []) crDo(more, more.text);
 }
@@ -129,7 +132,7 @@ function crEars(e) {
 }
 function crListen(on, quiet) {
   if (on && !CR.ears.able) { $("#cr-text").focus(); return crSay(CR.ears.why || "Type what to make", "", [...crOffer(), ...crIdeas()]); }
-  if (on) ctx(); CR.wantEars = on && !quiet ? true : quiet ? CR.wantEars : false;
+  if (on) { ctx(); spkHush(); } CR.wantEars = on && !quiet ? true : quiet ? CR.wantEars : false;
   api("POST", "/create/ears", { on }, { quiet: true }).then(async (s) => {
     CR.ears = s; crMark(); if (!on || !CR.on) return voiceOff(); if (s.fetching !== null && !s.on) return crEars({ state: s });
     if (s.live) { CR.mic = true; if (!await voiceOn()) return crListen(false, true); openMic(); } if (CR.on && CR.phase === "idle") crSay("Listening", crPat() ? "" : "Say what to make. It plays while you talk", [...crOffer(), ...crIdeas()]);
@@ -143,7 +146,7 @@ function crDo(cmd, heard = "") {
     if (CR.phase === "playing") { await piDone(); if (["done", "stop"].includes(cmd.do) && !/send|playlist/.test(cmd.text || heard)) return; }
     else if (CR.phase === "singing" && ["done", "stop"].includes(cmd.do)) return sgDone();
     while (CR.phase !== "idle" && CR.on && era === CR.era) await new Promise(r => setTimeout(r, 60));
-    if (CR.on && era === CR.era) { if (cmd.do !== "none") stFirst(); const kn = knBefore(), was = PM.on ? mnShot() : null; cmd.when ? pmLater(cmd, heard) : await crDoNow(cmd, heard); if (was && PM.on && cmd.do !== "main" && PM.seen !== pmSig()) pmMove(was, []); if (!cmd.when) knAfter(cmd, kn); }
+    if (CR.on && era === CR.era) { if (cmd.do !== "none") stFirst(); const kn = knBefore(), was = PM.on ? mnShot() : null; cmd.when ? pmLater(cmd, heard) : await crDoNow(cmd, heard); if (was && PM.on && cmd.do !== "main" && PM.seen !== pmSig()) pmMove(was, []); if (!cmd.when) knAfter(cmd, kn); spkDid(cmd); }
   };
   return (CR.chain = CR.chain.then(next).catch((e) => crSay(e.message, "", [], true)));
 }
@@ -329,6 +332,7 @@ async function crNeedLoop(bars = 2) {
 
 // ── humming a part ───────────────────────────────────────────────────────
 async function crHumStart(cmd, channel = null, small = "") {
+  spkHush();
   if (RC.phase !== "idle" || LS.on || HUM.on) { crHumEnd(); return crSay("Finish the recording first", small); }
   await crNeedLoop(); if (jamStaged()) await crLoop(true, true);
   const label = cmd.label || cmd.part; CR.pre = crLooping() && CR.anchor !== null && RC.stream ? [] : null; CR.hum = { part: cmd.part, hints: cmd.hints || [], channel, label, color: crColor(cmd.part) }; CR.phase = "waiting"; crMark();
@@ -349,7 +353,7 @@ function crClick() {
 /** Each 21 ms from the microphone (record.js hands it over): level and pitch, for the picture and
  *  to hear when the tune is over. */
 function crTape(frame, data) {
-  if (CR.phase !== "humming") return; const r = CR.ring, rate = RC.ctx.sampleRate, now = frame / rate - inLag(); r.copyWithin(0, data.length); r.set(data, r.length - data.length);
+  if (CR.phase !== "humming") return; const r = CR.ring, rate = RC.reel.rate, now = frame / rate - inLag(); r.copyWithin(0, data.length); r.set(data, r.length - data.length);
   let sum = 0; for (const v of data) sum += v * v; const rms = Math.sqrt(sum / data.length); CR.level += (Math.min(1, rms * 7) - CR.level) * .4; CR.floor = Math.min(CR.floor, rms * 1.5 + 1e-5) * 1.002;
   const p = rms > Math.max(.0025, Math.min(CR.floor * 2.5, .02)) ? humPitch(r, rate) : 0; CR.trace.push([performance.now() - inLag() * 1000, p]); if (CR.trace.length > 1600) CR.trace.shift();
   if (p) { if (!CR.first) CR.first = now; CR.last2 = now; CR.notes++; }
@@ -363,7 +367,7 @@ async function crHumDone() {
   try {
     if (!CR.first) throw new Error("No tune was heard. Hum a little louder, or closer to the microphone");
     await new Promise(r => setTimeout(r, Math.min(260, inLag() * 1000 + 60)));
-    const rate = RC.ctx.sampleRate, open = RC.tape[0][0] / rate, from = Math.max(open, CR.first + inLag() - .7), end = Math.min(CR.last2 + inLag() + .35, RC.tape.at(-1)[0] / rate + 1024 / rate), wav = cutTape(from, end - from); RC.tape = null;
+    const rate = RC.reel.rate, open = RC.tape[0][0] / rate, from = Math.max(open, CR.first + inLag() - .7), end = Math.min(CR.last2 + inLag() + .35, RC.tape.at(-1)[0] / rate + 1024 / rate), wav = cutTape(from, end - from); RC.tape = null;
     if (CR.anchor === null) throw new Error("The loop didn't start. Press play, then hum again");
     const zero = ctxNow(CR.anchor) + inLag() - from, q = { part: h.part, tempo: 240 / barLen(), zero: zero.toFixed(4), pattern: CR.pid, hints: h.hints.join(",") }; if (h.channel !== null && h.channel !== undefined) q.channel = h.channel;
     await save(); made = await api("POST", "/create/hum?" + new URLSearchParams(q), wav, { quiet: true });
@@ -371,7 +375,7 @@ async function crHumDone() {
   crHumEnd(); if (!made) return crSay(bad, h.label, [["Hum again", () => crHumStart(h, h.channel)], ["Dismiss", () => crSay("")]], true);
   crKind(made.channel, made.part); CR.pre = null; CR.born[made.channel] = performance.now(); CR.last = { part: made.part, ch: made.channel };
   await crPulled(); crLoop(true); const n = made.notes.length;
-  crSay(`${made.label}: ${n} ${n === 1 ? "note" : "notes"}`, [made.key, made.sound ? crSoundName(made.sound) : ""].filter(Boolean).join("  ·  "), [["Hum again", () => crHumStart(h, made.channel)], ["Remove", () => crChange("remove", [made.channel])]]);
+  crSay(`${made.label}: ${n} ${n === 1 ? "note" : "notes"}`, [made.key, made.sound ? crSoundName(made.sound) : ""].filter(Boolean).join("  ·  "), [["Hum again", () => crHumStart(h, made.channel)], ["Remove", () => crChange("remove", [made.channel])]]); spkDid({ do: "hum" });
 }
 function crHumCancel() { crHumEnd(); crSay("", ""); }
 function crHumEnd() {

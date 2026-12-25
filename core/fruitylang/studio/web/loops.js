@@ -63,7 +63,7 @@ async function keepPass(k) {
   try { const wav = cutTape(from + outLag() + inLag(), LS.len), buf = await RC.ctx.decodeAudioData(await wav.arrayBuffer()); if (!tape) return; const n = LS.layers.filter(l => l.buf).length + 1; LS.layers.push({ name: `Voice ${n}`, color: ["#ff6370", "#ff7ad9", "#ffd84d", "#4fd8ff"][n % 4], buf, wav, len: LS.len, pass: k, played: k, run: LS.zero, mute: false }); renderLoop(); } catch { /* nothing was sung that time round */ }
   trim(from + LS.len * .5);
 }
-function trim(before) { if (RC.tape) { const f = before * RC.ctx.sampleRate - 48000; RC.tape = RC.tape.filter(([at]) => at > f); } }
+function trim(before) { if (RC.tape) { const f = before * RC.reel.rate - 48000; RC.tape = RC.tape.filter(([at]) => at > f); } }
 /** FL plays the song behind it: keep to FL's time. */
 function loopTick(e) {
   if (!LS.on || !LS.fl) return; const bars_ = LS.len / LS.bars, at = (e.bar + e.frac - RC.start) * bars_, round = Math.round((ctxNow() - outLag() - at - LS.zero) / LS.len), off = ctxNow() - at - round * LS.len - (LS.zero + outLag()); LS.seen.push(off); if (LS.seen.length < 14) return; const d = Math.min(...LS.seen); LS.seen = []; if (Math.abs(d) > .4) return; if (Math.abs(d) > .012) { LS.zero += d; LS.recFrom += d; LS.layers.forEach(l => { if (l.run) l.run = LS.zero; }); }

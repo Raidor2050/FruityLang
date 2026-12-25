@@ -40,6 +40,7 @@ struct Def {
     std::vector<Param>* params = nullptr;
     std::vector<Macro> macros;
     std::vector<Preset> presets;
+    int stays = -1;                         // a knob that is about the singer, not the sound: presets leave it alone
     int find(const std::string& id) const;
     std::string says(int i) const;  // what a knob does, in a line
     bool effect() const { return role != SYNTH && role != BEATMAKER && role != DOPAMINE; }

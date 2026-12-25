@@ -1,0 +1,16 @@
+/* Create speaks (speak.js): the button, the examples under the caption, the voice's own line. */
+.spk-go.is-on { color: #1d0d00; background: var(--peel); font-weight: 600; } .spk-go.is-on:hover { color: #1d0d00; background: #ff9d58; }
+.spk-go { white-space: nowrap; } .spk-go.now { box-shadow: 0 0 22px #ff8a3d80; } .spk-go.now path { animation: spk-talk .62s ease-in-out infinite alternate; transform-origin: center; }
+@keyframes spk-talk { from { transform: scaleY(.5); } to { transform: scaleY(1.12); } }
+#cr-say { position: relative; } .spk-wave { position: absolute; left: 50%; top: -22px; width: 148px; height: 20px; margin-left: -74px; pointer-events: none; }
+.spk-takes { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin-top: 10px; pointer-events: auto; }
+.spk-takes button { position: relative; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 14px 0 11px; overflow: hidden; border-radius: 15px; color: var(--ink); font-size: 13px; background: #17130fe6; box-shadow: inset 0 0 0 1px #ff8a3d4d; transition: background .2s, box-shadow .2s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.spk-takes button:hover { background: #241c14; } .spk-takes button:active { transform: scale(.96); } .spk-takes svg { width: 10px; height: 10px; fill: var(--peel); }
+.spk-takes i { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--peel); transform: scaleX(0); transform-origin: left; } .spk-takes .on { background: #33210f; box-shadow: inset 0 0 0 1px var(--peel), 0 0 20px #ff8a3d40; }
+#cr-say .kn-more .spk-hint { color: #ffcf9e; } #cr-say .cr-acts .spk-do { color: #ffcf9e; box-shadow: inset 0 0 0 1px #ff8a3d4d; }
+#create[data-stage=pill] .spk-takes, #create[data-stage=pill] .spk-do { pointer-events: none; }
+#pop.spk-pop .bk-row small { margin-bottom: 5px; } #pop.spk-pop { width: min(340px, calc(100vw - 20px)); } .spk-none { margin: 0; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.spk-pop .bk-b.on { color: #1d0d00; background: var(--peel); }
+@media (prefers-reduced-motion: reduce) { .spk-go.now path { animation: none; } }
+@container (max-width: 1080px) { .h3d .h3d-tips span, .h3d .h3d-look span { display: none; } }
+@container (max-width: 700px) { #cr-facts { display: none; } #create[data-stage=center] #cr-say.kn b { font-size: 18px; } #create[data-stage=center] #cr-say .kn-more { font-size: 13px; } }

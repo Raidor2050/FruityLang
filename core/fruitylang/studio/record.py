@@ -72,6 +72,25 @@ def loudest(data: bytes) -> float:
         return max((float(abs(b).max(initial=0)) for b in blocks), default=0.0)  # pyright: ignore
 
 
+RAW = " raw"
+
+
+def raw_of(path: Path) -> Path:
+    return path if path.stem.endswith(RAW) else path.with_name(f"{path.stem}{RAW}{path.suffix}")
+
+
+def without_room(path: Path, noise: float = 15, low: float = 45) -> float:
+    """The file gets quieter pauses, and the take as it was is kept beside it. How many dB."""
+    from fruitylang.studio import cleaning
+
+    x, rate = soundfile.read(path, dtype="float32", always_2d=True)  # pyright: ignore
+    y, less = cleaning.clean(x.mean(axis=1), int(rate), noise, low)  # pyright: ignore
+    kind: str = soundfile.info(path).subtype  # pyright: ignore
+    path.replace(raw_of(path))
+    soundfile.write(path, y, rate, subtype=kind)  # pyright: ignore
+    return less
+
+
 class Recorder:
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
@@ -128,9 +147,14 @@ class Recorder:
             strip.name, strip.color = name, color
 
     def audio(
-        self, data: bytes, lane: int, start: float, bars: float, insert: int | None = None
-    ) -> dict[str, Any]:
-        """A microphone take: kept as a WAV, on its own channel and mixer track."""
+        self, data: bytes, lane: int, start: float, bars: float, insert: int | None = None,
+        clean: bool = False, noise: float = 15, low: float = 45, sound: str = "",
+    ) -> dict[str, Any]:  # fmt: skip
+        """A microphone take: kept as a WAV, on its own channel and mixer track. `clean`: without
+        the room's noise (cleaning.py: `noise` dB of it, and nothing below `low` Hz), and as it was
+        recorded beside it, for `raw`. `sound`: a VoiceNox preset for a mixer track of its own."""
+        if not (0 <= noise <= 40 and 0 <= low <= 400):
+            raise ValueError("That much cleaning isn't possible")
         try:
             length: float = soundfile.info(io.BytesIO(data)).duration  # pyright: ignore
         except Exception:
@@ -145,6 +169,7 @@ class Recorder:
             folder().mkdir(parents=True, exist_ok=True)
             path = folder() / f"{name}.wav"
             path.write_bytes(data)
+        less = without_room(path, noise, low) if clean and (noise or low) else 0.0
         s.forget_library()
         live = s.channels()
         index = None
@@ -162,6 +187,11 @@ class Recorder:
                     )
                 )
                 self._strip(song, insert, name, color)
+                strip = song.mixer[str(insert)]
+                if sound and not any(strip.effects.values()):
+                    from fruitylang.studio import dress
+
+                    dress.studio(song, strip, sound)
             elif insert is None:
                 insert = free_insert(song, live)
             whole = max(1, min(model.MAX_PATTERN, math.ceil(bars - 1e-6)))
@@ -172,7 +202,27 @@ class Recorder:
             )  # fmt: skip
             out = self.place(song, pattern, lane, start, min(bars, whole))
             s.put(song.model_dump())
-        return {**out, "channel": index, "insert": insert, "path": str(path)}
+        return {**out, "channel": index, "insert": insert, "path": str(path),
+                "cleaned": round(less, 1), "raw": raw_of(path).is_file()}  # fmt: skip
+
+    def raw(self, clip: str, on: bool) -> dict[str, Any]:
+        """A cleaned take as it was recorded (`on`), or cleaned again."""
+        s = self.studio
+        with s.lock:
+            song = s.project.model_copy(deep=True)
+            c = next((x for x in song.clips if x.id == clip), None)
+            p = song.pattern(c.pattern) if c else None
+            took = [int(k) for k in p.rows if self._take(song, int(k))] if p else []
+            if not took:
+                raise ValueError("That recording isn't in the song any more")
+            ins = song.rack[took[0]]
+            now = Path(ins.sound)
+            path = raw_of(now) if on else now.with_name(now.name.replace(RAW, ""))
+            if not path.is_file():
+                raise ValueError(f"{path.name} isn't there any more")
+            ins.sound, ins.fresh = str(path), True
+            s.put(song.model_dump())
+        return {"clip": clip, "raw": on, "path": str(path)}
 
     def _into_fl(
         self, path: Path, name: str, live: list[dict[str, Any]], insert: int | None

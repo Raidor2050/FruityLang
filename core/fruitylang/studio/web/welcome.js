@@ -12,7 +12,7 @@ const HI_RINGS = [["#ff8a3d", "x...x...x...x..."], ["#ffd166", "..x...x...x...xx
 function hiStart(root) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, cv = el("canvas"), text = el("div", "hi-text"), name = el("div", "hi-name"), go = el("div", "hi-go"), [hello, line] = hiHour(new Date().getHours());
   name.ariaLabel = "FruityLang"; name.append(...[..."FruityLang"].map((c, i) => { const n = el("i", "", c); n.style.setProperty("--i", i); return n; }));
-  text.append(name, el("p", "hi-day", `${hello}. ${line}`), go); root.replaceChildren(cv, text); root.classList.add("awake");
+  text.append(name, el("p", "hi-day", `${hello}${hello.endsWith("?") ? "" : "."} ${line}`), go); root.replaceChildren(cv, text); root.classList.add("awake");
   const g = cv.getContext("2d"); let W = 0, H = 0, raf = 0, left = 0, over = false, mx = 0, my = 0;
   const size = () => { const d = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }; size(); addEventListener("resize", size);
   const out = (x) => 1 - (1 - x) ** 3, mid = (x) => x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2, part = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));

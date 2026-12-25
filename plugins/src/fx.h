@@ -29,7 +29,7 @@ struct Fx : Engine {
             int m = std::min(32, n - at);
             block(m, t);
             for (int i = at; i < at + m; i++) {
-                float l = in[0][i], r = in[1][i];
+                float l = sane(in[0][i]), r = sane(in[1][i]);
                 one(l, r, t, free_beat), free_beat += per;
                 out[0][i] = std::isfinite(l) ? l : 0, out[1][i] = std::isfinite(r) ? r : 0;
             }

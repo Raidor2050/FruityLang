@@ -107,7 +107,7 @@ struct Drum {
 // ── one note ─────────────────────────────────────────────────────────────────
 struct Voice {
     int key = -1;
-    float at = 60, to = 60, vel = 1, pan = 0, age = 0;
+    float at = 60, to = 60, from = 60, vel = 1, pan = 0, age = 0;  // from: the note its body and object were struck on
     bool down = false, held = false, on = false, plain = true;
     Env amp, mod;
     float drop = 0, lfo = 0, hold_rnd = 0, next_rnd = 0, vib = 0, cut = 0, rel = 1, in = 0;
@@ -140,6 +140,7 @@ struct Synth final : Engine {
 
     Drive drv; Crush cr; Shelf lo[2], hi[2]; Svf cut_[2]; Chorus cho; Phaser pha; Echo ech; Room room; Glue gl; Tape tape; Dust dust;
     Glide g_drive, g_crush, g_wow, g_cho, g_pha, g_del, g_rev, g_shim, g_pump, g_glue, g_width, g_vol, g_fb, g_ring;
+    bool asleep = true;  // nothing is heard: the next note finds every knob where it is now, not on its way there
     float bl[CHUNK], br[CHUNK], still = 1, pic[4]{};  // pic: the boom, the pitch, the slide and the loudness, for the picture
     struct Polish {  // three bands, the quiet in each brought up and the loud held: an even sheen
         Svf lo[2], hi[2];
@@ -170,17 +171,23 @@ struct Synth final : Engine {
             for (Voice& o : v) for (Line& c : o.comb) c.size((int)(rate / 30));
             cho.size(rate), ech.size(rate), room.size(rate), tape.size(rate), dust.rate(rate), drv.rate(rate);
             for (Glide* g : {&g_drive, &g_crush, &g_wow, &g_cho, &g_pha, &g_del, &g_rev, &g_shim, &g_pump, &g_glue, &g_width, &g_vol, &g_fb, &g_polish, &g_speak, &g_anchor}) g->rate(rate);
-            g_vol.v = 1, g_width.v = .5f;
             slow = def.id == "subbass" ? 4 : 1;
+            g_vol.v = 1, g_width.v = .5f, asleep = true;
             seen.assign(count, -1), val.assign(count, 0);
             Waves::all(), kits();
         }
         look();
     }
+    void wipe() {  // a bad number got into the effects: they start afresh, or all would stay silent
+        for (int c = 0; c < 2; c++) lo[c] = {}, hi[c] = {}, cut_[c] = {};
+        sp_lo = {}, sp_hp = {}, sp_lp = {}, an = {}, shine = {}, pha = {}, gl = {}, cr = {}, drv = {}, tape = {}, dust = {}, cho = {}, ech = {}, room = {};
+        for (Glide* g : {&g_drive, &g_crush, &g_wow, &g_cho, &g_pha, &g_del, &g_rev, &g_shim, &g_pump, &g_glue, &g_width, &g_vol, &g_fb, &g_polish, &g_speak, &g_anchor}) g->v = 0;
+        cho.size(rate), ech.size(rate), room.size(rate), tape.size(rate), dust.rate(rate), drv.rate(rate), asleep = true;
+    }
     void reset() override {
         for (Voice& o : v) o.on = false, o.key = -1;
         for (Drum& d : drum) d.h = nullptr;
-        stack.clear(), stack_vel.clear(), last_many = 0, arp_n = -1, pedal_down = false;
+        stack.clear(), stack_vel.clear(), last_many = 0, arp_n = -1, pedal_down = false, asleep = true;
         room.clear(), ech.clear(), cho.clear();
         for (auto& l : lit) l = 0;
     }
@@ -276,7 +283,7 @@ struct Synth final : Engine {
             o.ps = 0;
             o.tune = rnd(), o.tone = rnd(), o.side = rnd(), o.late = rnd(), o.wander = 0;
         }
-        o.hit_t = 0, o.hit_p = 0, o.hf.clear(), o.fell = 0;
+        o.hit_t = 0, o.hit_p = 0, o.hf.clear(), o.fell = 0, o.from = o.to;
         if (x(K::quake) > .001f) o.qk = 1, o.qk_t = 0, o.qk_p = 0;
         if (int kind = pick(K::body)) {
             float touch = mix(1, o.vel, x(K::vel));
@@ -473,10 +480,12 @@ struct Synth final : Engine {
         if (o.body.n || o.things.kind) {
             std::memset(L, 0, sizeof L), std::memset(R, 0, sizeof R);
             if (o.things.kind) {
-                o.things.run(L, R, n, semis(key - o.to), o.down || o.held);
+                o.things.run(L, R, n, semis(key - o.from), o.down || o.held);
+                if (!whole(L, R, n)) o.things.kind = 0;  // a broken object is let go, and never reaches the effects
                 for (int i = 0; i < n; i++) L[i] *= x(K::thing_level), R[i] *= x(K::thing_level);
             }
-            if (o.body.n) o.body.run(L, R, n, semis(key - o.to + x(K::a_fine) / 100 * 0), x(K::body_level));
+            if (o.body.n) o.body.run(L, R, n, semis(key - o.from + x(K::a_fine) / 100 * 0), x(K::body_level));
+            if (!whole(L, R, n)) o.body.n = 0;
             float a = o.in, b = x(K::e_a) > .005f ? a + (1 - a) * (1 - std::exp(-n * 2.2f / (x(K::e_a) * rate))) : 1, r0 = o.rel;
             bool gone = !o.down && !o.held;
             float r1 = gone ? r0 * std::exp(-n * 4.6f / (std::fmax(x(K::e_r), o.body.holds || o.things.kind ? .01f : .06f) * rate)) : r0;
@@ -511,7 +520,9 @@ struct Synth final : Engine {
             float ring = mix(.45f, 1.55f, x(K::body_decay));
             for (Drum& d : drum) if (d.h) d.run(bl, br, m, rate, ring), any = true;
             still = any ? 0 : still + m;
+            if (!whole(bl, br, m)) for (Voice& o : v) o.on = false;
             effects(bl, br, m, t, any);
+            if (!whole(bl, br, m)) wipe();
             for (int i = 0; i < m; i++) out[0][at + i] = bl[i], out[1][at + i] = br[i];
         }
         beat = (float)free_beat;
@@ -520,6 +531,11 @@ struct Synth final : Engine {
     }
 
     void effects(float* l, float* r, int n, const Timing& t, bool any) {
+        if (any && asleep) {
+            g_drive.land(x(K::drive)), g_crush.land(x(K::crush)), g_wow.land(x(K::wow)), g_cho.land(x(K::chorus)), g_pha.land(x(K::phaser)), g_del.land(x(K::delay)), g_fb.land(x(K::d_fb)), g_rev.land(x(K::rev)), g_shim.land(x(K::shimmer));
+            g_pump.land(x(K::pump)), g_glue.land(x(K::glue)), g_width.land(x(K::width)), g_vol.land(db(x(K::volume))), g_polish.land(x(K::polish)), g_speak.land(x(K::speakers)), g_anchor.land(x(K::anchor));
+        }
+        asleep = true;
         if (still > rate * 12) return;  // everything has died away: nothing to do
         int dt = pick(K::drive_type);
         float sec = (float)(60 / t.tempo), wide = x(K::width), pump = x(K::pump);
@@ -570,6 +586,7 @@ struct Synth final : Engine {
             if (k > .002f) side = mix(side, an(side).high, k);
             float g = g_vol(vol);
             l[i] = ceiling((mid + side) * g), r[i] = ceiling((mid - side) * g);
+            if (std::fabs(l[i]) + std::fabs(r[i]) > 3e-4f) asleep = false;
         }
     }
 };

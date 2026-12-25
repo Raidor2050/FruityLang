@@ -2,6 +2,41 @@
 
 ## [Unreleased]
 
+### 0.31.0 · Create talks, and shows what's next (26 December 2026)
+
+**Your microphone, without the noise.** Recordings could have tiny gaps in them, many every second, which sounded like a
+buzz: the computer threw samples away whenever its speakers' clock stumbled. The microphone is now read directly, so nothing
+gets lost, also on a busy computer. This goes for Record, humming, singing in Create, loops and Kimbala.
+- The room's hiss, fans and hum are turned down in your takes. "Raw take" gives you the take as it was recorded, and there is
+  a switch for it.
+- Studio settings: press the microphone's name in Record. A live level meter, input level, four ready-made settings (Voice, Loud
+  room, Instrument, Untouched), or your own: noise, low cut, 16, 24 or 32 bit float, up to 96 kHz, and which input of a sound card.
+- Studio sound: new takes can arrive with a finished vocal sound (Clean, Pop, Ballad, Rap, Tuned, Podcast) on their own mixer
+  track, tuned to your song's key. The take itself stays untouched, so you can change or remove it later.
+- "Check it" listens for six seconds and says in plain words what could be better.
+- FruityLang no longer lets the browser turn your microphone's level up in Windows, which stayed up and made everything hiss.
+- "Hear yourself" no longer runs when it's off.
+
+**Create can talk with you.** Press Speak at the top right: it asks what you want to make, says what it did and suggests what
+could come next. Ask what a minor seventh sounds like or what reverb does to a snare, and it explains and plays it, without
+and with. Like an example? Put it in your loop. It uses a voice already in Windows, works offline, and goes quiet when you
+click, type or press the microphone.
+
+**What's next?** A small round button at the bottom right shows how far your song is. Press it to see what would finish it,
+from missing parts to arranging, mixing and exporting. Many steps can be done with one press, and Ctrl+Z takes changes back.
+When you pause, one hint may appear by itself. "Not now" puts it away for that song, and you can switch hints off.
+
+**Hear it is a switch.** On the Plugins tab, switch it on and whichever preset you pick plays, a few bars round and round. The
+arrow keys go through the presets. Press it again and it's quiet, also when you pick another preset.
+
+**Fixed: StationWagon's glass pen could silence FruityLang.** On very high notes the sound broke, and everything stayed silent
+until the next start. One broken sound can't take the others with it any more.
+
+**The seven new plugins, polished.** 27 more presets at the end of their lists: organs, guitars, choirs, 808s, subs and more.
+Pawyano, AlleyWoop and Oxy are better in tune, and presets are more evenly loud. The first note after a silence no longer
+hears the last preset's knobs. VoiceNox has a "Live" switch to hear yourself sooner, and other programs are told its delay
+exactly. The metronome and beat-synced effects stay on the beat behind late effects.
+
 ### 0.30.0 · Seven new instruments, and your kalimba (25 December 2026)
 
 **Play your kalimba.** Open Kimbala and press "Play your kalimba": 42 songs, from Hot Cross Buns to Greensleeves, Canon and

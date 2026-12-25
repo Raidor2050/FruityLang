@@ -21,7 +21,19 @@ struct Noise {
     float up() { return bits() * 2.3283064e-10f; }                   // 0..1
 };
 
+/** No bad number among them; else all are made silent. By their bits: fast maths takes such numbers for impossible. */
+inline bool whole(float* l, float* r, int n) {
+    for (int i = 0; i < n; i++) {
+        uint32_t a, b;
+        std::memcpy(&a, l + i, 4), std::memcpy(&b, r + i, 4);
+        if ((a & 0x7f800000u) == 0x7f800000u || (b & 0x7f800000u) == 0x7f800000u) { std::memset(l, 0, sizeof(float) * n), std::memset(r, 0, sizeof(float) * n); return false; }
+    }
+    return true;
+}
+inline float sane(float v) { return std::isfinite(v) && std::fabs(v) < 1e4f ? v : 0; }  // one bad number would stay in an effect for good
+
 struct Glide {  // a knob's value, without steps
+    void land(float to) { if (std::fabs(v - to) > .001f) v = to; }  // straight there, if it isn't already
     float v = 0, k = .001f;
     void rate(double r, float ms = 12) { k = 1 - std::exp(-1000 / (float)(r * ms)); }
     float operator()(float to) { return v += (to - v) * k; }

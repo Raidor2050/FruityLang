@@ -123,7 +123,7 @@ struct Stand final : Engine {
         auto after = [&](float ms) { return 1 - std::exp(-1000 / (ms * rate)); };
         float quick = after(.6f), calm = after(18), drop = after(45), hang = after(260), slide = (1 - std::exp2(val[S_pitch] / 12)) / (val[S_grain] * rate), ease = after(1.5f);
         for (int i = from; i < to; i++) {
-            float l = in[0][i], r = in[1][i], x[2] = {l * g_pre(pre), r * g_pre.v}, m = g_mix(val[S_mix]);
+            float l = sane(in[0][i]), r = sane(in[1][i]), x[2] = {l * g_pre(pre), r * g_pre.v}, m = g_mix(val[S_mix]);
             for (int c = 0; c < 2; c++) {
                 if (filter) for (int j = 0; j <= (int)twice; j++) {
                     auto o = f[j][c](x[c]);

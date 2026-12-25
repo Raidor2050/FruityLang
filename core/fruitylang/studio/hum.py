@@ -53,7 +53,10 @@ def cut(data: bytes, zero: float, length: float) -> bytes:
     import soundfile
 
     raw, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=True)  # pyright: ignore
-    x, r = np.asarray(raw, np.float32), int(rate)
+    from fruitylang.studio import cleaning
+
+    r = int(rate)
+    x = cleaning.clean(np.asarray(raw, np.float32).mean(axis=1), r)[0][:, None]
     out = np.zeros((max(1, round(length * r)), x.shape[1]), np.float32)
     a, to = round(zero * r), max(0, -round(zero * r))
     part = x[max(0, a) : max(0, a) + len(out) - to]

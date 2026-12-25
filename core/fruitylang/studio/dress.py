@@ -57,6 +57,18 @@ def _add(strip: model.Strip, fx: model.Effect | None) -> bool:
     return True
 
 
+_NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+
+def studio(song: model.Project, strip: model.Strip, preset: str) -> bool:
+    """VoiceNox onto a take's mixer track, tuning to the song's key when it has one."""
+    m = re.match(r"([A-G]#?) (major|minor)", song.key or "")
+    knobs = (
+        {"key": _NOTES.index(m[1]) / 11, "scale": (1 if m[2] == "major" else 2) / 6} if m else {}
+    )
+    return _add(strip, effect(f"VoiceNox: {preset}", 1.0, knobs))
+
+
 def dress(song: model.Project, ch: int, part: str, genre: str, drum: str = "") -> None:
     """A new part's own mix. A track that already has effects is left as it is."""
     strip = strip_of(song, ch)

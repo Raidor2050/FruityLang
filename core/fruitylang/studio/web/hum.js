@@ -61,7 +61,7 @@ function humTick(e) {
 }
 /** Each 21 ms from the microphone: level, pitch, and the note it is on. */
 function humTape(frame, data) {
-  if (HUM.phase !== "listening") return; const rate = RC.ctx.sampleRate, r = HUM.ring, now = frame / rate - inLag(); r.copyWithin(0, data.length); r.set(data, r.length - data.length);
+  if (HUM.phase !== "listening") return; const rate = RC.reel.rate, r = HUM.ring, now = frame / rate - inLag(); r.copyWithin(0, data.length); r.set(data, r.length - data.length);
   let sum = 0; for (const v of data) sum += v * v; const rms = Math.sqrt(sum / data.length); HUM.level += (Math.min(1, rms * 7) - HUM.level) * .4; HUM.floor = Math.min(HUM.floor ?? 1, rms * 1.5 + 1e-5) * 1.002;
   const p = rms > Math.max(.0025, Math.min(HUM.floor * 2.5, .02)) ? humPitch(r, rate) : 0; HUM.line.push([now, p, rms]); if (HUM.line.length > 900) HUM.line.shift();
   const cur = HUM.cur;
@@ -87,7 +87,7 @@ async function humDone() {
   if (HUM.phase !== "listening") return HUM.phase === "opening" ? humCancel() : undefined; const run = HUM.run; HUM.phase = "reading"; HUM.stop = ctxNow(); clearInterval(HUM.tick); HUM.said = "Writing it out"; let made = null, bad = "";
   try {
     if (!HUM.notes.length) throw new Error("No tune was heard. Hum a little louder, or closer to the microphone"); await new Promise(r => setTimeout(r, Math.min(260, inLag() * 1000 + 60)));
-    const rate = RC.ctx.sampleRate, open = RC.tape[0][0] / rate, from = Math.max(open, HUM.first + inLag() - .7), end = Math.min(HUM.last + inLag() + .35, RC.tape.at(-1)[0] / rate + 1024 / rate), wav = cutTape(from, end - from); RC.tape = null; HUM.from = from - inLag();
+    const rate = RC.reel.rate, open = RC.tape[0][0] / rate, from = Math.max(open, HUM.first + inLag() - .7), end = Math.min(HUM.last + inLag() + .35, RC.tape.at(-1)[0] / rate + 1024 / rate), wav = cutTape(from, end - from); RC.tape = null; HUM.from = from - inLag();
     const zero = HUM.sync ? HUM.z + inLag() - from : HUM.z + outLag() + inLag() - from; await save();
     made = await api("POST", "/record/hum?" + new URLSearchParams({ lane: HUM.lane, start: HUM.start, tempo: 240 / HUM.bar, zero: zero.toFixed(4), free: !HUM.sync }), wav, { quiet: true });
   } catch (e) { bad = e.message; }

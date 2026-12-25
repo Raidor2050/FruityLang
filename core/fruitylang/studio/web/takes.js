@@ -124,7 +124,7 @@ async function sgDone() {
   const { silent, bars, channel } = SG, again = { silent, bars, channel };
   try {
     if (!SG.first) throw new Error("No voice was heard. Sing a little louder, or closer to the microphone"); if (CR.anchor === null) throw new Error("The loop didn't start. Press play, then sing again");
-    await nap(Math.min(260, inLag() * 1000 + 60)); const rate = RC.ctx.sampleRate, open = RC.tape[0][0] / rate, base = ctxNow(SG.from ?? CR.anchor) + inLag();
+    await nap(Math.min(260, inLag() * 1000 + 60)); const rate = RC.reel.rate, open = RC.tape[0][0] / rate, base = ctxNow(SG.from ?? CR.anchor) + inLag();
     // stopped early: only as many bars as were sung
     let size = SG.from === null ? 0 : SG.size; if (size && silent && SG.last) size = [1, 2, 4, 8, 16].find(n => n >= (SG.last - SG.from) / crBarMs() - .12) || 16; if (size && bars) size = Math.max(size, bars);
     const from = Math.max(open, SG.from === null ? ctxNow(SG.first) + inLag() - .5 : base - .25), end = RC.tape.at(-1)[0] / rate + 1024 / rate, wav = cutTape(from, end - from); RC.tape = null;

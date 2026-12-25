@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
-from fruitylang.studio import dress, model, record, suite
+from fruitylang.studio import cleaning, dress, model, record, suite
 
 if TYPE_CHECKING:
     from fruitylang.studio.service import Studio
@@ -158,6 +158,7 @@ def sing(
     if not (10 <= tempo <= 999 and math.isfinite(zero) and 0 <= bars <= MOST):
         raise ValueError("That tempo or start time can't be right")
     x, rate = _load(data)
+    x, _ = cleaning.clean(x, rate)
     with studio.lock:
         song = studio.project.model_copy(deep=True)
         create.ours(song)

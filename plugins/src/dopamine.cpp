@@ -71,6 +71,8 @@ struct Dopamine final : Engine {
     struct Slot { int from, to; float amt; } slots[10];
     int many_slots = 0, waves_on = 0;
     Drawing mine;
+    bool swapped = false;  // a freshly drawn wave took over under a sounding note
+    float seam[2]{}, left_off[2]{};
     int stack[128]{}, stacked = 0;
     float stack_vel[128]{};
     bool pedal_down = false;
@@ -80,6 +82,7 @@ struct Dopamine final : Engine {
     int arp_n = -1, last_arp[8]{}, last_many = 0;
     double free_beat = 0, beat_at = 0, per_sample = 0;
     int64_t quiet = 0;
+    bool slept = true;  // nothing sounded for so long that the effects were left alone
     Noise rnd;
     float bl[CHUNK], br[CHUNK], gm[TO::COUNT]{}, pic[6]{};
 
@@ -105,6 +108,7 @@ struct Dopamine final : Engine {
             t++;
         }
         float to[3]{1, 1, 1};
+        void fresh() { for (int k = 0; k < 3; k++) e[k] = 0, g[k] = to[k] = 1; }
     } shine;
 
     float x(int i) const { return val[i]; }
@@ -125,7 +129,7 @@ struct Dopamine final : Engine {
     }
     void reset() override {
         for (Voice& o : v) o.on = false, o.key = -1;
-        stacked = 0, last_many = 0, arp_n = -1, pedal_down = false, newest = nullptr;
+        stacked = 0, last_many = 0, arp_n = -1, pedal_down = false, newest = nullptr, slept = true;
         room.clear(), ech.clear(), cho.clear();
         for (auto& l : lit) l = 0;
     }
@@ -148,7 +152,9 @@ struct Dopamine final : Engine {
         bool busy = false;
         for (Voice& o : v) busy |= o.on;
         if (mine.stale && (mine.job < 0 || !busy)) { std::memcpy(mine.point, &val[DK::user], sizeof mine.point); mine.begin(); }
+        const int was = mine.live;
         for (int i = busy ? 2 : 64; i > 0 && mine.step(); i--) {}
+        swapped |= busy && mine.live != was;
     }
 
     // ── keys ──
@@ -568,8 +574,14 @@ struct Dopamine final : Engine {
             bool any = false;
             pic[3] = 0;
             for (Voice& o : v) if (o.on) voice(o, m), any = true;
+            if (swapped) seam[0] = left_off[0] - bl[0], seam[1] = left_off[1] - br[0], swapped = false;
+            if (std::fabs(seam[0]) + std::fabs(seam[1]) > 1e-6f) {  // carry on from where the old wave was, so drawing never clicks
+                const float fade = std::exp(-1 / (.003f * rate));
+                for (int i = 0; i < m; i++) bl[i] += seam[0], br[i] += seam[1], seam[0] *= fade, seam[1] *= fade;
+            }
+            left_off[0] = bl[m - 1], left_off[1] = br[m - 1];
             quiet = any ? 0 : quiet + m;
-            if (quiet < rate * 14) effects(bl, br, m, t);
+            if (quiet < rate * 14) { if (slept) wake(); effects(bl, br, m, t); } else slept = true;
             for (int i = 0; i < m; i++) out[0][at + i] = bl[i], out[1][at + i] = br[i];
         }
         beat = (float)free_beat;
@@ -578,6 +590,11 @@ struct Dopamine final : Engine {
         show(out[0], out[1], n);
     }
 
+    void wake() {  // the first note must not hear the knobs still sliding over from the last preset
+        slept = false, shine.fresh(), gl.env = 0;
+        g_vol.v = db(x(DK::volume)), g_width.v = x(DK::width), g_anchor.v = x(DK::anchor), g_glue.v = x(DK::glue), g_pol.v = x(DK::polish), g_drive.v = x(DK::drive), g_crush.v = x(DK::crush);
+        g_cho.v = x(DK::chorus), g_pha.v = x(DK::phaser), g_del.v = x(DK::delay), g_fb.v = x(DK::d_fb), g_rev.v = x(DK::rev), g_shim.v = x(DK::shimmer), g_pump.v = x(DK::pump), g_mid.v = db(x(DK::mid)) - 1;
+    }
     void effects(float* l, float* r, int n, const Timing& t) {
         float rush = front[1], bright = (front[2] - .5f) * 2, warm = front[3], chills = front[4], jump = front[6], space = front[7], sweet = front[8];
         auto with = [&](int k, int to, float more) { return clamp(x(k) + gm[to] + more, 0, 1); };

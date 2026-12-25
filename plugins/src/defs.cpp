@@ -142,7 +142,7 @@ static std::vector<Def> read() {
             for (char& c : d.tag) if (c == '/') c = '|';
             for (int r = 0; r < (int)std::size(roles); r++) if (w[2] == roles[r]) d.role = (Def::Role)r;
             d.params = d.role == Def::SYNTH ? &synth_knobs() : d.role == Def::BEATMAKER ? &beat_knobs() : d.role == Def::VOICENOX ? &voicenox_knobs() : d.role == Def::DOPAMINE ? &dopamine_knobs() : &effect_knobs(d.role);
-            finish(*d.params);
+            finish(*d.params), d.stays = d.role == Def::VOICENOX ? d.find("live") : -1;
             out.push_back(d), shared.clear();
         } else if (out.empty()) continue;
         else if (l[0] == '=') shared = l.substr(1);

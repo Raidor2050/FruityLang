@@ -43,29 +43,23 @@ function ctxNow(ms = performance.now()) {
 }
 const outLag = () => RC.ctx.outputLatency || RC.ctx.baseLatency || .01;
 function inLag() {
-  const saved = +localStorage["micLag:" + (RC.mic || "")];
+  const saved = +localStorage["micWait:" + (RC.mic || "")];
   if (saved) return saved / 1000 - outLag();
-  const t = RC.stream && RC.stream.getAudioTracks()[0];
-  return RC.ctx.baseLatency + ((t && t.getSettings().latency) || .01);
+  return RC.reel ? RC.reel.late : .013;
 }
 function openMic() {
-  if (RC.stream && RC.stream.active) return Promise.resolve(true);
+  if (RC.reel && RC.stream.active) { if (RC.reel.want === micRate()) return Promise.resolve(true); closeMic(); }
   RC.opening = RC.opening || micOn().finally(() => { RC.opening = null; renderChips(); });
   return RC.opening;
 }
 async function micOn() {
-  const c = ctx(), id = localStorage.mic;
+  ctx();
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(id ? { deviceId: { ideal: id } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 }, latency: { ideal: 0 } } });
+    const stream = await navigator.mediaDevices.getUserMedia(micWish(micRate() ? { sampleRate: { ideal: micRate() } } : {}));
     if (view !== "record" && !HUM.on && !(view === "create" && CR.mic)) { stream.getTracks().forEach(t => t.stop()); return false; }  // left while it was opening
-    if (!RC.hasTape) { await c.audioWorklet.addModule("/studio/tape.js"); RC.hasTape = true; }
-    const mute = c.createGain(); mute.gain.value = 0; mute.connect(c.destination);
-    RC.stream = stream; RC.in = c.createMediaStreamSource(stream);
-    RC.node = new AudioWorkletNode(c, "tape", { channelCount: 1, channelCountMode: "explicit" });
-    RC.in.connect(RC.node).connect(mute);
-    RC.ear = c.createGain(); RC.ear.gain.value = RC.monitor ? 1 : 0; RC.in.connect(RC.ear).connect(c.destination);
-    RC.node.port.onmessage = (m) => onTape(...m.data);
-    const t = stream.getAudioTracks()[0];
+    RC.stream = stream; const t = stream.getAudioTracks()[0], want = micRate(), reel = await micTape(stream, onTape, window.MediaStreamTrackProcessor ? { rate: want, side: MS.side } : {}); reel.want = want;
+    if (RC.stream !== stream) { reel.stop(); return false; }  // closed while it was opening
+    RC.reel = reel; hearMe();
     RC.mic = t.getSettings().deviceId || ""; RC.micName = t.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, "").replace(/^(Default|Communications) - /, "") || "Microphone"; localStorage.micOk = "1";
     t.onended = () => { if (RC.phase === "rec") recStop(); closeMic(); RC.micName = ""; recNote("The microphone was unplugged"); renderChips(); };
     recNote(null); return true;
@@ -79,16 +73,20 @@ async function micOn() {
 }
 function closeMic() {
   if (RC.stream) RC.stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
-  try { if (RC.in) { RC.in.disconnect(); RC.node.disconnect(); RC.ear.disconnect(); } } catch { /* already */ }
-  RC.stream = RC.in = null; RC.level = 0;
+  if (RC.reel) RC.reel.stop(); RC.stream = RC.reel = null; hearMe(); RC.level = 0;
+}
+/** Your own sound in your headphones, only while it's asked for. */
+function hearMe() {
+  if (RC.ear) { RC.ear.disconnect(); RC.ear = null; } if (!RC.monitor || !RC.stream) return;
+  RC.ear = RC.ctx.createMediaStreamSource(RC.stream); RC.ear.connect(RC.ctx.destination);
 }
 function onTape(frame, data) {
-  let top = 0; for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i]); if (v > top) top = v; }
+  const by = view === "record" ? 10 ** (MS.gain / 20) : 1; let top = 0; for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i] *= by); if (v > top) top = v; }
   RC.level = Math.max(top, RC.level * .82); if (top > .985) RC.hot = performance.now();
   RC.ring.copyWithin(1, 0); RC.ring[0] = Math.min(1, Math.sqrt(top));
   if (HUM.on) humTape(frame, data);
   if (CR.phase === "humming") crTape(frame, data); else if (CR.phase === "singing") sgTape(frame, data); else if (CR.pre && CR.phase === "waiting") CR.pre.push([frame, data]);
-  if (RC.tape) { RC.tape.push([frame, data]); if (RC.T) RC.wave.push([frame / RC.ctx.sampleRate - heardAt() - inLag(), top]); }
+  if (RC.tape) { RC.tape.push([frame, data]); if (RC.T) RC.wave.push([frame / RC.reel.rate - heardAt() - inLag(), top]); }
 }
 async function decodeSound(path) {
   const r = await fetch("/api/v1/library/audio?path=" + encodeURIComponent(path), { cache: "no-store", headers: { "X-Fruity-Token": TOKEN } });
@@ -254,7 +252,7 @@ async function recStop() {
     if (secs < .3) throw new Error("That was too short to keep");
     if (RC.src === "mic") {
       await new Promise(r => setTimeout(r, (T.out + inLag()) * 1000 + 90));  // the last samples are still on their way
-      const wav = cutTape(heardAt() + inLag(), secs), q = new URLSearchParams({ lane: RC.lane, start: RC.start, bars: bars_ }), ins = mixerFor().insert; if (ins) q.set("insert", ins);
+      const wav = cutTape(heardAt() + inLag(), secs, { bits: MS.bits, up: MS.up }), q = new URLSearchParams({ lane: RC.lane, start: RC.start, bars: bars_, clean: !!(MS.noise || MS.low), noise: MS.noise, low: MS.low, sound: MS.sound }), ins = mixerFor().insert; if (ins) q.set("insert", ins);
       made = await api("POST", "/record/audio?" + q, wav, { quiet: true });
     } else {
       const notes = toNotes(RC.log, heardAt(), T.bar / STEPS, bars_ * STEPS); if (!notes.length) throw new Error("No notes were played");
@@ -282,18 +280,18 @@ async function landed(made, size) {
   if (made.lane !== was) toast(`Track ${was + 1} has a clip there, so it went on track ${made.lane + 1}`);
   RC.lane = nextLane(made.lane); if (RC.src === "keys") RC.insert = null; renderChips(); loadMixer();  // a mixer you picked for your voice stays picked
 }
-/** The take, starting exactly on its first beat: 24-bit, and quiet takes are brought up. */
-function cutTape(from, secs) {
-  const rate = RC.ctx.sampleRate, f0 = Math.round(from * rate), n = Math.round(secs * rate), out = new Float32Array(n); let top = 0;
-  for (const [f, d] of RC.tape) for (let i = Math.max(0, f0 - f); i < d.length && f + i - f0 < n; i++) out[f + i - f0] = d[i];
+/** The take, starting exactly on its first beat: 24-bit, and quiet takes are brought up. `plain`: just as it came in. */
+function cutTape(from, secs, { plain = false, bits = 24, up: raise = true } = {}) {
+  const rate = RC.reel ? RC.reel.rate : RC.ctx.sampleRate, w = bits / 8, f0 = Math.round(from * rate), n = Math.round(secs * rate), out = new Float32Array(n); let top = 0;
+  const [at, all] = tapeRun(RC.tape, f0); for (let i = Math.max(0, at - f0); i < n && f0 + i - at < all.length; i++) out[i] = all[f0 + i - at];
   for (const v of out) { const a = Math.abs(v); if (a > top) top = a; }
-  if (top < .002) throw new Error("The microphone heard nothing. Is it the right one, and switched on?");
-  const up = Math.max(1, Math.min(4, .5 / top)), edge = Math.round(rate * .004);
-  const v = new DataView(new ArrayBuffer(44 + n * 3)), str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-  str(0, "RIFF"); v.setUint32(4, 36 + n * 3, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, rate, true); v.setUint32(28, rate * 3, true); v.setUint16(32, 3, true); v.setUint16(34, 24, true); str(36, "data"); v.setUint32(40, n * 3, true);
-  for (let i = 0, o = 44; i < n; i++, o += 3) {
-    const s = Math.round(Math.max(-1, Math.min(1, out[i] * up * Math.min(1, i / edge, (n - 1 - i) / edge))) * 8388607);
+  if (top < .002 && !plain) throw new Error("The microphone heard nothing. Is it the right one, and switched on?");
+  const up = plain || !raise ? 1 : Math.max(1, Math.min(4, .5 / top)), edge = Math.round(rate * .004);
+  const v = new DataView(new ArrayBuffer(44 + n * w)), str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + n * w, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, bits === 32 ? 3 : 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * w, true); v.setUint16(32, w, true); v.setUint16(34, bits, true); str(36, "data"); v.setUint32(40, n * w, true);
+  for (let i = 0, o = 44; i < n; i++, o += w) {
+    const x = out[i] * up * Math.min(1, i / edge, (n - 1 - i) / edge); if (bits === 32) { v.setFloat32(o, x, true); continue; } const a = Math.max(-1, Math.min(1, x)); if (bits === 16) { v.setInt16(o, Math.round(a * 32766 + Math.random() - Math.random()), true); continue; } const s = Math.round(a * 8388607);
     v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255);
   }
   return new Blob([v.buffer], { type: "audio/wav" });
@@ -327,17 +325,32 @@ async function hearTake() {
   const go = await playSamples(t.start), zero = ctx().currentTime + .08; go(zero); RC.heard = { zero, bar: barLen(), start: t.start }; renderSay();
 }
 function undoTake() { const t = RC.take; if (!t) return; quiet(); RC.take = null; RC.lane = t.lane; RC.start = t.start; RC.end = t.end; timeTravel(undo, redo); renderRecord(); }
+async function rawTake() {
+  const t = RC.take; if (!t || t.busy) return; t.busy = true; quiet(); await save();
+  try { const r = await api("POST", "/record/raw", { clip: t.clip, raw: !t.isRaw }); t.isRaw = r.raw; await pullSong([t.clip]); } catch { /* shown */ } t.busy = false; renderSay();
+}
 async function redoTake() { undoTake(); await save(); recStart(); }
+
+/** A few seconds of the microphone, and what is wrong with it in plain words. Nothing of it is kept. */
+async function checkMic() {
+  if (RC.phase !== "idle" || checkMic.on || !(await openMic())) return; checkMic.on = true; closePop(); RC.take = null; const rate = RC.reel.rate, say = (t) => recNote(t, [["Stop", () => { checkMic.on = false; }]]); let r = null;
+  try {
+    RC.tape = []; say("Stay quiet for a moment"); for (let i = 0; i < 25 && checkMic.on; i++) await nap(100); if (checkMic.on) say("Now say something, as loud as you will sing"); for (let i = 0; i < 40 && checkMic.on; i++) await nap(100);
+    if (checkMic.on && view === "record" && RC.tape && RC.tape.length) { say("Listening to it"); const a = RC.tape[0][0] / rate + .15; r = await api("POST", "/record/check", cutTape(a, RC.tape.at(-1)[0] / rate + MT_SIZE / rate - a, { plain: true }), { quiet: true }); }
+  } catch (e) { r = { ok: false, say: e.message, tips: [] }; }
+  const stopped = !checkMic.on; checkMic.on = false; if (RC.phase === "idle") RC.tape = null; if (stopped || !r) return recNote(null);
+  recNote([r.say, ...(r.tips || [])].join(". "), [["Check again", checkMic], ["Good", () => recNote(null)]]); $("#rec-say").classList.add("check");
+}
 
 /** Click through the speakers, listen with the microphone: how late does it come back? */
 async function matchTiming(b) {
   if (RC.phase !== "idle" || !(await openMic())) return;
-  const c = ctx(), rate = c.sampleRate, t0 = c.currentTime + .3, N = 8, gap = .35;
+  const c = ctx(), rate = RC.reel.rate, t0 = c.currentTime + .3, N = 8, gap = .35;
   b.textContent = "Listening"; b.disabled = true; RC.tape = []; for (let i = 0; i < N; i++) click(t0 + i * gap, true);
   await new Promise(r => setTimeout(r, (.3 + N * gap + .5) * 1000)); const tape = RC.tape || []; RC.tape = null; b.disabled = false;
   const lags = [];
   if (tape.length) {
-    const f0 = tape[0][0], all = new Float32Array(tape[tape.length - 1][0] - f0 + 1024); tape.forEach(([f, d]) => all.set(d, f - f0));
+    const [f0, all] = tapeRun(tape, t0 * rate);
     for (let i = 0; i < N; i++) {
       const a = Math.round((t0 + i * gap) * rate) - f0; if (a < 400) continue; const w = all.subarray(a, a + Math.round(gap * .9 * rate)); let top = 0, floor = 0;
       for (const v of w) top = Math.max(top, Math.abs(v)); for (let j = 1; j < 400; j++) floor = Math.max(floor, Math.abs(all[a - j]));
@@ -346,7 +359,7 @@ async function matchTiming(b) {
   }
   lags.sort((x, y) => x - y); const mid = lags[lags.length >> 1];
   if (lags.filter(x => Math.abs(x - mid) < 8).length < 5) { b.textContent = "Match timing"; return toast("Couldn't hear the clicks. Turn your speakers up for a moment", true); }
-  localStorage["micLag:" + RC.mic] = mid.toFixed(1); b.textContent = `Matched: ${Math.round(mid)} ms`; b.classList.add("done");
+  localStorage["micWait:" + RC.mic] = mid.toFixed(1); b.textContent = `Matched: ${Math.round(mid)} ms`; b.classList.add("done");
 }
 
 // ── what it looks like ───────────────────────────────────────────────────
@@ -381,7 +394,7 @@ function renderSay() {
   if (inLoop()) return; if (RC.phase === "ready") return put(el("b", "", "Getting ready"));
   if (RC.phase === "landing") return put(el("b", "", "Putting it on the playlist"));
   if (RC.phase !== "idle") return put(el("b", "time", "0:00"), el("span", "", "Get ready"));
-  if (t) return put(el("b", "", t.name), el("span", "", `${t.bars === 1 ? `bar ${t.start + 1}` : `bars ${t.start + 1} to ${t.start + t.bars}`}, track ${t.lane + 1}${t.insert ? `, mixer ${t.insert}` : ""}`), btn(playing || RC.heard ? "Stop" : "Play it", "btn", hearTake), btn("Again", "btn", redoTake, "Remove this take and record it again"), btn("Undo", "btn", undoTake, "Remove this take"));
+  if (t) return put(el("b", "", t.name), el("span", "", `${t.bars === 1 ? `bar ${t.start + 1}` : `bars ${t.start + 1} to ${t.start + t.bars}`}, track ${t.lane + 1}${t.insert ? `, mixer ${t.insert}` : ""}`), btn(playing || RC.heard ? "Stop" : "Play it", "btn", hearTake), ...(t.raw || t.isRaw ? [btn(t.isRaw ? "Cleaned take" : "Raw take", "btn", rawTake, t.isRaw ? "Without the room's noise again" : `${t.cleaned > 1 ? `The room is ${Math.round(t.cleaned)} dB quieter in it. ` : ""}This gives you the take as it was recorded`)] : []), btn("Again", "btn", redoTake, "Remove this take and record it again"), btn("Undo", "btn", undoTake, "Remove this take"));
   if (played) return put(keep());
   put(el("span", "", RC.src === "mic" ? "Space to record. Headphones keep the song out of your take" : "Space to record. Play with your computer keys, a MIDI keyboard or the mouse"));
 }
@@ -511,11 +524,7 @@ async function openInputs(b) {
     for (const c of CH) { const x = btn(c.name, chan() && c.index === chan().index ? "on" : "", () => { closePop(); playWith(c.index); RC.take = null; RC.note = null; renderRecord(); }); x.style.setProperty("--c", hexOf(c, null)); x.classList.add("dot"); list.append(x); }
     return openPop(b, [el("h3", "", "What do you want to play?"), ...(CH.length ? [list] : []), btn("Add an instrument", "btn hot big", addOne)], "picker rec-pop");
   }
-  await openMic(); const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && !["default", "communications"].includes(d.deviceId));
-  for (const d of all) list.append(btn(d.label || "Microphone", RC.micName && d.label.startsWith(RC.micName) ? "on" : "", async () => { closePop(); localStorage.mic = d.deviceId; closeMic(); await openMic(); renderRecord(); }));
-  const lag = localStorage["micLag:" + (RC.mic || "")], match = btn(lag ? `Matched: ${Math.round(lag)} ms` : "Match timing", "btn big" + (lag ? " done" : ""), () => matchTiming(match), "Plays eight clicks and times how long they take to come back");
-  const ear = btn(RC.monitor ? "Hear yourself: on" : "Hear yourself", "btn big" + (RC.monitor ? " done" : ""), () => { RC.monitor = !RC.monitor; if (RC.ear) RC.ear.gain.value = RC.monitor ? 1 : 0; closePop(); if (RC.monitor) toast("Use headphones, or it will howl"); });
-  openPop(b, [el("h3", "", "Microphone"), ...(all.length ? [list] : [el("p", "", "No microphone found.")]), ear, match, el("p", "", "Do takes land late or early? Put the microphone by your speakers and match the timing once.")], "picker rec-pop");
+  return micStudio(b);
 }
 /** The mixer comes up from below, in place of the tracks. Picking a strip sends the sound there. */
 function showMix(on) {

@@ -158,6 +158,7 @@ inline const std::map<std::string, const char*>& knob_says() {
         {"voicenox:hicut", "Takes off everything above. Low for a telephone"}, {"voicenox:peaks", "Catches the loudest moments, quickly"}, {"voicenox:warm", "Tube warmth, then grit"},
         {"voicenox:pre", "The gap before the reverb answers. 20 to 40 ms keeps the voice in front"}, {"voicenox:decay", "How long the reverb rings"}, {"voicenox:e_time", "How long between echoes, in beats"},
         {"voicenox:e_fb", "How many times it repeats"}, {"voicenox:duck", "Reverb and echo step back while you sing"},
+        {"voicenox:live", "Hear yourself sooner while you sing. Off follows your voice a little more closely, so switch it off for the final mix"},
         // Dopamine
         {"dopamine:rush", "More of everything: wider, brighter, harder"},
         {"dopamine:bright", "Darker to the left, brighter to the right"},
