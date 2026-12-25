@@ -180,3 +180,9 @@ def test_what_a_name_says() -> None:
     assert fitting._named("Dusty Keys 92bpm F#m") == (92, "F# minor")
     assert fitting._named("Pad_128 BPM_C maj") == (128, "C major")
     assert fitting._named("A long walk") == (0, "")
+
+
+def test_next_to_silence_has_no_key_and_no_tempo(tmp_path: Path) -> None:
+    path = tmp_path / "quiet.wav"
+    soundfile.write(path, np.zeros(RATE * 8), RATE)
+    assert fitting.hear(str(path), 120) == {"tempo": 0.0, "key": "", "first": 0.0}

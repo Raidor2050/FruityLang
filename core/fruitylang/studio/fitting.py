@@ -119,7 +119,10 @@ def hear(path: str, tempo: float) -> dict[str, Any]:
         raise ValueError(f"{Path(path).name} can't be read") from None
     out: dict[str, Any] = {"tempo": says, "key": key, "first": 0.0}
     if seconds >= 6:
-        one = djlook.half(djlook.sound(Path(path)))
+        try:
+            one = djlook.half(djlook.sound(Path(path)))
+        except ValueError:  # next to silent: there is nothing to hear a beat or a key in
+            return out
         if not key:
             heard, sure = djlook.key_of(one)
             out["key"] = heard if sure >= SURE else ""
