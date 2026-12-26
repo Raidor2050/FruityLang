@@ -54,12 +54,12 @@ class Player {
 
 const Stage = {
   cv: null, g: null, w: 0, h: 0, players: [], bits: [], rings: [], cam: { x: 0, y: 0, z: 1, vx: 0, vy: 0, vz: 0 }, aim: null, floor: 0, top: 70, bottom: 190,
-  beat: 0, was: 0, playing: false, finger: null, last: 0, sky: 0, quakes: 0, plus: { x: 0, y: 0, r: 30, s: 0, pop: 0 }, low: false, slow: 0,
+  beat: 0, was: 0, playing: false, finger: null, last: 0, sky: 0, quakes: 0, plus: { x: 0, y: 0, r: 30, s: 0, pop: 0 }, low: false, slow: 0, busy: false, nth: 0,  // busy: a file is being made, which needs the processor more
 
   start(cv) {
     this.cv = cv; this.g = cv.getContext("2d");
     new ResizeObserver(() => this.fit()).observe(cv); this.fit();
-    const tick = (now) => { requestAnimationFrame(tick); if (!document.hidden) this.frame(now); };
+    const tick = (now) => { requestAnimationFrame(tick); if (document.hidden || (this.busy && ++this.nth % 4)) return; this.frame(now); };
     requestAnimationFrame(tick);
   },
   fit() {
@@ -273,9 +273,51 @@ const Stage = {
   },
 };
 const RANK = { drums: 0, lead: 1, bass: 2, counter: 3, chords: 4, pad: 5, arp: 6 };
-/** One of them by itself on a small canvas: a list, a fader, a button. */
-function portrait(cv, track, { size = 44, mood } = {}) {
+/** One of them by itself on a small canvas: a list, a fader, a button. It dances: the way the same
+    player does on the stage when it is there (`as`), or else to a tempo of its own. */
+function portrait(cv, track, { size = 44, mood, as = null, tempo = 0 } = {}) {
   const d = Math.min(devicePixelRatio || 1, 2), g = cv.getContext("2d"), p = new Player(track); cv.width = cv.height = size * d; cv.style.width = cv.style.height = size + "px";
-  p.size = 1; p.home.s = size * .33; p.x = size / 2; p.y = size * .93; p.level = 0; p.open = mood === "sing" ? .6 : 0; p.eye.x = .2; p.lid = track.mute ? 1 : 0;
-  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, size, size); Stage.draw(g, p, 0); return cv;
+  p.size = 1; p.home.s = size * .275; p.x = size / 2; p.y = size * .94; p.level = 0; p.open = mood === "sing" ? .6 : 0; p.eye.x = .2; p.lid = track.mute ? 1 : 0;
+  const face = { cv, g, d, p, size, as, tempo, off: Math.random() * 4 }; Faces.draw(face); if (!calm.matches && (as || tempo)) Faces.add(face); return cv;
+}
+const Faces = {
+  all: new Set(), seen: null, odd: false,
+  add(f) {
+    if (!this.seen) { this.seen = new IntersectionObserver(es => { for (const e of es) e.target.shown = e.isIntersecting; }); requestAnimationFrame(t => this.tick(t)); }
+    f.cv.shown = true; this.seen.observe(f.cv); this.all.add(f); f.born = performance.now();
+  },
+  draw(f, t = 0) { const { g, d, size } = f; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, size, size); Stage.draw(g, f.p, t); },
+  tick(now) {
+    requestAnimationFrame(t => this.tick(t)); if (document.hidden) return;
+    this.odd = !this.odd; if (Stage.low && this.odd) return;
+    for (const f of this.all) {
+      if (!f.cv.isConnected) { if (now - f.born > 1500) this.all.delete(f), this.seen.unobserve(f.cv); continue; }
+      if (f.cv.shown) this.move(f, now), this.draw(f, now / 1000);
+    }
+  },
+  move(f, now) {
+    const p = f.p, s = p.home.s, on = f.as && !Stage.hidden ? Stage.player(f.as) : null;
+    if (on) {
+      const k = s / (on.home.s || 1); p.t = on.t; p.silent = on.silent; p.up = Math.min(s * .3, on.up * k); p.glow = 0;
+      for (const x of ["sq", "lean", "leaf", "arm", "open", "lid", "wide", "spin", "dizzy", "zz"]) p[x] = on[x];
+      p.eye.x = on.eye.x; p.eye.y = on.eye.y; return;
+    }
+    const beat = now / 60000 * (f.tempo || 100) + f.off, at = beat % 1, hop = Math.sin(Math.PI * Math.min(1, at / .7)), land = at > .7 ? Math.sin((at - .7) / .3 * Math.PI) : 0, side = Math.floor(beat) % 2 ? 1 : -1;
+    p.up = hop * s * .24; p.sq = land * .3 - hop * .1; p.lean = Math.sin(beat * Math.PI) * .09; p.leaf = -Math.cos(beat * Math.PI) * .3 + land * .4; p.arm = .1 + hop * .8; p.open = .25 + .5 * Math.max(0, Math.sin(beat * Math.PI * 2 + 1));
+    p.eye.x = Math.sin(now / 1400 + f.off) * .5; p.eye.y = side * .1; const wink = (now / 1000 + f.off * 3) % 3.4; p.lid = wink < .13 ? 1 : 0;
+  },
+};
+/** Bits of peel, when something is finished. */
+function party(from, many = 34) {
+  if (calm.matches) return; const r = from.getBoundingClientRect(), box = el("div", { class: "party" }), colors = Object.values(FRUIT).map(f => f.color);
+  for (let i = 0; i < many; i++) {
+    const n = el("i", { style: `background:${pick(colors)};left:${r.left + r.width * Math.random()}px;top:${r.top + 10}px;width:${6 + Math.random() * 8}px;height:${5 + Math.random() * 6}px` }), x = (Math.random() - .5) * 260, up = 160 + Math.random() * 260, turn = (Math.random() - .5) * 1400; box.append(n);
+    n.animate([{ transform: "none", opacity: 1, easing: "cubic-bezier(.1,.7,.4,1)" }, { transform: `translate(${x * .7}px,${-up}px) rotate(${turn * .5}deg)`, opacity: 1, offset: .38, easing: "cubic-bezier(.5,0,.9,.5)" }, { transform: `translate(${x}px,${innerHeight * .6}px) rotate(${turn}deg)`, opacity: .9 }], { duration: 1500 + Math.random() * 900, delay: Math.random() * 160, fill: "both" });
+  }
+  document.body.append(box); setTimeout(() => box.remove(), 2700);
+}
+/** What just came on the screen arrives one after the other. */
+function arrive(kids, { x = 0, y = 16, gap = 32, most = 14 } = {}) {
+  if (calm.matches) return;
+  [...kids].slice(0, most).forEach((n, i) => n.animate([{ opacity: 0, transform: `translate(${x}px,${y}px) scale(.96)` }, { opacity: 1, transform: `translate(${-x * .08}px,${-y * .12}px) scale(1.012)`, offset: .62 }, { opacity: 1, transform: "none" }], { duration: 400, delay: i * gap, easing: "ease-out", fill: "backwards" }));
 }

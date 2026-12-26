@@ -64,7 +64,7 @@ const UI = {
     const box = $("#sheet"), was = !box.hidden; this.close(true); const page = $("#page"), high = this.wide ? 0 : Math.max(150, Math.min(260, innerHeight * strip));
     box.style.setProperty("--strip", high + "px"); document.body.style.setProperty("--c", color || "#ff8a3d"); page.replaceChildren(); box.hidden = false; document.body.classList.add("sheeted");
     this.sheet = { name }; Stage.strip = high || innerHeight; Stage.side = this.wide ? innerWidth * .36 : 0; Stage.aim = aim; Stage.place(); this.sheet = Object.assign(this.sheet, build(page) || {});
-    if (!was) this.slide(1, 0); else { box.style.transform = "none"; page.animate?.([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.9,.2,1)" }); }
+    if (!was) { this.slide(1, 0); arrive($$("#page > *:not(.fill):not(.scroll)"), { y: 26, gap: 45 }); } else { box.style.transform = "none"; page.animate?.([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.9,.2,1)" }); }
   },
   slide(from, to, done) { const box = $("#sheet"), ax = this.wide ? "X" : "Y"; box.style.transform = `translate${ax}(${to * 100}%)`; const a = box.animate([{ transform: `translate${ax}(${from * 100}%)` }, { transform: `translate${ax}(${to * 100}%)` }], { duration: calm.matches ? 1 : to ? 260 : 620, easing: to ? "cubic-bezier(.5,0,.8,.4)" : getComputedStyle(document.documentElement).getPropertyValue("--soft") || "cubic-bezier(.18,1.16,.36,1)" }); if (done) a.onfinish = done; },
   close(swap = false) {
@@ -79,7 +79,7 @@ const UI = {
   },
   head2(title, small, ...more) { return el("div", { class: "head" }, el("h2", {}, title, small ? el("small", {}, small) : null), ...more, el("button", { class: "round", "aria-label": "Close", onclick: () => this.close() }, icon("down"))); },
   seg(names, on, pick) {
-    const puck = el("i"), box = el("div", { class: "seg", role: "tablist" }, puck, names.map((n, i) => el("button", { role: "tab", onclick: () => { set(i); buzz(6); pick(i); } }, n)));
+    const puck = el("i"), box = el("div", { class: "seg", role: "tablist" }, puck, names.map((n, i) => el("button", { role: "tab", onclick: () => { const was = $$("button", box).findIndex(b => b.classList.contains("on")); set(i); buzz(6); pick(i); const page = box.nextElementSibling; if (page && i !== was) { const kids = page.children.length === 1 && page.children[0].children.length > 1 ? page.children[0].children : page.children; arrive(kids, { x: i > was ? 46 : -46, y: 0 }); } } }, n)));
     const set = (i) => { $$("button", box).forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-selected", k === i); }); const b = $$("button", box)[i]; puck.style.width = b.offsetWidth + "px"; puck.style.transform = `translateX(${b.offsetLeft}px)`; }; new ResizeObserver(() => { const i = $$("button", box).findIndex(b => b.classList.contains("on")); set(i < 0 ? on : i); }).observe(box); return box;
   },
   /** Back: whatever is on top goes first. false: nothing was open. */
@@ -158,6 +158,6 @@ const UI = {
   roll(t) { const p = Stage.player(t); p?.whirl(); buzz(16); Song.change("New idea for " + t.name, s => { Song.now.parts[t.id] = idea(s, Song.now, t); }); if (!Live.want) Song.play(); this.sheet?.redo?.(); },
   addPlayer() {
     const roles = Object.keys(PARTS), join = (role) => { this.shut(); const t = Song.add(role); if (!t) return this.say("The stage is full: twelve is the most"); Song.change("New " + t.name, s => { s.tracks.push(t); s.scenes.forEach(c => { if (c === Song.now || c.name !== "Break") c.parts[t.id] = idea(s, c, t); }); }, { all: true }); Stage.bring(S.tracks); buzz(20); if (!Live.want) Song.play(); };
-    this.card("Who joins the band?", el("div", { class: "joins" }, roles.map(r => { const cv = el("canvas"); portrait(cv, { role: r, fruit: PARTS[r].fruit, vol: .6 }, { size: 74, mood: "sing" }); return el("button", { onclick: () => join(r) }, cv, PARTS[r].name); })));
+    this.card("Who joins the band?", el("div", { class: "joins" }, roles.map(r => { const cv = el("canvas"); portrait(cv, { role: r, fruit: PARTS[r].fruit, vol: .6 }, { size: 74, mood: "sing", tempo: S.tempo > 130 ? S.tempo / 2 : S.tempo }); return el("button", { onclick: () => join(r) }, cv, PARTS[r].name); })));
   },
 };
