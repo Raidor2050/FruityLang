@@ -1,6 +1,6 @@
 // The parts of one Dopamine note: envelopes with a curve, filters, and the way back from double rate.
 #pragma once
-#include <emmintrin.h>
+#include "simd.h"
 #include "dsp.h"
 #include "dopamine_knobs.h"
 

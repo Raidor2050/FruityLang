@@ -2,7 +2,7 @@
 // Three makers: ringing parts (`re`, `im`: what is hit), puffs of filtered noise (`puff`: what touches or
 // rubs), and a hand that writes in strokes. The marker's squeak is an oscillator of its own.
 #pragma once
-#include <xmmintrin.h>
+#include "simd.h"
 #include "dsp.h"
 
 struct DeskThing {

@@ -4,7 +4,7 @@
 // it is played decides how bright it is, the most for brass, whose high overtones only come with force. What is
 // struck is made of its overtones (body.h). Nothing here is a recording.
 #pragma once
-#include <xmmintrin.h>
+#include "simd.h"
 #include "body.h"
 
 struct StageThing {

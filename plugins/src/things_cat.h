@@ -3,7 +3,7 @@
 // while it opens and closes (m, e, a, o, w). Measured meows: about 0.84 s, 609 Hz rising to 880, formants near 1460
 // and 3050 Hz. A purr: 21 to 27 pulses a second, breathing out 0.73 s and in 0.69 s.
 #pragma once
-#include <xmmintrin.h>
+#include "simd.h"
 #include "dsp.h"
 
 struct CatThing {

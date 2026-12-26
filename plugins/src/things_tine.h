@@ -3,7 +3,7 @@
 // die at once (measured near 5.3 to 5.9 and 11.7 on a small kalimba, 5 and 14 on an mbira). Around it: a thumb
 // or a nail, a wooden box that breathes through its hole, the tines next door, and caps that rattle on the wood.
 #pragma once
-#include <xmmintrin.h>
+#include "simd.h"
 #include "dsp.h"
 
 struct TineThing {

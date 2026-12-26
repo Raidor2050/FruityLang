@@ -1,7 +1,7 @@
 // Things that are struck or plucked, built from their overtones: pianos, bells, strings, wood.
 // Each overtone is a point going round a circle that shrinks at its own speed.
 #pragma once
-#include <xmmintrin.h>
+#include "simd.h"
 #include "dsp.h"
 
 struct Body {

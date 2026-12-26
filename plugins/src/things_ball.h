@@ -5,7 +5,7 @@
 // resonances. Everything else is a ball: modes of a hollow sphere struck for a few milliseconds, and moving air.
 #pragma once
 #include "dsp.h"
-#include <emmintrin.h>
+#include "simd.h"
 
 struct BallThing {
     static constexpr int VOX = 16, BANDS = 16, MODES = 12, AIRS = 4;

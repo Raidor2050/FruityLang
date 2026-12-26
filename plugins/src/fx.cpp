@@ -2,10 +2,12 @@
 #include "dsp.h"
 #include "engine.h"
 #include "fx.h"
+#ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
 #undef OUT  // Windows has its own idea of this word
 #undef IN
+#endif
 #include <cstdio>
 #include <string>
 #include <thread>
@@ -242,6 +244,7 @@ struct Timepeel final : Fx {
     }
 };
 
+#ifdef _WIN32
 // ── Take One: a vocal chain that records, and keeps the last minute anyway ───
 std::wstring recordings() {
     PWSTR home = nullptr;
@@ -361,6 +364,7 @@ struct TakeOne final : Fx {
         l = a * m, r = b * m;
     }
 };
+#endif  // the phone (mobile/native) has no Take One
 
 }  // namespace
 
@@ -373,7 +377,9 @@ Engine* Engine::make(const Def& d) {
         case Def::BREATHER: return new Breather(d);
         case Def::DRIFT: return new Drift(d);
         case Def::TIMEPEEL: return new Timepeel(d);
+#ifdef _WIN32
         case Def::TAKEONE: return new TakeOne(d);
+#endif
         case Def::BEATMAKER: return make_beatmaker(d);
         case Def::PARING: case Def::GRIP: case Def::COLDPRESS: return make_mix(d);
         case Def::VOICENOX: return make_voicenox(d);

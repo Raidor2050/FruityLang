@@ -4,7 +4,7 @@
 #include "dopamine_tables.h"
 #include "dopamine_voice.h"
 #include <deque>
-#include <emmintrin.h>
+#include "simd.h"
 #include <string>
 
 static float first_shape(int lfo, int i) {  // what the drawn shapes start as: a groove, and a staircase

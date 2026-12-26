@@ -2,7 +2,7 @@
 // Tone moves the drawbars, the hammer, the pickups, the stops, the vowel. Ring is how long the reed and the
 // string go on; for the organ it is how fast its speaker turns, for the strings and the tape how much they swim.
 #pragma once
-#include <xmmintrin.h>
+#include "simd.h"
 #include "dsp.h"
 
 struct KeysThing {
