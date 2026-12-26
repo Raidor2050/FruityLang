@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### 0.32.0 · not out yet
+### 0.32.0 · A new song screen, and a play line in the piano roll (26 December 2026)
 
 - **Add to the rack, from the Plugins tab:** when the channel rack is empty, the plugin gets a pattern of its own, named after the sound and already open.
 - **The song screen is new.** The video is on the left; beside it are four tabs that follow it:

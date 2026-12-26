@@ -8,7 +8,7 @@ FruityLang is a music studio for Windows: a playlist, channel rack, piano roll, 
 plugins and a VST3 host, on its own sound engine, with natural language on top. FL Studio isn't needed. A song can
 be exported as audio, stems, MIDI or an FL Studio 21 project, and FL can be linked live if you want both.
 
-> **Status: 0.31.0.** See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
+> **Status: 0.32.0.** See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
 ## Install
