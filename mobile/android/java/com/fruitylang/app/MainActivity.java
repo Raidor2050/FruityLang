@@ -148,7 +148,7 @@ public final class MainActivity extends Activity {
 
     void tell(String js) { runOnUiThread(() -> { if (web != null) web.evaluateJavascript("try{window.up!==0&&" + js + "}catch(e){}", null); }); }
     void say(String text) { tell("UI.say(" + org.json.JSONObject.quote(text) + ")"); }
-    void drawn() { runOnUiThread(() -> web.requestApplyInsets()); }
+    void drawn() { runOnUiThread(() -> { if (web != null) web.requestApplyInsets(); }); }
 
     /** Music plays: the screen stays on, and other apps keep quiet. */
     void awake(boolean on) {

@@ -35,6 +35,13 @@
 <main id="start" hidden></main>
 <div id="toast" role="status"></div>
 
+<script>
+// said in words every old phone knows
+if (!window.structuredClone || !window.CSS || !CSS.supports("scale", "1") || !CSS.supports("color", "color-mix(in srgb, red, blue)")) {
+  document.body.innerHTML = '<p style="color:#fff;font:18px/1.5 sans-serif;padding:80px 28px">FruityLang needs a newer "Android System WebView". Update it in the Play Store, then open FruityLang again.</p>';
+  throw 0;
+}
+</script>
 <script src="band.js"></script>
 <script src="theory.js"></script>
 <script src="core.js"></script>

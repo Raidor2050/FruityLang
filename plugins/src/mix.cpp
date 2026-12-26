@@ -306,12 +306,17 @@ Engine* make_mix(const Def& d) {
 }
 
 // how loud (LUFS), how high between the samples (dBTP) and how wide its range is (LU)
-extern "C" __declspec(dllexport) void lang_measure(const float* l, const float* r, int n, double rate, float* to) {
+#ifdef _WIN32
+#define OUT_OF_DLL __declspec(dllexport)
+#else
+#define OUT_OF_DLL
+#endif
+extern "C" OUT_OF_DLL void lang_measure(const float* l, const float* r, int n, double rate, float* to) {
     Read m = measure(l, r, n, rate);
     to[0] = m.loud, to[1] = m.peak, to[2] = m.range;
 }
 // a finished song at just that loudness, its peaks under the ceiling. to: as lang_measure, and the most it was held down (dB)
-extern "C" __declspec(dllexport) void lang_finish(float* l, float* r, int n, double rate, float target, float top, float* to) {
+extern "C" OUT_OF_DLL void lang_finish(float* l, float* r, int n, double rate, float target, float top, float* to) {
     Read was = measure(l, r, n, rate);
     if (was.loud < -60) { to[0] = was.loud, to[1] = was.peak, to[2] = was.range, to[3] = 0; return; }
     float gain = target - was.loud, lid_at = db(top - .05f), deep = 0;
