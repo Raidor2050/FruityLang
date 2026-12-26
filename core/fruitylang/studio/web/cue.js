@@ -57,7 +57,7 @@ function tellCue() {
 }
 /** Start there. While the song plays it carries on from there at once. */
 async function startAt(b) {
-  const moved = b !== startBar || paused; startBar = b; paused = null; renderNums(); movePlayhead();
+  const moved = b !== startBar || paused; startBar = b; paused = RQ.song = null; renderNums(); movePlayhead();
   if (!playing || mode !== "song") return moved; const r = await api("POST", "/transport/seek", { bar: b }).catch(() => ({})); if (!r.moved) play(); return true;
 }
 /** Follow the pointer till it lets go; near the edge the playlist scrolls along. */
@@ -83,8 +83,8 @@ function dragLoop(e, still) {
 }
 function pause() { const at = { bar, frac }; stop(); if (mode === "song") paused = at; movePlayhead(); }
 function stopSong() {
-  if (DR.on) { squash($("#stop")); return drumHush(); } const on = playing || TRY.playing || LS.on; if (on) stop(); else if (!paused) { startBar = P.span && P.loop && startBar !== P.span[0] ? P.span[0] : 0; $("#stage").scrollTo({ left: Math.max(0, startBar * barPx - 120), behavior: "smooth" }); }
-  paused = null; squash($("#stop")); renderNums(); movePlayhead();
+  if (DR.on) { squash($("#stop")); return drumHush(); } const on = playing || TRY.playing || LS.on; if (!on) RQ.step = 0; if (on) stop(); else if (!paused) { startBar = P.span && P.loop && startBar !== P.span[0] ? P.span[0] : 0; $("#stage").scrollTo({ left: Math.max(0, startBar * barPx - 120), behavior: "smooth" }); }
+  paused = RQ.song = null; squash($("#stop")); renderNums(); movePlayhead();
 }
 function showMetro(on) { if (on === undefined) return; METRO = !!on; const m = $("#metro"); m.classList.toggle("on", METRO); m.ariaPressed = METRO; m.title = `${METRO ? "Metronome is on (M)" : "Metronome (M)"}. Right-click for how loud`; }
 async function setMetro(on) { const was = METRO; showMetro(on); squash($("#metro")); try { await api("POST", "/transport/metronome", { on, loud: metroLoud() }); } catch { showMetro(was); } }
@@ -96,5 +96,5 @@ function fitTop() {
 function wireCue() {
   const ro = new ResizeObserver(() => fitTop()); ro.observe($("#top")); for (const e of $("#top").children) if (!e.matches("#views, .grow")) ro.observe(e);
   $("#ruler").onpointerdown = (e) => { if (e.button) return; e.shiftKey || e.ctrlKey || e.metaKey ? dragLoop(e) : dragCue(e); };
-  $("#patsong").onclick = () => setMode(mode === "song" ? "pattern" : "song"); $("#stop").onclick = () => (djHere() ? djTopStop() : stopSong()); $("#metro").onclick = () => setMetro(!METRO);
+  wireRollCue(); $("#patsong").onclick = () => setMode(mode === "song" ? "pattern" : "song"); $("#stop").onclick = () => (djHere() ? djTopStop() : stopSong()); $("#metro").onclick = () => setMetro(!METRO);
 }

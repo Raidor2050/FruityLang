@@ -426,22 +426,30 @@ class Player:
                 log.warning("player: %s", e)
                 time.sleep(0.2)
 
-    def seek(self, bar: int) -> bool:
+    def seek(self, bar: float) -> bool:
         """Carry on from another bar without a break. False when it has to be played anew: the
         live player's next bars are already in FL."""
         with self._lock:
-            if not self.playing or not (self.in_fl or self.alone) or self.mode != "song":
+            if not self.playing or not (self.in_fl or self.alone):
                 return False
+            if self.mode != "song":  # a pattern by itself: only our own player can jump in it
+                if not self.alone or not self.pattern_id:
+                    return False
+                at = max(0.0, min(bar, self._length() - 0.001))
+                self.bar = int(at)
+                self.here.play(at * 4.0)
+                self._announce()
+                return True
             first, end = self._looped() if self._spans() else (0, self._length())
             bar = bar if first <= bar < end else first
             if self.alone:
-                self.bar = bar
+                self.bar = int(bar)
                 self.here.play(bar * 4.0)
                 self._announce()
                 return True
             ppq = int(self.raw("transport.get_state", {}).get("ppq", 96))
-            self.raw("transport.set_position", {"ticks": bar * ppq * 4, "mode": "song"})
-            self.bar = bar
+            self.raw("transport.set_position", {"ticks": round(bar * ppq * 4), "mode": "song"})
+            self.bar = int(bar)
             self._announce()
             return True
 

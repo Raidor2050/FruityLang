@@ -284,9 +284,9 @@ def build(
 
     @api.post("/transport/seek")
     def seek(body: JsonBody) -> Any:
-        """{"bar"}: carry on from there while it plays. "moved" is false when nothing plays or
+        """{"bar": 4.5}: carry on from there while it plays. "moved" is false when nothing plays or
         FL doesn't play its own playlist: then play from there instead."""
-        return wrap(lambda: {"moved": engine.studio.player.seek(int(body["bar"]))})
+        return wrap(lambda: {"moved": engine.studio.player.seek(float(body["bar"]))})
 
     @api.post("/transport/cue")
     def cue(body: JsonBody) -> Any:

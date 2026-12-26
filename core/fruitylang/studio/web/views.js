@@ -189,6 +189,7 @@ function drawRoll() {
   g.restore();
   g.fillStyle = "#0a0908"; g.fillRect(0, body, w, VELH); g.fillStyle = "#b0a899"; g.fillText("Velocity", 6, body + 14);
   for (const n of mine) { const x = X(n[0]), v = (VELH - 12) * n[3] / 127; if (x < KEYW - 2) continue; g.fillStyle = R.sel.has(n) ? "#fbf5ea" : color; block(x, h - v - 4, Math.max(4, Math.min(8, R.step - 2)), v, 3); }
+  rqPlace();
 }
 /** A press that only leaves something writes no note: a menu, a pop-up or the help that was open, a
  *  box you were typing in, or another window. Asked before anything has closed itself. */

@@ -234,3 +234,17 @@ def test_what_is_for_fl_and_what_is_not(two: Two, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr("fruitylang.setup.locate.load_config", lambda: {"sound": "fl"})
     assert not s.plays_here() and "Settings" in s.turns.who()[1]
     monkeypatch.setattr(s.engine, "fake", True)
+
+
+def test_a_pattern_that_goes_round_jumps_without_a_break(two: Two) -> None:
+    p, went = two.studio.player, []
+    song = two.studio.project
+    pattern = song.patterns[0]
+    assert not p.seek(0.5)  # nothing plays yet
+    p.play("pattern", 0, pattern.id, into=0.25)
+    assert until(lambda: p.playing and p.alone)
+    play = two.here.play
+    two.here.play = lambda beat: (went.append(beat), play(beat))[1]  # type: ignore[method-assign]
+    assert p.seek(0.5) and went == [2.0] and p.bar == 0
+    assert p.seek(99) and p.bar == pattern.bars - 1  # never past its end
+    p.stop()

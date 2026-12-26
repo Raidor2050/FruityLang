@@ -5,6 +5,8 @@
 ### 0.32.0 · not out yet
 
 - **Add to the rack, from the Plugins tab:** when the channel rack is empty, the plugin gets a pattern of its own, named after the sound and already open.
+- **Piano roll: a green arrow and play line.** A ruler over the notes shows where it plays from. Click it or drag the arrow to go
+  there, while it plays or before. It works for the pattern by itself and in the song, and Stop brings it back there.
 
 
 ### 0.31.0 · Create talks, and shows what's next (26 December 2026)

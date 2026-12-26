@@ -276,7 +276,7 @@ what was done to FL (tempo, levels, scripts). Edits to the song are undone in th
 | `POST /plugins/preset` | `{"index", "slot": -1 for a channel, "by": 1 \| -1}`: the next or previous preset. |
 | `POST /transport/play` | Also takes `"loop"`: how many bars to repeat from the start bar. |
 | `POST /transport/play` | Also takes `"into"`: how far into the first bar to start, 0 to 1, when FL plays its own playlist. |
-| `POST /transport/seek` | `{"bar"}`: carry on from there while it plays. `"moved": false` means play from there instead. |
+| `POST /transport/seek` | `{"bar": 4.5}`: carry on from there while it plays, in the song or in the pattern that goes round. `"moved": false` means play from there instead. |
 | `POST /transport/metronome` | `{"on": true}` or `false`: a click on every beat. `"loud"`: 0 to 1, how loud it is. |
 | `GET /faces/{window}` | Also takes `band=1`: a third number, the first row, then only the rows that changed since `seen`. |
 | `POST /faces` | Also takes `"name"`: the channel's or insert's name, so FL needn't be asked for it. |
