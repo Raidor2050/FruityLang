@@ -373,6 +373,10 @@ def find(t: str) -> tuple[str, str, str] | None:
         ),
         "",
     )
+    if plugin == "Sub Bass" and not re.search(
+        r"\b(?:from|in|of|preset|plugin|instrument|patch|use|try|load|open|pick|choose|select)\b", t
+    ):
+        plugin = said = ""  # "add a rolling sub bass": any sub bass, not the plugin called that
     m = re.match(rf"(?:the )?(?:{_ASKS})(?: me)?(?: the| a| an| some)? (.+)$", t)
     called = re.search(r"\b(?:preset|sound|patch)\b", t) is not None
     body = m[1] if m else t if called or plugin else ""

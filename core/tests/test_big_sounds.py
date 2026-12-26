@@ -122,6 +122,9 @@ def test_by_name() -> None:
         "use night freight for the bass": "Night Freight: Night Freight",
     }.items():
         assert (voices.find(said) or ("",))[0] == full
+    for said in ("add a rolling sub bass", "add a sub bass"):  # any, not the plugin of that name
+        assert voices.find(said) is None
+    assert (voices.find("something rolling from sub bass") or ("",))[0].startswith("Sub Bass: ")
 
 
 def test_what_is_written_for_them() -> None:
