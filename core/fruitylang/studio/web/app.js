@@ -48,9 +48,9 @@ function btn(text, cls, onclick, title) { const b = el("button", cls, text); b.t
 let saveT = 0, dirty = false, asking = 0, BASE = "", OPENED = null, saving = null;  // BASE: the copy of the song P started from
 const unsaved = () => dirty || asking > 0;  // the window asks before it starts a new engine
 let wheelSpot = "", wheelStop;  // a scroll over one step is one change to undo
-function snapshot(s = JSON.stringify(P)) { undo.push(s); if (undo.length > 200) undo.shift(); redo.length = 0; }
-function edit(fn) { snapshot(); fn(); $("#song-name").textContent = P.name; renderAll(); queueSave(); }
-function queueSave() { dirty = true; clearTimeout(saveT); saveT = setTimeout(save, 120); }
+function snapshot(s = JSON.stringify(P)) { LN.due = s; undo.push(s); if (undo.length > 200) undo.shift(); redo.length = 0; }
+function edit(fn) { snapshot(); fn(); lnTidy(); $("#song-name").textContent = P.name; renderAll(); queueSave(); }
+function queueSave() { lnTidy(); dirty = true; clearTimeout(saveT); saveT = setTimeout(save, 120); }
 /** One save at a time. Each says which copy it started from, so what somebody else changed meanwhile stays. */
 async function save() {
   clearTimeout(saveT); while (saving) await saving; if (!dirty) return;
@@ -71,7 +71,7 @@ function timeTravel(from, to) {
   } else if (shows("mixer") || DECK.on) { dirty = true; save().then(loadMixer); } else queueSave();
 }
 function setSong(p) {
-  P = p; if (!pat(sel)) sel = P.patterns[0] ? P.patterns[0].id : null;
+  P = p; LN.due = null; if (!pat(sel)) sel = P.patterns[0] ? P.patterns[0].id : null;
   keepPicks(); const typed = typing_();
   $("#loop").classList.toggle("on", P.loop); $("#song-name").textContent = P.name; if (P.tempo && (!playing || APART)) setTempo(P.tempo); renderAll(); typed?.();
 }
@@ -249,7 +249,7 @@ function patStep() { const p = pat(sel); if (!playing || !p) return null; return
 /** A pattern wider than the view turns its page as the line reaches the edge, unless a hand is on it. */
 function rollFollow(cv) {
   const now = performance.now(), wide = (cv.clientWidth - KEYW) / R.step, p = pat(sel); if (R.now === null || R.ch === null || !p) { R.turn = null; return; }
-  if (!R.turn && !R.held && now - (R.moved || 0) > 4000 && (R.now < R.x - .5 || R.now > R.x + wide - 1)) { const to = Math.max(0, Math.min(R.now - 1, p.bars * STEPS - wide + 1)); if (Math.abs(to - R.x) > .5) R.turn = { from: R.x, to, t: now }; }
+  if (!R.turn && !R.held && !R.free && now - (R.moved || 0) > 4000 && (R.now < R.x - .5 || R.now > R.x + wide - 1)) { const to = Math.max(0, Math.min(R.now - 1, p.bars * STEPS - wide + 1)); if (Math.abs(to - R.x) > .5) R.turn = { from: R.x, to, t: now }; }
   if (R.turn) { const u = still.matches ? 1 : Math.min(1, (now - R.turn.t) / 340); R.x = R.turn.from + (R.turn.to - R.turn.from) * (1 - Math.pow(1 - u, 3)); if (u >= 1) R.turn = null; drawRoll(); }
 }
 /** The line over the piano roll moves by itself, every frame; the notes are drawn again only when others sound. */
@@ -258,7 +258,7 @@ function rollLine() {
   const p = pat(sel); let sig = ""; if (R.now !== null && R.ch !== null && p) for (const n of notesOf(p, R.ch)) if (rollSounds(n)) sig += n[0] + "," + n[2] + ";"; if (sig !== R.sig) { R.sig = sig; drawRoll(); }
 }
 function movePlayhead() {
-  const ph = $("#playhead"); settleMode();
+  const ph = $("#playhead"); settleMode(); if (!playing) R.free = false;
   const at = mode === "song";
   const still_ = !playing && at ? paused : null, b = playing ? bar : still_ ? still_.bar : at ? startBar : 0, f = playing ? frac : still_ ? still_.frac : 0;
   if (ph) { ph.hidden = !((playing || still_) && at); ph.classList.toggle("paused", !!still_); ph.style.transform = `translateX(${HEAD + (b + f) * barPx}px)`; }  // the playlist may not have been drawn yet
@@ -335,7 +335,7 @@ function rowEl(ch, p, n, size) {
   swap.ariaLabel = "Change the sound of " + ch.name; swap.innerHTML = '<svg viewBox="0 0 16 16"><path d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3"/></svg>';
   head.addEventListener("pointerdown", (e) => { if (!e.button && !e.target.closest("input, .m")) rackPick(ch.index); }, true);
   head.append(led, name, ...tapButtons(ch), prev, next, swap, mute, soloButton(ch), mix, vol);
-  head.oncontextmenu = (e) => openRowMenu(e); const openRowMenu = (e, from = 0) => openMenu(e, [fillTools(p, k, from), ...nbMenu(k), ...rackMenu(ch), [ch.solo ? "Solo off" : "Solo", () => rackSolo(ch)], ["Open its mixer track", () => openMixer(ch)], ["Send it to another mixer track", () => insertList(mix, ch)], ["Change the sound", () => openSwap(ch, swap)], ["Edit notes", () => { R.ch = k; R.auto = ""; goView("roll"); }],
+  head.oncontextmenu = (e) => openRowMenu(e); const openRowMenu = (e, from = 0) => openMenu(e, [fillTools(p, k, from), ...nbMenu(k), ...rackMenu(ch), [ch.solo ? "Solo off" : "Solo", () => rackSolo(ch)], ["Open its mixer track", () => openMixer(ch)], ["Send it to another mixer track", () => insertList(mix, ch)], ["Change the sound", () => openSwap(ch, swap)], ["Edit notes", () => { R.ch = k; R.auto = ""; goView("roll"); }], [`Length: ${lnOf(p, k) ? lnSays(lnOf(p, k)) : "same as the pattern"}`, () => requestAnimationFrame(() => lnMenu(e, k))],
     ...(ins && isSample(ins.source || ins.sound) ? [[`Pitch ${ins.pitch > 0 ? "+" : ""}${ins.pitch || 0}`, () => openPitch(ch, head)]] : []),
     ["Automate volume", () => automate({ on: "channel", index: ch.index, param: "volume" }, ch.name + " volume", ch.volume)],
     ["Automate filter", () => automate({ on: "channel", index: ch.index, param: "cutoff" }, ch.name + " filter", 1)],
@@ -345,28 +345,28 @@ function rowEl(ch, p, n, size) {
   if (p.roll[k]) {  // free notes: a miniature that opens the piano roll
     const cv = el("canvas", "mini-roll"); cv.style.width = n * size + "px"; cv.title = "Open in the piano roll"; cv.oncontextmenu = (e) => openRowMenu(e); cv.onclick = () => { R.ch = k; R.auto = ""; goView("roll"); };
     requestAnimationFrame(() => {
-      const w = n * size, h = cv.clientHeight; if (!h) return; const g = sizeCanvas(cv, w, h), ns = p.roll[k] || [], lo = Math.min(...ns.map(x => x[2])), hi = Math.max(...ns.map(x => x[2])); g.fillStyle = hexOf(ch, p);
-      for (const [st, ln, note, v] of ns) { g.globalAlpha = .45 + .55 * v / 127; g.beginPath(); g.roundRect(st * size, hi > lo ? 3 + (1 - (note - lo) / (hi - lo)) * (h - 10) : h / 2 - 2, Math.max(3, ln * size - 1.5), 4, 2); g.fill(); }
+      const w = n * size, h = cv.clientHeight; if (!h) return; const g = sizeCanvas(cv, w, h), ns = p.roll[k] || [], lo = Math.min(...ns.map(x => x[2])), hi = Math.max(...ns.map(x => x[2])), own = lnOf(p, k) || n; g.fillStyle = hexOf(ch, p);
+      for (const [st, ln, note, v] of ns) { g.globalAlpha = (.45 + .55 * v / 127) * (st < own ? 1 : .4); g.beginPath(); g.roundRect(st * size, hi > lo ? 3 + (1 - (note - lo) / (hi - lo)) * (h - 10) : h / 2 - 2, Math.max(3, ln * size - 1.5), 4, 2); g.fill(); }
     });
     cells.append(cv); return r;
   }
-  const row = p.rows[k] || [], notes = p.notes[k] || [];
-  for (let i = 0; i < n; i++) { const c = el("div", "cell" + (i >> 2 & 1 ? " beat" : "")); c.dataset.i = i; c.append(el("i")); showCell(c, row[i], notes[i], size); cells.append(c); }
+  const row = p.rows[k] || [], notes = p.notes[k] || [], own = lnOf(p, k);
+  for (let i = 0; i < n; i++) { const c = el("div", "cell" + (i >> 2 & 1 ? " beat" : "")); c.dataset.i = i; if (own && i >= own) c.classList.add("rep"); c.append(el("i")); showCell(c, row[i], notes[i], size); cells.append(c); }
   const at = (e) => { const c = e.target.closest && e.target.closest(".cell"); return c && cells.contains(c) ? c : null; };
   cells.onpointerdown = (e) => {
     const c = at(e); if (!c) return; e.preventDefault(); if (e.button === 2 || LEAVE.now) return; snapshot();  // right-click: the menu below
     const on = !(p.rows[k] || [])[c.dataset.i];
-    paint = { k, on }; setStep(p, k, +c.dataset.i, on ? 100 : 0); showCell(c, on ? 100 : 0, (p.notes[k] || [])[c.dataset.i], size); hop(c, on); if (on && !playing) audition(ch);
+    paint = { k, on }; setStep(p, k, +c.dataset.i, on ? 100 : 0); showCell(c, on ? 100 : 0, (p.notes[k] || [])[c.dataset.i], size); lnEcho(cells, p, k, +c.dataset.i, size); hop(c, on); if (on && !playing) audition(ch);
   };
   cells.onpointerover = (e) => {
     const c = at(e); if (!c || !paint || paint.k !== k) return;
-    setStep(p, k, +c.dataset.i, paint.on ? 100 : 0); showCell(c, paint.on ? 100 : 0, (p.notes[k] || [])[c.dataset.i], size); hop(c, paint.on);
+    setStep(p, k, +c.dataset.i, paint.on ? 100 : 0); showCell(c, paint.on ? 100 : 0, (p.notes[k] || [])[c.dataset.i], size); lnEcho(cells, p, k, +c.dataset.i, size); hop(c, paint.on);
   };
   cells.oncontextmenu = (e) => { const c = at(e); openRowMenu(e, c ? +c.dataset.i : 0); };
   cells.addEventListener("wheel", (e) => {
     const c = at(e), v = c && (p.rows[k] || [])[c.dataset.i]; if (!v || e.ctrlKey || e.shiftKey) return; e.preventDefault();
     const nv = Math.max(1, Math.min(127, v + (e.deltaY < 0 ? 8 : -8))), spot = `${p.id}|${k}|${c.dataset.i}`; if (wheelSpot !== spot) snapshot(); wheelSpot = spot; clearTimeout(wheelStop); wheelStop = setTimeout(() => (wheelSpot = ""), 700);
-    setStep(p, k, +c.dataset.i, nv); showCell(c, nv, (p.notes[k] || [])[c.dataset.i], size); queueSave(); toast(`Velocity ${nv}`);
+    setStep(p, k, +c.dataset.i, nv); showCell(c, nv, (p.notes[k] || [])[c.dataset.i], size); lnEcho(cells, p, k, +c.dataset.i, size); queueSave(); toast(`Velocity ${nv}`);
   }, { passive: false });
   return r;
 }
@@ -384,8 +384,8 @@ function showCell(c, v, note, size) {
 }
 function setStep(p, k, i, v, note) {
   const n = p.bars * STEPS, row = (p.rows[k] = p.rows[k] || []); while (row.length < n) row.push(0);
-  row[i] = v;
-  if (note !== undefined) { const ns = (p.notes[k] = p.notes[k] || []); while (ns.length < n) ns.push(0); ns[i] = note; }
+  const own = lnOf(p, k), ns = p.notes[k] || []; if (note !== undefined) { p.notes[k] = ns; while (ns.length < n) ns.push(0); }
+  for (let j = own ? i % own : i; j < n; j += own || n) { row[j] = v; if (note !== undefined) ns[j] = note; }  // in every round of a sound that repeats
   if (!row.some(Boolean)) { delete p.rows[k]; delete p.notes[k]; }
 }
 addEventListener("pointerup", () => { if (paint) { paint = null; queueSave(); renderPlaylist(); } });
@@ -659,7 +659,7 @@ function openMenu(e, items) {
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
 const KEYS = [["Ctrl+S", "Save the song"], ["Drag a channel's name", "Move it up or down the rack. Right-click it to rename, copy or remove it"], ["Right-click the metronome", "How loud it clicks"], ["Ctrl+Z on Mix/DJ", "Bring back a hot cue you removed"], ["A S D, J K L on Mix/DJ", "Cue, play and sync, deck 1 and deck 2"], ["Enter on Mix/DJ", "Dream Mix into the other song"], ["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play the sound that is lit in the channel rack. Left and right arrows change octave on Record"], ["I on a track", "Record that sound onto it. Space keeps the take, Esc throws it away"], ["Ctrl+C, Ctrl+V", "Copy notes from the sound under the mouse to another one, in the channel rack or the piano roll"], ["Ctrl+L", "Link a knob, fader or pad of your MIDI controller"], ["Right-click any knob", "Link it to a controller, or automate it"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 9", "Playlist, channel rack, piano roll, mixer, plugins, record, create, Mix/DJ, 3D"], ["On 3D", "Scroll or arrows travel along the song, Ctrl+scroll zooms, F fits it all. Click a bar to start there"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere, and the plugin on the Plugins stage. [ ] octave, - = velocity. Right-click it: piano, scale, chords, drum pads"], ["Space", "Play or stop"], ["L", "Play the pattern or the song: the PAT and SONG switch, as in FL"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
-  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Tap, then Space", "Tap a channel's rhythm in, on the channel rack"], ["Drag in the piano roll", "Select notes. Click to add one"], ["Click above the piano roll", "The green arrow goes there, and it plays from there. Alt: off the grid"], ["Right-click in the piano roll", "Chords: types, voicings, what fits. Right-drag rubs notes out"], ["Right-click picked notes", "Quantize them. Ctrl+Q does it at once, on the grid that is lit"], ["Right-click a clip", "The playlist's tempo and key or its own, match the track above, turn it into audio, split it"], ["Ctrl+B", "Duplicate the picked clips or notes to the right, as in FL. Ctrl+D does the same"], ["Ctrl+drag on the playlist", "Pick several clips. Ctrl+click adds one, Ctrl+A picks all"], ["Ctrl+C, X, V on the playlist", "Copy, cut and paste clips, at the orange arrow"], ["Arrows on the playlist", "Move the picked clips. Shift for small steps"], ["S on the playlist", "Scissors: click a clip to cut it in two"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag on a note", "Duplicate it, as in FL. Beside the notes it picks more of them"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
+  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Tap, then Space", "Tap a channel's rhythm in, on the channel rack"], ["Drag in the piano roll", "Select notes. Click to add one"], ["Shift+scroll, or swipe sideways", "Move along the piano roll. The bar under the notes does it too, and Home and End"], ["The two lengths over the piano roll", "The pattern's, and the open sound's own: shorter than the pattern, it repeats"], ["Click above the piano roll", "The green arrow goes there, and it plays from there. Alt: off the grid"], ["Right-click in the piano roll", "Chords: types, voicings, what fits. Right-drag rubs notes out"], ["Right-click picked notes", "Quantize them. Ctrl+Q does it at once, on the grid that is lit"], ["Right-click a clip", "The playlist's tempo and key or its own, match the track above, turn it into audio, split it"], ["Ctrl+B", "Duplicate the picked clips or notes to the right, as in FL. Ctrl+D does the same"], ["Ctrl+drag on the playlist", "Pick several clips. Ctrl+click adds one, Ctrl+A picks all"], ["Ctrl+C, X, V on the playlist", "Copy, cut and paste clips, at the orange arrow"], ["Arrows on the playlist", "Move the picked clips. Shift for small steps"], ["S on the playlist", "Scissors: click a clip to cut it in two"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag on a note", "Duplicate it, as in FL. Beside the notes it picks more of them"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
 function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
 function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (shows("mixer")) renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); lySync(); renderDeck(); renderArrange(); renderPads(); renderSpace(); renderMaster(); renderSwing(); }
 
@@ -707,7 +707,7 @@ function wire() {
   $("#new-pattern").onclick = () => newPattern();
   $("#import").onclick = () => $("#file").click();
   $("#file").onchange = (e) => { importFiles([...e.target.files]); e.target.value = ""; };
-  $$("#bars button").forEach(b => (b.onclick = () => { const p = pat(sel); if (p) edit(() => resize(p, +b.dataset.bars)); }));
+  $$("#bars button").forEach(b => (b.onclick = () => lnPattern(+b.dataset.bars)));
 
   const input = $("#say");
   const pick = (m) => { model = localStorage.model = m; $$("#model button").forEach(b => b.classList.toggle("on", b.dataset.model === m)); };

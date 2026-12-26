@@ -50,7 +50,9 @@ def pc() -> Path:
                 for t in ("cl", "link"))  # fmt: skip
 
     def run(*cmd: str | Path) -> None:
-        done = subprocess.run([str(c) for c in cmd], env=env, cwd=out, capture_output=True, text=True, check=False)
+        done = subprocess.run(
+            [str(c) for c in cmd], env=env, cwd=out, capture_output=True, text=True, check=False
+        )
         said = [x for x in (done.stdout + done.stderr).splitlines()
                 if x.strip() and not x.endswith((".cpp", "code", ".exp"))]  # fmt: skip
         if said:

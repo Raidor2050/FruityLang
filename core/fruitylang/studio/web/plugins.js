@@ -255,11 +255,12 @@ const EVERY = [1, 2, 3, 4, 6, 8, 12, 16];
 /** A hit on every `every`th step, from `from`. A melody keeps its lowest note as the pitch. */
 function fillEvery(p, k, every, from = 0) {
   const roll = (p.roll || {})[k], note = roll && roll.length ? Math.min(...roll.map(x => x[2])) : undefined;
-  edit(() => { if (roll) delete p.roll[k]; delete p.rows[k]; if (note === undefined) { /* steps keep no pitch of their own */ } else delete p.notes[k]; for (let i = from % every; i < p.bars * STEPS; i += every) setStep(p, k, i, 100, note); });
+  const end = lnLen(p, k); edit(() => { if (roll) delete p.roll[k]; delete p.rows[k]; if (note === undefined) { /* steps keep no pitch of their own */ } else delete p.notes[k]; for (let i = from % every; i < end; i += every) setStep(p, k, i, 100, note); });
   landSteps(k); if (roll && roll.length) toast("Its notes became steps. Ctrl+Z brings them back");
 }
 function shiftSteps(p, k, by) {
-  const n = p.bars * STEPS, turn = (a) => { const f = [...a, ...Array(n).fill(0)].slice(0, n); return f.map((_, i) => f[(i - by + n) % n]); };
+  const n = lnLen(p, k), own = lnOf(p, k); if (own) { const { notes } = nbRead(p, k); return edit(() => lnPut(p, k, notes.filter(x => x[0] < own).map(x => [(x[0] + by + own) % own, x[1], x[2], x[3]]), own)); }
+  const turn = (a) => { const f = [...a, ...Array(n).fill(0)].slice(0, n); return f.map((_, i) => f[(i - by + n) % n]); };
   edit(() => { if ((p.roll || {})[k]) p.roll[k] = p.roll[k].map(x => [(x[0] + by + n) % n, x[1], x[2], x[3]]); for (const m of [p.rows, p.notes || {}]) if (m[k]) m[k] = turn(m[k]); });
 }
 const landSteps = (k) => $$(`.row[data-ch="${k}"] .cell.on i`).forEach((c, i) => spring(c, [{ transform: "translateY(-14px) scale(.5)", opacity: 0 }, { transform: "none", opacity: 1 }], { ms: 460, delay: Math.min(380, i * 18) }));

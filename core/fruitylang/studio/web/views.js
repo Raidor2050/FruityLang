@@ -137,8 +137,8 @@ function renderRoll() {
     b.style.setProperty("--c", hexOf(c, p)); b.oncontextmenu = (e) => openMenu(e, [...nbMenu(String(c.index)), ["Open its mixer track", () => openMixer(c)]]); box.append(b);
   }
   if (R.auto !== sel + R.ch) { R.auto = sel + R.ch; frameRoll(p); }
-  if (R.x > p.bars * STEPS - 4) R.x = Math.max(0, p.bars * STEPS - ($("#piano").clientWidth - KEYW) / R.step);  // the pattern got shorter: its end stays in view
-  rollChanged(); drawRoll(); palSync();
+  R.x = Math.min(R.x, lnEnd());  // the pattern got shorter: its end stays in view
+  lnRow(); rollChanged(); drawRoll(); palSync();
 }
 function frameRoll(p) {
   const ns = R.ch === null ? [] : notesOf(p, R.ch), cv = $("#piano"), rows = Math.floor((cv.clientHeight - VELH) / R.row);
@@ -161,7 +161,7 @@ function drawRoll() {
   const src = refSourceOf(p), was = src && src.key !== src.to ? refScale(src.key) : null;  // a song's own key, lit beside the keys
   if (was) for (let n = R.top, y = 0; y < body && n >= 0; n--, y += R.row) if (was.includes(n % 12)) { g.fillStyle = n % 12 === refKey(src.key).root ? "#ffc46b" : "#ffc46b66"; g.fillRect(KEYW - 5, y + 1, 3, R.row - 3); }
   if (was) { g.fillStyle = "#ffc46b"; g.textAlign = "right"; g.fillText(`${src.title}: its own key ${src.key}, written in ${src.to}`, w - 14, 12); g.textAlign = "left"; }
-  const color = hexOf(CH.find(c => String(c.index) === R.ch) || {}, p), mine = p && R.ch !== null ? notesOf(p, R.ch) : [], lit = litNow(mine, color);
+  const color = hexOf(CH.find(c => String(c.index) === R.ch) || {}, p), own = p && R.ch !== null ? lnOf(p, R.ch) : 0, all = p && R.ch !== null ? notesOf(p, R.ch) : [], mine = own ? all.filter(n => n[0] < own) : all, again = own ? lnRepeat(mine.map(n => [...n]), own, p.bars * STEPS)[1] : [], lit = litNow([...mine, ...again], color);
   for (const [n, l] of lit) {  // what sounds now: its key, and its row all the way across
     const y = Y(n); if (y < 0 || y >= body) continue; g.globalAlpha = l.a * (l.mine ? .3 : .14); g.fillStyle = l.c; g.fillRect(KEYW, y, w, R.row - 1); g.globalAlpha = l.a;
     g.shadowColor = l.c; g.shadowBlur = 14; block(0, y, KEYW - 2, R.row - 1, [0, 5, 5, 0]); g.shadowBlur = 0; g.fillStyle = "#000"; g.font = "bold 11px Bahnschrift, 'Segoe UI'"; g.fillText(noteName(n), 6, y + R.row / 2 + 1); g.font = "11px Bahnschrift, 'Segoe UI'"; g.globalAlpha = 1;
@@ -174,6 +174,10 @@ function drawRoll() {
     const k = String(c.index); if (k === R.ch || !isTune(c)) continue;
     g.fillStyle = hexOf(c, p) + "2e"; for (const n of notesOf(p, k)) block(X(n[0]) + 1, Y(n[2]) + 1, Math.max(3, n[1] * R.step - 2), R.row - 3, 4);
   }
+  for (const n of again) {  // the other rounds of a sound that repeats: the same notes, fainter
+    const x = X(n[0]), y = Y(n[2]), nw = Math.max(4, n[1] * R.step - 1), now = playing && R.now !== null && rollSounds(n); g.globalAlpha = now ? .85 : .3; g.fillStyle = color; if (now) { g.shadowColor = color; g.shadowBlur = 14; } block(x, y, nw, R.row - 2, 5); g.shadowBlur = 0;
+  }
+  g.globalAlpha = 1; const size = LN.drag || own; if (size) for (let t = size; t < p.bars * STEPS + .01; t += size) { g.fillStyle = color + (t === size ? "d0" : "50"); g.fillRect(X(t) - 1, 0, t === size ? 2 : 1, body); }
   const trying = chordOpen() ? CHD.hide : [];
   for (const n of mine) {
     if (trying.some(h => h.every((v, i) => v === n[i]))) continue;
@@ -188,8 +192,9 @@ function drawRoll() {
   if (R.band) { const b = R.band; g.fillStyle = "#ff8a3d22"; g.strokeStyle = "#ff8a3d"; g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h); }
   g.restore();
   g.fillStyle = "#0a0908"; g.fillRect(0, body, w, VELH); g.fillStyle = "#b0a899"; g.fillText("Velocity", 6, body + 14);
+  for (const n of again) { const x = X(n[0]), v = (VELH - 12) * n[3] / 127; if (x < KEYW - 2) continue; g.globalAlpha = .3; g.fillStyle = color; block(x, h - v - 4, Math.max(4, Math.min(8, R.step - 2)), v, 3); g.globalAlpha = 1; }
   for (const n of mine) { const x = X(n[0]), v = (VELH - 12) * n[3] / 127; if (x < KEYW - 2) continue; g.fillStyle = R.sel.has(n) ? "#fbf5ea" : color; block(x, h - v - 4, Math.max(4, Math.min(8, R.step - 2)), v, 3); }
-  rqPlace();
+  rqPlace(); lnPlace();
 }
 /** A press that only leaves something writes no note: a menu, a pop-up or the help that was open, a
  *  box you were typing in, or another window. Asked before anything has closed itself. */
@@ -204,24 +209,27 @@ addEventListener("pointerdown", () => (LEAVE.now = leaving()), true);
 const rollHeld = (notes) => { const held = [...R.sel].filter(n => notes.includes(n)); return held.length > 1 && held.some(n => !R.wrote.has(n)); };
 function wireRoll() {
   const cv = $("#piano");
-  const spot = (e) => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; return { x, y, t: R.x + (x - KEYW) / R.step, n: R.top - Math.floor(y / R.row), vel: y > b.height - VELH }; };
+  let round = null;  // which round of a repeating sound the hand is in, in 16ths: what it does there, it does in the first
+  const roundAt = (t) => { const p = pat(sel), own = p && R.ch !== null ? lnOf(p, R.ch) : 0; return own && t >= own && t < p.bars * STEPS ? Math.floor(t / own) * own : 0; };
+  const spot = (e) => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, at = R.x + (x - KEYW) / R.step; return { x, y, t: at - (round === null ? roundAt(at) : round), n: R.top - Math.floor(y / R.row), vel: y > b.height - VELH }; };
   const hit = (s) => { const p = pat(sel); return p && R.ch !== null ? notesOf(p, R.ch).findLast(n => n[2] === s.n && s.t >= n[0] && s.t < n[0] + Math.max(n[1], 5 / R.step)) : null; };
   const onEdge = (s, n) => s.t > n[0] + n[1] - Math.min(.6, 8 / R.step, n[1] / 2);
   const snap = (t) => Math.floor(t / R.snap + 1e-6) * R.snap;
   const fit = (n) => { const s = scaleNow(); if (!R.scale || !s) return n; for (const d of [0, -1, 1]) if (inKey(n + d, s)) return n + d; return n; };
   cv.onpointermove = (e) => { if (e.buttons) return; const s = spot(e), n = !s.vel && hit(s); cv.style.cursor = s.vel ? "ns-resize" : s.x < KEYW ? "pointer" : n ? (e.shiftKey ? "copy" : onEdge(s, n) ? "ew-resize" : "grab") : "crosshair"; };
   cv.addEventListener("pointerdown", () => { R.held = true; R.turn = null; }); for (const w of ["pointerup", "pointercancel"]) addEventListener(w, () => { if (R.held) { R.held = false; R.moved = performance.now(); } });
-  cv.addEventListener("wheel", (e) => { if (e.shiftKey || e.ctrlKey || e.deltaX) { R.moved = performance.now(); R.turn = null; } }, { passive: true });
   cv.onpointerdown = (e) => {
     const p = pat(sel), ch = CH.find(c => String(c.index) === R.ch); cv.focus(); if (!p || !ch) return; e.preventDefault();
+    if (e.button === 1) { const x0 = R.x, top = R.top, mv = (ev) => { R.top = Math.max(20, Math.min(127, top + Math.round((ev.clientY - e.clientY) / R.row))); rollTo(x0 - (ev.clientX - e.clientX) / R.step); }, up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); cv.style.cursor = ""; }; cv.style.cursor = "grabbing"; addEventListener("pointermove", mv); addEventListener("pointerup", up); return; }  // the wheel held down: take hold of the roll
     const s = spot(e), before = JSON.stringify(P); let changed = false;
     if (s.x < KEYW) return audition(ch, s.n);
-    let under = hit(s); const notes = rollReady(p), len = p.bars * STEPS, leave = LEAVE.now || rollHeld(notes); R.wrote.clear();
     if (LEAVE.now && s.vel && e.button !== 2) return;
+    const own = lnOf(p, R.ch), shift = roundAt(R.x + (s.x - KEYW) / R.step); let under = hit(s), notes = rollReady(p); if (own) { const first = notes.filter(n => n[0] < own); notes.splice(0, notes.length, ...first); LN.hold = own; round = shift; }
+    const len = own || p.bars * STEPS, leave = LEAVE.now || rollHeld(notes); R.wrote.clear();
     if (under) under = notes.find(n => n.every((v, i) => v === under[i]));
     const run = (move, end) => {
       const up = () => {
-        removeEventListener("pointermove", move); removeEventListener("pointerup", up); R.band = null; if (end) end();
+        removeEventListener("pointermove", move); removeEventListener("pointerup", up); R.band = null; if (end) end(); LN.hold = 0; round = null; if (own) lnPut(p, R.ch, p.roll[R.ch] || [], own);
         if (!(p.roll[R.ch] || []).length) delete p.roll[R.ch];
         PAL.calm = true; if (changed) { snapshot(before); queueSave(); renderRoll(); } else { rollChanged(); drawRoll(); } rollPicked();
       };
@@ -236,7 +244,7 @@ function wireRoll() {
     if (s.vel) {
       const set = (ev) => {
         const q = spot(ev), v = Math.max(1, Math.min(127, Math.round(127 * (cv.clientHeight - 4 - q.y) / (VELH - 12))));
-        for (const n of notes) if (Math.abs(KEYW + (n[0] - R.x) * R.step + 3 - q.x) < Math.max(5, R.step / 2) && (!R.sel.size || R.sel.has(n))) { n[3] = v; changed = true; }
+        for (const n of notes) if (Math.abs(KEYW + (n[0] + shift - R.x) * R.step + 3 - q.x) < Math.max(5, R.step / 2) && (!R.sel.size || R.sel.has(n))) { n[3] = v; changed = true; }
         drawRoll();
       };
       set(e); return run(set);
@@ -276,10 +284,10 @@ function wireRoll() {
     });
   };
   cv.addEventListener("wheel", (e) => {
-    e.preventDefault(); const s = spot(e);
-    if (e.ctrlKey) { R.step = Math.max(5, Math.min(90, R.step * (e.deltaY < 0 ? 1.15 : .87))); R.x = Math.max(0, s.t - (s.x - KEYW) / R.step); }
-    else if (e.shiftKey) R.x = Math.max(0, R.x + (e.deltaX || e.deltaY) / R.step); else R.top = Math.max(20, Math.min(127, R.top - Math.sign(e.deltaY) * 3));
-    drawRoll();
+    e.preventDefault(); const x = e.clientX - cv.getBoundingClientRect().left - KEYW, side = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    if (e.ctrlKey) { const t = R.x + x / R.step, p = pat(sel), least = p ? Math.min(5, (cv.clientWidth - KEYW) / (p.bars * STEPS + 1)) : 5; R.step = Math.max(least, Math.min(90, R.step * (e.deltaY < 0 ? 1.15 : .87))); return rollTo(t - x / R.step); }
+    if (side) return rollTo(R.x + (e.deltaX || e.deltaY) / R.step);
+    R.up = (Math.sign(R.up || 0) === Math.sign(e.deltaY) ? R.up : 0) + e.deltaY * 3 / 100; const rows = Math.trunc(R.up); if (!rows) return; R.up -= rows; R.top = Math.max(20, Math.min(127, R.top - rows)); drawRoll();
   }, { passive: false });
   const pickSnap = (v) => { R.snap = v; $$("#snap button").forEach(b => b.classList.toggle("on", +b.dataset.snap === v)); }; pickSnap(1);
   $$("#snap button").forEach(b => (b.onclick = () => pickSnap(+b.dataset.snap)));
@@ -292,9 +300,9 @@ function rollBlock(notes, dt, dn, len) {
 }
 /** Ctrl+B: the picked notes once more, right after themselves. The pattern grows when they need it. */
 function rollRepeat() {
-  const p = pat(sel), k = R.ch, s = [...R.sel], a = Math.min(...s.map(n => n[0])), size = Math.max(...s.map(n => n[0] + n[1])) - a, one = s.every(n => n[0] === a), by = one ? Math.max(size, R.snap) : size <= 4 ? 4 : size <= 8 ? 8 : Math.ceil((size - 1e-6) / STEPS) * STEPS;
-  const more = s.map(n => [+(n[0] + by).toFixed(4), n[1], n[2], n[3]]), old = p.bars, bars = nbBars(old, Math.max(...more.map(n => n[0])) + 1), fit = more.filter(n => n[0] < bars * STEPS); if (!fit.length) return toast("The pattern is as long as it can be");
-  edit(() => { const mine = p.roll[k]; if (bars !== old) resize(p, bars); p.roll[k] = nbOver(mine, fit); R.sel = new Set(p.roll[k].filter(n => fit.some(m => m[0] === n[0] && m[2] === n[2]))); }); rollBorn([...R.sel]);
+  const p = pat(sel), k = R.ch, s = [...R.sel], a = Math.min(...s.map(n => n[0])), size = Math.max(...s.map(n => n[0] + n[1])) - a, one = s.every(n => n[0] === a), own = lnLen(p, k), by = one ? Math.max(size, R.snap) : size <= 4 ? 4 : size <= 8 ? 8 : Math.ceil((size - 1e-6) / STEPS) * STEPS;
+  const more = s.map(n => [+(n[0] + by).toFixed(4), n[1], n[2], n[3]]), old = p.bars, bars = nbBars(old, Math.max(...more.map(n => n[0])) + 1), past = more.some(n => n[0] >= own), fit = more.filter(n => n[0] < bars * STEPS); if (!fit.length) return toast("The pattern is as long as it can be");
+  edit(() => { const mine = p.roll[k]; if (past && p.lens) delete p.lens[k]; if (bars !== old) resize(p, bars); p.roll[k] = nbOver(mine, fit); R.sel = new Set(p.roll[k].filter(n => fit.some(m => m[0] === n[0] && m[2] === n[2]))); }); rollBorn([...R.sel]);
   const cv = $("#piano"), wide = (cv.clientWidth - KEYW) / R.step, end = Math.max(...fit.map(n => n[0] + n[1])); if (end > R.x + wide) R.x = Math.max(0, end - wide + 1); drawRoll(); if (bars !== old) toast(`The pattern is ${bars} bars now, to fit them`);
 }
 /** Keys while the piano roll is open. Returns true when it used the key. */
@@ -302,15 +310,16 @@ function rollKey(e) {
   if (chordKey(e)) return true;
   const p = pat(sel); if (view !== "roll" || !p || R.ch === null) return false;
   const k = e.key, ctrl = e.ctrlKey;
-  if (ctrl && k.toLowerCase() === "a") { R.sel = new Set(rollReady(p)); drawRoll(); return true; }
+  if (ctrl && k.toLowerCase() === "a") { R.sel = new Set(rollReady(p).filter(n => n[0] < lnLen(p, R.ch))); drawRoll(); return true; }
   const there = (p.roll || {})[R.ch] || []; for (const n of [...R.sel]) if (!there.includes(n)) R.sel.delete(n); // gone since: undone, or changed elsewhere
   if (ctrl && k.toLowerCase() === "q") { if (!e.repeat) qtGo(R.snap); return true; }
+  if (!ctrl && (k === "Home" || k === "End")) { rollTo(k === "Home" ? 0 : lnEnd(), true); return true; }
   if (!R.sel.size) return false;
-  const change = (fn) => { snapshot(); fn(p.roll[R.ch]); queueSave(); drawRoll(); return true; };
+  const change = (fn) => { snapshot(); fn(p.roll[R.ch]); queueSave(); lnRow(); drawRoll(); return true; };
   if (k === "Delete" || k === "Backspace") return change(ns => { rollGone([...R.sel]); p.roll[R.ch] = ns.filter(n => !R.sel.has(n)); if (!p.roll[R.ch].length) delete p.roll[R.ch]; R.sel.clear(); });
   if (k === "Escape") { R.sel.clear(); drawRoll(); return true; }
-  if (k === "ArrowUp" || k === "ArrowDown") { const d = rollBlock([...R.sel], 0, (k === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1), p.bars * STEPS)[1]; return !d || change(() => { for (const n of R.sel) n[2] += d; }); }
-  if (k === "ArrowLeft" || k === "ArrowRight") { const d = rollBlock([...R.sel], (k === "ArrowLeft" ? -1 : 1) * R.snap, 0, p.bars * STEPS)[0]; return !d || change(() => { for (const n of R.sel) n[0] = +(n[0] + d).toFixed(4); }); }
+  if (k === "ArrowUp" || k === "ArrowDown") { const d = rollBlock([...R.sel], 0, (k === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1), lnLen(p, R.ch))[1]; return !d || change(() => { for (const n of R.sel) n[2] += d; }); }
+  if (k === "ArrowLeft" || k === "ArrowRight") { const d = rollBlock([...R.sel], (k === "ArrowLeft" ? -1 : 1) * R.snap, 0, lnLen(p, R.ch))[0]; return !d || change(() => { for (const n of R.sel) n[0] = +(n[0] + d).toFixed(4); }); }
   if (ctrl && !e.shiftKey && "bd".includes(k.toLowerCase())) { rollRepeat(); return true; }
   return false;
 }
@@ -686,7 +695,7 @@ function wireViews() {
   $("#browser-toggle").onclick = () => showBrowser(null, !document.body.classList.contains("browse")); $$("#kinds button").forEach(b => (b.onclick = () => showBrowser(b.dataset.kind))); if (localStorage.side === "loop") localStorage.side = "sounds";
   $("#lib-search").oninput = () => { clearTimeout(lookT); lookT = setTimeout(renderLibrary, 120); };
   $$("[data-hear]").forEach(b => (b.onclick = hearPattern));
-  wireRoll(); wireRecord();
+  wireRoll(); wireLengths(); wireRecord();
   pillFor(view);
   if (VIEWS.includes(localStorage.view)) { view = localStorage.view; document.body.dataset.view = view; }
   wireCollage(); wireReference();

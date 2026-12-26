@@ -20,8 +20,19 @@ sys.path.insert(0, str(HERE.parents[1] / "core"))
 from fruitylang.studio import catalog, model, suite  # noqa: E402
 
 OUT = HERE.parents[1] / "core" / "fruitylang" / "studio" / "loud.json"
-LOW = {"Subs", "808", "Basses", "Log Drums", "Glides", "Growls", "Impacts", "Rolls",
-       "Rumbles", "Wobbles", "Braams"}
+LOW = {
+    "Subs",
+    "808",
+    "Basses",
+    "Log Drums",
+    "Glides",
+    "Growls",
+    "Impacts",
+    "Rolls",
+    "Rumbles",
+    "Wobbles",
+    "Braams",
+}
 HELD = {"Pads", "Strings", "Choir", "Orchestra", "Ambience"}
 CHORDS = {"Chords", "Stabs", "Keys", "Pianos", "Organs"}
 SHARE = 3

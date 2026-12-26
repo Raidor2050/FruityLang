@@ -26,9 +26,9 @@ const qtSame = (a, b) => a.every((v, i) => v === b[i]);
 /** Quantize what's picked on the open channel, or all of it when nothing is. */
 function qtGo(q, ends = localStorage.quantEnds === "1") {
   const p = pat(sel); if (!p || R.ch === null) return;
-  const all = notesOf(p, R.ch), chosen = [...R.sel], some = all.map((n, i) => (!chosen.length || chosen.some(c => qtSame(c, n)) ? i : -1)).filter(i => i >= 0), name = (QUANT.find(g => g[1] === q) || ["the"])[0];
+  const all = notesOf(p, R.ch), chosen = [...R.sel], some = all.map((n, i) => ((!chosen.length || chosen.some(c => qtSame(c, n))) && n[0] < lnLen(p, R.ch) ? i : -1)).filter(i => i >= 0), name = (QUANT.find(g => g[1] === q) || ["the"])[0];
   if (!some.length) return toast("No notes to quantize");
-  const [notes, put, moved] = qtNotes(all, some, q, p.bars * STEPS, ends);
+  const [notes, put, moved] = qtNotes(all, some, q, lnLen(p, R.ch), ends);
   if (!moved) return toast(`Already on the ${name} grid`);
   if (!still.matches) {  // each one slides to its place
     const t = performance.now(); some.forEach((i, k) => { const a = all[i], b = put[k]; if (a[0] !== b[0]) PAL.born.set(b.slice(0, 3).join(), { t, x: KEYW + (a[0] - R.x) * R.step, y: 0, slide: true }); });

@@ -81,6 +81,8 @@ GET   /studio                        the Studio UI (static; token goes in the UR
 
 `rows` keys are channel indexes (0-based, as text); values are velocities per step
 (0 = off, 1-127 = on), 16 steps per bar. `start` and `bars` count bars from 0.
+A pattern's `lens` (`{"0": 12}`) says how many 16ths a sound runs before it repeats. The repeats are
+written out in `rows`, `notes` and `roll` as well, so nothing that plays a pattern has to know about it.
 
 **How FL plays it**, with the live link on and FL set to play. FL 21's scripting API can't place playlist clips, so FL plays one 2-bar
 pattern named "FruityLang Live" on loop (pattern mode), and the daemon rewrites the half that

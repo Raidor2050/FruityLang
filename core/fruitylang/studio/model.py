@@ -52,6 +52,9 @@ class Pattern(BaseModel):
     notes: dict[str, list[int]] = Field(default_factory=dict)
     # FL channel index -> free notes: chords, any start and length (the piano roll)
     roll: dict[str, list[RollNote]] = Field(default_factory=dict)
+    # FL channel index -> its own length in 16ths, when that is shorter than the pattern. Its rounds
+    # are written out in rows, notes and roll: the page keeps them alike (web/lengths.js)
+    lens: dict[str, int] = Field(default_factory=dict)
     made: str = ""  # set on patterns the arranger made: what they held then
     genre: str = ""  # the genre that brought it, and what it held then (see `blend`)
     # a song looked up on the Reference screen that this was sketched from: title, artist,

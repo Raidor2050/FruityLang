@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### 0.34.0 · Lengths and scrolling in the piano roll (27 December 2026)
+
+- **Set the pattern's length in the piano roll.** Minus and plus for a bar at a time, or click the number for 1 to 64 bars. The sound
+  you have open gets empty bars to write in, and the other sounds repeat. Switch New bars to Repeat if you want yours repeated too.
+- **A length for every sound.** Next to it is the length of the open sound by itself, from one beat to 64 bars. Shorter than the
+  pattern, it repeats until the pattern ends, so a three beat bass can run under a four bar melody. Longer, and the pattern grows
+  with it. You can also pull the handle at the end of the ruler, or right-click a channel in the rack and choose Length.
+- **Repeats stay alike.** They show fainter, in the piano roll and in the channel rack. Write, move or delete a note in any of them
+  and it happens in all.
+- **The piano roll scrolls sideways.** Swipe sideways on a touchpad, hold Shift and scroll, scroll over the ruler, hold the mouse
+  wheel down and drag, or use the new scroll bar under the notes. Home goes to the beginning, End to the end.
+- **The view stays where you put it.** While a pattern played, the piano roll went back to the play line four seconds after you
+  scrolled. Now it stays until you press Play again. Zooming out always gets the whole pattern in view.
+- **Clips grow with their pattern** on the playlist when they were just as long and the track is free there.
+
 ### 0.33.0 · A whole orchestra, and four new instruments (26 December 2026)
 
 **Four new instruments and a subwoofer shelf, 205 new presets.** Nothing is sampled: every string, horn and drum is worked out

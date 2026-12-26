@@ -8,6 +8,12 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 [lint.per-file-ignores]
 "core/fruitylang/ops/capabilities.py" = ["E501"]  # strategy strings read better unwrapped
 "core/fruitylang/cli/tokens.py" = ["RUF001"]  # the ASCII fallback table maps look-alike characters
+# the scripts that build the phone app: long command lines, and paths set up before importing
+"tools/build_apk.py" = ["E402", "E501"]
+"tools/build_mobile.py" = ["E501"]
+"tools/mobile_dev.py" = ["E741"]
+"tools/mobile_songs.py" = ["E402", "E501"]
+"tools/release_mobile.py" = ["E402"]
 
 [lint.isort]
 known-first-party = ["fruitylang"]

@@ -42,9 +42,13 @@ def first(where: str) -> Path:
 
 def run(*cmd: str | Path, **k: object) -> str:
     env = {**os.environ, "JAVA_HOME": str(first("jdk*/bin/javac.exe").parents[1])}
-    done = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, env=env, check=False, **k)  # type: ignore[call-overload]
+    done = subprocess.run(
+        [str(c) for c in cmd], capture_output=True, text=True, env=env, check=False, **k
+    )  # type: ignore[call-overload]
     if done.returncode:
-        raise SystemExit(f"{Path(str(cmd[0])).name} failed\n{done.stdout[-3000:]}{done.stderr[-6000:]}")
+        raise SystemExit(
+            f"{Path(str(cmd[0])).name} failed\n{done.stdout[-3000:]}{done.stderr[-6000:]}"
+        )
     return done.stdout
 
 
@@ -127,7 +131,11 @@ def apk(test: bool = False) -> Path:
         key, how = KEYS / "fruitylang.jks", f"file:{KEYS / 'password.txt'}"
     run(jdk, "-jar", tools / "lib" / "apksigner.jar", "sign", "--ks", key, "--ks-pass", how, "--ks-key-alias", "fruitylang",
         "--min-sdk-version", str(LEAST), "--v4-signing-enabled", "false", "--out", out, even)  # fmt: skip
-    print(run(jdk, "-jar", tools / "lib" / "apksigner.jar", "verify", "--verbose", out).splitlines()[0])
+    print(
+        run(jdk, "-jar", tools / "lib" / "apksigner.jar", "verify", "--verbose", out).splitlines()[
+            0
+        ]
+    )
     return out
 
 

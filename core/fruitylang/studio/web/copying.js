@@ -42,7 +42,7 @@ function nbWho() {
 }
 function nbCopy(k = nbWho(), cut = false) {
   const p = pat(sel); if (!p || k === null) return toast("Pick a sound in the channel rack first");
-  const all = nbRead(p, k), some = view === "roll" && k === R.ch ? all.notes.filter(n => [...R.sel].some(s => n[0] === s[0] && n[1] === s[1] && (n[2] || ROOT) === s[2] && n[3] === s[3])) : [], picked = some.length > 0;
+  const all = nbRead(p, k), own = lnLen(p, k); all.notes = all.notes.filter(n => n[0] < own); const some = view === "roll" && k === R.ch ? all.notes.filter(n => [...R.sel].some(s => n[0] === s[0] && n[1] === s[1] && (n[2] || ROOT) === s[2] && n[3] === s[3])) : [], picked = some.length > 0;
   if (!all.notes.length) return toast(`${nbName(k)} has no notes in this pattern`);
   NB.notes = picked ? some : all.notes; NB.steps = all.steps; NB.from = p.id + "|" + k; nbMark();
   if (cut) { const left = all.notes.filter(n => !NB.notes.includes(n)); edit(() => { R.sel.clear(); nbWrite(p, k, left, all.steps, p.bars * STEPS); }); }
@@ -57,7 +57,7 @@ function nbPaste(k = nbWho(), keep = view === "roll") {
   }
   const bars = nbBars(old, Math.max(...add.map(n => n[0] + Math.min(1, n[1])))); let put = 0;
   edit(() => {
-    if (bars !== old) resize(p, bars);
+    if (p.lens && add.some(n => n[0] >= lnLen(p, k))) delete p.lens[k]; if (bars !== old) lnBars(p, bars);
     const base = keep ? nbRead(p, k) : { notes: [], steps: true }, steps = NB.steps && base.steps, plain = (ns) => (steps ? ns : ns.map(n => [n[0], n[1], n[2] || ROOT, n[3]])), now = plain(base.notes), all = nbOver(now, plain(add));
     nbWrite(p, k, all, steps, bars * STEPS); put = add.filter(n => n[0] < bars * STEPS).length;
     if (view === "roll" && k === R.ch) { rollReady(p); const mine = plain(add).map(n => n[2] || ROOT); R.sel = new Set(p.roll[k].filter(n => add.some((o, i) => o[0] === n[0] && mine[i] === n[2]))); rollBorn([...R.sel]); }

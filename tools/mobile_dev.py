@@ -73,7 +73,9 @@ class Core:
             if kind == "stems":
                 for one in tracks.split(","):
                     slot, who = one.split(":")
-                    self.d.pk_bounce(text.encode(), str(OUT / f"{name} {who}.wav").encode(), 3, 24, int(slot))
+                    self.d.pk_bounce(
+                        text.encode(), str(OUT / f"{name} {who}.wav").encode(), 3, 24, int(slot)
+                    )
             else:
                 self.d.pk_bounce(text.encode(), str(path).encode(), 3, 24, -1)
             self.file = str(path)
@@ -114,7 +116,9 @@ class Page(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:
         test = ROOT / "build" / "mobile" / self.path[1:]
-        if self.path.startswith("/test-") and test.is_file():  # a check of its own, never in the app
+        if (
+            self.path.startswith("/test-") and test.is_file()
+        ):  # a check of its own, never in the app
             data = test.read_bytes()
             self.send_response(200)
             self.send_header("Content-Length", str(len(data)))
@@ -128,7 +132,7 @@ class Page(SimpleHTTPRequestHandler):
         try:
             with self.lock:
                 got, code = self.core.call(*body).encode(), 200
-        except Exception as e:  # noqa: BLE001 - said on the page too
+        except Exception as e:
             print(body[:4], repr(e), flush=True)
             got, code = repr(e).encode(), 500
         self.send_response(code)

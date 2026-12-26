@@ -52,7 +52,7 @@ def core() -> Any:
 
 
 def presets(catalog: list[dict[str, Any]]) -> dict[str, tuple[int, int]]:
-    """"Plugin: Preset" -> their numbers."""
+    """ "Plugin: Preset" -> their numbers."""
     return {f"{p['name']}: {n[1] if isinstance(n, list) else n}": (p["i"], k)
             for p in catalog for k, n in enumerate(p["presets"])}  # fmt: skip
 
@@ -177,6 +177,7 @@ def text(tracks: list[dict[str, Any]], scene: dict[str, Any], bars: int) -> byte
 def balance(job: tuple[dict[str, Any], dict[str, float]]) -> dict[str, Any]:
     """Every part as loud as it should be, and the master pushed to where a song belongs."""
     import soundfile
+
     from fruitylang.studio import suite
 
     s, levels = job
@@ -205,7 +206,17 @@ def balance(job: tuple[dict[str, Any], dict[str, float]]) -> dict[str, Any]:
         for i, t in enumerate(s["tracks"]):
             scene = next(k for k, x in enumerate(s["scenes"]) if t["role"] in x["parts"])
             want = SITS[t["role"]] + (lift[1] if lift and lift[0] == t["role"] else 0)
-            gains.append(0.25 * 10 ** ((want - max(-60.0, heard(scene, i, 4 if t["role"] in ("lead", "counter") else 2))) / 20))
+            gains.append(
+                0.25
+                * 10
+                ** (
+                    (
+                        want
+                        - max(-60.0, heard(scene, i, 4 if t["role"] in ("lead", "counter") else 2))
+                    )
+                    / 20
+                )
+            )
         for i, t in enumerate(s["tracks"]):
             own = levels[f"{t['p']}/{t['n']}"]
             t["vol"] = fader(gains[i] / trim(own))
@@ -227,6 +238,7 @@ def balance(job: tuple[dict[str, Any], dict[str, float]]) -> dict[str, Any]:
 def kits_heard(job: tuple[int, int]) -> float:
     """How loud a drum kit is, on a beat every kit gets."""
     import soundfile
+
     from fruitylang.studio import suite
 
     d = core()
@@ -252,7 +264,9 @@ def main() -> None:
     missing = [n for n in named if n not in loud and named[n][0] not in fx]
     if sys.argv[1:] != ["draft"]:
         with ProcessPoolExecutor(3) as pool:
-            for n, v in zip(missing, pool.map(kits_heard, [named[n] for n in missing], chunksize=8), strict=True):
+            for n, v in zip(
+                missing, pool.map(kits_heard, [named[n] for n in missing], chunksize=8), strict=True
+            ):
                 levels["{}/{}".format(*named[n])] = v if v > -45 else -22.0
     every = [song(s, named, levels) for s in scores.every()]
     if sys.argv[1:] == ["draft"]:

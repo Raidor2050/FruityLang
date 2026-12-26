@@ -51,7 +51,7 @@ def _links(p: Project, where: str, now: Callable[[str], str | None]) -> None:
 def _follow(p: Project, now: dict[int, int]) -> None:
     """Channel numbers from before -> now. One that isn't named is gone."""
     for pat in p.patterns:
-        for part in ("rows", "notes", "roll"):
+        for part in ("rows", "notes", "roll", "lens"):
             old: dict[str, Any] = getattr(pat, part)
             setattr(pat, part, {str(now[int(k)]): v for k, v in old.items() if int(k) in now})
 
