@@ -719,6 +719,15 @@ def build(
 
         return wrap(lambda: {"results": facts.upnext(video)})
 
+    @api.get("/songs/lyrics")
+    def songs_lyrics(title: str, artist: str = "", seconds: float = 0) -> Any:
+        """The song's words from LRCLIB, for reading along: {"kind": "timed", "plain",
+        "instrumental" or "", "lines": [[second or null, words], ...], "album"}. `seconds`: how
+        long the video is. Shown, never kept."""
+        from fruitylang.studio import lyrics
+
+        return wrap(lambda: lyrics.find(title, artist, seconds))
+
     @api.get("/songs/midi")
     def songs_midi(title: str, artist: str = "") -> Any:
         """MIDI files of a song: the user's own, then BitMidi's. Only a list: nothing is fetched."""

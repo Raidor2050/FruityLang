@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import itertools
+import math
 import re
 import threading
 import urllib.error
@@ -39,7 +40,7 @@ def _words(text: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", text.lower().replace("'", ""))) - SMALL
 
 
-def _near(name: str, title: str, artist: str) -> float:
+def near(name: str, title: str, artist: str) -> float:
     """How much of the song's name is in the file's name, 0 to 1. The title counts most."""
     have, t, a = _words(name), _words(title), _words(artist)
     if not t:
@@ -82,7 +83,7 @@ def search(studio: Any, title: str, artist: str = "") -> dict[str, Any]:
                                     "from": "Your stems", "near": 1.1}  # fmt: skip
     audio: list[dict[str, str]] = []
     for hit in studio.find_song(f"{artist} {title}"):
-        if hit["kind"] == "audio" and _near(Path(hit["path"]).stem, title, artist) > 0.6:
+        if hit["kind"] == "audio" and near(Path(hit["path"]).stem, title, artist) > 0.6:
             audio.append({"name": hit["name"], "path": hit["path"]})
         if hit["kind"] == "midi" and fruity_home() not in Path(hit["path"]).parents:
             path = Path(hit["path"])
@@ -95,11 +96,11 @@ def search(studio: Any, title: str, artist: str = "") -> dict[str, Any]:
         except (OSError, ValueError) as e:
             why = "BitMidi can't be reached right now" if isinstance(e, OSError) else str(e)
             break
-        if sum(_near(r["name"], title, artist) > 0.75 for r in found.values()) >= 3:
+        if sum(near(r["name"], title, artist) > 0.75 for r in found.values()) >= 3:
             break
     names = {r["name"].lower() for r in found.values() if r["from"] == "Your library"}
     rows = [
-        {**r, "near": r.get("near") or _near(r["name"], title, artist)}
+        {**r, "near": r.get("near") or near(r["name"], title, artist)}
         for r in found.values() if r["from"] != "BitMidi" or r["name"].lower() not in names
     ]  # fmt: skip
     top = max((r["near"] for r in rows), default=0.0)
@@ -296,10 +297,63 @@ def look(data: bytes) -> dict[str, Any]:
         "seconds": round(end, 2),
         "count": sum(len(p["notes"]) for p in parts),
         "parts": parts,
+        "chords": chart(parts),
         "clock": [[round(a, 3), round(b, 4)] for a, b in corners],
         "remarks": song.remarks,
         "kinds": kinds,
     }
+
+
+SHAPES = {"": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "m7": (0, 3, 7, 10),
+          "maj7": (0, 4, 7, 11), "sus4": (0, 5, 7), "sus2": (0, 2, 7), "dim": (0, 3, 6),
+          "5": (0, 7)}  # fmt: skip
+
+
+def _named(tones: list[float], low: list[float]) -> str:
+    """The chord these weights of the twelve notes make; "" when it is no chord."""
+    size = math.sqrt(sum(x * x for x in tones))
+    if size < 0.5 or sum(x > 0.12 * size for x in tones) < 2:
+        return ""
+    deep = max(low) or 1.0
+    best, name = 0.0, ""
+    for root in range(12):
+        for kind, shape in SHAPES.items():
+            fit = sum(tones[(root + t) % 12] for t in shape) / size / math.sqrt(len(shape))
+            fit += 0.3 * low[root] / deep
+            # a plain chord is the likelier one, and a bare fifth the last resort
+            fit -= {"": 0.0, "m": 0.0, "5": 0.12, "dim": 0.08}.get(kind, 0.06)
+            if fit > best:
+                best, name = fit, analysis.PITCHES[root] + kind
+    return name if best > 0.72 else ""
+
+
+def chart(parts: list[dict[str, Any]], half: int = 8) -> list[list[Any]]:
+    """The chords of a whole file as [[sixteenth, name], ...], looked at every half bar. A chord
+    lasts until the next one; "" is where none is played."""
+    tones: dict[int, list[float]] = {}
+    lows: dict[int, list[float]] = {}
+    for p in parts:
+        if p["part"] == "drums":
+            continue
+        # the tune passes through notes that aren't in the chord
+        weight = {"melody": 0.3, "bass": 0.8}.get(p["part"], 1.0)
+        for step, long, pitch, *_ in p["notes"]:
+            end, at = step + min(long, 64.0), int(step + 0.25) // half
+            while at * half < end - 0.25:
+                share = min(end, (at + 1) * half) - max(step, at * half)
+                if share > 0:
+                    tones.setdefault(at, [0.0] * 12)[int(pitch) % 12] += weight * share
+                    if pitch < 55:
+                        lows.setdefault(at, [0.0] * 12)[int(pitch) % 12] += share
+                at += 1
+    out: list[list[Any]] = []
+    for at in range(max(tones, default=-1) + 1):
+        name = _named(tones[at], lows.get(at, [0.0] * 12)) if at in tones else ""
+        if at % 2 and not name and at in tones and out:
+            continue  # a passing half bar: the chord before it goes on
+        if not out or out[-1][1] != name:
+            out.append([at * half, name])
+    return out
 
 
 # ── into the song ─────────────────────────────────────────────────────────

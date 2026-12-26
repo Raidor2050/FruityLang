@@ -155,8 +155,8 @@ const refRemember = () => { try { localStorage.refRecent = JSON.stringify(REF.re
 function refLearned(song, got) {
   const who = refWho(song); for (const s of new Set([REF.song, REF.now, ...REF.list, ...REF.recent, ...REF.queue])) {
     if (!s || refWho(s) !== who) continue;
-    for (const k of ["key", "tempo", "time", "year", "genre"]) if (got[k] && !s[k]) s[k] = got[k];
-    for (const k of ["genres", "chords"]) if (got[k] && got[k].length && !(s[k] || []).length) s[k] = got[k]; if (got.seen) s.seen = got.seen;
+    for (const k of ["key", "tempo", "time", "year", "genre", "album"]) if (got[k] && !s[k]) s[k] = got[k];
+    for (const k of ["genres", "chords", "sections", "writers"]) if (got[k] && got[k].length && !(s[k] || []).length) s[k] = got[k]; if (got.seen) s.seen = got.seen;
   }
   refRemember();
 }
@@ -317,18 +317,17 @@ function refShow() {
 
 // ── the song itself ──────────────────────────────────────────────────────
 function refRender() {
-  const s = REF.song; if (!s) return; tnFor(s); const looking = REF.looking === refWho(s), wait = looking || REF.asking === refWho(s), lacks = refLacks(s), hero = $("#ref-hero"), name = el("h1", "ref-name", s.title), who = refWho(s), fresh = hero.dataset.who !== who; hero.dataset.who = who;
+  const s = REF.song; if (!s) return; tnFor(s); riFor(s); const looking = REF.looking === refWho(s), wait = looking || REF.asking === refWho(s), lacks = refLacks(s), hero = $("#ref-hero"), name = el("h1", "ref-name", s.title), who = refWho(s), fresh = hero.dataset.who !== who; hero.dataset.who = who;
   name.classList.toggle("long", s.title.length > 22); name.classList.toggle("longer", s.title.length > 44); hero.classList.toggle("still", !fresh);
-  hero.replaceChildren(name, el("p", "ref-by", [s.artist, s.year, ...(s.genres || []).slice(0, 2)].filter(Boolean).join("   ·   "))); hero.title = s.full || "";
+  hero.replaceChildren(name, el("p", "ref-by", [s.artist, s.album, s.year, ...(s.genres || []).slice(0, 2)].filter(Boolean).join("   ·   "))); hero.title = [s.full, (s.writers || []).length && `Written by ${s.writers.join(", ")}`].filter(Boolean).join("\n");
   const agree = s.seen > 1 ? `${s.seen} sources agree` : "", key = el("div", "ref-fact key"), big = el("b", s.key || !wait ? "" : "wait", s.key ? refShort(s.key) : wait ? "" : "?"); big.title = agree;
-  const ear = btn(REF.earOpen ? "Done" : s.key ? "By ear" : "Find it by ear", "ref-small", () => { REF.earOpen = !REF.earOpen; refRender(); }, "Play the notes you hear: the keys that fit come up"); key.append(big, el("small", "", s.key ? `${refCamelot(s.key)}  ${s.key.split(" ")[1]}` : wait ? "Looking it up" : "Key"), ear);
+  const ear = btn(s.key ? "By ear" : "Find it by ear", "ref-small", () => { REF.earOpen = true; riTab("key"); }, "Play the notes you hear: the keys that fit come up"); key.append(big, el("small", "", s.key ? `${refCamelot(s.key)}  ${s.key.split(" ")[1]}` : wait ? "Looking it up" : "Key"), ear);
   const tempo = el("div", "ref-fact tempo"), beat = btn("", "ref-beat", () => refTap(), agree ? `${agree}. Tap along to set it yourself` : "Tap along with the song"); beat.style.setProperty("--beat", s.tempo ? `${60 / s.tempo}s` : "0s");
   beat.append(el("b", s.tempo || !wait ? "" : "wait", s.tempo ? refBpm(s.tempo) : wait ? "" : "Tap"), el("i")); const tweak = el("span", "ref-tweak"), half = btn("½", "ref-small", () => refTempo(s.tempo / 2), "Half time"), dbl = btn("×2", "ref-small", () => refTempo(s.tempo * 2), "Double time"); half.disabled = dbl.disabled = !s.tempo; tweak.append(half, dbl);
   tempo.append(beat, el("small", "", s.tempo ? `BPM${s.time ? "  " + s.time : ""}` : wait ? "Looking it up" : "Tap along to find it"), tweak);
-  const loop = el("div", "ref-loop"); (s.chords || []).slice(0, 8).forEach((c, i) => { const x = el("span", "", c); x.style.setProperty("--i", i); loop.append(x); }); if (loop.childElementCount) loop.title = "The chords it loops, one per bar";
-  if (lacks.length && !REF.asking) { const names = lacks.length > 1 ? lacks.slice(0, -1).join(", ") + " and " + lacks.at(-1) : lacks[0], look = btn("", "ref-look" + (looking ? " busy" : ""), () => refLook(), "Your own Claude searches the web for it, once. The answer is kept in your library"); look.append(el("b", "", looking ? "Looking it up" : s.asked ? "Look again" : "Look it up"), el("small", "", looking ? "about half a minute" : `${names}, with Claude`)); look.disabled = looking || !AI; if (!AI) look.title = "This needs Claude Code on this computer"; loop.append(look); }
-  loop.append(tnButton());
-  $("#ref-facts").replaceChildren(key, tempo, loop); if (!REF.earOpen && TN.open && $("#ref-more .tn")) tnShow(); else $("#ref-more").replaceChildren(...(REF.earOpen ? [refEar()] : TN.open ? [tnPanel()] : [])); $("#ref-left").classList.toggle("ear", REF.earOpen); $("#ref-left").style.setProperty("--room", $("#ref-row").offsetHeight + "px"); $("#ref-left").classList.toggle("midi", TN.open && !REF.earOpen);
+  const loop = el("div", "ref-loop");
+  if (lacks.length && !REF.asking) { const names = lacks.length > 1 ? lacks.slice(0, -1).join(", ") + " and " + lacks.at(-1) : lacks[0], look = btn("", "ref-look" + (looking ? " busy" : ""), () => refLook(), `${names[0].toUpperCase() + names.slice(1)}: your own Claude searches the web for it, once. The answer is kept in your library`); look.append(el("b", "", looking ? "Looking it up" : s.asked ? "Look again" : "Look it up"), el("small", "", looking ? "about half a minute" : "with Claude")); look.disabled = looking || !AI; if (!AI) look.title = "This needs Claude Code on this computer"; loop.append(look); }
+  $("#ref-facts").replaceChildren(key, tempo, loop); riRender();
   $("#ref-slot i").style.backgroundImage = s.video ? refArtUrl(s.video) : ""; refWheel(); refRenderSend(); refNames(); refPreviewSoon();
 }
 function refTaught() {  // the user's own ear is kept with the song
@@ -344,7 +343,7 @@ function refEar() {
   const box = el("div", "ref-ear"), keys = el("div", "ref-keys"), fits = el("div", "ref-fits");
   for (let n = 0; n < 24; n++) {
     const b = el("button", NOTE[n % 12].includes("#") ? "b" : "w"); b.type = "button"; b.title = NOTE[n % 12]; if (REF.ear.has(n % 12)) b.classList.add("on");
-    b.onpointerdown = (e) => { e.preventDefault(); refTone(60 + n); const pc = n % 12; if (REF.ear.has(pc)) REF.ear.delete(pc); else REF.ear.add(pc); $("#ref-more").replaceChildren(refEar()); }; keys.append(b);
+    b.onpointerdown = (e) => { e.preventDefault(); refTone(60 + n); const pc = n % 12; if (REF.ear.has(pc)) REF.ear.delete(pc); else REF.ear.add(pc); riScale(); }; keys.append(b);
   }
   if (REF.ear.size >= 3) {
     const score = []; for (let r = 0; r < 12; r++) for (const minor of [false, true]) { const sc = refScale(refName(r, minor)); let v = 0; REF.ear.forEach(pc => (v += sc.includes(pc) ? 1 : -2)); if (REF.ear.has(r)) v += .5; score.push([v, refName(r, minor)]); }
@@ -395,7 +394,7 @@ const refSpin = () => { if (!REF.raf) REF.raf = requestAnimationFrame(refScore);
 /** Where the music is in the lanes, in sixteenths; -1 when nothing plays. */
 function refPos(now) {
   const pv = REF.pv, steps = pv.bars * 16; if (REF.hear) { const at = (refAudio.currentTime - REF.hear.t0) / REF.hear.step; return at < 0 ? 0 : at % steps; }
-  const s = REF.song; if (!REF.playing || !s.tempo || !REF.now || REF.now.video !== s.video) return -1; const at = (REF.t + (now - REF.tAt) / 1000 - REF.one) * s.tempo / 15; return ((at % steps) + steps) % steps;
+  const s = REF.song; if (!REF.playing || !s.tempo || !REF.now || REF.now.video !== s.video) return -1; const at = (riNow(now) - REF.one) * s.tempo / 15; return ((at % steps) + steps) % steps;
 }
 /** Every note's place on the lanes, worked out once per size and song. */
 function refLayout(W, H) {
@@ -465,9 +464,9 @@ function refTarget() {
 const refUseTempo = () => !!(REF.song && (REF.song.tempo || tnOn())) && (REF.useTempo ?? !P.clips.length);
 function refRenderSend() {
   const s = REF.song, to = refTarget(), p = el("p", "ref-say"), word = (text, on, fn, title) => btn(text, "ref-word" + (on ? " on" : ""), fn, title), genre = REF.genre || s.genre || "trap", n = REF.parts.size;
-  if (tnOn()) p.append(TN.row.id.startsWith("s:") ? "The four sounds of " : "Every part of ", el("b", "", TN.row.name)); else p.append(word(`${REF.bars} bars`, true, () => { REF.bars = REF.bars === 4 ? 8 : REF.bars === 8 ? 16 : 4; refRenderSend(); refPreviewSoon(); }, "4, 8 or 16 bars"), " of ", word(REF_GENRES[genre] || genre, true, (e) => refGenres(e.currentTarget), "Pick the style"), " in ", el("b", "", to || "its style's own key"));
+  if (tnOn()) p.append(TN.row.id.startsWith("s:") ? "The four sounds of " : "Every part of ", el("b", "", TN.row.name)); else p.append(word(`${REF.bars} bars`, true, () => { REF.bars = REF.bars === 4 ? 8 : REF.bars === 8 ? 16 : 4; refRenderSend(); refPreviewSoon(); }, "4, 8 or 16 bars"), " of ", word(REF_GENRES[genre] || genre, true, (e) => refGenres(e.currentTarget), "Pick the style"), " in ", word(to || "its style's own key", true, () => riTab("key"), "Pick another key"));
   const bpm = tnOn() ? TN.song.tempo * tnPace() : s.tempo; if (bpm) { const use = refUseTempo(); p.append(", ", word(`at ${refBpm(bpm)} BPM`, use, () => { REF.useTempo = !use; refRenderSend(); }, use ? "Your song's tempo changes to this. Click to keep yours" : "Your song keeps its tempo. Click to use this one")); }
-  const go = btn("", "ref-go", () => refSend()); go.innerHTML = '<svg viewBox="0 0 20 20"><path d="M3 5h9M3 10h9M3 15h6M14 12l3 3-3 3M17 15h-5"/></svg><span>Send to Playlist</span>'; go.disabled = REF.busy || !(n || tnOn()); const one = btn("Tap on the 1", "ref-one", () => { REF.one = REF.t + (performance.now() - REF.tAt) / 1000; squash(one); }, "Lines the lanes up with the video: click it on the first beat of a bar");
+  const go = btn("", "ref-go", () => refSend()); go.innerHTML = '<svg viewBox="0 0 20 20"><path d="M3 5h9M3 10h9M3 15h6M14 12l3 3-3 3M17 15h-5"/></svg><span>Send to Playlist</span>'; go.disabled = REF.busy || !(n || tnOn()); const one = btn("Tap on the 1", "ref-one", () => { REF.one = riNow(); squash(one); riRender(); }, "Lines the lanes up with the video: click it on the first beat of a bar");
   $("#ref-send").replaceChildren(p, el("span", "grow"), one, go);
 }
 function refGenres(at) {
@@ -475,10 +474,10 @@ function refGenres(at) {
   document.body.append(m); const r = at.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(innerWidth - 250, r.left - 10)) + "px"; m.style.bottom = innerHeight - r.top + 10 + "px"; spring(m, [{ opacity: 0, transform: "translateY(8px) scale(.96)" }, { opacity: 1, transform: "none" }], { ms: 380 }); refAway(m);
 }
 const refAway = (node) => setTimeout(() => { const off = (e) => { if (e.type === "keydown" ? e.key !== "Escape" : node.contains(e.target)) return; if (e.type === "keydown") e.stopImmediatePropagation(); node.remove(); removeEventListener("pointerdown", off, true); removeEventListener("keydown", off, true); }; addEventListener("pointerdown", off, true); addEventListener("keydown", off, true); }, 0);
-async function refSend() {
-  const s = REF.song; if (!s || REF.busy) return; if (tnOn()) return tnSend(); REF.busy = true; refHush(); refRenderSend(); const use = refUseTempo();
+async function refSend(only) {
+  const s = REF.song; if (!s || REF.busy) return; if (tnOn() && !only) return tnSend(); REF.busy = true; refHush(); refRenderSend(); const use = refUseTempo();
   try {
-    await save(); const r = await api("POST", "/songs/sketch", { ...refBody(), parts: [...REF.parts], use_tempo: use, start: 0 }, { quiet: true });
+    await save(); const r = await api("POST", "/songs/sketch", { ...refBody(), parts: only || [...REF.parts], use_tempo: use, start: 0 }, { quiet: true });
     await pullSong(r.clips); if (r.tempo && use) setTempo(r.tempo); s.to = r.to; if (REF.now && refWho(REF.now) === refWho(s)) REF.now.to = r.to; else refNow(s); refKeep(s); REF.pinned = true; refVideo("down"); refToggle(false); goView("playlist"); landClips(r.clips); refBar();
     say(`${r.parts.join(", ")} from "${s.title}", written in ${r.to}${r.key && r.key !== r.to ? ` (the song is in ${r.key})` : ""}. Its own key and its parts stay in the bar below.`, [["Open the notes", () => goView("roll")], ["Dismiss", dismiss]]);
   } catch (e) { toast(e.message, true); }

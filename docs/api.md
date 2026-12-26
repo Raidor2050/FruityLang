@@ -182,8 +182,9 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 | `POST /studio/key` | `{"to": "F# minor", "+2", "relative" or "original"}`. |
 | `POST /rack/{index}/pitch` | `{"semitones"}`: same length, new pitch. |
 | `GET /songs/find?query=` | Your own MIDI and audio files for a song. |
+| `GET /songs/lyrics?title=&artist=&seconds=` | The song's words from LRCLIB, to read along: `kind` (`timed`, `plain`, `instrumental` or empty), `lines` as `[second or null, words]`, and its `album`. Shown, never kept. |
 | `GET /songs/midi?title=&artist=` | MIDI files of a song: `results` (from BitMidi and this PC) and `audio`, the user's own recordings of it. |
-| `POST /songs/midi/read` | `{"id", "name", "path"?, "title", "artist"}` from a result: its parts, notes, tempo and key. A file from BitMidi is fetched here and kept. |
+| `POST /songs/midi/read` | `{"id", "name", "path"?, "title", "artist"}` from a result: its parts, notes, tempo, key and `chords` as `[sixteenth, name]`. A file from BitMidi is fetched here and kept. |
 | `POST /songs/midi/hear` | `{"seconds"}`: listens to what the PC plays (not the microphone) and keeps numbers to match with, no sound. |
 | `POST /songs/midi/match` | `{"id", "spots": [{"heard", "t"}]}`: where the file fits the video: `at`, `shift` (semitones) and `sure` (0 to 1). |
 | `POST /songs/midi/send` | `{"id", "title", "artist", "at", "shift", "use_tempo"}`: the file on four tracks of the open song. Also puts stems there. |

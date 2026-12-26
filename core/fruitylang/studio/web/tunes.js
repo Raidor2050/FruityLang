@@ -6,7 +6,7 @@
 "use strict";
 
 const TN = {
-  who: "", open: false, rows: null, busy: "", why: "", song: null, row: null, line: [], shift: 0, sure: null, nudge: 0, spots: [], step: 0, asked: 0,
+  who: "", rows: null, busy: "", why: "", song: null, row: null, line: [], shift: 0, sure: null, nudge: 0, spots: [], step: 0, asked: 0,
   loud: +(localStorage.tnLoud ?? 80), key: +(localStorage.tnKey ?? 2), run: null, d: null, held: false, page: null, duo: null, off: "", audio: [], st: null, all: false,
 };
 const TN_GM = (p) => p <= 36 ? 36 : p <= 40 ? 38 : [42, 44, 70, 54, 69].includes(p) ? 42 : p === 46 || p >= 49 ? 46 : 45;
@@ -14,15 +14,11 @@ const TN_GM = (p) => p <= 36 ? 36 : p <= 40 ? 38 : [42, 44, 70, 54, 69].includes
 /** The song on the screen changed: its MIDI goes with it. */
 function tnFor(s) {
   const who = s ? refWho(s) : ""; if (who === TN.who) return; tnHush();
-  Object.assign(TN, { who, open: false, off: "", rows: null, busy: "", why: "", song: null, row: null, line: [], shift: 0, sure: null, nudge: 0, spots: [], step: 0, page: null }); TN.asked++;
+  Object.assign(TN, { who, off: "", rows: null, busy: "", why: "", song: null, row: null, line: [], shift: 0, sure: null, nudge: 0, spots: [], step: 0, page: null }); TN.asked++;
 }
 const tnOn = () => !!(TN.song && REF.song && refWho(REF.song) === TN.who);
 
 // ── finding one ───────────────────────────────────────────────────────────
-function tnButton() {
-  const b = btn("", "ref-look tn-look" + (TN.busy === "find" ? " busy" : "") + (TN.open ? " on" : ""), () => { TN.open = !TN.open; REF.earOpen = false; if (TN.open && !TN.rows) tnFind(); else refRender(); }, "MIDI files of this song: hear one with the video, or put it in your playlist");
-  b.append(el("b", "", TN.busy === "find" ? "Looking for MIDI" : "Look up MIDI")); b.setAttribute("aria-expanded", TN.open); return b;
-}
 async function tnFind() {
   const s = REF.song, turn = ++TN.asked; TN.busy = "find"; TN.why = ""; refRender();
   try { const r = await api("GET", `/songs/midi?title=${encodeURIComponent(s.title)}&artist=${encodeURIComponent(s.artist || "")}`, undefined, { quiet: true }); if (turn !== TN.asked) return; TN.rows = r.results; TN.why = r.why; TN.audio = r.audio || []; tnStemState(); }
@@ -34,7 +30,7 @@ async function tnPick(row) {
   try {
     const r = await api("POST", "/songs/midi/read", { ...row, title: s.title, artist: s.artist || "" }, { quiet: true }); if (turn !== TN.asked) return;
     Object.assign(TN, { song: r, row, line: [], shift: 0, sure: null, nudge: 0, page: null, busy: "", off: "" }); TN.flat = r.parts.flatMap(p => p.notes.map(n => ({ part: p.part, n }))).sort((a, b) => a.n[4] - b.n[4]);
-    refHush(); TN.all = false; REF.pvAt = performance.now(); refRender(); refBar(); if (TN.spots.length) await tnCompare(); if (play) tnPlay(true);
+    refHush(); TN.all = false; riLearn(); REF.pvAt = performance.now(); refRender(); refBar(); if (TN.spots.length) await tnCompare(); if (play) tnPlay(true);
   } catch (e) { if (turn !== TN.asked) return; TN.busy = ""; toast(e.message, true); refRender(); }
 }
 function tnDrop() { tnHush(); Object.assign(TN, { song: null, row: null, line: [], sure: null, page: null }); REF.pv = null; REF.pvKey = ""; refRender(); refBar(); }
@@ -51,7 +47,7 @@ async function tnUntil(test, ms) { const end = performance.now() + ms; while (pe
 
 /** Listen to two places in the video, far apart, and compare the file with them. */
 async function tnMatch() {
-  const s = REF.song, turn = ++TN.asked, back = REF.t, stopped = () => turn !== TN.asked || !REF.open || !REF.now || refWho(REF.now) !== TN.who; tnHush(); refHush(); if (playing) stop();
+  const s = REF.song, turn = ++TN.asked, back = REF.t, stopped = () => turn !== TN.asked || !REF.open || !REF.now || refWho(REF.now) !== TN.who; tnHush(); refHush(); riRate(1); riLoop(null); if (playing) stop();
   const loud = REF.loud; if (loud < 5) refLoud(15); TN.busy = "match"; TN.off = ""; TN.step = 0; TN.spots = []; refRender();
   try {
     refVideo(REF.vid === "full" ? "full" : "up", true); if (!await tnUntil(() => REF.playing && TN.d !== null && REF.d > 20 || stopped(), 12000)) throw new Error(REF.why || "The video didn't start, so there's nothing to match with"); if (stopped()) return;
@@ -67,20 +63,20 @@ async function tnMatch() {
 }
 async function tnCompare() {
   const r = await api("POST", "/songs/midi/match", { id: TN.song.id, spots: TN.spots, tempo: REF.song.tempo || null }, { quiet: true }); TN.sure = r.sure; TN.nudge = 0;
-  if (r.sure >= .25) { TN.line = r.at; TN.shift = r.shift; } else { TN.line = []; TN.shift = 0; } refRender();
+  if (r.sure >= .25) { TN.line = r.at; TN.shift = r.shift; riLearn(); } else { TN.line = []; TN.shift = 0; } refRender();
 }
 function tnNudge(by) { TN.nudge = Math.round((TN.nudge + by) * 1000) / 1000; tnAgain(); refRender(); }
 
 // ── playing it: with the video, or by itself ──────────────────────────────
 function tnPlay(video) {
-  if (!TN.song) return; tnHush(); refHush(); if (playing) stop(); refAudio = refAudio || new AudioContext(); refAudio.resume();
+  if (!TN.song) return; tnHush(); refHush(); if (video) riRate(1); if (playing) stop(); refAudio = refAudio || new AudioContext(); refAudio.resume();
   const squeeze = refAudio.createDynamicsCompressor(), out = refAudio.createGain(); out.gain.value = TN.loud / 100 * .8; out.connect(squeeze).connect(refAudio.destination);
   TN.run = { video, out, t0: refAudio.currentTime + .1, from: 0, era: null, next: 0, timer: setInterval(tnTurn, 60) };
   if (video) { if (!REF.playing) refPlayPause(); } else if (REF.playing) refYT({ pause: 1 });
   refNames(); refBar(); refSpin(); tnShow();
 }
 /** The panel again, in place: it rises only when it is opened, and its list stays where it was scrolled. */
-function tnShow() { const old = $("#ref-more .tn"); if (!TN.open || REF.earOpen || !old) return; const at = $(".tn-list", old).scrollTop, now = tnPanel(); now.classList.add("still"); $("#ref-more").replaceChildren(now); $(".tn-list", now).scrollTop = at; }
+function tnShow() { const old = $("#ref-more .tn"); if (RI.tab !== "midi" || !old) return; const at = $(".tn-list", old).scrollTop, now = tnPanel(); now.classList.add("still"); $("#ref-more").replaceChildren(now); $(".tn-list", now).scrollTop = at; }
 function tnHush() { const r = TN.run; if (!r) return; TN.run = null; clearInterval(r.timer); tnCut(r); setTimeout(() => r.out.disconnect(), 300); refNames(); refBar(); tnShow(); }
 function tnCut(r) { const e = r.era; if (!e) return; r.era = null; for (const g of Object.values(e)) { g.gain.cancelScheduledValues(0); g.gain.setTargetAtTime(0, refAudio.currentTime, .015); setTimeout(() => g.disconnect(), 200); } }
 const tnAgain = () => { if (TN.run) tnCut(TN.run); };
@@ -108,7 +104,7 @@ addEventListener("message", (e) => {
 async function tnStemState() { try { TN.st = await api("GET", "/songs/stems", undefined, { quiet: true }); tnShow(); } catch { /* no splitter */ } }
 function tnStems(e) {  // how far the splitter is
   const was = TN.st || {}; TN.st = { ...was, ...e, model: was.model || e.phase === "working" || e.phase === "done" }; if (e.phase === "error") toast(e.text, true);
-  if (e.phase === "done") { TN.st.phase = ""; if (TN.stemsFor === TN.who && REF.open) { TN.open = true; tnPick({ id: e.id, name: `${e.name}, real stems`, from: "Your stems" }).then(tnFind); } else toast(`The stems of ${e.name} are ready`); }
+  if (e.phase === "done") { TN.st.phase = ""; if (TN.stemsFor === TN.who && REF.open) { riTab("midi"); tnPick({ id: e.id, name: `${e.name}, real stems`, from: "Your stems" }).then(tnFind); } else toast(`The stems of ${e.name} are ready`); }
   const old = $("#ref-more .tn-stems"); if (e.phase === was.phase && old) { tnStemFar(old); return; } tnShow();  // only the bar moves: the panel stays as it is
 }
 function tnStemFar(box) {
@@ -131,7 +127,7 @@ function tnStemRow() {
 
 // ── on the screen ─────────────────────────────────────────────────────────
 function tnPanel() {
-  const box = el("div", "tn"), list = el("div", "tn-list"), top = el("div", "tn-top"), shut = btn("Close", "ref-small", () => { TN.open = false; refRender(); }, "Close (the MIDI stays)"); top.append(el("b", "", "MIDI of this song"), shut); box.append(top, list);
+  const box = el("div", "tn"), list = el("div", "tn-list"); box.append(list);
   if (TN.busy === "find") list.append(el("small", "tn-say", "Looking through your files and BitMidi"));
   else if (TN.rows && !TN.rows.length) list.append(el("small", "tn-say", TN.why || "Nobody has shared a MIDI file of this one. A MIDI file in your own folders would show up here."));
   const some = tnOn() && !TN.all ? [TN.row] : TN.rows || [];

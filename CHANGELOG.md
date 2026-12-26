@@ -5,6 +5,14 @@
 ### 0.32.0 · not out yet
 
 - **Add to the rack, from the Plugins tab:** when the channel rack is empty, the plugin gets a pattern of its own, named after the sound and already open.
+- **The song screen is new.** The video is on the left; beside it are four tabs that follow it:
+  - **Chords:** the chord that sounds now, large, with a piano and a guitar fingering, what it does in the key, and what
+    comes next. A MIDI file of the song gives every chord in it, bar by bar; without one, Claude can look up the verse and
+    the chorus. Click a chord to hear it, see them in the key you write in, or send them to the playlist.
+  - **Lyrics:** the words light up line by line. Click a line to go there. With a matched MIDI file its chords stand above them.
+  - **MIDI:** files of the song are looked for as soon as you open it.
+  - **Key:** the wheel, the notes of the key, the chords that fit and what mixes well with it.
+- **Under the video:** half or three-quarter speed in the same key, and a loop round the part you are learning.
 - **Piano roll: a green arrow and play line.** A ruler over the notes shows where it plays from. Click it or drag the arrow to go
   there, while it plays or before. It works for the pattern by itself and in the song, and Stop brings it back there.
 
