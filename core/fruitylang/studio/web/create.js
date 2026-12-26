@@ -184,6 +184,7 @@ async function crDoNow(cmd, heard = "") {
       const some = (cmd.parts || [cmd.part]).flatMap(chans), rest = cmd.do === "remove" && (cmd.hints || []).includes("others");
       if (rest && !some.length) return crSay(`No ${(cmd.label || cmd.part).toLowerCase()} in the loop`, small);
       const which = rest ? m.parts.map(pt => pt.ch).filter(c => !some.includes(c)) : cmd.part ? [...new Set([...(cmd.parts ? some : []), ...(cmd.part === "drums" || !cmd.parts ? chans(cmd.part) : [])])] : cmd.do === "remove" ? (CR.last ? CR.last.chs || [CR.last.ch] : []) : [];
+      if (cmd.do === "louder" && cmd.part && !which.length && /\b(more|enough)\b/.test(cmd.text || "")) return crDoNow({ ...cmd, do: "add", value: 0 }, heard); // "more bass", and there is none
       if (cmd.part && !which.length) return crSay(`No ${(cmd.label || cmd.part).toLowerCase()} in the loop`, small);
       if (rest && !which.length) return crSay("There's nothing else in the loop", small);
       if (cmd.do === "remove" && !which.length) return crSay("Say which part: “remove the hats”", small);
@@ -220,7 +221,7 @@ async function crDoNow(cmd, heard = "") {
     case "mix": { try { await save(); await api("POST", "/create/mix", {}, { quiet: true }); } catch (e) { return crFail(e, small); } return crSay("Listening to every part, then mixing", small); }
     case "save": await saveSong(); return crSay("Saving", small);
     case "redo": if (!redo.length) return crSay("There's nothing to redo", small); return crTravel(redo, undo, "Back again", small);
-    case "mute": case "unmute": case "solo": case "pan": case "level": case "fx": case "dry": case "bars": case "swing": case "human": case "tight": case "quick": case "slow": case "reverse": case "harmony": case "layer": case "roll": case "fill": case "transpose": case "short": case "long": case "broken": case "strum": case "sevenths": case "lock": case "tune": {
+    case "mute": case "unmute": case "solo": case "pan": case "level": case "fx": case "dry": case "bars": case "swing": case "human": case "tight": case "quick": case "slow": case "reverse": case "harmony": case "layer": case "roll": case "fill": case "transpose": case "short": case "long": case "broken": case "strum": case "sevenths": case "lock": case "tune": case "thin": {
       const all = (m ? m.parts : []), tunes = all.filter(pt => !pt.drum).map(pt => pt.ch), last = CR.last && all.some(pt => pt.ch === CR.last.ch) ? (CR.last.chs || [CR.last.ch]).filter(c => all.some(pt => pt.ch === c)) : [], whole = cmd.all || /\b(it|this|everything|all)\b/i.test(cmd.text || "") && cmd.do === "fx";
       if (!all.length) return crSay("Add something first", small, crIdeas());
       const some = (cmd.parts || [cmd.part]).filter(Boolean).flatMap(chans);
@@ -282,7 +283,7 @@ function crTold(how, names, m) {
   const fx = CR_FX[m.what] || m.what, v = m.value;
   return { mute: `${names}: muted`, unmute: names === "Everything" ? "Everything plays" : `${names}: back`, solo: `Only ${names.toLowerCase()}`, pan: `${names}: ${v < 0 ? "to the left" : v > 0 ? "to the right" : "in the middle"}`, level: `${names}: ${Math.round(v)}%`, dry: `${names}: no effects`,
     fx: v <= -9 ? `${names}: ${fx} off` : CR_TONE.has(m.what) ? `${names}: ${v < 0 ? "less " : v > 1 ? "very " : v < 1 ? "a little " : ""}${fx}` : `${names}: ${v < 0 ? "less" : v > 1 ? "lots of" : v < 1 ? "a little" : "with"} ${fx}`,
-    bars: `${crPat()?.bars} bars`, swing: v > 0 ? `${names}: swinging` : `${names}: straight`, human: `${names}: played by hand`, tight: `${names}: on the grid`, quick: `${names}: double time`, slow: `${names}: half time`, reverse: `${names}: backwards`, harmony: `${names}: in harmony`, short: `${names}: short notes`, long: `${names}: held notes`, broken: `${names}: broken into an arpeggio`, strum: `${names}: strummed`, sevenths: `${names}: with sevenths`, tune: `${names}: in ${P.key || "key"}`, lock: `${names}: follows the kick`, layer: `${names}: layered`, roll: `${names}: a roll at the end`, fill: "A fill at the end", transpose: `${names}: ${v > 0 ? "up" : "down"} ${Math.abs(v)}` };
+    bars: `${crPat()?.bars} bars`, swing: v > 0 ? `${names}: swinging` : `${names}: straight`, human: `${names}: played by hand`, tight: `${names}: on the grid`, quick: `${names}: double time`, slow: `${names}: half time`, reverse: `${names}: backwards`, harmony: `${names}: in harmony`, short: `${names}: short notes`, long: `${names}: held notes`, broken: `${names}: broken into an arpeggio`, strum: `${names}: strummed`, sevenths: `${names}: with sevenths`, tune: `${names}: in ${P.key || "key"}`, thin: `${names}: every ${v === 2 ? "second" : v === 3 ? "third" : `${v}th`} one gone`, lock: `${names}: follows the kick`, layer: `${names}: layered`, roll: `${names}: a roll at the end`, fill: "A fill at the end", transpose: `${names}: ${v > 0 ? "up" : "down"} ${Math.abs(v)}` };
 }
 /** A tune, written by the daemon to fit the loop: at once, on one of FruityLang's own sounds. */
 async function crWrite(cmd, ch, small) {

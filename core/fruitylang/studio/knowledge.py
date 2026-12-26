@@ -321,7 +321,7 @@ _QUIET = ("ask", "help", "nice", "facts", "teach", "app", "look", "view", "scree
 # orders for something that has to be there already
 _THERE = ("fx", "dry", "louder", "quieter", "pan", "level", "mute", "solo", "octave", "short", "long", "broken", "strum",
           "sevenths", "harmony", "layer", "reverse", "transpose", "quick", "slow", "human", "swing", "tight", "remove",
-          "simpler", "roll", "lock", "tune", "fill", "send", "mix", "key", "export")  # fmt: skip
+          "simpler", "roll", "lock", "tune", "thin", "fill", "send", "mix", "key", "export")  # fmt: skip
 
 
 def _alike(loop: list[Any], main: list[Any]) -> bool:

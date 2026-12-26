@@ -286,3 +286,137 @@ def test_the_create_playlist_has_its_own_order(song: Desk) -> None:
 
 def test_every_plan_is_known() -> None:
     assert set(mainsay.CHANGES) == {*mainlist.SOUND, *mainlist.NOTES}
+
+
+ON = " on the main playlist"
+
+
+def quiet(desk: Desk) -> set[str]:
+    """The channels that can't be heard anywhere."""
+    s, off = desk.project, model.silent_lanes(desk.project.lanes)
+    loud = {
+        ch
+        for c in s.clips
+        if not c.mute and c.lane not in off and (p := s.pattern(c.pattern))
+        for ch in mainlist.heard_in(p)
+    }
+    every = {ch for c in s.clips if (p := s.pattern(c.pattern)) for ch in mainlist.heard_in(p)}
+    return {s.rack[ch].name.split()[-1].lower() for ch in every - loud}
+
+
+def test_everything_but_leaves_that_alone(song: Desk) -> None:
+    before = song.project
+    out = say(song, "mute everything but the bass" + ON)
+    assert out["said"] == "Everything but the bass: muted"
+    left = quiet(song)
+    assert "bass" not in left and {"kick", "lead"} <= left
+
+    song.project = before
+    say(song, "delete everything except the drums" + ON)
+    names = {song.project.rack[ch].name for c in song.project.clips
+             for ch in mainlist.heard_in(song.project.pattern(c.pattern))}  # fmt: skip
+    assert names and not any("bass" in n.lower() or "lead" in n.lower() for n in names)
+
+    song.project = before
+    with pytest.raises(ValueError, match="Guitar"):  # it isn't there: nothing goes quiet
+        say(song, "mute everything but the guitar" + ON)
+    assert song.project is before
+
+
+def test_everything_but_one_track(song: Desk) -> None:
+    lane = min(c.lane for c in song.project.clips)
+    say(song, f"delete everything except track {lane + 1}" + ON)
+    assert {c.lane for c in song.project.clips} == {lane}
+
+
+def test_louder_all_but_one(song: Desk) -> None:
+    was = {c.name: c.volume for c in song.project.rack}
+    say(song, "turn everything down except the kick" + ON)
+    now = {c.name: c.volume for c in song.project.rack}
+    kick = next(n for n in was if "kick" in n.lower())
+    bass = next(n for n in was if "bass" in n.lower())
+    assert now[kick] == was[kick]
+    assert (now[bass] or 0) < (was[bass] or 0.78)
+
+
+def kicks(desk: Desk) -> int:
+    s = desk.project
+    pats = {c.pattern for c in s.clips}
+    return sum(bool(v) for p in s.patterns if p.id in pats for k, r in p.rows.items()
+               if "kick" in s.rack[int(k)].name.lower() for v in r)  # fmt: skip
+
+
+def test_every_second_kick(song: Desk) -> None:
+    n = kicks(song)
+    say(song, "remove every second kick" + ON)
+    assert kicks(song) == n / 2
+
+
+def test_for_four_bars(song: Desk) -> None:
+    before = song.project
+    for text, more in (("drop the drums for four bars", {"at": 4}), ("drop the drums from bar 5 for four bars", {})):  # fmt: skip
+        song.project = before
+        say(song, text + ON, **more)
+        gone = [c for c in song.project.clips if c.start < 8 and c.start + c.bars > 4
+                and any("kick" in song.project.rack[ch].name.lower()
+                        for ch in mainlist.heard_in(song.project.pattern(c.pattern)))]  # fmt: skip
+        assert not gone
+        assert kicks(song)  # they come back after it
+    song.project = before
+    with pytest.raises(ValueError, match="From where"):
+        say(song, "drop the drums for four bars" + ON)
+
+
+def test_a_bar_copied_takes_the_place_of_the_other(song: Desk) -> None:
+    say(song, "remove the lead in bar 2" + ON)
+    assert not any(a <= 1 < a + n for a, n in row(song, "Lead"))
+    say(song, "copy the first bar to the second" + ON)
+    assert any(abs(a - 1) < 1e-6 for a, _ in row(song, "Lead"))
+    drums_ = [c for c in song.project.clips if abs(c.start - 1) < 1e-6]
+    assert len({c.lane for c in drums_}) == len(drums_)  # nothing twice
+
+
+@pytest.mark.parametrize(
+    ("said", "want"),
+    [
+        ("too much bass", {"act": "change", "how": "quieter", "parts": ["bass"]}),
+        ("not enough bass", {"act": "change", "how": "louder", "parts": ["bass"]}),
+        ("make the kick louder than the snare", {"act": "change", "how": "louder", "parts": ["kick"]}),
+        ("replace the snare with a rimshot", {"act": "change", "how": "sound", "parts": ["snare"], "what": "rim"}),
+        ("add a guitar solo", {"act": "add", "parts": ["guitar"]}),
+        ("solo the guitar", {"act": "solo", "parts": ["guitar"]}),
+        ("play the chords as an arpeggio", {"act": "change", "how": "broken", "parts": ["chords"]}),
+        ("play the drop", {"act": "play"}),
+        ("no swing", {"act": "change", "how": "swing"}),
+        ("move the bass up an octave", {"act": "change", "how": "octave", "parts": ["bass"]}),
+        ("move the lead up two semitones", {"act": "change", "how": "transpose", "value": 2.0}),
+        ("transpose the drop up two semitones", {"act": "change", "how": "transpose"}),
+        ("open hat on the offbeat", {"act": "add", "parts": ["open"], "hits": "2,6,10,14"}),
+        ("put a crash on the first beat", {"act": "add", "parts": ["impact"], "window": {"from": 0, "to": 4}}),
+        ("make the bass follow the kick", {"act": "change", "how": "lock", "parts": ["bass"]}),
+        ("no", {"act": "instead"}),
+    ],
+)  # fmt: skip
+def test_what_was_misread_there(said: str, want: dict) -> None:
+    ((cmd, _),) = parse_all(said, main=True)
+    assert cmd.do == "main"
+    assert {k: cmd.plan.get(k) for k in want} == want
+
+
+@pytest.mark.parametrize(
+    ("said", "do"),
+    [("move everything up two semitones", "key"), ("back to how it was", "undo"), ("take that back", "undo")],
+)  # fmt: skip
+def test_what_is_for_the_whole_song(said: str, do: str) -> None:
+    assert [c.do for c, _ in parse_all(said, main=True)] == [do]
+
+
+def test_the_bass_follows_a_kick_on_another_track(song: Desk) -> None:
+    say(song, "make the bass follow the kick" + ON)
+    s = song.project
+    clip = next(c for c in s.clips if c.lane < len(s.lanes) and s.lanes[c.lane].name == "Bass")
+    pat = s.pattern(clip.pattern)
+    ch = next(iter(mainlist.heard_in(pat)))
+    under = mainlist._heard(s, clip.start, pat.bars, mainlist._kicks)
+    want = {n[0] for r in under.roll.values() for n in r}
+    assert {n[0] for n in making.notes_of(pat, ch)} == want

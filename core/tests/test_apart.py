@@ -15,7 +15,7 @@ import soundfile  # pyright: ignore[reportMissingTypeStubs]
 from fruitylang.daemon.engine import Engine, EngineError
 from fruitylang.flp import build as B
 from fruitylang.flp import events as E
-from fruitylang.studio import catalog, export, files, midi, mirror, model, suite
+from fruitylang.studio import catalog, dress, export, files, midi, mirror, model, suite
 
 pytestmark = pytest.mark.skipif(suite.dll() is None, reason="the sound engine isn't built")
 
@@ -255,3 +255,26 @@ def test_one_pattern_can_be_exported(alone: Engine, tmp_path: Path) -> None:
     assert len(asked[0].clips) == 1 and asked[0].name.endswith(s.project.patterns[0].name)
     with pytest.raises(ValueError):
         s.exporter.start(["mid"], pattern="nothing")
+
+
+def test_an_echo_dies_away_before_the_file_ends(alone: Engine, tmp_path: Path) -> None:
+    p = song(tmp_path)
+    here = alone.studio.here
+    dry = here.render(p, 120.0)
+    assert len(dry) / 44100 < 8  # two bars, and nothing after them
+    p.mixer["1"] = model.Strip(effects={"0": dress.effect("Halo: Cathedral")})
+    wet = here.render(p, 120.0)
+    assert len(dry) < len(wet) <= 44100 * (4 + 15.5)
+    assert abs(wet[-2000:]).max() < 0.001 and abs(wet[4 * 44100 : 5 * 44100]).max() > 0.001
+
+
+def test_the_parts_add_up_to_the_song(alone: Engine, tmp_path: Path) -> None:
+    p = song(tmp_path)
+    p.mixer["0"] = model.Strip(effects={"0": dress.effect("Cold Press: Loud")})
+    raw, here = export.before_master(p), alone.studio.here
+    assert not raw.mixer["0"].effects and p.mixer["0"].effects
+    mix = here.render(raw, 120.0, bare=True)
+    parts = [here.render(export.alone(raw, ch), 120.0, bare=True) for ch, _ in export.stems(p)]
+    n = min(len(x) for x in (mix, *parts))
+    assert len(parts) == 2 and abs(sum(x[:n] for x in parts) - mix[:n]).max() < 1e-3
+    assert abs(mix * export.level(mix)).max() <= export.TOGETHER + 1e-6

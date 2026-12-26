@@ -324,10 +324,13 @@ struct Echo {
         float a = d[0].get(std::fmax(2, now[0] + wob)), b = d[1].get(std::fmax(2, now[1] + wob * .8f));
         float g = 1 + grit * 5, q = 1 / (1 + grit * 2.2f), hz = mix(700, 14000, tone * tone);
         hi[0].low(hz, rate), hi[1].low(hz, rate);
-        a = lo[0].hp(hi[0].lp(grit > .001f ? soft(a * g) * q * 1.3f : a)), b = lo[1].hp(hi[1].lp(grit > .001f ? soft(b * g) * q * 1.3f : b));
+        // what goes round is never louder than it was, so every echo dies away; what is heard of it is made up for
+        float up = 1;
+        if (grit > .001f) a = soft(a * g) / g, b = soft(b * g) / g, up = g * q * 1.3f;
+        a = lo[0].hp(hi[0].lp(a)), b = lo[1].hp(hi[1].lp(b));
         float in = (l + r) * .5f;
         d[0].put(mix(l, in, cross) + fb * mix(a, b, cross)), d[1].put(mix(r, 0, cross) + fb * mix(b, a, cross));
-        ol = a, orr = b;
+        ol = a * up, orr = b * up;
     }
 };
 

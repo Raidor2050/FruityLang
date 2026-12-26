@@ -36,7 +36,7 @@ DOES = re.compile(
 # what Create does to a part that can be done to the same part there (mainlist.SOUND and NOTES)
 CHANGES = ("tune", "louder", "quieter", "pan", "level", "fx", "dry", "sound", "busier", "simpler", "octave", "swing",
            "human", "tight", "quick", "slow", "reverse", "harmony", "roll", "fill", "transpose",
-           "short", "long", "broken", "strum", "sevenths")  # fmt: skip
+           "short", "long", "broken", "strum", "sevenths", "lock", "thin")  # fmt: skip
 
 _ONES = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
          "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
@@ -184,6 +184,56 @@ def _amount(n: str, unit: str) -> float:
     )
 
 
+_BARS_SAID = {
+    "first": 1,
+    "second": 2,
+    "third": 3,
+    "fourth": 4,
+    "fifth": 5,
+    "sixth": 6,
+    "seventh": 7,
+    "eighth": 8,
+}
+_ALL_BUT = re.compile(
+    r"\b(?:everything|everybody|everyone|all(?: of (?:it|them))?|the (?:rest|others)|the whole (?:song|thing))(?: else)?\b"
+    r"(.*?) (?:but(?: not)?|except(?: for)?|apart from|besides|other than|and not) (.+)$"
+)
+
+
+def _in_bars(s: str) -> str:
+    """ "The first bar" is bar 1, "copy it to the second" goes to bar 2."""
+    nth = "|".join(_BARS_SAID)
+    s = re.sub(rf"\b(?:the )?(?:very )?({nth}) bar\b", lambda m: f"bar {_BARS_SAID[m[1]]}", s)
+    s = re.sub(r"\b(?:the )?(?:very )?last bar\b", "the last 1 bars", s)
+    s = re.sub(
+        rf"(\bbar .*\b(?:to|into|onto|over)) the ({nth})(?: one)?$",
+        lambda m: f"{m[1]} bar {_BARS_SAID[m[2]]}",
+        s,
+    )
+    return re.sub(
+        rf"^((?:copy|duplicate|clone|repeat|paste) bar {NUM} (?:to|into|onto|over)) ({NUM})$",
+        r"\1 bar \2",
+        s,
+    )
+
+
+def spared(s: str) -> tuple[Plan, str]:
+    """ "Mute everything but the bass": what is left alone, and the words without it."""
+    from fruitylang.studio import phrasing
+
+    m = _ALL_BUT.search(s)
+    if not m:
+        return {}, s
+    one = rf"(?:(?:the|my|our|and|or|plus|for) )*(?:{phrasing.names()}|tracks? {NUM})(?: (?:track|clips?))?"
+    kept = re.match(rf"{one}(?: {one})*(?= |$)", m[2])
+    if not kept:
+        return {}, s
+    which = {k: v for k, v in _which(_Say(kept[0])).items() if k in ("parts", "tracks")}
+    if not which:
+        return {}, s
+    return which, " ".join(f"{s[: m.start()]}everything{m[1]} {m[2][kept.end() :]}".split())
+
+
 def _shift(w: _Say) -> float | None:
     many = rf"(half a|half|a|another|{NUM})(?: more)? {_UNIT}"
     m = w.take(rf"\b(?:by )?{many} ({_LATER}|{_SOONER})\b")
@@ -224,8 +274,26 @@ def _to(w: _Say) -> Plan | None:
     return {"side": "at", **_sec(m, 1)} if m else None
 
 
-def _window(w: _Say) -> Plan | None:
-    """A stretch of the song: bars, or sections."""
+def _window(w: _Say, lasts: bool = False) -> Plan | None:
+    """A stretch of the song: bars, or sections. `lasts`: it can also be said how long it is, "for
+    four bars", from there on or from where the song is now."""
+    m = (
+        w.take(rf"\b(?:just |only )?for (?:the next |another |about )?({NUM}|a) (bars?|beats?)\b")
+        if lasts
+        else None
+    )
+    out = _stretch(w)
+    if m is None:
+        return out
+    size = _amount(m[1], m[2])
+    if out is None:
+        return {"now": True, "for": size}
+    if "from" in out:
+        return {**out, "to": out["from"] + size}
+    return {**out, "for": size} if "section" in out else out
+
+
+def _stretch(w: _Say) -> Plan | None:
     m = w.take(
         rf"\b(?:(?:in|on|at|from|between|for|over) )?bars? ({NUM}) (?:to|through|thru|until|till|and|up to) (?:bar )?({NUM})\b"
     )
@@ -238,7 +306,7 @@ def _window(w: _Say) -> Plan | None:
     m = w.take(rf"\b(?:until|till|before|up to) bar ({NUM})\b")
     if m:
         return {"from": 0, "to": max(1, number(m[1]) - 1)}
-    m = w.take(rf"\b(?:in |on |at |for |during )bar ({NUM})\b")
+    m = w.take(rf"\b(?:in |on |at |for |during |of )?bar ({NUM})\b")
     if m:
         return {"from": number(m[1]) - 1, "to": number(m[1])}
     m = w.take(rf"\b(?:in |on |for |during |from |of )?the (first|last) ({NUM}) bars\b")
@@ -435,6 +503,10 @@ def _send(s: str, prep: str, w: _Say) -> Plan | None:
         )
     ):
         return None
+    if verb[1] == "drop" and re.search(
+        rf"\bfor (?:the next |another )?(?:{NUM}|a) (?:bars?|beats?)\b", s
+    ):
+        return None  # "drop the drums for four bars": out, not over
     after = s[verb.end() :].strip()
     if re.match(_LOOP, after):
         out: Plan = {"act": "send", "only": True}
@@ -485,24 +557,44 @@ def plan(t: str) -> Plan | None:
     )
     s = re.sub(r"(?: please| now| thanks)+$", "", s)
     if not s or re.fullmatch(
-        r"(?:no|i mean|i meant|not (?:here|this one)|sorry|actually|instead|no i mean)(?: .{0,12})?",
+        r"(?:no|i mean|i meant|not (?:here|this one)|sorry|actually|instead|no i mean)(?: (?:no|not|there|here|in|on|the|other|one|this|that|instead|i mean|i meant|sorry|please))*",
         s,
     ):
         return {"act": "instead"}
+    kept, s = spared(_in_bars(s))
+    out = _plan(s, prep)
+    if not kept or out is None:
+        return out
+    if out["act"] in ("solo", "play"):  # "solo everything but the drums": those are quiet
+        return {"act": "mute", **kept, **({"window": out["window"]} if out.get("window") else {})}
+    return {**{k: v for k, v in out.items() if k != "all"}, "but": kept}
+
+
+_PLAYED = (
+    r"play\b.* (?:as|like|on (?:a|an|the)|with (?:a|an|the)|in half|in double|softer|harder|louder|quieter|faster|slower|"
+    r"higher|lower|backwards|reversed|staccato|legato|shorter|longer|by hand)\b"
+)
+
+
+def _plan(s: str, prep: str) -> Plan | None:
     w = _Say(s)
     sent = _send(s, prep, w)
     if sent:
         return sent
+    if re.search(r"\b(?:semi ?tones?|octaves?|half steps?|whole steps?)\b", s) or re.search(
+        r"\bevery (?:other|second|third|fourth|eighth|2nd|3rd|4th) (?!bars?\b)", s
+    ):
+        return None  # its notes, not its clips: Create knows how
     if re.match(r"(?:stop|pause)(?! loop)\b", s):
         return {"act": "stop"}
     m = re.match(
         r"(?:play|start playing|hear|listen to|(?:let me|lets) (?:hear|listen to))\b(?! .*\btimes\b| .*\btwice\b)",
         s,
     )
-    if (m or s == "start") and not re.search(r"\b(?:let me|i want to) play\b", s):
+    if (m or s == "start") and not re.search(rf"\b(?:let me|i want to) play\b|\b{_PLAYED}", s):
         return {"act": "play", "to": _to(w) or _window(w) or _named_sec(w)}
     if re.match(
-        r"(?:show|open|whats|what is|go(?: to| back)?|take me|see|look at|switch|view|jump to|back)\b(?! .*\boff\b)",
+        r"(?:show|open(?! hats?\b| hi\b)|whats|what is|go(?: to| back)?|take me|see|look at|switch|view|jump to|back)\b(?! .*\boff\b)",
         s,
     ):
         return {"act": "show", "to": _to(w) or _window(w) or _named_sec(w)}
@@ -550,9 +642,15 @@ def _named_sec(w: _Say) -> Plan | None:
     return _sec(m, 1) if m else None
 
 
+def section_in(t: str) -> Plan:
+    """The section that is named, as a window; empty: none."""
+    sec = _named_sec(_Say(t))
+    return {"window": sec} if sec else {}
+
+
 def _with(w: _Say, out: Plan, window: Plan | None = None) -> Plan:
     """The act, and what it is done to."""
-    window = window or _window(w)
+    window = window or _window(w, out["act"] in ("mute", "unmute", "solo", "remove"))
     if window:
         out["window"] = window
     which = _which(w)
@@ -580,12 +678,18 @@ def _edit(w: _Say) -> Plan | None:
         return _with(w, {"act": "length", "until": number(reach[1]) - 1 if reach[1] else -1})
     if times or w.has(r"repeat|duplicate|copy|clone|double (?!time)|again"):
         out: Plan = {"act": "repeat", "times": times or 2}
+        window = None
         if w.has(r"copy|duplicate|clone|repeat"):
+            m = w.take(
+                rf"\b(?:from )?bars? ({NUM}) (?:to|through|thru) (?:bar )?({NUM})(?= (?:to|onto|into|over to|at)\b)"
+            )
+            if m:  # "copy the drums from bar 1 to 4 to bar 17"
+                window = {"from": number(m[1]) - 1, "to": number(m[2])}
             to = _to(w)
             if to:
                 out = {"act": "copy", "to": to}
         w.take(r"\b(?:repeat|duplicate|copy|clone|double|again|play)\b")
-        return _with(w, out)
+        return _with(w, out, window)
     long = _length(w)
     if long:
         return _with(w, {"act": "length", **long})
@@ -601,7 +705,8 @@ def _edit(w: _Say) -> Plan | None:
         moved = _move(w)
         if moved:
             return moved
-    if w.has(r"solo|only|on (?:its|their) own|by (?:itself|themselves)"):
+    a_solo = re.search(r"\b(?:a|an|another|some|new) (?:\w+ ){0,3}solo\b", w.s)  # to be written
+    if not a_solo and w.has(r"solo|only|on (?:its|their) own|by (?:itself|themselves)"):
         w.take(r"\b(?:solo|only|on (?:its|their) own|by (?:itself|themselves))\b")
         return _with(w, {"act": "solo"})
     if w.has(r"mute|silence|shut up"):
@@ -676,10 +781,20 @@ def _length(w: _Say) -> Plan | None:
 
 def added(t: str) -> tuple[Plan, str]:
     """For something new on the main playlist ("hats in the drop"): where, and the words without it."""
-    w = _Say(without(t))
+    from fruitylang.studio import create
+
+    w = _Say(_in_bars(without(t)))
+    if create.find_part(w.s) in ("impact", "downer") and w.take(
+        r"\b(?:on|at) (?:the )?(?:very )?(?:first beat|one)(?: of (?:the song|it))?$"
+    ):
+        return {"window": {"from": 0, "to": 4}}, " ".join(w.s.replace("|", " ").split())
     there = re.search(r"\b(?:at|on) bar", w.s)  # from there on, not that bar alone
-    window = _window(w)
-    if window and there:
+    window = _window(w, True)
+    if (
+        window
+        and there
+        and not re.search(r"\bfor (?:the next |another )?\w+ (?:bars?|beats?)\b", t)
+    ):
         window.pop("to", None)
     if window is None:
         to = _to(w)

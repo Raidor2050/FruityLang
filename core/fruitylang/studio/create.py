@@ -279,6 +279,9 @@ def number(words: list[str]) -> float:
     return float(total)
 
 
+_NTH_BEAT = re.compile(r"\bon (?:the )?(?:very )?(?:first|second|third|fourth|last|every|each) $")
+
+
 def part_said(t: str) -> tuple[str, int]:
     """The part named in plain text, and where (the last one named wins: "make the lead a pad")."""
     best, at = "", -1
@@ -296,6 +299,8 @@ def part_said(t: str) -> tuple[str, int]:
         best, at = "lead", len(t)
     for w in DRUM_WORDS:
         for m in re.finditer(rf"\b{w}\b", t):
+            if w == "beat" and _NTH_BEAT.search(t[: m.start()]):
+                continue  # "a crash on the first beat": a time, not the drums
             if m.end() > at and not re.search(r"\bbass drum\b", t):
                 best, at = "drums", m.end()
     if best in ("lead", "chords", "stab") and re.search(rf"\b(?:{ROLE_WORDS})\b", t):
@@ -467,6 +472,9 @@ def on_main(t: str, raw: str) -> Command:
     gone = re.match(r"no (?:more )?(?:the )?(\w+(?: \w+)?)", t)
     if gone and part_said(gone[1])[0]:  # "no bass", not "no, on the main playlist"
         t = re.sub(r"^no (more )?", "remove ", t)
+    said = mainsay.without(t)
+    if phrasing.undoes(said) and not said.startswith("no"):
+        return Command("undo", text=raw)
     plan = mainsay.plan(t)
     if plan is not None and plan["act"] == "send":
         only = plan.get("only") or plan.get("which") or plan.get("parts")
@@ -474,9 +482,22 @@ def on_main(t: str, raw: str) -> Command:
     if plan is not None:
         return Command("main", text=raw, plan=plan)
     where, rest = mainsay.added(t)
+    kept, rest = mainsay.spared(rest)
     c = parse(rest)
+    if c.do == "key" and not where:  # "transpose the drop"
+        where = mainsay.section_in(rest)
+    if c.do == "key" and (where or kept) and c.value:  # not the whole song's
+        c = replace(c, do="transpose", what="")
     if c.do in _SHARED:
         return replace(c, text=raw)
+    if (
+        c.do == "become"
+        and c.part in PARTS
+        and c.what in PARTS
+        and PARTS[c.part].drum
+        and PARTS[c.what].drum
+    ):
+        c = replace(c, do="sound", sound="")  # "what" is the drum it is now
     if c.do == "become" and c.part and c.what in PARTS:  # there, the part keeps its notes and name
         from fruitylang.studio import voices
 
@@ -486,6 +507,8 @@ def on_main(t: str, raw: str) -> Command:
     which = {"parts": list(kinds)} if kinds else {}
     if c.part == "drums":
         which = {"parts": ["drums"]}
+    if kept:
+        which = {"but": kept}
     if c.do == "add" and c.part:
         new = {"act": "add", **which, **where, "said": rest, "groove": c.groove,
                "hints": list(c.hints), "sound": c.sound, "hits": c.what if PARTS.get(c.part, PARTS["lead"]).drum else ""}  # fmt: skip  # noqa: E501
@@ -1103,6 +1126,7 @@ NO = {
     "short": "Only a tune's notes can be shorter", "long": "They're held as long as they can be",
     "broken": "Only chords can be broken up", "strum": "Only a tune can be strummed",
     "sevenths": "The chords have their sevenths already", "lock": "It follows the kick already",
+    "thin": "There are too few to leave some out",
 }  # fmt: skip
 
 
@@ -1138,7 +1162,12 @@ def _nudged(song: model.Project, pat: model.Pattern, ch: int, how: str, body: di
     ins = song.rack[ch]
     hints = [str(h) for h in cast("list[Any]", body.get("hints") or [])]
     if drum:
-        return _other_drum(song, ch, kind, hints)
+        new = str(body.get("what") or "")
+        return (
+            _drum_as(song, ch, new)
+            if new in PARTS and new != kind
+            else _other_drum(song, ch, kind, hints)
+        )
     from fruitylang.studio import voices
 
     part = kind if kind in PARTS and not PARTS[kind].drum else "lead"
@@ -1155,6 +1184,20 @@ def _nudged(song: model.Project, pat: model.Pattern, ch: int, how: str, body: di
     was, now = voices.level(part, ins.sound), voices.level(part, fresh)
     ins.volume = round(max(0.1, min(1.0, (ins.volume or voices.USUAL) * now / was)), 3)
     ins.sound, ins.knobs, ins.state, ins.fresh = fresh, {}, "", True
+    return True
+
+
+def _drum_as(song: model.Project, ch: int, new: str) -> bool:
+    """This drum's hits on another one: a rimshot where the snare was."""
+    from fruitylang.studio import drums, genres
+
+    part, ins, genre = PARTS[new].drum, song.rack[ch], genre_of(song)
+    if not part:
+        raise ValueError("A drum can take a drum's place, and an instrument an instrument's")
+    ins.name = free_channel_name(song, PARTS[new].label)
+    ins.sound, ins.fresh = str(drums.sound(part, genre)), True
+    if part in genres.HITS:
+        ins.volume = genres.fader(part, ins.sound, ins.volume or 0.6)
     return True
 
 
@@ -1216,6 +1259,8 @@ def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
                 by = (1.26 if how == "louder" else 0.79) ** far
                 ins.volume = round(max(0.05, min(1.0, (ins.volume or 0.78) * by)), 3)
                 ins.fresh = True
+        if how == "swing" and not did and not body.get("value"):
+            raise ValueError("There's no swing in it")
         if how not in ("remove", "louder", "quieter") and not did:
             raise ValueError(NO.get(how, "Nothing to change"))
         studio.put(song.model_dump())

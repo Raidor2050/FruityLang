@@ -150,19 +150,25 @@ function noteOn(note, velocity = 100, ms = performance.now(), heard = false) {  
   const ch = chan(); if (note < 0 || note > 127 || RC.held.has(note) || RC.phase === "landing") return;
   if (!ch && view !== "record") return toast("Add a sound to play");
   if (!ch) return recNote("Add an instrument to play", [["Add one", addOne]]);
-  ctx(); clearTimeout(RC.lastT);
+  ctx(); clearTimeout(RC.lastT); for (const x of RUNG.filter(x => x.note === note)) { RUNG.splice(RUNG.indexOf(x), 1); noteEnd(x, ms); }  // struck again under the pedal
   const e = { note, vel: velocity, on: ctxNow(ms), off: null, ch: ch.index }; RC.held.set(note, e); rollLight(note, velocity, ch); RC.log.push(e); if (RC.log.length > 8000) RC.log.shift();
   if (heard) e.native = true; else sendNote(ch, note, velocity);
   const at = (note * 7) % 120; for (let d = -6; d <= 6; d++) { const i = (at + d + 120) % 120; RC.ring[i] = Math.max(RC.ring[i], velocity / 127 * Math.exp(-d * d / 9)); }
   RC.level = velocity / 127; $(`#rec-piano [data-n="${note}"]`)?.classList.add("down");
 }
 function noteOff(note, ms = performance.now()) {
-  const e = RC.held.get(note); if (!e) return; RC.held.delete(note); rollLight(note, 0); e.off = Math.max(e.on + .01, ctxNow(ms));
-  const ch = CH.find(c => c.index === e.ch); if (ch && !e.native && (!ch.away || LY.list.length)) sendNote(ch, note, 0); loopNote(e);
-  $(`#rec-piano [data-n="${note}"]`)?.classList.remove("down");
+  const e = RC.held.get(note); if (!e) return; RC.held.delete(note); rollLight(note, 0);
+  $(`#rec-piano [data-n="${note}"]`)?.classList.remove("down"); if (RC.pedal) RUNG.push(e); else noteEnd(e, ms);
+}
+function noteEnd(e, ms) {
+  e.off = Math.max(e.on + .01, ctxNow(ms));
+  const ch = CH.find(c => c.index === e.ch); if (ch && !e.native && (!ch.away || LY.list.length)) sendNote(ch, e.note, 0); loopNote(e);
   if (RC.phase === "idle" && RC.log.length > 2) { clearTimeout(RC.lastT); RC.lastT = setTimeout(() => { if (RC.phase === "idle" && !RC.note) { RC.take = null; renderSay(); } }, 900); }
 }
-const letGo = () => [...RC.held.keys()].forEach(n => noteOff(n));
+/** The sustain pedal: what is let go while it is down sounds, and is written, until it comes up. */
+const RUNG = [];
+function pedal(down, ms = performance.now()) { RC.pedal = down; if (!down) for (const e of RUNG.splice(0)) noteEnd(e, ms); }
+function letGo() { const was = RC.pedal; RC.pedal = false; [...RC.held.keys()].forEach(n => noteOff(n)); pedal(false); RC.pedal = was; }
 // Keyboards are heard by FruityLang's own engine: a key sounds before the page knows of it. The page
 // says which channel they play, and hears after what was played, for its picture and the take
 const KEYS_TO = { native: false, told: null };
@@ -172,9 +178,9 @@ const midiOn = () => (view === "record" ? RC.src === "keys" : !djHere() && (typi
 function heardKeys(e) {
   if (bgMidi(e.rows)) return;
   const now = performance.now(), want = midiOn();
-  for (const [ago, s, n, v] of e.rows) { const kind = s & 240; if (kind === 144 && v) { if (want) noteOn(n, v, now - ago, e.to >= 0); } else if (kind === 128 || kind === 144) noteOff(n, now - ago); }
+  for (const [ago, s, n, v] of e.rows) { const kind = s & 240; if (kind === 144 && v) { if (want) noteOn(n, v, now - ago, e.to >= 0); } else if (kind === 128 || kind === 144) noteOff(n, now - ago); else if (kind === 176 && n === 64) pedal(v > 63, now - ago); }
 }
-function keyboardsAre(e) { KEYS_TO.native = e.native; if (!e.native) return; RC.keysName = e.names.join(", "); if (view === "record") renderPiano(); }
+function keyboardsAre(e) { pedal(false); KEYS_TO.native = e.native; if (!e.native) return; RC.keysName = e.names.join(", "); if (view === "record") renderPiano(); }
 setInterval(() => {
   if (!KEYS_TO.native || !P || !LIVE || LIVE.readyState !== 1) return; const ch = midiOn() && !loopMode() ? chan() : null, to = ch ? ch.index : -1, away = !document.hasFocus(), told = `${to} ${away}`;
   if (KEYS_TO.told !== told) { KEYS_TO.told = told; LIVE.send(JSON.stringify({ do: "midi", to, away })); }
@@ -191,7 +197,7 @@ async function findKeyboards() {
         if (!mlRows({ rows: [[Math.max(0, performance.now() - m.timeStamp), m.data[0] | ports.indexOf(i) << 8, m.data[1] || 0, m.data[2] || 0]] }).length) return;
         if (view === "record" ? RC.src !== "keys" : !typing) return;
         const [s, n, v] = m.data, kind = s & 240;
-        if (kind === 144 && v) noteOn(n, v, m.timeStamp); else if (kind === 128 || kind === 144) noteOff(n, m.timeStamp);
+        if (kind === 144 && v) noteOn(n, v, m.timeStamp); else if (kind === 128 || kind === 144) noteOff(n, m.timeStamp); else if (kind === 176 && n === 64) pedal(v > 63, m.timeStamp);
       };
     }
     renderPiano();

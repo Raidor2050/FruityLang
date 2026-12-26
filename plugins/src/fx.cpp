@@ -164,13 +164,16 @@ struct Breather final : Fx {
 struct Drift final : Fx {
     using Fx::Fx;
     enum { MIX = 1, CHORUS, RATE, WOW, FLUTTER, PHASER, AGE, DUST, WIDTH, OUT };
-    Chorus cho; Phaser pha; Tape tape; Dust dust; ::Drive drv; Svf lo[2], hi[2]; Glide g[8]; Follow env;
+    Chorus cho; Phaser pha; Tape tape; Dust dust; ::Drive drv; Svf lo[2], hi[2]; Glide g[8];
+    float idle = 1e9f, spins = 0;  // seconds since something came in; the record turns while there's music
     void setup() override { cho.size(rate), tape.size(rate), dust.rate(rate), drv.rate(rate); for (auto& o : g) o.rate(sr, 25); g[7].v = 1; }
-    void reset() override { cho.clear(), tape.clear(); }
+    void reset() override { cho.clear(), tape.clear(), idle = 1e9f, spins = 0; }
     void block(int, const Timing&) override { float a = x(AGE); for (int c = 0; c < 2; c++) hi[c].set(20000 * std::exp2(-3.3f * a), .6f, rate), lo[c].set(20 + 260 * a * a, .7f, rate); }
     void one(float& l, float& r, const Timing&, double) override {
         float a = l, b = r, age = g[0](x(AGE)), d = x(DUST), k;
-        if (d > .001f) { float s = dust.run(d); a += s, b += s * .9f; }
+        if (std::fabs(l) + std::fabs(r) > 1e-4f) idle = 0; else idle += 1 / rate;
+        spins += ((idle < 2.5f) - spins) * (idle < 2.5f ? 40 : 3) / rate;
+        if (d > .001f && spins > 1e-4f) { float s = dust.run(d) * spins; a += s, b += s * .9f; }
         if (age > .002f) drv.run(a, b, 0, age * .45f), a = hi[0](lo[0](a).high).low, b = hi[1](lo[1](b).high).low;
         tape.run(a, b, g[1](x(WOW)), g[2](x(FLUTTER)));
         if ((k = g[3](x(CHORUS))) > .002f) cho.run(a, b, k, x(RATE));

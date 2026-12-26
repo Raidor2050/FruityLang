@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### 0.33.0 · A whole orchestra, and four new instruments (unreleased)
+
+**Fixed: the five biggest bugs of the last audit**
+
+- **Create on the main playlist does what you said.** "Mute everything but the bass", "every second kick", "too much bass", "louder
+  than the snare", "copy the first bar to the second", "drop the drums for four bars", "no swing", "up two semitones", "play the
+  chords as an arpeggio", "make the bass follow the kick" and "back to how it was" now do just that. Before, some did nothing
+  and some did something else.
+- **Stems add up to the song.** Every part now leaves without what is on the master track and at one shared level, so together
+  they are the mix. The master's effects are only in the finished song.
+- **Exports ring out.** A file no longer stops three seconds after the last bar: it goes on until the echo and the reverb are gone,
+  up to fifteen seconds.
+- **Techno and Dubstep go quiet when you stop.** Two effects in them could repeat for ever.
+- **The sustain pedal counts.** MIDI files you bring in and what you record keep the notes for as long as the pedal was down, drums
+  between the steps stay where they were, and you are told when pitch bends were left out.
+- All 26 genre songs with those effects were mixed again.
+
 ### 0.32.0 · A new song screen, and a play line in the piano roll (26 December 2026)
 
 - **Add to the rack, from the Plugins tab:** when the channel rack is empty, the plugin gets a pattern of its own, named after the sound and already open.

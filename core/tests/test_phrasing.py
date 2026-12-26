@@ -201,3 +201,28 @@ def test_sevenths_are_of_the_key_and_the_bass_follows_the_kick(desk: Any) -> Non
     create.change(desk, {"pattern": pid, "do": "lock", "channels": [bass]})
     pat = desk.project.pattern(pid)
     assert {n[0] % 16 for n in making.notes_of(pat, bass)} == {0, 6, 10}
+
+
+@pytest.mark.parametrize(
+    ("said", "do", "part"),
+    [
+        ("too much bass", "quieter", "bass"),
+        ("i want more bass", "louder", "bass"),
+        ("make the kick louder than the snare", "louder", "kick"),
+        ("make the snare quieter than the kick", "quieter", "snare"),
+        ("remove every second kick", "thin", "kick"),
+        ("mute every other hat", "thin", "hats"),
+        ("too many hats", "simpler", "hats"),
+        ("play the chords as an arpeggio", "broken", "chords"),
+        ("put a crash on the first beat", "add", "impact"),
+        ("back to how it was", "undo", ""),
+        ("take that back", "undo", ""),
+    ],
+)
+def test_what_was_misread(said: str, do: str, part: str) -> None:
+    assert [(c.do, c.part) for c, _ in parse_all(said)] == [(do, part)]
+
+
+def test_the_drums_dropped_for_a_while_come_back() -> None:
+    ((c, _),) = parse_all("drop the drums for four bars")
+    assert (c.do, c.part, c.when) == ("mute", "drums", {"lasts": 4.0})

@@ -242,6 +242,10 @@ def _audio_events(p: model.Project, off: set[int]) -> list[Event]:
     ]
 
 
+RINGS = 15.0  # the most a song goes on sounding after its last bar, in seconds
+GONE = 0.0004  # -68 dB: nobody hears the end of it
+
+
 class Here:
     def __init__(self) -> None:
         self.lock = threading.RLock()
@@ -869,9 +873,11 @@ class Here:
 
     def render(
         self, p: model.Project, tempo: float, rate: int = 44100,
-        tell: Callable[[float], None] = lambda _: None,
+        tell: Callable[[float], None] = lambda _: None, *, bare: bool = False,
     ) -> Any:  # fmt: skip
-        """The whole song as audio, without FL: (frames, 2)."""
+        """The whole song as audio, without FL: (frames, 2). It goes on until its last echo is gone;
+        what still sounds after RINGS seconds is faded out. `bare`: nothing holds it under full,
+        so parts made one by one add up to the whole."""
         import numpy as np
 
         d = suite.dll()
@@ -881,24 +887,37 @@ class Here:
             d.lang_rate(float(rate))  # the speakers let go, or both would pull at it
             _, end = events(p)
             n, lag = math.ceil((end * 60 / tempo + 3) * rate), 0
-            left = right = np.zeros(0, np.float32)
+            some: list[Any] = [np.zeros((0, 2), np.float32)]
             f = ctypes.POINTER(ctypes.c_float)
             try:
                 self.curved = True
                 self.load(p)
                 self.song(p, None, None, False, tempo)
                 lag = int(d.lang_lag())  # plugins that look ahead hand it back late
-                left, right = np.zeros(n + lag, np.float32), np.zeros(n + lag, np.float32)
+                d.lang_bare(int(bare))
                 self.play(0.0)
-                for at in range(0, n + lag, rate * 5):
-                    some = min(rate * 5, n + lag - at)
-                    d.lang_render(left[at:].ctypes.data_as(f), right[at:].ctypes.data_as(f), some)
-                    tell((at + some) / (n + lag))
+                at, last = 0, n + round((RINGS - 3) * rate)
+                while at < last + lag:
+                    over = at >= n + lag  # the song is over: half a second more, while it's heard
+                    if over and float(np.abs(some[-1][-rate // 2 :]).max(initial=0)) < GONE:
+                        break
+                    size = rate // 2 if over else min(rate * 5, n + lag - at)
+                    left, right = np.zeros(size, np.float32), np.zeros(size, np.float32)
+                    d.lang_render(left.ctypes.data_as(f), right.ctypes.data_as(f), size)
+                    some.append(np.stack([left, right], axis=1))
+                    at += size
+                    tell(min(1.0, at / (n + lag)))
+                if at >= last + lag:
+                    fade = np.cos(np.linspace(0, math.pi / 2, 5 * rate, dtype=np.float32)) ** 2
+                    tail = np.concatenate(some[-20:])  # the last five seconds are in these
+                    tail[-len(fade) :] *= fade[-len(tail) :, None]
+                    some[-20:] = [tail]
             finally:
+                d.lang_bare(0)
                 self.stop()
                 self.rest()
                 d.lang_rate(0.0)
-            return np.stack([left[lag:], right[lag:]], axis=1)
+            return np.concatenate(some)[lag:]
 
 
 def groove(p: dict[str, Any], preset: int) -> list[tuple[float, float, int, float]]:

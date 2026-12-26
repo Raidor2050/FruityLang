@@ -38,6 +38,7 @@ QUALITY = {"cd": (44100, "PCM_24"), "video": (48000, "PCM_24"), "studio": (96000
 LOUD = {"mix": None, "stream": -14.0, "loud": -9.0}  # LUFS; "mix" leaves it as you hear it
 TOP = -1.0  # dBTP: what streaming services ask for, so nothing clips when they re-encode it
 PPQ = 480
+TOGETHER = 0.8  # what the stems of a song peak at when they're played together: -2 dB
 QUIET = 1e-4  # a stem with nothing louder than this has nothing in it
 
 
@@ -170,14 +171,25 @@ def work(job_file: Path) -> int:
         parts: list[tuple[str, int | None]] = job["parts"]
         (rate, bits), goal = QUALITY[job["quality"]], LOUD[job["loud"]]
         measured: dict[str, float] = {}
-        for n, (title, only) in enumerate(parts):
-            song = p if only is None else alone(p, only)
+        tempo = float(p.tempo or 130)
+        told = Path(job["told"]) if job.get("told") else None
+        raw, first = before_master(p) if told else p, int(bool(told and parts[0][1] is None))
+        steps = len(parts) + first
+        if told and first:  # how loud the parts are together, for whoever makes them
+            sound = here.render(raw, tempo, rate, lambda x: say(done=x / steps), bare=True)
+            tmp = told.with_suffix(".new")
+            tmp.write_text(repr(level(sound)), encoding="utf-8")
+            tmp.replace(told)
+            del sound
+        for n, (title, only) in enumerate(parts, first):
+            song = p if only is None else alone(raw, only)
 
             def tell(done: float, n: int = n) -> None:
-                say(done=(n + done) / len(parts))
+                say(done=(n + done) / steps)
 
-            tempo = float(p.tempo or 130)
-            sound = here.render(song, tempo, rate, tell)
+            sound = here.render(song, tempo, rate, tell, bare=only is not None)
+            if only is not None and told:
+                sound *= _wait(told)
             if job.get("from"):  # a part: what was sounding already comes along
                 sound = sound[round(job["from"] * 240 / tempo * rate) :].copy()
                 n_in = min(len(sound), round(0.004 * rate))
@@ -199,6 +211,30 @@ def work(job_file: Path) -> int:
     except Exception as e:
         say(done=1.0, error=str(e)[:300] or type(e).__name__)
         return 1
+
+
+def before_master(p: model.Project) -> model.Project:
+    """The song without the effects on the master. A limiter treats one part alone otherwise than
+    all of them together, so parts that went through it would never add up to the song."""
+    out = p.model_copy(deep=True)
+    if "0" in out.mixer:
+        out.mixer["0"].effects = {}
+    out.automation = [a for a in out.automation if a.target.on != "effect" or a.target.index]
+    return out
+
+
+def level(sound: Any) -> float:
+    """How much all the parts are turned down so that together they stay under full."""
+    top = float(abs(sound).max(initial=0.0))
+    return min(1.0, TOGETHER / top) if top > 0 else 1.0
+
+
+def _wait(told: Path) -> float:
+    """The parts' shared level, once the process that makes the whole song has worked it out."""
+    while True:  # ended from outside when that one can't
+        with contextlib.suppress(OSError, ValueError):
+            return float(told.read_text(encoding="utf-8"))
+        time.sleep(0.1)
 
 
 def until(p: model.Project, end: int) -> model.Project:
@@ -488,12 +524,13 @@ class Exporter:
         # at normal priority: what plays has its own, higher one, and below normal a busy PC would
         # hardly let it work
         jobs: list[Path] = []
+        told = work_in / f"{time.time_ns()}.level"
         self.procs = []
         for n, share in enumerate(shares([*whole, *rest], many)):
             job = work_in / f"{time.time_ns()}-{n}.json"
             doc = {"song": song.model_dump(mode="json"), "formats": formats, "parts": share,
                    "folder": str(folder), "shared": bool(rest), "quality": quality,
-                   "loud": loud, "from": first}  # fmt: skip
+                   "loud": loud, "from": first, "told": str(told) if rest else ""}  # fmt: skip
             job.write_text(json.dumps(doc), encoding="utf-8")
             jobs.append(job)
             self.procs.append(
@@ -514,12 +551,14 @@ class Exporter:
             text = f"Exporting, {round(done * 100)}%"
             if over:
                 break
+            if not told.exists() and self.procs[0].poll() is not None:
+                self.close()  # nobody is left to say how loud the others should be
             if text != last:
                 last = text
                 say("working", text=text, done=done)
             time.sleep(0.2)
         for job in jobs:
-            for f in (job, job.with_suffix(".said")):
+            for f in (job, job.with_suffix(".said"), told):
                 with contextlib.suppress(OSError):
                     f.unlink()
         bad = [x for x in states if not x.get("ok")]

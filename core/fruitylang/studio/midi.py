@@ -1,7 +1,8 @@
 """Standard MIDI files -> studio patterns and clips. Stdlib only.
 
-Melodic parts become piano-roll notes with their real timing and length; drum parts become steps
-on the channels whose names match.
+Melodic parts become piano-roll notes with their real timing and length, as long as the sustain
+pedal held them; drum parts become steps on the channels whose names match, or notes where they
+are played between the steps.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from fruitylang.studio import catalog, kits, suite
 from fruitylang.studio.edits import COLORS, new_id
 from fruitylang.studio.model import (
     MAX_BARS,
+    ROOT,
     STEPS_PER_BAR,
     Clip,
     Instrument,
@@ -26,6 +28,7 @@ from fruitylang.studio.model import (
 )  # fmt: skip
 from fruitylang.studio.roles import DRUMS, role
 
+ON_STEP = 0.1  # of a 16th: a hit this close to a step is on it
 CHUNK = 4  # bars per pattern: long parts become several patterns, repeats share one
 DRUM_CH = 9  # General MIDI's drum channel (10, counted from 0)
 GM_DRUMS = {
@@ -113,7 +116,10 @@ def _track(
     name = ""
     tempo: float | None = None
     held: dict[tuple[int, int], Note] = {}
+    pedal: set[int] = set()  # the channels whose sustain pedal is down
+    rung: dict[tuple[int, int], Note] = {}  # let go, but the pedal keeps them sounding
     programs: dict[int, int] = {}
+    bent: set[int] = set()
     while i < len(b):
         delta, i = _varlen(b, i)
         tick += delta
@@ -146,17 +152,36 @@ def _track(
                 part = parts.setdefault((track, ch), Part(name, ch, program=programs.get(ch, 0)))
                 note = Note(tick, b[i] & 0x7F, b[i + 1] & 0x7F)
                 part.notes.append(note)
+                for some in (held, rung):  # struck again: what sounded of it ends here
+                    if old := some.pop((ch, note.pitch), None):
+                        old.length = max(1, tick - old.tick)
                 held[ch, note.pitch] = note
             elif kind in (0x80, 0x90) and (note := held.pop((ch, b[i] & 0x7F), None)):
                 note.length = max(1, tick - note.tick)
+                if ch in pedal:
+                    rung[ch, note.pitch] = note
+            elif kind == 0xB0 and b[i] == 64 and ch != DRUM_CH:
+                if b[i + 1] >= 64:
+                    pedal.add(ch)
+                else:
+                    pedal.discard(ch)
+                    for key in [k for k in rung if k[0] == ch]:
+                        note = rung.pop(key)
+                        note.length = max(1, tick - note.tick)
+            elif kind == 0xE0 and abs((b[i + 1] << 7 | b[i]) - 8192) > 200:
+                bent.add(ch)
             elif kind == 0xC0:
                 programs[ch] = b[i] & 0x7F
             i += 1 if kind in (0xC0, 0xD0) else 2
         else:
             raise ValueError("this MIDI file is damaged")
-    for (t, _ch), part in parts.items():
+    for note in rung.values():  # the pedal never came up
+        note.length = max(1, tick - note.tick)
+    for (t, ch), part in parts.items():
         if t == track:
             part.name = name or part.name
+            if ch in bent:
+                odd.add("It bends the pitch of some notes; here they stay straight")
     return tempo
 
 
@@ -223,7 +248,8 @@ def add_to(
 ) -> tuple[Project, dict[str, Any]]:
     """The project with this MIDI file added as clips from bar `start`, and what happened.
 
-    Melodic parts keep every note (chords, lengths, timing); drums snap to 16th steps. With
+    Melodic parts keep every note (chords, lengths, timing). Drums become 16th steps, and a drum
+    with hits between the steps (rolls, triplets, a human hand) keeps its timing as notes. With
     `grow`, a part no channel can play gets an instrument of its own; with `own` every
     part does. `up` moves all but the drums that many semitones.
     `tracks` names a playlist track for each part of the file; parts of one name share it.
@@ -252,6 +278,7 @@ def add_to(
         if drums:
             if grow:
                 _add_drums(out, rack, by_role, {GM_DRUMS.get(n.pitch, "perc") for n in part.notes})
+            hits: dict[int, list[Note]] = {}
             for n in part.notes:
                 r = GM_DRUMS.get(n.pitch, "perc")
                 while r not in by_role and r in FALLBACK:
@@ -260,8 +287,19 @@ def add_to(
                 if target is None:
                     unplaced += 1
                     continue
-                row, at = cells.setdefault(target, {}), round(n.tick * 4 / song.ppq)
-                row[at] = (max(n.vel, row.get(at, (0, 0))[0]), 0)
+                hits.setdefault(target, []).append(n)
+            for target, some in hits.items():
+                at = {n.tick: n.tick * 4 / song.ppq for n in some}
+                if all(abs(x - round(x)) < ON_STEP for x in at.values()):
+                    row = cells.setdefault(target, {})
+                    for n in some:
+                        step = round(at[n.tick])
+                        row[step] = (max(n.vel, row.get(step, (0, 0))[0]), 0)
+                    continue
+                loud: dict[int, int] = {}
+                for n in some:  # two of the kit on one channel at once are one hit
+                    loud[n.tick] = max(n.vel, loud.get(n.tick, 0))
+                roll[target] = [(round(at[t], 3), 0.5, ROOT, v) for t, v in sorted(loud.items())]
         else:
             free = [] if own else [c for c in rack if int(c["index"]) not in taken]
             target = _pick(part, free, taken)

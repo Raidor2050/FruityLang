@@ -427,7 +427,7 @@ def key(studio: Studio, what: str) -> dict[str, Any]:
 
 ACTS = ("mute", "unmute", "solo", "pan", "level", "fx", "dry", "bars", "swing", "human", "tight",
         "quick", "slow", "reverse", "harmony", "layer", "roll", "fill", "transpose", "short",
-        "long", "broken", "strum", "sevenths", "lock", "tune")  # fmt: skip
+        "long", "broken", "strum", "sevenths", "lock", "tune", "thin")  # fmt: skip
 
 
 def act(studio: Studio, song: model.Project, pat: model.Pattern, chans: list[int], how: str,
@@ -469,6 +469,7 @@ def act(studio: Studio, song: model.Project, pat: model.Pattern, chans: list[int
     root, scale, prog, _ = harmony(song, pat, genres.BY_ID[create.genre_of(song)])
     kicks = [n[0] for c in kit if c < len(song.rack) and "kick" in song.rack[c].name.lower()
              for n in notes_of(pat, c)]  # fmt: skip
+    kicks = kicks or [float(k) for k in cast("list[Any]", body.get("kicks") or [])]
     if how == "lock" and not kicks:
         raise ValueError("Add a kick first, then the bass can follow it")
     for c in played:
@@ -492,6 +493,10 @@ def act(studio: Studio, song: model.Project, pat: model.Pattern, chans: list[int
                 new = writes.roll_in(notes, steps, notes[0][2])
             case "transpose":
                 new = notes if drum else [(a, b, n + int(value), v) for a, b, n, v in notes]
+            case "thin":  # every second one goes, or every third
+                nth, at = max(2, int(value or 2)), sorted({n[0] for n in notes})
+                gone = set(at[nth - 1 :: nth])
+                new = [n for n in notes if n[0] not in gone]
             case "tune":
                 new = notes if drum else in_key(notes, max(0, root), scale)
             case "lock":

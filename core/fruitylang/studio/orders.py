@@ -28,7 +28,7 @@ _POLITE = re.compile(
 CARRY = {"fx", "dry", "louder", "quieter", "pan", "level", "mute", "unmute", "solo", "octave", "sound",
          "short", "long", "broken", "strum", "sevenths", "harmony", "layer", "reverse", "transpose",
          "quick", "slow", "human", "swing", "tight", "remove", "busier", "simpler", "roll", "lock",
-         "become", "vary", "tune"}  # fmt: skip
+         "become", "vary", "tune", "thin"}  # fmt: skip
 HOLDS = {"mute": "unmute", "solo": "unmute", "unmute": "mute", "fx": "fx", "louder": "quieter",
          "quieter": "louder", "octave": "octave"}  # fmt: skip  # what ends it, after "for 4 bars"
 NOT_LATER = {"voice", "bars", "playin", "none", "help", "ask", "main", "sections", "teach", "whole"}
@@ -438,6 +438,11 @@ def _timed(s: str, about: tuple[str, ...]) -> list[Command]:
     if not (wait or lasts) or not bare:
         return []
     some = _each(bare, about)
+    if lasts:  # "drop the drums for four bars": they come back
+        some = [
+            replace(c, do="mute") if c.do == "remove" and c.part and not c.hints else c
+            for c in some
+        ]
     if any(c.do in NOT_LATER or (lasts and c.do not in HOLDS) for c in some):
         return []
     how = {k: v for k, v in {"wait": wait, "lasts": lasts, "after": after}.items() if v}

@@ -100,7 +100,7 @@ struct Live {
     std::vector<std::pair<double, int>> ends;
     double beats = 0, beat = 0, tempo = 120, rate = 48000;
     bool once = false;
-    std::atomic<bool> go{false}, works{false}, aside{false};  // aside: a file is being made, not sound
+    std::atomic<bool> go{false}, works{false}, aside{false}, bare{false};  // aside: a file is being made, not sound; bare: and nothing is held under full
     std::atomic<float> gain{.9f}, load{0}, wait{0};  // how much of the time it takes, and ms to the speakers
     std::atomic<float> click{1.f};                     // how loud the metronome is
     std::atomic<bool> metro{false}, again{false};     // again: other speakers were chosen
@@ -426,7 +426,7 @@ void block(float* l, float* r, int n) {
         m = stride(live.rack, std::min(64, n - i));
         song(live.rack, l + i, r + i, m);
     }
-    if (!live.rack.tracks.empty()) for (int i = 0; i < n; i++) l[i] = soft(l[i]), r[i] = soft(r[i]);
+    if (!live.rack.tracks.empty() && !(live.bare && live.aside)) for (int i = 0; i < n; i++) l[i] = soft(l[i]), r[i] = soft(r[i]);
     if (live.rack.cut > 0) {
         float step = 1.f / (float)(live.rate * .012), g = live.rack.cut;
         for (int i = 0; i < n; i++) l[i] *= g, r[i] *= g, g = std::max(0.f, g - step);
@@ -868,6 +868,8 @@ API void lang_render(float* l, float* r, int n) {
     for (int at = 0; at < n; at += 512) block(l + at, r + at, std::min(512, n - at));
     _mm_setcsr(was);
 }
+// `lang_render` as it is, over full too: for parts that are added up later
+API void lang_bare(int on) { live.bare = on != 0; }
 // from now on `lang_render` alone pulls the music, at this rate. 0: the speakers have it again
 API void lang_rate(double rate) {
     live.aside = rate > 0;

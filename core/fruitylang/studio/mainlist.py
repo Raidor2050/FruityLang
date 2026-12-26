@@ -20,6 +20,8 @@ from fruitylang.studio.edits import new_id
 from fruitylang.studio.roles import role
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
     from fruitylang.studio.service import Studio
 
 Item = model.Clip | model.Automation | model.Outside
@@ -31,7 +33,7 @@ CALLED = {"intro": r"intro|start", "verse": r"verse", "chorus": r"chorus|hook|ma
           "bridge": r"bridge", "outro": r"outro|end"}  # fmt: skip
 SOUND = ("louder", "quieter", "pan", "level", "fx", "dry", "sound")  # of the channel: both share it
 NOTES = ("tune", "busier", "simpler", "octave", "swing", "human", "tight", "quick", "slow", "reverse",
-         "harmony", "roll", "fill", "transpose", "short", "long", "broken", "strum", "sevenths")  # fmt: skip
+         "harmony", "roll", "fill", "transpose", "short", "long", "broken", "strum", "sevenths", "lock", "thin")  # fmt: skip
 LOW = ("bass", "sub", "808", "log")
 
 
@@ -117,11 +119,21 @@ def make_room(song: model.Project, at: float, bars: float) -> bool:
 
 class _Work:
     def __init__(self, song: model.Project, plan: Plan, body: dict[str, Any]) -> None:
-        self.song, self.plan = song, plan
+        self.song = song
+        self.plan: Plan = plan
         self.body = body
         self.more = ""  # a small line under what is said
         self.touched: list[str] = []
         self.still = False  # nothing had to change
+        w: Plan = plan.get("window") or {}
+        if w.get("now"):  # "for four bars": from where the song is
+            at = body.get("at")
+            if at is None and plan.get("act") != "add":
+                raise ValueError(
+                    f"From where? Say \u201cfrom bar 9 for {_bars(w['for'])}\u201d, or say it while the song plays"
+                )
+            a = float(max(0, math.floor(float(at or 0) + EDGE)))
+            self.plan = plan = {**plan, "window": {"from": a, "to": a + float(w["for"])}}
 
     # ── which clips ───────────────────────────────────────────────────────
 
@@ -135,7 +147,7 @@ class _Work:
             return None
         if "section" in w:
             s = spots(self.song, w)[0]
-            return s.start, s.start + s.bars
+            return s.start, s.start + float(w.get("for") or s.bars)
         if "first" in w:
             return 0.0, float(w["first"])
         if "last" in w:
@@ -148,7 +160,7 @@ class _Work:
     def windows(self) -> list[tuple[float, float]]:
         w = self.plan.get("window")
         if w and w.get("every"):
-            return [(s.start, s.start + s.bars) for s in spots(self.song, w)]
+            return [(s.start, s.start + float(w.get("for") or s.bars)) for s in spots(self.song, w)]
         one = self.window()
         return [one] if one else []
 
@@ -173,7 +185,9 @@ class _Work:
             pool = [x for x in pool if any(a - EDGE <= x.start < b for a, b in spans)] or pool
         if plan.get("tracks"):
             pool = [x for x in pool if x.lane in plan["tracks"]]
-        if plan.get("parts"):
+        if plan.get("but"):
+            pool = self.all_but(pool)
+        elif plan.get("parts"):
             pool = self.of_parts(pool)
         elif plan.get("this"):
             ids = {
@@ -228,18 +242,55 @@ class _Work:
                 return got
         raise ValueError(f"{self.label()}: not on the main playlist")
 
+    def all_but(self, pool: list[Item]) -> list[Item]:
+        """Everything else: a part that is to stay gets clips of its own where it shares them."""
+        but: Plan = self.plan["but"]
+        parts = [str(k) for k in cast("list[Any]", but.get("parts") or [])]
+        tracks = {int(k) for k in cast("list[Any]", but.get("tracks") or [])}
+        pats = {p.id: p for p in self.song.patterns}
+
+        def theirs(x: Item, loose: bool) -> set[int]:
+            pat = pats.get(x.pattern) if isinstance(x, model.Clip) else None
+            return self.channels(pat, parts, loose) if pat and parts else set()
+
+        def named(x: Item) -> bool:
+            name = self.song.lanes[x.lane].name.lower() if x.lane < len(self.song.lanes) else ""
+            return any(_is(name, p) if p != "drums" else "drum" in name for p in parts)
+
+        every = self.items()
+        loose = not any(theirs(x, False) or named(x) for x in every)
+        if parts and loose and not any(theirs(x, True) for x in every):
+            raise ValueError(f"{called(parts)}: not on the main playlist")
+        got: list[Item] = []
+        split: dict[tuple[str, int], tuple[str, str]] = {}
+        for x in pool:
+            if x.lane in tracks or isinstance(x, model.Automation):
+                continue
+            mine = theirs(x, loose)
+            pat = pats.get(x.pattern) if isinstance(x, model.Clip) else None
+            if pat and mine and mine != heard_in(pat):
+                self.apart(cast("model.Clip", x), pat, mine, split, called(parts))
+                got.append(x)  # what is left in it
+            elif not mine and not named(x):
+                got.append(x)
+        if not got:
+            raise ValueError("There's nothing else there on the main playlist")
+        return got
+
     def apart(self, clip: model.Clip, pat: model.Pattern, mine: set[int],
-              done: dict[tuple[str, int], tuple[str, str]]) -> model.Clip:  # fmt: skip
+              done: dict[tuple[str, int], tuple[str, str]], label: str = "") -> model.Clip:  # fmt: skip
         """These channels of a clip as a clip of their own, on another track."""
         key = (pat.id, clip.lane)
         if key not in done:
             two = [jam.only_of(pat, mine), jam.only_of(pat, pat.channels() - mine)]
-            for one, name in zip(two, (f"{pat.name} · {self.label()}", pat.name), strict=True):
+            for one, name in zip(
+                two, (f"{pat.name} · {label or self.label()}", pat.name), strict=True
+            ):
                 assert one is not None
                 one.id, one.name, one.color = new_id("p"), jam.free_name(self.song, name), pat.color
                 self.song.patterns.append(one)
             done[key] = (cast("model.Pattern", two[0]).id, cast("model.Pattern", two[1]).id)
-        lane = self.free_lane(self.label(), clip.start, clip.start + clip.bars)
+        lane = self.free_lane(label or self.label(), clip.start, clip.start + clip.bars)
         quiet = self.song.lanes[clip.lane].mute and not self.song.lanes[lane].mute
         new = clip.model_copy(
             update={
@@ -290,6 +341,10 @@ class _Work:
     def label(self) -> str:
         """What it is about, as it is told."""
         p = self.plan
+        if p.get("but"):
+            but = [called(p["but"]["parts"]).lower()] if p["but"].get("parts") else []
+            but += [f"track {i + 1}" for i in cast("list[int]", p["but"].get("tracks") or [])]
+            return f"Everything but {'the ' if p['but'].get('parts') else ''}{' and '.join(but)}"
         if p.get("parts"):
             return called(p["parts"])
         if p.get("tracks"):
@@ -313,7 +368,11 @@ class _Work:
         if "section" in w:
             return f" in {'every' if w.get('every') else 'the'} {w['called']}"
         if "from" in w:
+            if w.get("to") == w["from"] + 1:
+                return f" in bar {int(w['from']) + 1}"
             return f" from bar {int(w['from']) + 1}" + (f" to {int(w['to'])}" if "to" in w else "")
+        if 1 in (w.get("first"), w.get("last")):
+            return f" in the {'first' if 'first' in w else 'last'} bar"
         return (
             f" in the {'first' if 'first' in w else 'last'} {w.get('first') or w.get('last')} bars"
         )
@@ -476,10 +535,31 @@ class _Work:
         some = self.choose()
         a, b = min(x.start for x in some), max(x.start + x.bars for x in some)
         at = bar_of(self.song, self.plan["to"], b - a)
+        gone = self.under(at, at + b - a) if at >= b - EDGE or at + b - a <= a + EDGE else 0
         new = self.again(some, at - a)
         self.settle(new)
         self.see(new)
+        if gone and not self.more:
+            self.more = "It takes the place of what was there"
         return f"{self.label()}{self.inside()}: copied to {_bar(at)}"
+
+    def under(self, a: float, b: float) -> int:
+        """What the same part plays where a copy of it goes: it makes room."""
+        w: Plan = self.plan.get("window") or {}
+        parts = self.plan.get("parts")
+        if not parts and not (w and not {"tracks", "name", "this", "but"} & set(self.plan)):
+            return 0
+        held, self.plan = (
+            self.plan,
+            {"window": {"from": a, "to": b}, **({"parts": parts} if parts else {})},
+        )
+        try:
+            old = [x for x in self.choose() if not isinstance(x, model.Outside)]
+        except ValueError:  # nothing there
+            old = []
+        self.plan = held
+        self.drop(cast("list[Item]", old))
+        return len(old)
 
     def again(self, some: list[Item], by: float) -> list[Item]:
         out: list[Item] = []
@@ -770,14 +850,21 @@ class _Work:
         """What Create does to a part of its loop, to the same part here."""
         how, song, p = str(self.plan["how"]), self.song, self.plan
         parts = [str(k) for k in cast("list[Any]", p.get("parts") or [])]
-        whole = {k: v for k, v in p.items() if k != "parts"}
+        kept: Plan = p.get("but") or {}
+        spare = [str(k) for k in cast("list[Any]", kept.get("parts") or [])]
+        whole = {k: v for k, v in p.items() if k not in ("parts", "but")}
         self.plan = whole  # the clips stay as they are: only channels are looked for in them
         there = bool(p.get("window")) and how in ("louder", "quieter")  # by its notes, only there
         shared = how in SOUND and not there
         clips = [x for x in self.choose(cut=not shared) if isinstance(x, model.Clip)]
         self.plan = p
 
+        if kept.get("tracks"):
+            clips = [x for x in clips if x.lane not in kept["tracks"]]
+
         def those(pat: model.Pattern, loose: bool) -> set[int]:
+            if spare:
+                return pat.channels() - self.channels(pat, spare, loose)
             return self.channels(pat, parts, loose) if parts else pat.channels()
 
         pats = {c.pattern: q for c in clips if (q := song.pattern(c.pattern)) is not None}
@@ -807,6 +894,11 @@ class _Work:
                 why = f"It's as {'loud' if how == 'louder' else 'quiet'} as it goes there"
                 continue
             kinds = {str(c): _kind(song, q, c) for c in chans}
+            if how == "lock":  # the kick may be on another track
+                where = next((c.start - c.offset for c in clips if c.pattern == q.id), 0.0)
+                under = _heard(song, max(0.0, where), q.bars, _kicks)
+                rows = under.roll.values() if under else ()
+                ask["kicks"] = sorted({n[0] for row in rows for n in row if n[0] < q.steps()})
             try:
                 create.change(
                     cast("Studio", desk),
@@ -973,7 +1065,12 @@ def _harder(pat: model.Pattern, ch: int, by: float) -> bool:
     return pat != was
 
 
-def _heard(song: model.Project, a: float, bars: int) -> model.Pattern | None:
+def _kicks(song: model.Project, pat: model.Pattern) -> list[int]:
+    return sorted(channels_of(song, pat, ["kick"]))
+
+
+def _heard(song: model.Project, a: float, bars: int,
+           which: Callable[[model.Project, model.Pattern], Iterable[int]] | None = None) -> model.Pattern | None:  # fmt: skip
     """The tunes that play on the main playlist in these bars, as one loop."""
     from fruitylang.studio import making
 
@@ -983,7 +1080,7 @@ def _heard(song: model.Project, a: float, bars: int) -> model.Pattern | None:
         pat = song.pattern(c.pattern)
         if pat is None or c.mute or c.lane in off or c.start >= end or c.start + c.bars <= a:
             continue
-        for ch in making.tunes_in(song, pat):
+        for ch in (which or making.tunes_in)(song, pat):
             row = out.roll.setdefault(str(ch), [])
             for n, size, note, vel in making.notes_of(pat, ch):
                 at = c.start - c.offset + n / 16  # each time round, inside the clip and the stretch
@@ -996,12 +1093,16 @@ def _heard(song: model.Project, a: float, bars: int) -> model.Pattern | None:
 
 
 def _told(how: str, value: float, what: str) -> str:
+    if how == "sound" and what in create.PARTS:
+        return f"{create.PARTS[what].label.lower()} now"
     return {
         "tune": "in key", "louder": "louder", "quieter": "quieter", "tight": "notes on the grid", "busier": "busier",
         "simpler": "simpler", "octave": f"an octave {'down' if value < 0 else 'up'}", "sound": "another sound",
         "swing": "swinging" if value > 0 else "straight", "human": "played by hand", "quick": "double time",
         "slow": "half time", "reverse": "backwards", "harmony": "in harmony", "roll": "a roll at the end",
-        "fill": "a fill at the end", "dry": "no effects", "level": f"{value:g}%",
+        "fill": "a fill at the end", "lock": "with the kick", "short": "shorter notes", "long": "longer notes",
+        "broken": "one note at a time", "strum": "strummed", "sevenths": "with sevenths",
+        "thin": f"every {({2: 'second', 3: 'third'}).get(int(value), f'{value:g}th')} one gone", "dry": "no effects", "level": f"{value:g}%",
         "transpose": f"{'down' if value < 0 else 'up'} {abs(value):g}",
         "pan": "to the left" if value < 0 else "to the right" if value > 0 else "in the middle",
         "fx": f"{what} off" if value <= -9 else f"less {what}" if value < 0 else f"more {what}",

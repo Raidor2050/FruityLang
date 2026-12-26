@@ -53,7 +53,22 @@ def plain(t: str) -> str:
         out,
     )
     out = re.sub(r"^drop (?:in |me |us )?(?=(?:a|an|some|another)\b)", "add ", out)
+    # "louder than the snare": that it should be louder is what counts
+    out = re.sub(
+        rf"(\b(?:\w+er|(?:more|less) \w+)) than (?:(?:the|my|our) )?(?:{names()}|it (?:is|was)(?: now)?|before|now|everything(?: else)?|the rest)$",
+        r"\1",
+        out,
+    )
     return out.strip() or t
+
+
+def names() -> str:
+    """Every word for a part, as a pattern."""
+    return _names()
+
+
+def undoes(t: str) -> bool:
+    return _all(t, _UNDO)
 
 
 # ── what is wrong with it, what is wanted of it ──────────────────────────
@@ -71,7 +86,9 @@ FEELS = {  # make it ... -> the chords' mood
     r"romantic|sexy|sensual|love song": "romantic", r"blues(y|ier)?": "blues",
     r"poppy|poppier|catchy|catchier": "pop",
 }  # fmt: skip
-_UNDO = (r"(oops|whoops|woops|revert|roll back|undo)( it| that| this| the last (one|thing|change))?|"
+_UNDO = (r"(?:(?:go|put it|take it|change it|set it|bring it|get it|put everything) )?back to (?:how|what|the way) it (?:was|sounded)(?: before)?|"
+         r"take (?:that|it) back|(?:put|change) (?:it|that) back(?: (?:how|the way) it was)?|(?:like|the way) it was(?: before)?|"
+         r"(oops|whoops|woops|revert|roll back|undo)( it| that| this| the last (one|thing|change))?|"
          r"(thats|that was|this is|its) (wrong|a mistake|not (it|right|what i (want|wanted|meant|said|asked for)))|"
          r"nah( .*)?|nope( .*)?|no no( no)?|no (not that|thats wrong|i didnt .*|go back|undo.*|dont)|(that was )?my bad|"
          r"i didnt (want|mean|ask for|say) (that|it|this)|go back( one| a step)?|(it was|it sounded) better before|"
@@ -441,10 +458,34 @@ def swap(t: str) -> Wish | None:
             continue
         said, new = m["all"], _of(m["all"])
         old = _of(m["x"]) if m["x"] else ""
+        if re.search(r"\bbeats?$", said) and re.search(r"\b(?:on|with|as) (?:the |every )", t):
+            return None  # "a crash on the first beat": a place
         if old == new or not new:
             return None
         return {"do": "become", "part": old, "what": new, "said": said}
     return None
+
+
+def thinned(t: str, part: str) -> Wish | None:
+    """ "Remove every second kick"."""
+    m = re.fullmatch(
+        rf"(?:remove|delete|drop|mute|take out|lose|skip|cut|kill|get rid of|take away|leave out) every (?P<n>\w+) {_x()}(?: hits?| notes?)?(?: out)?",
+        t,
+    )
+    nth = {
+        "other": 2,
+        "second": 2,
+        "2nd": 2,
+        "third": 3,
+        "3rd": 3,
+        "fourth": 4,
+        "4th": 4,
+        "eighth": 8,
+        "8th": 8,
+    }
+    if not m or m["n"] not in nth:
+        return None
+    return {"do": "thin", "part": part, "value": float(nth[m["n"]])}
 
 
 def loudness(t: str, part: str) -> Wish | None:
@@ -456,6 +497,18 @@ def loudness(t: str, part: str) -> Wish | None:
     y = _x("y")
     if re.search(r"\b(?:half|halve|50 percent)\b.*\bvolume\b|\bhalf as loud\b", t):
         return down
+    here = r"(?: (?:in|on) (?:it|there|here|this|the (?:mix|song|loop|beat)))*"
+    if re.fullmatch(
+        rf"(?:(?:theres|there is|its got|it has|ive got|weve got|got|thats|thats got) )?(?:way |far |just |a bit |a little )*too much {y}{here}",
+        t,
+    ):
+        return {**down, "value": 0.0}
+    if re.fullmatch(
+        rf"(?:(?:theres|there is|thats) )?not enough {y}{here}|"
+        rf"(?:(?:i|we|it) )?(?:want|need|needs) (?:a (?:little |tiny )?(?:bit|little|lot|touch) |way |much |some |even )*more {_x('z')}{here}",
+        t,
+    ):
+        return up
     if re.search(r"\bdouble the volume\b|\btwice as loud\b", t):
         return up
     m = re.search(r"\bat ((?:\w+ )?\w+) percent\b", t)
@@ -643,7 +696,7 @@ def playing(t: str, part: str) -> Wish | None:
         ):
             return {"do": "slow", "part": part}
     if re.fullmatch(
-        rf"(?:fewer|less busy) {x}|{y} (?:{_BE} )?{_TOO}? ?busy|less notes(?: on {_x('z')})?|fewer notes(?: .*)?|not so many {_x('w')}",
+        rf"(?:fewer|less busy) {x}|{y} (?:{_BE} )?{_TOO}? ?busy|less notes(?: on {_x('z')})?|fewer notes(?: .*)?|not so many {_x('w')}|(?:(?:theres|there are|its got) )?(?:way |far )?too many {_x('v')}",
         t,
     ):
         return {"do": "simpler", "part": part}
@@ -769,7 +822,17 @@ def order(t: str, part: str) -> Wish | None:
     """The first of all these that the words ask for. `t`: after `plain`."""
     if re.search(r"\b(that (goes|go|sounds)( like)?|like this|goes like( this)?)$", t):
         return None  # a hum follows
-    found = (about_it(t) or speed(t) or pitch(t, part) or _mood(t) or swap(t) or tone(t, part)
+    if (
+        part
+        and _all(
+            t,
+            rf"(?:play|turn|make|change|do|have) {_x()} (?:as|into|to|like|in)?(?: an?| some)? ?(?:arpeggios?|arps?|broken(?: chords?| up)?|arpeggiated|one note at a time)|arpeggiate {_x('y')}",
+        )
+        and re.search(r"\bchords?\b|\bpads?\b|\bkeys\b|\bpiano\b|\bguitar\b|\bstrings\b", t)
+    ):
+        found = re.search(r"\b(chords?|pads?|keys|piano|guitar|strings)\b", t)
+        return {"do": "broken", "part": _of(found[0]) if found else "chords"}
+    found = (about_it(t) or thinned(t, part) or speed(t) or pitch(t, part) or _mood(t) or swap(t) or tone(t, part)
              or playing(t, part) or drum(t, part))  # fmt: skip
     if found is None and part:
         found = loudness(t, part) or presence(t, part) or taste(t, part)

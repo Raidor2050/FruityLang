@@ -13,6 +13,8 @@ const mnSong = () => ({ clips: P.clips, automation: P.automation || [], outside:
 
 // ── what was said about it ───────────────────────────────────────────────
 /** One command for the main playlist: do it, say it, and show it on the map. */
+/** Where the song is, for "drop the drums for four bars": the next bar while it plays, or where the play line was put. */
+const mnAt = () => (mode !== "song" ? undefined : playing ? Math.floor(bar) + 1 : paused ? Math.floor(paused.bar) : startBar || undefined);
 async function mnDo(cmd, small) {
   const plan = cmd.plan || {};
   if (plan.ask) { MN.ask = { ...cmd, plan: { ...plan, ask: false } }; return crSay("On the main playlist?", small, [["Yes", () => mnYes(small)], ["No", () => { MN.ask = null; crSay("Then say it for the loop", "“Move” and “quantize” with bars are for the main playlist. Create's sections go by name: “move the drop before the verse”"); }]]); }
@@ -20,7 +22,7 @@ async function mnDo(cmd, small) {
   if (plan.act === "?") return crSay("What should it do on the main playlist?", small, mnIdeas());
   if (plan.act === "stop") { if (playing) stop(); CR.staged = CR.playingMine = false; crFacts(); return crSay("Stopped", small); }
   let r; const before = mnShot();
-  try { await save(); r = await api("POST", "/create/main", { plan, last: MN.last, selected: P.clips.filter(c => isPicked(c.id)).map(c => c.id) }, { quiet: true }); } catch (e) { return crFail(e, small); }
+  try { await save(); r = await api("POST", "/create/main", { plan, at: mnAt(), last: MN.last, selected: P.clips.filter(c => isPicked(c.id)).map(c => c.id) }, { quiet: true }); } catch (e) { return crFail(e, small); }
   if (plan.act === "play") { mnOpen(before, []); await mnPlay(r.bar); return crSay(r.said, small, [["Stop", () => crDo({ do: "stop" })], ["Show it", () => mnShow([], r.bar)]]); }
   if (plan.act === "show") return mnShow([], r.bar);
   if (!r.changed) { mnOpen(before, []); return crSay(r.said, small, mnIdeas()); }
