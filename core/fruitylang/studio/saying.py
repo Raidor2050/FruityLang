@@ -45,7 +45,8 @@ _WORDS = [
     (r"\bbasses\b", "bases"), (r"\bbass(lines?)?\b", r"base\1"), (r"\bBasses\b", "Bases"), (r"\bBass(lines?)?\b", r"Base\1"), (r"\bleads?\b(?= (?:sound|line|synth|melody|vocal|part|in|is|has|was|plays)|[.,:;!?]|$)", "leed"),
     (r"(?<=\bthe )lead\b|(?<=\ba )lead\b|(?<=\bnew )lead\b", "leed"), (r"\bLead\b(?=[:,. ])", "Leed"),
     (r"\breese\b", "reece"), (r"\bReese\b", "Reece"), (r"\barps?\b", "arp"), (r"\bdubstep\b", "dub step"), (r"\bappoggiatura\b", "appodge atoora"),
-    (r"\bVoiceNox\b", "Voice Nox"), (r"\bCutieRuti\b", "Cutie Ruti"), (r"\bAlleyWoop\b", "Alley Woop"), (r"\bStationWagon\b", "Station Wagon"), (r"\bFruityLang\b", "Fruity Lang"), (r"\bLangLibrary\b", "Lang Library"),
+    (r"\bVoiceNox\b", "Voice Nox"), (r"\bCutieRuti\b", "Cutie Ruti"), (r"\bAlleyWoop\b", "Alley Woop"), (r"\bStationWagon\b", "Station Wagon"), (r"\bFruityLang\b", "Fruity Lang"), (r"\b([Bb])raam(s?)\b", r"\1rahm\2"), (r"\bspiccato\b", "spick ah toe"), (r"\bpizzicato\b", "pitsi cah toe"), (r"\btimpani\b", "timpany"),
+    (r"\bLangLibrary\b", "Lang Library"),
 ]  # fmt: skip
 _RULES = [(re.compile(a), b) for a, b in (*_UNITS, *_WORDS)]
 

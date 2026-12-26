@@ -72,8 +72,8 @@ DRUM = "drums"
 GROUPS = (
     (DRUM, ("kick", "snare", "clap", "hats", "open", "perc", "shaker", "rim", "ride", "tom", "conga")),
     ("bass", ("sub", "808", "bass", "log")),
-    ("chords", ("chords", "pad", "keys", "organ", "stab", "strings", "guitar", "arp", "harp")),
-    ("tune", ("lead", "pluck", "bell", "mallet", "flute", "sax", "brass", "vocal")),
+    ("chords", ("chords", "pad", "keys", "organ", "stab", "strings", "guitar", "arp", "harp", "orchestra")),
+    ("tune", ("lead", "pluck", "bell", "mallet", "flute", "sax", "brass", "vocal", "winds")),
 )  # fmt: skip
 CALL = {DRUM: "drums", "bass": "a bass", "chords": "chords", "tune": "a melody"}
 

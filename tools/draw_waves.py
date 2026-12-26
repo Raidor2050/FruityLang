@@ -35,9 +35,11 @@ COLUMNS = 48
 TEMPO = 120.0
 SECONDS = 2.0  # one bar
 HELD = 1.25  # how long the note is held, so what comes after it shows too
-LONG = {"Impacts": 3}  # these groups ring this many times longer, and so does their picture
+# these groups ring this many times longer, and so does their picture
+LONG = {"Impacts": 3, "Braams": 3, "Rolls": 2, "Wobbles": 2}
 DEEP = (*LOW, "Glides", "Growls", "Impacts")  # played on a low key
-CHORD = ("Pads", "Keys", "Pianos", "Choir", "Strings", "Organs", "Arps", "Voices", "Ambience")
+CHORD = ("Pads", "Keys", "Pianos", "Choir", "Strings", "Organs", "Arps", "Voices", "Ambience",
+         "Orchestra")  # fmt: skip
 # one bar for a kit: (eighth, key); 36 is the kick, 38 the snare, 42 the hat
 BAR = ((0, 36), (0, 42), (1, 42), (2, 38), (2, 42), (3, 42), (4, 36), (4, 42), (5, 36), (6, 38),
        (6, 42), (7, 46))  # fmt: skip

@@ -1150,6 +1150,19 @@ Impacts | Heartbeat Under Concrete | quake=.7 quake_len=.35 e_d=.25 a_level=.6 f
 = drive=.3 low=3 glue=.45 polish=.25 anchor=1 speakers=.3
 Drums | Floor Shaker Kit | kit=Trap drive=.42 drive_type=Tube volume=-21.6
 Drums | Sound System Kit | kit=Drum_and_bass low=4 rev=.08 volume=-16.4
+= a_wave=Sine a_level=.8 sub=.7 sub_oct=-1 sub_clean=.7 mode=Mono e_a=.003 e_d=2 e_s=.7 e_r=.4 f_type=Low_24 f_cut=320 noise=.18 noise_tone=.1 drive=.25 drive_type=Tube rev=.3 rev_size=.7 rev_tone=.08 width=.35 vel=.3 anchor=1 speakers=.2
+Rumbles | Tectonic Lullaby | l_amp=.4 l_sync=1/2 l_shape=Drift volume=-2.3
+Rumbles | Windows Rattle | l_amp=.75 l_rate=17 drive=.35 speakers=.35 volume=-3.0
+Rumbles | Three Floors of Speakers | sub=1 a_level=.5 drive=.12 noise=.05 rev=.1 volume=1.8
+Rumbles | Thunder Rolling In | noise=.45 noise_tone=.18 e_a=.6 e_r=1.6 l_amp=.5 l_rate=5 l_shape=Random rev=.6 rev_size=1 volume=-3.8
+Rumbles | Submarine | f_cut=180 e_a=.15 glide=.2 mode=Legato rev=.45 rev_size=.95 wow=.2 volume=-3.2
+Rumbles | Truck Outside | a_wave=Saw f_cut=110 l_amp=.6 l_rate=11 noise=.1 drive=.4 volume=-1.0
+Rumbles | Chest Pressure | e_a=.02 sub=1 a_level=.3 pump=.55 noise=0 rev=0 f_cut=90 volume=4.7
+Rumbles | Aftershock | quake=.95 quake_len=3.6 e_s=.2 e_d=3 l_amp=.45 l_rate=8 rev=.4 volume=-11.1
+Rumbles | Rolling Thunderhead | roll=After_the_kick roll_len=.65 e_r=.06 rev=.45 pump=.6 volume=-0.4
+Rumbles | Lava Under Ice | a_wave=Triangle fm=.2 b_wave=Sine b_semi=-12 g_s=1 f_cut=240 l_cut=.2 l_rate=.3 l_shape=Drift drive=.4 volume=-6.7
+Rumbles | Sixteen Hertz Prayer | a_level=.5 sub=1 sub_oct=-2 e_a=.1 speakers=.5 l_amp=.3 l_rate=2 volume=1.2
+Rumbles | Engine Room Floor | roll=Straight_16ths roll_len=.8 roll_accent=.5 a_wave=Warm f_cut=170 drive=.35 e_r=.05 volume=-5.0
 
 @ cutieruti | CutieRuti | synth | Morning | Instrument/Synth | A warm ata ruti, wide awake, and a sunrise fit for a palace | ffc562 fff3d6 ff7e5f
 * Sunrise = f_cut+.3 high+.3 rev+.15
@@ -1675,3 +1688,260 @@ Subs | Resting Pulse | l1_shape=Drawn l1_sync=1/2 l1_smooth=.6 s1_1=1 s1_2=.4 s1
 Effects | Up We Go | a_table=Stack a_pos=.4 l1_shape=Rise l1_sync=2_bars l1_mode=Once l2_shape=Square l2_rate=6 l2_smooth=.15 noise=.1 noise_type=Air f_cut=900 e_a=.05 e_s=1 e_r=1.4 a_uni=7 a_det=.3 rev=.42 rev_size=.85 delay=.24 d_time=1/8 vel=.2 life=.2 width=.7 mid_f=3000 mid=-2 m1_src=LFO_1 m1_to=Filter_1_Cutoff m1_amt=.45 m2_src=LFO_1 m2_to=Noise m2_amt=.3 m3_src=LFO_1 m3_to=LFO_2_Speed m3_amt=.6 m4_src=LFO_2 m4_to=Volume m4_amt=.3 m5_src=LFO_1 m5_to=A_Detune m5_amt=.2 m6_src=Rush m6_to=LFO_1_Speed m6_amt=.4 m7_src=Tension m7_to=Drive m7_amt=.2 volume=-6.6
 Effects | Deep Inhale | anchor=1 locut=38 a_table=Choir a_pos=.3 noise=.35 noise_type=Pink e_a=2.4 e_c=-.6 e_r=1.8 f_cut=500 h_a=2.6 h_s=1 h_c=-.5 h_r=1.2 sub=.3 sub_oct=0 e_s=1 a_uni=7 a_det=.3 rev=.42 rev_size=.85 delay=.24 d_time=1/8 vel=.2 life=.2 width=.7 mid_f=3000 mid=-2 m1_src=Envelope_3 m1_to=Filter_1_Cutoff m1_amt=.55 m2_src=Envelope_3 m2_to=A_Position m2_amt=.4 m3_src=Rush m3_to=LFO_1_Speed m3_amt=.4 m4_src=Tension m4_to=Drive m4_amt=.2 volume=-8.1
 Effects | Sparkle Drop | a_table=Glass a_pos=.5 a_uni=2 b_table=Bells b_oct=1 b_level=.4 l1_shape=Drawn l1_sync=1_bar l1_mode=Once l1_smooth=.05 s1_1=1 s1_2=.72 s1_3=.86 s1_4=.5 s1_5=.72 s1_6=.3 s1_7=.5 s1_8=.1 s1_9=.3 s1_10=-.1 s1_11=.1 s1_12=-.3 s1_13=-.1 s1_14=-.5 s1_15=-.3 s1_16=-.5 l2_shape=Random l2_sync=1/16 e_a=.002 e_d=2.2 e_s=0 e_r=1.6 delay=.4 d_fb=.6 d_time=1/16 shimmer=.4 sub=.3 sub_oct=-1 p_amt=0 a_det=.3 rev=.42 rev_size=.85 vel=.2 life=.2 width=.7 mid_f=3000 mid=-2 m1_src=LFO_1 m1_to=Pan m1_amt=.6 m2_src=LFO_1 m2_to=A_Position m2_amt=.4 m3_src=LFO_2 m3_to=Volume m3_amt=.7 m4_src=LFO_2 m4_to=B_Position m4_amt=.4 m5_src=Rush m5_to=LFO_1_Speed m5_amt=.4 m6_src=Tension m6_to=Drive m6_amt=.2 volume=-0.9
+
+@ nightfreight | Night Freight | synth | Melodic techno | Instrument/Synth | Rolling subs that carry a whole room on one held key | 6f7bff e6e9ff 12e0c8
+* Rumble = sub+.3 low+.3 noise+.1
+* Movement = roll_move+.8 f_env+.08
+* Length:.5 = roll_len+.7 e_d+.2 e_r+.15
+* Open = f_cut+.45 high+.1
+* Dirt = drive+.6 f_drive+.4
+* Duck = pump+.9
+* Haze = rev+.35 rev_size+.3 chorus+.2
+* Phone = speakers+.9
+= roll=After_the_kick roll_len=.5 roll_accent=.5 roll_move=.35 a_wave=Saw a_level=.5 sub=.85 sub_oct=-1 sub_clean=1 mode=Mono e_a=.002 e_d=.3 e_s=.6 e_r=.035 f_type=Low_24 f_cut=150 f_res=.18 f_env=.22 g_d=.11 vel=.3 anchor=1 speakers=.25 width=.4 pump=.3
+Rolls | Night Freight | roll_move=.45 drive=.15 volume=5.2
+Rolls | Last Carriage | roll=Warehouse f_cut=190 f_env=.28 roll_move=.55 drive=.2 drive_type=Tube volume=6.2
+Rolls | Sleeper Car | f_cut=95 f_env=.12 a_wave=Triangle a_level=.7 roll_move=.2 pump=.45 volume=10.2
+Rolls | Signal Lights | roll=Three_and_three a_wave=Square f_cut=210 f_res=.32 f_env=.3 g_d=.09 delay=.08 d_time=1/8_dot volume=12.0
+Rolls | Under the Bridge | roll=Straight_16ths roll_accent=.7 roll_move=.6 f_cut=130 rev=.10 rev_size=.7 rev_tone=.2 volume=9.4
+Rolls | Iron Rails | roll=Gallop a_wave=Buzz f_cut=230 f_drive=.35 drive=.3 drive_type=Tube roll_len=.35 volume=11.3
+Rolls | Long Tunnel | roll=Long_road f_cut=170 rev=.18 rev_size=.9 rev_tone=.2 roll_move=.7 roll_len=.62 volume=9.2
+Rolls | Switchyard | roll=Two_behind a_uni=2 a_det=.25 f_cut=260 f_res=.25 f_env=.3 roll_accent=.35 volume=10.9
+Rolls | Diesel Heart | roll=Straight_8ths e_d=.5 e_s=.8 f_cut=120 f_drive=.5 drive=.35 roll_len=.7 volume=-5.0
+Rolls | Third Rail | roll=Triplets a_wave=Pulse f_cut=240 f_res=.4 f_env=.32 g_d=.08 drive=.2 volume=1.7
+Rolls | Freight Elevator | roll=Tumble roll_swing=.35 a_wave=Warm f_cut=200 roll_move=.5 phaser=.15 volume=9.1
+Rolls | Empty Platform | roll=Offbeat roll_len=.75 e_s=.9 e_r=.08 f_cut=180 a_uni=3 a_det=.3 width=.55 rev=.12 rev_size=.85 rev_tone=.3 volume=11.1
+Rolls | Four in the Morning | roll=Slow_walk a_wave=Hollow f_cut=260 f_env=.2 glide=.05 rev=.15 rev_size=.8 rev_tone=.25 volume=12.0
+Rolls | Coal Dust | roll=32nds roll_len=.4 roll_accent=.75 noise=.05 noise_tone=.3 f_cut=170 f_drive=.3 volume=7.0
+= roll=Warehouse roll_len=.5 roll_accent=.55 roll_move=.6 a_wave=Saw a_level=.5 a_uni=2 a_det=.2 b_wave=Saw b_semi=12 b_level=.22 b_uni=3 b_det=.3 sub=.8 sub_oct=-1 sub_clean=1 mode=Mono e_a=.002 e_d=.3 e_s=.5 e_r=.05 f_type=Low_24 f_cut=420 f_res=.3 f_env=.3 g_d=.13 vel=.35 anchor=1 speakers=.15 width=.55 pump=.3 life=.2
+Basses | Glass Horizon | f_cut=520 delay=.14 d_time=1/8_dot d_tone=.35 rev=.16 rev_size=.85 rev_tone=.4 volume=8.3
+Basses | Red Moon Line | roll=After_the_kick l_cut=.3 l_sync=4_bars l_shape=Triangle f_res=.42 volume=8.4
+Basses | Machine Prayer | roll=Straight_16ths a_wave=Growl f_cut=380 l_warp=.4 l_sync=2_bars drive=.25 volume=1.5
+Basses | Copper Wire | roll=Three_and_three fm=.35 b_semi=7 a_wave=Sine g_d=.08 f_cut=2400 f_env=.15 f_res=.1 b_level=0 drive=.2 volume=4.4
+Basses | Velvet Engine | roll=Gallop a_wave=Soft_saw a_uni=4 a_det=.35 f_cut=340 chorus=.2 roll_len=.66 volume=8.8
+Basses | Black Ice | roll=Long_road a_wave=Digital f_type=Band f_cut=700 f_res=.35 f_env=.3 sub=.95 phaser=.2 volume=11.7
+Basses | Acid Rain Coat | roll=Straight_16ths a_wave=Square a_uni=1 b_level=0 f_cut=230 f_res=.72 f_env=.45 g_d=.1 glide=.04 drive=.35 drive_type=Tube volume=-2.0
+Basses | Dawn Patrol | roll=Offbeat a_uni=5 a_det=.4 f_cut=700 f_env=.2 e_s=.8 roll_len=.8 rev=.22 rev_size=.9 width=.65 volume=11.0
+= a_wave=Sine a_level=.9 sub=.5 sub_oct=-1 sub_clean=1 mode=Mono e_a=.004 e_d=1.2 e_s=.9 e_r=.10 f_type=Low_24 f_cut=400 vel=.25 anchor=1 speakers=.2 width=.3
+Subs | Held Breath | pump=.7 volume=4.2
+Subs | Bedrock | sub=.9 a_level=.6 f_cut=140 drive=.12 volume=1.0
+Subs | Slow Tide | l_amp=.45 l_sync=1_bar l_shape=Sine sub=.7 volume=1.9
+Subs | Pressure Door | a_wave=Triangle f_cut=180 f_env=.2 g_d=.3 drive=.25 drive_type=Tube volume=-5.6
+Subs | Magnetic North | glide=.12 mode=Legato vib=.15 vib_rate=3 a_wave=Triangle f_cut=260 volume=2.1
+Subs | Floor Plan | roll=Straight_8ths roll_len=.72 roll_accent=.3 e_r=.04 e_a=.003 volume=2.2
+= quake=.7 quake_len=1.4 a_wave=Sine a_level=.5 sub=.6 sub_oct=-1 sub_clean=1 mode=Mono e_a=.002 e_d=.6 e_s=.5 e_r=.2 noise=.22 noise_tone=.12 f_type=Low_24 f_cut=130 rev=.45 rev_size=.75 rev_tone=.08 vel=.3 anchor=1 width=.4 pump=.6 drive=.25 drive_type=Tube
+Rumbles | Warehouse Floor | roll=After_the_kick roll_len=.6 quake=.35 quake_len=.25 volume=1.0
+Rumbles | Generator Room | roll=Straight_16ths roll_accent=.6 quake=.3 quake_len=.2 rev=.55 volume=-0.0
+Rumbles | Subway Below | quake=.9 quake_len=2.4 pump=.75 rev=.6 volume=-2.3
+Rumbles | Tail of the Kick | e_s=0 e_d=.45 quake=.8 quake_len=.7 rev=.7 rev_size=.6 pump=.9 volume=4.6
+Rumbles | Thunder Under Glass | noise=.4 noise_tone=.2 l_amp=.5 l_sync=1/4_trip rev=.65 rev_size=.95 phaser=.2 volume=-0.2
+Rumbles | Distant Freight | roll=Two_behind quake=.4 quake_len=.35 rev=.8 rev_size=1 pump=.7 f_cut=100 volume=4.3
+
+@ jawbreaker | Jawbreaker | synth | Dubstep | Instrument/Synth | Basses that talk, chew and scream | b4ff1f f3ffd6 ff2bd1
+* Mouth = growl_open+.7
+* Chew:.5 = growl_move+.8 l_cut+.15
+* Bite = growl_bite+.6 drive+.3
+* Phrase = wob_vary+.9
+* Weight = sub+.4 low+.2
+* Metal = fm+.55 crush+.15
+* Press = polish+.6 glue+.5
+* Space = rev+.35 delay+.2 width+.2
+= growl=Talk growl_open=.15 growl_move=.7 growl_bite=.55 growl_wide=.45 a_wave=Growl a_level=.75 a_uni=2 a_det=.15 b_wave=Saw b_level=.25 b_semi=0 sub=.75 sub_oct=-1 sub_clean=1 mode=Mono e_a=.002 e_d=1 e_s=1 e_r=.05 f_type=Low_12 f_cut=6k l_sync=1/4 l_shape=Sine vel=.3 anchor=1 polish=.45 glue=.35 width=.55
+Growls | Say It Again | l_sync=1/4 volume=-4.2
+Growls | Yoi Yoi | growl=Yoi l_sync=1/8 l_shape=Triangle growl_open=.05 growl_move=.95 volume=-4.2
+Growls | Big Mouth | growl=Yell growl_open=.3 growl_move=.6 l_cut=.35 f_cut=1400 l_sync=1/4_trip volume=-4.7
+Growls | Bubblegum Wrecker | growl=Chew l_sync=1/8 growl_move=.9 a_wave=Digital a_shape=.3 volume=-4.7
+Growls | Sore Throat | growl=Throat growl_bite=.75 a_wave=Saw a_uni=3 a_det=.3 l_sync=1/2 volume=-4.4
+Growls | Swamp Gargle | growl=Gargle l_sync=1/8_trip growl_bite=.6 noise=.06 volume=-4.4
+Growls | Loudspeaker | growl=Robot growl_open=.25 l_shape=Square l_sync=1/8 crush=.12 volume=-4.9
+Growls | Paper Shredder | growl=Tear growl_bite=.8 l_sync=1/16 l_cut=.45 f_cut=900 l_shape=Fall volume=-4.4
+Growls | Tin Man | growl=Metal fm=.4 g_s=1 b_semi=7 b_level=0 l_sync=1/4_dot volume=-0.7
+Growls | Gearbox | growl=Machine fm=.3 g_s=1 b_level=.1 l_sync=1/8 l_shape=Rise growl_bite=.65 volume=-4.2
+Growls | Laser Dentist | growl=Zap l_sync=1/8 l_shape=Fall growl_open=.1 growl_move=.9 fm=.25 g_s=1 volume=-3.7
+Growls | Alley Dog | growl=Yell a_wave=Voice_Ah a_shape=.4 growl_bite=.8 e_d=.35 e_s=.3 l_sync=1/2 l_shape=Fall volume=1.2
+Growls | Two Faced | growl=Yoi wob=Half_and_half wob_vary=.4 volume=-4.0
+Growls | Wet Concrete | growl=Throat a_wave=Warm f_cut=900 l_cut=.4 l_sync=1/4 growl_bite=.35 growl_wide=.25 volume=-2.9
+= growl=Talk growl_open=.2 growl_move=.6 growl_bite=.6 growl_wide=.5 a_wave=Growl a_level=.75 a_uni=2 a_det=.2 b_wave=Saw b_level=.3 sub=.75 sub_oct=-1 sub_clean=1 mode=Mono e_a=.002 e_d=1 e_s=1 e_r=.05 f_type=Low_24 f_cut=1500 l_cut=.4 vel=.3 anchor=1 polish=.5 glue=.4 width=.55 wob=Speeding_up wob_vary=.35
+Wobbles | Runaway Train of Thought | f_res=.2 volume=-4.4
+Wobbles | Winding Down | wob=Slowing_down growl=Gargle volume=-4.1
+Wobbles | Triplet Trouble | wob=Trips_and_rolls growl=Yoi volume=-3.7
+Wobbles | St-St-Stutter | wob=Stutter growl=Chew l_shape=Fall wob_vary=.6 volume=-4.4
+Wobbles | Call Me Back | wob=Call_and_answer growl=Yell wob_vary=.7 volume=-4.7
+Wobbles | Horse Drawn | wob=Gallop l_shape=Fall growl=Machine volume=-4.2
+Wobbles | Lopsided Grin | wob=Lopsided l_shape=Fall growl=Robot wob_vary=.6 volume=-5.0
+Wobbles | Whole Conversation | wob=Conversation wob_vary=.9 growl=Talk volume=-4.3
+Wobbles | Sprinkler | wob=Machine_gun l_shape=Square growl=Tear growl_bite=.45 volume=-5.7
+Wobbles | Eight Bar Argument | wob=Fill_at_the_end wob_vary=.75 growl=Throat growl_bite=.7 volume=-4.6
+Wobbles | Old School Wobble | wob=Steady wob_vary=0 growl=Off l_sync=1/4_trip l_cut=.55 f_cut=300 f_res=.3 drive=.4 drive_type=Tube a_wave=Saw volume=-9.0
+Wobbles | Slow Chewing | wob=Steady wob_vary=0 growl=Chew l_sync=1/2 l_shape=Triangle growl_move=1 volume=-4.9
+= growl=Scream growl_open=.35 growl_move=.5 growl_bite=.7 growl_wide=.7 a_wave=Super a_level=.7 a_uni=5 a_det=.35 b_wave=Digital b_level=.3 b_semi=12 sub=.5 sub_oct=-2 sub_clean=1 mode=Mono glide=.03 e_a=.002 e_d=1 e_s=1 e_r=.06 f_type=Low_12 f_cut=9k l_sync=1/8 vel=.3 anchor=1 polish=.6 glue=.4 width=.7 locut=30
+Leads | Fire Alarm Soprano | p_amt=12 p_time=.12 volume=-7.8
+Leads | Sugar Rush | growl=Yoi growl_open=.4 l_shape=Triangle l_sync=1/16 rev=.12 volume=-6.5
+Leads | Angry Kettle | growl=Zap noise=.12 noise_tone=.9 l_shape=Rise l_sync=1/4 volume=-6.8
+Leads | Colour Bass Prism | growl=Metal chord=Minor_7 a_uni=3 growl_bite=.4 growl_move=.6 l_sync=1/8 chorus=.3 rev=.25 rev_size=.75 volume=-10.3
+Leads | Neon Choir Bites Back | growl=Yell a_wave=Voice_Ee chord=Fifth growl_bite=.45 rev=.22 delay=.12 volume=-10.2
+Leads | Pitch Siren | l_pitch=.6 l_sync=1/2 l_shape=Triangle growl=Scream growl_move=.2 volume=-7.7
+= growl=Robot growl_open=.4 growl_move=0 growl_bite=.6 a_wave=Growl a_level=.8 b_wave=Square b_level=.3 sub=.7 sub_oct=-1 sub_clean=1 mode=Mono e_a=.001 e_d=.12 e_s=0 e_r=.04 f_type=Low_12 f_cut=7k f_env=.3 g_d=.06 vel=.3 anchor=1 polish=.5 glue=.45 width=.5 p_amt=12 p_time=.02
+Stabs | Jaw Snap | strike=.4 volume=4.9
+Stabs | Hammer Tooth | growl=Metal fm=.5 e_d=.16 drive=.3 drive_type=Hard volume=-2.5
+Stabs | Pocket Knife | growl=Zap e_d=.07 p_amt=24 volume=8.5
+Stabs | Door Slam | growl=Tear e_d=.22 quake=.5 quake_len=.3 volume=1.7
+Stabs | Bitten Off | growl=Yell growl_open=.8 e_d=.18 l_sync=Free crush=.2 volume=3.6
+= a_wave=Sine a_level=.9 sub=.5 sub_oct=-1 sub_clean=.6 mode=Mono e_a=.003 e_d=1 e_s=.95 e_r=.08 f_type=Low_24 f_cut=900 vel=.25 anchor=1 speakers=.35 width=.3 drive=.2
+Subs | Under the Tongue | drive=.1 volume=-2.9
+Subs | Slow Molar | l_amp=.8 l_sync=1/4_trip a_wave=Triangle drive=.35 drive_type=Tube volume=-6.1
+Subs | Bone Conduction | a_wave=Square f_cut=170 f_drive=.4 speakers=.6 volume=-5.8
+Subs | Tooth Drill Down | p_amt=36 p_time=.3 e_s=.7 quake=.5 drive=.4 volume=-10.5
+= drive=.35 drive_type=Hard polish=.55 glue=.6 anchor=1 low=2 high=1
+Drums | Riot Shield Kit | kit=Trap drive=.5 volume=-15.9
+Drums | Steel Toe Kit | kit=Drum_and_bass crush=.1 volume=-15.0
+
+@ orchard | Orchard | synth | Orchestral | Instrument/Synth | A whole orchestra, grown from scratch | f2b95c fff3dc 8c2f39
+* Dynamics:.5 = stage_tone+.9 high+.08
+* Players:.6 = stage_size+.8
+* Bow and Breath:.4 = stage_air+.9
+* Vibrato:.5 = stage_shake+1
+* Ring:.5 = stage_ring+.9
+* Hall:.4 = rev+.5 rev_size+.25
+* Swell = l_amp+.55
+* Closer = polish+.45 high+.15 rev-.15
+= stage=Violins stage_level=.9 stage_tone=.5 stage_size=.65 a_level=0 e_a=0 e_s=1 e_r=.5 vel=.7 l_sync=2_bars l_shape=Triangle rev=.30 rev_size=.78 rev_tone=.42 width=.6 locut=30
+Strings | First Violins | volume=-9.9
+Strings | Violas in the Middle | stage=Violas volume=-4.8
+Strings | Cello Section | stage=Cellos volume=-6.0
+Strings | Double Basses | stage=Basses anchor=.6 volume=-9.1
+Strings | The Whole String Section | stage=Full_strings stage_size=.8 volume=-8.3
+Strings | Slow Strings | stage=Full_strings stage_how=Slow stage_tone=.35 stage_size=.9 e_r=1.2 rev=.4 volume=-5.2
+Strings | Held Back | stage=Full_strings stage_how=Muted stage_tone=.3 rev=.38 volume=-3.1
+Strings | Shivering | stage=Full_strings stage_how=Tremolo stage_tone=.55 volume=-5.8
+Strings | Nervous Violins | stage=Violins stage_how=Tremolo stage_tone=.7 stage_ring=.3 volume=-9.9
+Strings | Growing Light | stage=Full_strings stage_how=Swell stage_ring=.6 stage_tone=.75 e_r=.9 volume=-4.7
+Strings | Birdsong Trills | stage=Violins stage_how=Trill stage_tone=.55 volume=-6.8
+Strings | Struck Then Hushed | stage=Full_strings stage_how=Sforzando stage_tone=.8 volume=-4.4
+Strings | String Quartet at Home | stage=Full_strings stage_size=.08 stage_air=.55 rev=.16 rev_size=.4 volume=-8.2
+Strings | Warm Low Bed | stage=Cellos stage_how=Slow stage_tone=.3 chord=Octave rev=.4 rev_size=.9 volume=-4.9
+= stage=Full_strings stage_how=Short stage_level=1 stage_tone=.62 stage_size=.6 stage_ring=.35 a_level=0 e_a=0 e_s=1 e_r=.25 vel=.75 rev=.24 rev_size=.7 rev_tone=.45 width=.6 locut=30
+Short Notes | Short Strings | volume=5.3
+Short Notes | Pizzicato | stage_how=Plucked stage_ring=.5 e_r=.8 volume=0.5
+Short Notes | Cello Engine | stage=Cellos roll=Straight_16ths roll_len=.6 roll_accent=.6 stage_tone=.7 volume=4.4
+Short Notes | Chase Scene | stage=Full_strings roll=Three_and_three roll_accent=.55 stage_tone=.75 volume=5.0
+Short Notes | Horse and Rider | stage=Violas roll=Gallop stage_tone=.7 volume=4.9
+Short Notes | Clockmaker Violins | stage=Violins stage_how=Plucked roll=Straight_16ths roll_accent=.6 stage_ring=.4 volume=-0.6
+Short Notes | Brass Stabs | stage=Full_brass stage_tone=.85 volume=1.1
+Short Notes | Woodwind Chatter | stage=Woodwinds arp=Up arp_rate=1/16 arp_oct=2 arp_gate=.7 volume=1.2
+Short Notes | Bass Pizzicato | stage=Basses stage_how=Plucked stage_ring=.6 e_r=.9 anchor=.6 volume=-2.8
+= stage=Horns stage_level=.9 stage_tone=.55 stage_size=.6 a_level=0 e_a=0 e_s=1 e_r=.35 vel=.8 l_sync=2_bars l_shape=Triangle rev=.30 rev_size=.8 rev_tone=.4 width=.58 locut=30
+Brass and Winds | French Horns | volume=-2.4
+Brass and Winds | Horns Across the Valley | stage_tone=.3 stage_how=Slow rev=.5 rev_size=1 volume=2.1
+Brass and Winds | Trumpet Section | stage=Trumpets volume=-3.7
+Brass and Winds | Trumpets Held High | stage=Trumpets stage_tone=.9 chord=Octave volume=-5.0
+Brass and Winds | Trombones | stage=Trombones volume=-4.2
+Brass and Winds | Tuba | stage=Tuba anchor=.6 volume=-3.3
+Brass and Winds | Low Brass | stage=Low_brass stage_tone=.7 anchor=.6 volume=-4.2
+Brass and Winds | Full Brass | stage=Full_brass stage_tone=.75 volume=-2.5
+Brass and Winds | Muted Brass Whisper | stage=Full_brass stage_how=Muted stage_tone=.45 volume=-4.3
+Brass and Winds | Brass Sunrise | stage=Full_brass stage_how=Swell stage_tone=.95 stage_ring=.55 volume=-3.1
+Brass and Winds | Hit and Hold Brass | stage=Full_brass stage_how=Sforzando stage_tone=.95 stage_ring=.4 volume=-3.2
+Brass and Winds | Flutter Tongue Trumpets | stage=Trumpets stage_how=Tremolo stage_tone=.7 volume=-2.3
+Brass and Winds | Woodwind Choir | stage=Woodwinds volume=-1.4
+Brass and Winds | Woodwind Trills | stage=Woodwinds stage_how=Trill stage_tone=.6 volume=-0.6
+= stage=Solo_violin stage_level=.9 stage_tone=.55 stage_shake=.6 a_level=0 mode=Legato glide=.045 e_a=0 e_s=1 e_r=.3 vel=.75 l_sync=2_bars l_shape=Triangle rev=.28 rev_size=.72 rev_tone=.45 width=.5 locut=30
+Solos | Solo Violin | volume=-7.3
+Solos | Solo Cello | stage=Solo_cello volume=-3.7
+Solos | Violin by the Window | stage_how=Muted stage_tone=.35 stage_shake=.8 stage_air=.7 rev=.18 rev_size=.45 volume=-5.1
+Solos | Flute | stage=Flute stage_shake=.55 volume=-0.9
+Solos | Piccolo | stage=Piccolo volume=2.1
+Solos | Oboe | stage=Oboe volume=-3.0
+Solos | Cor Anglais at Dusk | stage=Cor_anglais stage_tone=.4 rev=.4 rev_size=.9 volume=-3.3
+Solos | Clarinet | stage=Clarinet stage_shake=.25 volume=-3.1
+Solos | Bassoon | stage=Bassoon volume=-2.2
+Solos | Solo Horn | stage=Horn stage_shake=.2 rev=.4 rev_size=.9 volume=-0.1
+Solos | Solo Trumpet | stage=Trumpet stage_tone=.6 volume=-3.8
+Solos | Trumpet in the Next Room | stage=Trumpet stage_how=Muted stage_tone=.4 rev=.2 rev_size=.4 rev_tone=.3 volume=-6.1
+= stage=Full_strings stage_size=.8 stage_level=.8 stage_tone=.6 a_level=0 e_a=0 e_s=1 e_r=.7 vel=.75 rev=.36 rev_size=.88 rev_tone=.42 width=.62 locut=26 anchor=.5 polish=.2
+Orchestra | Everyone at Once | thing=Church_choir thing_level=.35 thing_tone=.4 thing_ring=.6 volume=-3.4
+Orchestra | Strings and Harp | body=Harp body_level=.55 body_tone=.5 body_decay=.7 volume=-6.9
+Orchestra | Strings and Piano | body=Grand body_level=.6 body_tone=.45 body_decay=.7 stage_how=Slow stage_tone=.4 volume=-4.0
+Orchestra | Opening Titles | stage=Full_brass thing=Church_choir thing_level=.5 thing_tone=.7 stage_tone=.85 rev=.42 rev_size=.95 volume=-2.7
+Orchestra | Snow Globe | stage=Full_strings stage_how=Tremolo stage_tone=.25 body=Music_box body_level=.45 body_decay=.7 rev=.45 volume=-4.5
+Orchestra | Final Chord | stage=Full_brass stage_how=Sforzando stage_tone=.95 quake=.45 quake_len=1.6 body=Grand body_level=.4 volume=-3.9
+Orchestra | Fairy Lights | stage=Celesta stage_level=.7 body=Harp body_level=.45 body_decay=.6 shimmer=.25 e_r=2 volume=-0.7
+= stage=Timpani stage_level=1 stage_tone=.55 stage_ring=.5 a_level=0 e_a=0 e_s=1 e_r=3 vel=.85 rev=.26 rev_size=.8 rev_tone=.4 width=.55
+Percussion | Timpani | anchor=.6 volume=-2.8
+Percussion | Timpani Roll | stage_how=Tremolo stage_tone=.6 e_r=1.2 anchor=.6 volume=-5.1
+Percussion | Timpani Rising | stage_how=Swell stage_tone=.75 stage_ring=.55 e_r=1.2 anchor=.6 volume=-3.5
+Percussion | Celesta | stage=Celesta rev=.2 volume=-1.0
+Percussion | Glockenspiel | stage=Glockenspiel stage_tone=.45 rev=.22 volume=-3.4
+Percussion | Xylophone | stage=Xylophone rev=.16 rev_size=.5 volume=3.8
+Percussion | Tubular Bells | stage=Tubular_bells rev=.4 rev_size=.95 e_r=5 volume=-4.7
+= stage=Orchestra_kit stage_level=1 stage_tone=.6 stage_ring=.5 a_level=0 e_a=0 e_s=1 e_r=5 vel=.85 rev=.28 rev_size=.85 rev_tone=.45 width=.65 anchor=.5
+Drums | Back Row Percussion | volume=-7.3
+Drums | Distant Parade | rev=.55 rev_size=1 high=-3 stage_tone=.4 volume=-7.4
+Drums | Rolls and Swells | stage_how=Swell stage_ring=.4 volume=-5.8
+
+@ thirdact | Third Act | synth | Cinematic | Instrument/Synth | Braams, war drums and the climb before them | ff8a2b fff0dc 1c6cff
+* Weight:.5 = film_weight+.9 quake+.3 low+.12
+* Tear:.3 = film_grit+.9 drive+.15
+* Glare:.5 = film_tone+.9 high+.1
+* Scale:.4 = rev+.5 rev_size+.3 width+.15
+* Orchestra = stage_level+.6
+* Tension = l_amp+.5 vib+.25
+* Press = polish+.5 glue+.6
+* Phone = speakers+.9
+= film=Braam film_level=.95 film_tone=.5 film_weight=.65 film_grit=.3 a_level=0 stage=Low_brass stage_level=.25 stage_tone=.95 e_a=0 e_s=1 e_r=.9 vel=.5 rev=.38 rev_size=.92 rev_tone=.4 polish=.3 glue=.4 anchor=1 width=.65 speakers=.2
+Braams | The City Folds | volume=-7.3
+Braams | Foghorn Over Midtown | film=Deep_braam film_tone=.35 film_grit=.2 rev=.5 rev_size=1 volume=-8.5
+Braams | Teaser One | film_grit=.55 film_tone=.7 quake=.6 quake_len=1.2 volume=-7.3
+Braams | Second Sun | film_tone=.8 chord=Fifth film_grit=.35 stage=Full_brass volume=-11.2
+Braams | Hull Breach | film=Deep_braam film_grit=.8 drive=.25 drive_type=Tube volume=-13.6
+Braams | Slow Turn of the Head | film_tone=.3 e_a=.6 film_grit=.15 rev=.55 rev_size=1 volume=-7.7
+Braams | Rust Giant | film=Deep_braam film_grit=.65 thing=Church_choir thing_level=.4 thing_tone=.8 volume=-7.2
+Braams | Warning Shot | film_grit=.4 e_s=1 e_r=.25 stage_how=Short rev=.5 l_amp=.0 volume=-8.6
+Braams | Judgement in Brass | stage=Full_brass stage_level=.8 stage_how=Sforzando film_tone=.6 volume=-7.6
+= film=Impact film_level=1 film_tone=.55 film_weight=.75 film_grit=.25 a_level=0 stage_level=.3 e_a=0 e_s=1 e_r=6 vel=.5 rev=.34 rev_size=.95 rev_tone=.4 polish=.2 glue=.45 anchor=1 width=.7 speakers=.25
+Impacts | End of the Reel | volume=-4.7
+Impacts | Title Card | quake=.7 quake_len=2.2 rev=.45 volume=-5.6
+Impacts | Freight Container | film=Metal_hit quake=.5 quake_len=.8 volume=-6.7
+Impacts | Steel Rain | film=Metal_hit film_tone=.85 film_grit=.5 strike=.6 volume=-8.8
+Impacts | One Hundred Storeys | film_weight=1 quake=1 quake_len=3.4 noise=.2 noise_tone=.2 a_wave=Sine a_level=.0 rev=.5 volume=-7.4
+Impacts | Black Screen | film_tone=.2 film_weight=1 rev=.6 rev_size=1 volume=-6.8
+Impacts | Orchestra Falls Down Stairs | stage=Full_brass stage_how=Short stage_level=.8 stage_tone=1 film_weight=.6 volume=-4.6
+Impacts | Vault Door | film=Metal_hit film_weight=.9 film_tone=.35 rev=.55 rev_size=1 volume=-7.3
+Impacts | Quick Cut | film_len=.4 rev=.12 rev_size=.5 film_grit=.45 e_r=.5 volume=-5.3
+= film=War_drums film_level=1 film_tone=.5 film_weight=.6 film_grit=.2 a_level=0 stage_level=.3 e_a=0 e_s=1 e_r=4 vel=.8 rev=.28 rev_size=.88 rev_tone=.42 polish=.25 glue=.5 anchor=1 width=.7 speakers=.25
+War Drums | War Drums | volume=-6.9
+War Drums | One Taiko | film=Taiko volume=-5.0
+War Drums | March to the Gate | roll=Slow_walk roll_len=.6 roll_accent=.55 volume=-4.3
+War Drums | Chariot Race | roll=Gallop roll_len=.4 roll_accent=.7 film=Taiko volume=-7.9
+War Drums | Whole Army Running | roll=Three_and_three roll_len=.4 roll_accent=.55 volume=-5.9
+War Drums | Closing In | roll=Straight_8ths roll_accent=.75 film_tone=.7 film_grit=.4 volume=-9.3
+= film=Trailer_kit film_level=1 film_tone=.55 film_weight=.6 film_grit=.25 a_level=0 e_a=0 e_s=1 e_r=4 vel=.8 rev=.26 rev_size=.85 rev_tone=.45 polish=.25 glue=.5 anchor=1 width=.7
+Drums | Trailer Kit | volume=-12.3
+Drums | Explosives Kit | film_grit=.65 film_weight=.95 film_tone=.75 drive=.15 volume=-16.9
+Drums | Far Hills Kit | film_tone=.25 rev=.55 rev_size=1 volume=-11.8
+= film=Riser film_time=2_bars film_level=1 film_tone=.55 film_weight=.5 film_grit=.25 a_level=0 e_a=0 e_s=1 e_r=.2 vel=.4 rev=.25 rev_size=.85 polish=.35 glue=.3 width=.7
+Effects | Two Bar Climb | volume=-7.5
+Effects | Four Bar Climb | film_time=4_bars volume=-8.7
+Effects | Eight Bar Climb | film_time=8_bars film_grit=.4 volume=-9.5
+Effects | One Breath In | film=Swell_back film_time=1_bar volume=-2.3
+Effects | Backwards Sky | film=Swell_back film_time=2_bars stage=Full_strings stage_how=Swell stage_ring=.7 stage_level=.5 stage_tone=.8 volume=-4.8
+Effects | Never Arrives | film=Endless_riser film_time=4_bars film_grit=.15 volume=-10.2
+Effects | Elevator Without a Floor | film=Downer film_time=2_bars volume=-9.3
+Effects | Fly By | film=Whoosh film_time=Free film_len=1.4 volume=-7.2
+Effects | Camera Whip | film=Whoosh film_time=Free film_len=.45 film_tone=.8 volume=-5.2
+Effects | Robot Unfolds | film=Machine film_grit=.45 film_tone=.65 volume=-5.7
+Effects | Lights On Floor by Floor | film=Power_up film_time=2_bars volume=-8.2
+Effects | Orchestra Climb | film_time=4_bars stage=Full_strings stage_how=Tremolo stage_level=.6 stage_tone=.85 volume=-9.8
+= film=Clock film_level=1 film_tone=.5 film_weight=.5 film_grit=.1 a_level=0 e_a=0 e_s=1 e_r=.3 vel=.5 rev=.24 rev_size=.8 rev_tone=.4 polish=.2 glue=.3 anchor=1 width=.6
+Pulses | Ticking | volume=4.7
+Pulses | Running Out of Time | stage=Cellos stage_how=Short stage_level=.7 stage_tone=.7 stage_ring=.3 roll=Straight_16ths roll_accent=.5 film_level=.35 volume=5.5
+Pulses | Heart in the Dark | film=Heartbeat film_weight=.8 volume=0.1
+Pulses | Sixteen Cellos | film=Off stage=Cellos stage_how=Short stage_level=1 stage_tone=.75 roll=Three_and_three roll_accent=.5 sub=.3 sub_oct=-2 sub_clean=1 volume=2.0
+Pulses | Time Bends | film=Off stage=Full_strings stage_how=Short stage_level=.9 stage_tone=.6 roll=Straight_8ths roll_accent=.45 delay=.25 d_time=1/8_dot rev=.45 rev_size=1 volume=-0.7
+Pulses | Synth Under Pressure | film=Off a_wave=Saw a_level=.5 a_uni=3 a_det=.25 f_type=Low_24 f_cut=300 f_env=.35 g_d=.12 f_res=.25 roll=Straight_16ths roll_move=.7 roll_accent=.5 sub=.6 sub_oct=-1 sub_clean=1 e_r=.06 mode=Mono volume=5.0
+= film=Drone film_level=.9 film_tone=.35 film_weight=.6 film_grit=.2 a_level=0 e_a=.8 e_s=1 e_r=2 vel=.3 rev=.55 rev_size=1 rev_tone=.35 anchor=1 width=.75
+Ambience | Before Anything Happens | volume=-5.7
+Ambience | Orbit | film_tone=.6 shimmer=.35 thing=Church_choir thing_level=.35 thing_tone=.05 thing_ring=.9 volume=-5.9
+Ambience | Something in the Vents | film_grit=.5 film_tone=.5 noise=.06 noise_tone=.35 phaser=.3 volume=-9.3
+Ambience | Strings Hold Their Breath | stage=Full_strings stage_how=Tremolo stage_tone=.15 stage_level=.7 film_level=.6 volume=-8.6
+Ambience | Empty Planet | film_tone=.2 wow=.2 delay=.2 d_time=1/2 volume=-5.6

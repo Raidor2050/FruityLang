@@ -839,7 +839,7 @@ def order(t: str, part: str) -> Wish | None:
     elif found is None:
         found = loudness(t, "")
     found = found or style(t)
-    if part in ("riser", "impact", "downer", "siren") and re.match(
+    if part in ("riser", "impact", "downer", "siren", "braam") and re.match(
         r"(?:add|give me|put|i want|i need|we need|a|an|throw|bring|build)\b", t
     ):
         found = {"do": "add", "part": part}  # "a riser before the drop" takes nothing away

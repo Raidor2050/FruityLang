@@ -18,12 +18,12 @@ from fruitylang.studio import patterns as re
 from fruitylang.studio.record import free_insert
 
 LOW = {"sub", "808", "bass", "log"}
-FRONT = {"lead", "vocal", "sax", "flute", "brass"}
+FRONT = {"lead", "vocal", "sax", "flute", "brass", "winds"}
 ECHO = {"lead", "pluck", "bell", "flute", "mallet", "vocal", "sax", "harp"}
 # how much of the genre's hall each part gets (1: as much as a lead)
 HALL = {"pad": 1.0, "strings": 1.0, "chords": 0.7, "stab": 0.6, "keys": 0.7, "organ": 0.6,
         "guitar": 0.6, "arp": 0.8, "bell": 1.1, "riser": 1.2, "impact": 1.3, "downer": 1.2,
-        "siren": 1.0, "brass": 0.7}  # fmt: skip
+        "siren": 1.0, "brass": 0.7, "winds": 0.9, "orchestra": 0.8, "braam": 0.8, "wardrums": 0.5}  # fmt: skip
 _WET = {"mix": 1.0}
 MOST = 10  # slots on a mixer track
 

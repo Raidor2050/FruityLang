@@ -1,6 +1,8 @@
 // The synth behind The LangLibrary and every genre plugin.
 #include "body.h"
 #include "things.h"
+#include "things_film.h"
+#include "growl.h"
 #include "engine.h"
 #include "waves.h"
 #include <array>
@@ -120,6 +122,10 @@ struct Voice {
     OnePole nz[2], cd[2];
     Body body;
     Things things;
+    StageThing stage;
+    FilmThing film;
+    Growl growl;
+    float rolled = 0;  // how far this step of a roll opens the filter
     Noise n;
 };
 
@@ -135,13 +141,17 @@ struct Synth final : Engine {
     bool pedal_down = false;
     float bent = 0, bend_to = 0, wheel_v = 0, clock = 0, arp_left = 0, dust_on = 0;
     int arp_n = -1, arp_way = 1, last_arp[8]{}, last_many = 0, made = 0;
+    float roll_left = 0, roll_now = 0;
+    double roll_from = 0;
+    long long roll_n = -1;
+    bool rolls = false, live = false;
     double free_beat = 0, beat_at = 0;
     Noise rnd;
 
     Drive drv; Crush cr; Shelf lo[2], hi[2]; Svf cut_[2]; Chorus cho; Phaser pha; Echo ech; Room room; Glue gl; Tape tape; Dust dust;
     Glide g_drive, g_crush, g_wow, g_cho, g_pha, g_del, g_rev, g_shim, g_pump, g_glue, g_width, g_vol, g_fb, g_ring;
     bool asleep = true;  // nothing is heard: the next note finds every knob where it is now, not on its way there
-    float bl[CHUNK], br[CHUNK], still = 1, pic[4]{};  // pic: the boom, the pitch, the slide and the loudness, for the picture
+    float bl[CHUNK], br[CHUNK], bs[CHUNK], still = 1, pic[4]{};  // pic: the boom, the pitch, the slide and the loudness, for the picture
     struct Polish {  // three bands, the quiet in each brought up and the loud held: an even sheen
         Svf lo[2], hi[2];
         float e[3]{};
@@ -168,10 +178,10 @@ struct Synth final : Engine {
     void prepare(double r) override {
         if (!made || r != sr) {
             sr = r, rate = (float)r, made = 1;
-            for (Voice& o : v) for (Line& c : o.comb) c.size((int)(rate / 30));
+            for (Voice& o : v) { for (Line& c : o.comb) c.size((int)(rate / 30)); o.growl.size(rate); }
             cho.size(rate), ech.size(rate), room.size(rate), tape.size(rate), dust.rate(rate), drv.rate(rate);
             for (Glide* g : {&g_drive, &g_crush, &g_wow, &g_cho, &g_pha, &g_del, &g_rev, &g_shim, &g_pump, &g_glue, &g_width, &g_vol, &g_fb, &g_polish, &g_speak, &g_anchor}) g->rate(rate);
-            slow = def.id == "subbass" ? 4 : 1;
+            slow = def.id == "subbass" || def.id == "nightfreight" ? 4 : 1;
             g_vol.v = 1, g_width.v = .5f, asleep = true;
             seen.assign(count, -1), val.assign(count, 0);
             Waves::all(), kits();
@@ -187,7 +197,7 @@ struct Synth final : Engine {
     void reset() override {
         for (Voice& o : v) o.on = false, o.key = -1;
         for (Drum& d : drum) d.h = nullptr;
-        stack.clear(), stack_vel.clear(), last_many = 0, arp_n = -1, pedal_down = false, asleep = true;
+        stack.clear(), stack_vel.clear(), last_many = 0, arp_n = -1, pedal_down = false, asleep = true, rolls = false;
         room.clear(), ech.clear(), cho.clear();
         for (auto& l : lit) l = 0;
     }
@@ -213,12 +223,12 @@ struct Synth final : Engine {
         if (vel > 0) {
             if (pick(K::kit)) return hit(key, vel);
             for (size_t i = 0; i < stack.size(); i++) if (stack[i] == key) stack.erase(stack.begin() + i), stack_vel.erase(stack_vel.begin() + i), i--;
-            if (stack.empty()) arp_n = -1, arp_left = 0, arp_way = 1;
+            if (stack.empty()) arp_n = -1, arp_left = 0, arp_way = 1, roll_n = -1, roll_from = live ? 0 : beat_at;  // on its own a roll starts with the key; in a song it keeps to the bar
             stack.push_back(key), stack_vel.push_back(vel);
-            if (!pick(K::arp)) press(key, vel);
+            if (!pick(K::arp) && !pick(K::roll)) press(key, vel);
         } else {
             for (size_t i = 0; i < stack.size(); i++) if (stack[i] == key) stack.erase(stack.begin() + i), stack_vel.erase(stack_vel.begin() + i), i--;
-            if (!pick(K::arp)) lift(key);
+            if (!pick(K::arp) && !pick(K::roll)) lift(key);
         }
     }
     static const std::vector<int>& shape_of(int chord) {
@@ -270,7 +280,7 @@ struct Synth final : Engine {
         o.vel = vel, o.down = true, o.held = false, o.age = 0, o.on = true;
         begin(o, true);
     }
-    float last_pitch = 0;
+    float last_pitch = 0, tempo = 120;
     void begin(Voice& o, bool fresh) {
         o.amp.on(), o.mod.on(), o.mod.v = fresh ? 0 : o.mod.v, o.drop = 1, o.in = 0, o.rel = 1;
         if (fresh) {
@@ -280,7 +290,7 @@ struct Synth final : Engine {
             if (pick(K::f_type) == 8) for (Line& c : o.comb) c.clear();
             bool many = pick(K::a_uni) > 1 || pick(K::b_uni) > 1;
             for (int i = 0; i < 9; i++) o.pa[i] = many ? rnd.up() : 0, o.pb[i] = many ? rnd.up() : 0;
-            o.ps = 0;
+            o.ps = 0, o.growl.clear();
             o.tune = rnd(), o.tone = rnd(), o.side = rnd(), o.late = rnd(), o.wander = 0;
         }
         o.hit_t = 0, o.hit_p = 0, o.hf.clear(), o.fell = 0, o.from = o.to;
@@ -291,6 +301,15 @@ struct Synth final : Engine {
         } else o.body.n = 0;
         if (int kind = pick(K::thing)) o.things.start(kind, o.to, mix(1, o.vel, x(K::vel)), x(K::thing_tone), x(K::thing_ring), rate, rnd.bits());
         else o.things.kind = 0;
+        float touch = mix(1, o.vel, x(K::vel));
+        o.rolled = roll_now;
+        if (int kind = pick(K::stage)) o.stage.start(kind, pick(K::stage_how), o.to, touch, x(K::stage_tone), x(K::stage_ring), x(K::stage_size), x(K::stage_air), x(K::stage_shake), rate, rnd.bits());
+        else o.stage.over = true;
+        if (int kind = pick(K::film)) {
+            static const float bars[] = {0, 2, 4, 8, 16, 32};
+            int len = pick(K::film_time);
+            o.film.start(kind, o.to, touch, x(K::film_tone), x(K::film_weight), x(K::film_grit), len ? bars[len] * 60 / tempo : x(K::film_len), rate, rnd.bits(), beat_at);
+        } else o.film.over = true;
     }
     void hit(int key, float vel) {
         auto& all = kits();
@@ -333,6 +352,29 @@ struct Synth final : Engine {
     }
     void lift_voice(int pitch) { for (Voice& o : v) if (o.on && o.key == 1000 + pitch) o.down = false, let(o); }
 
+    // ── one held key, rolling ──
+    void rolling(double beats) {
+        if (roll_left > 0 && (roll_left -= (float)beats) <= 0) unroll();
+        if (stack.empty()) { if (rolls) unroll(), rolls = false; return; }
+        rolls = true;
+        const RollKind& k = roll_kind(pick(K::roll) - 1);
+        double at = (beat_at - roll_from) / k.each + 1e-6;
+        long long now = (long long)std::floor(at);
+        if ((now & 1) && at - now < x(K::roll_swing) * .6f) return;  // not yet
+        if (now == roll_n) return;
+        roll_n = now;
+        int many = (int)std::strlen(k.steps), i = (int)(((now % many) + many) % many);
+        if (k.steps[i] == '.') return;
+        unroll();
+        static const float turn[16] = {0, .45f, .2f, .7f, .1f, .55f, .3f, 1, 0, .5f, .25f, .8f, .15f, .6f, .9f, .4f};
+        float hard = (k.steps[i] - '0') / 9.f, vel = stack_vel.back() * mix(1, hard * hard * hard, x(K::roll_accent));
+        roll_now = x(K::roll_move) * turn[((now % 16) + 16) % 16] * 3;
+        const std::vector<int> held = stack;
+        for (int key : held) for (int c : shape_of(pick(K::chord))) start(2000 + key + c, key + c, vel, held.size() == 1);
+        roll_now = 0, roll_left = k.each * mix(.18f, 1.05f, x(K::roll_len));
+    }
+    void unroll() { for (Voice& o : v) if (o.on && o.key >= 2000 && o.down) o.down = false, let(o); roll_left = 0; }
+
     // ── a voice, sixteen samples at a time ──
     static void oscillator(const float* t, float* ph, int uni, float step, float det, float wide, float bend, float level, const float* fm, float* l, float* r, int n) {
         float each = level / std::pow((float)uni, .55f), m = .5f - .47f * bend;
@@ -372,7 +414,9 @@ struct Synth final : Engine {
         o.drop *= std::exp(-n * 1.6f / (drop_t * rate));
         // the slow waves
         float p, was = o.lfo;
-        if (int s = pick(K::l_sync)) { p = (float)std::fmod(beat_at / sync_beats(s), 1.0); if (p < 0) p += 1; o.lfo = p; }
+        int stretch = 0;
+        if (int w2 = pick(K::wob)) o.lfo = p = wobbling(w2 - 1, beat_at - roll_from, stretch);
+        else if (int s = pick(K::l_sync)) { p = (float)std::fmod(beat_at / sync_beats(s), 1.0); if (p < 0) p += 1; o.lfo = p; }
         else o.lfo += x(K::l_rate) * n / rate, o.lfo -= (int)o.lfo, p = o.lfo;
         if (p < was || o.age * rate <= n) o.hold_rnd = o.next_rnd, o.next_rnd = rnd();
         float fade = x(K::l_fade) > .001f ? clamp(o.age / x(K::l_fade), 0, 1) : 1, l = lfo_wave(o, p) * fade;
@@ -408,7 +452,7 @@ struct Synth final : Engine {
         }
         // the filter
         int ft = pick(K::f_type);
-        float cut = std::log2(x(K::f_cut)) + x(K::f_env) * 8 * mod[n - 1] + x(K::l_cut) * 4 * l + x(K::f_key) * (o.at - 60) / 12 + x(K::f_vel) * (o.vel - 1) * 4 + life * o.tone * .35f;
+        float cut = std::log2(x(K::f_cut)) + x(K::f_env) * 8 * mod[n - 1] + x(K::l_cut) * 4 * l + x(K::f_key) * (o.at - 60) / 12 + x(K::f_vel) * (o.vel - 1) * 4 + life * o.tone * .35f + o.rolled;
         o.cut = o.age * rate <= n ? cut : o.cut + (cut - o.cut) * .6f;
         float fc = std::exp2(clamp(o.cut, 4, 14.4f)), res = x(K::f_res), q = .6f + res * res * 14, push = x(K::f_drive);
         bool open = ft == 0 || (ft <= 2 && fc > 18500 && res < .02f && push < .01f);
@@ -444,16 +488,24 @@ struct Synth final : Engine {
                 }
             }
         }
+        if (int kind = pick(K::growl); osc && kind) {
+            static const float said[12] = {0, .42f, -.25f, .6f, .15f, -.4f, .5f, .3f, -.15f, .7f, -.3f, .55f};
+            float open = x(K::growl_open) + (.5f + .5f * l) * x(K::growl_move) + said[stretch % 12] * x(K::wob_vary);
+            o.growl.run(L, R, n, kind - 1, open, x(K::growl_bite), x(K::growl_wide), hz, rate);
+            if (!whole(L, R, n)) o.growl.clear();
+        }
         // under the filter: the sub and what's struck
+        float under[CHUNK]{};
+        const float clean = x(K::sub_clean);
         if (float ls = x(K::sub); osc && ls > .001f) {
             static const int shapes[] = {0, 1, 3, 2};
             float st = hz * semis((pick(K::sub_oct) - 2) * 12.f) / rate, q0 = o.ps;
             const float* t0 = w.table(shapes[pick(K::sub_wave)], st);
-            for (int i = 0; i < n; i++) { float s = Waves::look(t0, q0) * ls * .95f; L[i] += s, R[i] += s, q0 += st, q0 -= (int)q0; }
+            for (int i = 0; i < n; i++) { float s = Waves::look(t0, q0) * ls * .95f; L[i] += s * (1 - clean), R[i] += s * (1 - clean), under[i] = s * clean, q0 += st, q0 -= (int)q0; }
             o.ps = q0;
         }
         float la = x(K::l_amp), dip = la > .001f ? 1 - la * (.5f - .5f * l) : 1, pan = clamp(x(K::l_pan) * l + life * o.side * .22f + x(K::spread) * clamp((o.at - 60) / 30, -1, 1) * .7f, -1, 1), gl = touch * dip * (1 - std::fmax(0, pan)), gr = touch * dip * (1 + std::fmin(0, pan));
-        for (int i = 0; i < n; i++) bl[i] += L[i] * env[i] * gl * .30f, br[i] += R[i] * env[i] * gr * .30f;
+        for (int i = 0; i < n; i++) bl[i] += L[i] * env[i] * gl * .30f, br[i] += R[i] * env[i] * gr * .30f, bs[i] += under[i] * env[i] * touch * .30f;
         if (float hard = x(K::strike); hard > .001f && o.hit_t < .25f) {  // what comes before the tone
             struct Hit { float hz, q, fall, tone, noise, drop; };
             static const Hit kinds[] = {{5200, .8f, .0035f, 0, 1.1f, 0}, {3100, 2.2f, .009f, .25f, 1.5f, 24}, {1500, 1.4f, .014f, .35f, 1, 7}, {2600, .6f, .07f, 0, .55f, 0}, {180, .9f, .03f, 1, .3f, 19}, {2100, 5, .045f, .12f, 1.6f, 0}};
@@ -477,18 +529,31 @@ struct Synth final : Engine {
             }
             o.qk = e;
         }
-        if (o.body.n || o.things.kind) {
+        const bool played = !o.stage.over, shown = !o.film.over;
+        if (o.body.n || o.things.kind || played || shown) {
             std::memset(L, 0, sizeof L), std::memset(R, 0, sizeof R);
             if (o.things.kind) {
                 o.things.run(L, R, n, semis(key - o.from), o.down || o.held);
                 if (!whole(L, R, n)) o.things.kind = 0;  // a broken object is let go, and never reaches the effects
                 for (int i = 0; i < n; i++) L[i] *= x(K::thing_level), R[i] *= x(K::thing_level);
             }
+            if (played) {
+                float A[CHUNK]{}, B[CHUNK]{};
+                o.stage.run(A, B, n, semis(key - o.from), o.down || o.held);
+                if (!whole(A, B, n)) o.stage.over = true;
+                for (int i = 0; i < n; i++) L[i] += A[i] * x(K::stage_level), R[i] += B[i] * x(K::stage_level);
+            }
+            if (shown) {
+                float A[CHUNK]{}, B[CHUNK]{};
+                o.film.run(A, B, n, semis(key - o.from), o.down || o.held, beat_at, tempo);
+                if (!whole(A, B, n)) o.film.over = true;
+                for (int i = 0; i < n; i++) L[i] += A[i] * x(K::film_level), R[i] += B[i] * x(K::film_level);
+            }
             if (o.body.n) o.body.run(L, R, n, semis(key - o.from + x(K::a_fine) / 100 * 0), x(K::body_level));
             if (!whole(L, R, n)) o.body.n = 0;
             float a = o.in, b = x(K::e_a) > .005f ? a + (1 - a) * (1 - std::exp(-n * 2.2f / (x(K::e_a) * rate))) : 1, r0 = o.rel;
             bool gone = !o.down && !o.held;
-            float r1 = gone ? r0 * std::exp(-n * 4.6f / (std::fmax(x(K::e_r), o.body.holds || o.things.kind ? .01f : .06f) * rate)) : r0;
+            float r1 = gone ? r0 * std::exp(-n * 4.6f / (std::fmax(x(K::e_r), o.body.holds || o.things.kind || played || shown ? .01f : .06f) * rate)) : r0;
             for (int i = 0; i < n; i++) {
                 float f = (float)i / n, g = mix(a, b, f) * mix(r0, r1, f) * dip;
                 bl[i] += L[i] * g * touch * .42f * (1 - std::fmax(0, pan)), br[i] += R[i] * g * touch * .42f * (1 + std::fmin(0, pan));
@@ -496,8 +561,10 @@ struct Synth final : Engine {
             o.in = b, o.rel = r1;
         }
         if (o.things.kind && (o.rel < 1e-4f || o.things.done())) o.things.kind = 0;
-        bool silent = (!o.body.n || o.rel < 1e-4f || (((int)(o.age * rate) / CHUNK) % 64 == 0 && o.body.left() < 2e-5f)) && !o.things.kind;
-        bool quiet = o.amp.stage == Env::IDLE || (x(K::a_level) + x(K::b_level) + x(K::sub) + x(K::noise) < .001f && (o.body.n != 0 || pick(K::thing) || !o.down));
+        if (o.rel < 1e-4f) o.stage.over = o.film.over = true;
+        const bool more = !o.stage.over || !o.film.over;
+        bool silent = !more && (!o.body.n || o.rel < 1e-4f || (((int)(o.age * rate) / CHUNK) % 64 == 0 && o.body.left() < 2e-5f)) && !o.things.kind;
+        bool quiet = o.amp.stage == Env::IDLE || (x(K::a_level) + x(K::b_level) + x(K::sub) + x(K::noise) < .001f && (o.body.n != 0 || pick(K::thing) || pick(K::stage) || pick(K::film) || !o.down));
         if (silent && quiet && o.qk <= 1e-4f) o.on = false;
         pic[0] = std::fmax(pic[0], o.qk * x(K::quake)), pic[1] = key, pic[2] = std::fmax(pic[2], std::fmin(1, std::fabs(o.to - o.at) / 7)), pic[3] = std::fmax(pic[3], o.amp.v);
         (void)t;
@@ -507,12 +574,15 @@ struct Synth final : Engine {
         look();
         double per = t.tempo / 60 / sr;
         if (t.playing) free_beat = t.beat;
+        tempo = (float)std::fmax(t.tempo, 20), live = t.playing;
         for (int at = 0; at < n; at += CHUNK) {
             int m = std::min(CHUNK, n - at);
             beat_at = free_beat, free_beat += m * per;
             bent += (bend_to - bent) * .1f;
-            std::memset(bl, 0, sizeof bl), std::memset(br, 0, sizeof br);
-            if (pick(K::arp)) arpeggio(m, m * per);
+            std::memset(bl, 0, sizeof bl), std::memset(br, 0, sizeof br), std::memset(bs, 0, sizeof bs);
+            if (pick(K::roll)) rolling(m * per);
+            else if (rolls) unroll(), rolls = false;
+            if (pick(K::arp) && !pick(K::roll)) arpeggio(m, m * per);
             else if (last_many) { for (int i = 0; i < last_many; i++) lift_voice(last_arp[i]); last_many = 0; }
             bool any = false;
             pic[0] = pic[2] = pic[3] = 0;
@@ -571,6 +641,7 @@ struct Synth final : Engine {
             wet = g_rev(x(K::rev));
             rs.shimmer = g_shim(x(K::shimmer));
             if (wet > .0005f) { float ra, rb; room.run(a, b, ra, rb, rs); a = a * (1 - wet * .35f) + ra * wet * .72f, b = b * (1 - wet * .35f) + rb * wet * .72f; }
+            a += bs[i], b += bs[i];
             k = g_pump(pump);
             if (k > .002f) { double at = beat_at + i * t.tempo / 60 / sr; float d = 1 - k * (1 - duck((float)(std::fmod(at / pb, 1.0) + (at < 0)), .45f)); a *= d, b *= d; }
             k = g_glue(x(K::glue));

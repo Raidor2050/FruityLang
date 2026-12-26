@@ -542,10 +542,14 @@ struct Window final : View {
         }
         return {{"Oscillator A", K::a_wave, K::a_wide}, {"Oscillator B", K::b_wave, K::fm}, {"Sub and noise", K::sub, K::noise_tone}, {"Body", K::body, K::body_decay}, {"Filter", K::f_type, K::f_vel},
             {"Volume over time", K::e_a, K::e_r}, {"Filter over time", K::g_a, K::g_r}, {"Pitch and touch", K::p_amt, K::vel}, {"LFO", K::l_rate, K::l_fade}, {"Vibrato", K::vib, K::vib_rate}, {"Voices", K::mode, K::chord},
-            {"Arp and drums", K::arp, K::kit}, {"Dirt", K::drive_type, K::dust}, {"Tone", K::low, K::locut}, {"Chorus and echo", K::chorus, K::d_tone}, {"Reverb", K::rev, K::shimmer}, {"Output", K::pump, K::volume}, {"Life and attack", K::life, K::polish}, {"Impact and lows", K::quake, K::anchor}};
+            {"Arp and drums", K::arp, K::kit}, {"Dirt", K::drive_type, K::dust}, {"Tone", K::low, K::locut}, {"Chorus and echo", K::chorus, K::d_tone}, {"Reverb", K::rev, K::shimmer}, {"Output", K::pump, K::volume}, {"Life and attack", K::life, K::polish}, {"Impact and lows", K::quake, K::anchor},
+            {"Object", K::thing, K::thing_ring}, {"Rolling notes", K::roll, K::sub_clean}, {"Growl", K::growl, K::wob_vary}, {"Orchestra", K::stage, K::stage_ring}, {"Film", K::film, K::film_len}};
     }
     void sound_page(float fade) {  // every knob the engine has, in the order the sound goes through them
-        const std::vector<Part> parts = parts_of();
+        std::vector<Part> parts = parts_of();
+        // what a plugin is really about stands first
+        const std::string own = def->id == "nightfreight" ? "Rolling notes" : def->id == "jawbreaker" ? "Growl" : def->id == "orchard" ? "Orchestra" : def->id == "thirdact" ? "Film" : "";
+        std::stable_partition(parts.begin(), parts.end(), [&](const Part& p) { return p.name == own; });
         pill(24, 92, 912, 428, {0, 0, 0}, .74f * fade, 22);
         g->PushAxisAlignedClip(D2D1::RectF(24, 96, 936, 516), D2D1_ANTIALIAS_MODE_ALIASED);
         deep += (deep_to - deep) * .22f;

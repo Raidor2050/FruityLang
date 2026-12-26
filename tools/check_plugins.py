@@ -76,7 +76,8 @@ def loud(x: Any) -> float:
     return float(10 * math.log10(max(1e-12, float((c[w:] - c[:-w]).max()) / w)))
 
 
-LOW = ("808", "Subs", "Basses", "Log Drums", "Glides", "Growls", "Impacts")
+LOW = ("808", "Subs", "Basses", "Log Drums", "Glides", "Growls", "Impacts", "Rolls", "Rumbles",
+       "Wobbles", "Braams")  # fmt: skip
 LAYOUTS = ("Kit and bass", "Kit only", "Bass only")  # Beatmaker's: where the drums and the bass are
 
 
@@ -93,7 +94,7 @@ def keys(group: str) -> list[int]:
         [36]
         if group in LOW
         else [60, 64, 67]
-        if group in ("Pads", "Keys", "Pianos", "Choir", "Strings", "Organs", "Arps")
+        if group in ("Pads", "Keys", "Pianos", "Choir", "Strings", "Organs", "Arps", "Orchestra")
         else [60]
     )
 

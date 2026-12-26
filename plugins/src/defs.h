@@ -60,6 +60,13 @@ int which();                   // which plugin this copy of the DLL is (see PICK
 #define KITS "Off,Trap,Drill,House,Trance,Techno,Drum and bass,Lo-fi,Boom bap,Future bass,Synthwave,Reggaeton,Afrobeats,Amapiano"
 // Things that aren't synths or strings (things.h). This list is saved by position too: it never grows, a new one would.
 #define THINGS "Off,Steel tine,Bamboo tine,Buzz tine,Glass tine,Meow,Purr,Trill,Collar bell,Paw kit,Church choir,Dribble,Swish,Court horn,Court kit,Click pen,Nib,Pencil,Marker,Stapler,Glass pen,Desk kit,Tonewheel,Reed piano,Clav,String machine,Choir tape"
+// The same goes for these: complete from the start (growl.h, things_stage.h, things_film.h)
+#define ROLLS "Off,After the kick,Two behind,Gallop,Straight 16ths,Straight 8ths,Offbeat,Triplets,Tumble,Three and three,Warehouse,Long road,32nds,Slow walk"
+#define GROWLS "Off,Talk,Yoi,Yell,Scream,Chew,Gargle,Throat,Robot,Machine,Zap,Metal,Tear"
+#define WOBBLES "Steady,Speeding up,Slowing down,Trips and rolls,Stutter,Half and half,Gallop,Call and answer,Machine gun,Lopsided,Conversation,Fill at the end"
+#define STAGE "Off,Violins,Violas,Cellos,Basses,Full strings,Solo violin,Solo cello,Flute,Piccolo,Oboe,Cor anglais,Clarinet,Bassoon,Horn,Horns,Trumpet,Trumpets,Trombones,Tuba,Low brass,Full brass,Woodwinds,Timpani,Celesta,Glockenspiel,Xylophone,Tubular bells,Orchestra kit"
+#define STAGE_HOW "Long,Slow,Short,Plucked,Tremolo,Swell,Sforzando,Trill,Muted"
+#define FILM "Off,Braam,Deep braam,Impact,Taiko,War drums,Metal hit,Riser,Downer,Whoosh,Swell back,Endless riser,Clock,Heartbeat,Machine,Power up,Drone,Trailer kit"
 #define KNOB(id, name, unit, kind, lo, hi, def) X(id, name, unit, kind, lo, hi, def, "")
 #define PCT(id, name, def) X(id, name, "%", LIN, 0, 1, def, "")
 #define PICKS(id, name, def, all) X(id, name, "", LIST, 0, 0, def, all)
@@ -97,7 +104,15 @@ int which();                   // which plugin this copy of the DLL is (see PICK
     PCT(life, "Life", 0) PCT(strike, "Strike", 0) PICKS(strike_type, "Strike With", 0, "Click,Pick,Key,Breath,Thump,Chiff") PCT(spread, "Key Spread", 0) PCT(polish, "Polish", 0) \
     PCT(quake, "Impact", 0) KNOB(quake_len, "Impact Length", "s", CUBE, .05f, 5, .9f) KNOB(fall, "Fall Away", "st", LIN, 0, 36, 0) \
     PCT(speakers, "Small Speakers", 0) PCT(anchor, "Solid Lows", 0) \
-    PICKS(thing, "Object", 0, THINGS) PCT(thing_level, "Object Level", .8f) PCT(thing_tone, "Object Tone", .5f) PCT(thing_ring, "Object Ring", .5f)
+    PICKS(thing, "Object", 0, THINGS) PCT(thing_level, "Object Level", .8f) PCT(thing_tone, "Object Tone", .5f) PCT(thing_ring, "Object Ring", .5f) \
+    PICKS(roll, "Roll", 0, ROLLS) PCT(roll_len, "Roll Length", .5f) PCT(roll_accent, "Roll Accents", .5f) PCT(roll_move, "Roll Movement", 0) PCT(roll_swing, "Roll Swing", 0) \
+    PCT(sub_clean, "Clean Sub", 0) \
+    PICKS(growl, "Growl", 0, GROWLS) PCT(growl_open, "Mouth", .3f) PCT(growl_move, "LFO to Mouth", .6f) PCT(growl_bite, "Bite", .5f) PCT(growl_wide, "Growl Width", .4f) \
+    PICKS(wob, "Wobble", 0, WOBBLES) PCT(wob_vary, "Wobble Variety", 0) \
+    PICKS(stage, "Orchestra", 0, STAGE) PICKS(stage_how, "Playing", 0, STAGE_HOW) PCT(stage_level, "Orchestra Level", .8f) PCT(stage_tone, "Dynamics", .5f) \
+    PCT(stage_size, "Section Size", .6f) PCT(stage_air, "Bow and Breath", .4f) PCT(stage_shake, "Section Vibrato", .5f) PCT(stage_ring, "Orchestra Ring", .5f) \
+    PICKS(film, "Film", 0, FILM) PCT(film_level, "Film Level", .8f) PCT(film_tone, "Film Tone", .5f) PCT(film_weight, "Film Weight", .6f) PCT(film_grit, "Film Grit", .2f) \
+    PICKS(film_time, "Film Length", 0, "Free,1/2 bar,1 bar,2 bars,4 bars,8 bars") KNOB(film_len, "Film Seconds", "s", CUBE, .1f, 30, 3)
 
 namespace K {
 enum {

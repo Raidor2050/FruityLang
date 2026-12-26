@@ -2,7 +2,24 @@
 
 ## [Unreleased]
 
-### 0.33.0 · A whole orchestra, and four new instruments (unreleased)
+### 0.33.0 · A whole orchestra, and four new instruments (26 December 2026)
+
+**Four new instruments and a subwoofer shelf, 205 new presets.** Nothing is sampled: every string, horn and drum is worked out
+while you play, so it follows how hard, how long and how high.
+
+- **Night Freight:** rolling sub basses for melodic techno. Hold one key and the line rolls by itself around the kick, in 13
+  patterns, with the lowest octave always clean and in the middle. Basses that breathe, plain subs and warehouse rumbles too.
+- **Jawbreaker:** dubstep basses with a mouth. Twelve kinds of growl that open, chew and bite, wobbles that change their rhythm
+  like a sentence, screaming leads, stabs, subs and two drum kits.
+- **Orchard:** an orchestra. Strings, brass, woodwinds, harp, timpani and bells, in sections and alone: long, short, plucked,
+  trembling, swelling, struck. Turn up Players for a bigger section and Hall for a bigger room.
+- **Third Act:** the sound of the big screen. Braams, impacts, war drums, ticking clocks, climbs of two, four and eight bars that
+  stop dead on the drop, a sweep that never arrives, and three trailer kits.
+- **Sub Bass** has a new shelf, Rumbles: twelve deep ones made to move a subwoofer.
+- **Create knows them.** "Add a braam", "give me war drums", "add an orchestra", "a rolling sub bass", "a growl bass", "pizzicato
+  strings", "a clarinet melody".
+
+That makes 41 plugins and 1,424 presets.
 
 **Fixed: the five biggest bugs of the last audit**
 

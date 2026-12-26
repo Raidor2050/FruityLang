@@ -185,7 +185,9 @@ def write(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
             statistics.median(n[2] for n in notes_of(pat, c) or [(0, 0, 60, 0)]) < 48
             for c in others
         )
-        plan = writes.Plan(genre, root, scale, prog, said, group == "Arps", not low)
+        plan = writes.Plan(
+            genre, root, scale, prog, said, group in ("Arps", "Rolls", "Pulses"), not low
+        )
         was = [(n[0], n[2]) for n in notes_of(pat, channel)]
         notes: list[Note] = []
         for _ in range(6):  # another one is another one

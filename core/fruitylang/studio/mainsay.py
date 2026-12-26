@@ -784,7 +784,7 @@ def added(t: str) -> tuple[Plan, str]:
     from fruitylang.studio import create
 
     w = _Say(_in_bars(without(t)))
-    if create.find_part(w.s) in ("impact", "downer") and w.take(
+    if create.find_part(w.s) in ("impact", "downer", "braam") and w.take(
         r"\b(?:on|at) (?:the )?(?:very )?(?:first beat|one)(?: of (?:the song|it))?$"
     ):
         return {"window": {"from": 0, "to": 4}}, " ".join(w.s.replace("|", " ").split())

@@ -19,9 +19,9 @@ from fruitylang.studio.genres import Chord
 Note = tuple[float, float, int, int]  # (start, length) in 16ths, note, velocity
 
 LOW = {"sub", "808", "bass", "log"}
-HELD = {"pad", "strings", "vocal"}
-CHORDAL = {"pad", "strings", "chords", "keys", "organ", "stab", "guitar", "brass"}
-SHOTS = {"riser", "impact", "downer", "siren"}  # one sound for the whole loop
+HELD = {"pad", "strings", "vocal", "orchestra"}
+CHORDAL = {"pad", "strings", "chords", "keys", "organ", "stab", "guitar", "brass", "orchestra"}
+SHOTS = {"riser", "impact", "downer", "siren", "braam"}  # one sound for the whole loop
 
 # ── chords ───────────────────────────────────────────────────────────────
 
@@ -409,15 +409,36 @@ def shot(p: Plan, part: str, bars: int) -> list[Note]:
     if part == "riser":  # it ends where the loop begins again
         size = min(steps, 64)
         return [(float(steps - size), float(size), 60, 100)]
-    return [(0.0, float(min(steps, 32)), 60, 100)]
+    # a braam is a note as well: the song's own
+    key = 60 if part != "braam" else p.root + (36 if p.root < 5 else 24)
+    return [(0.0, float(min(steps, 32)), key, 100)]
+
+
+MARCHES = (  # the steps of two bars and how hard: big ones first, small ones running to the next
+    ((0, 1.0), (6, 0.7), (8, 0.95), (14, 0.6), (15, 0.7), (16, 1.0), (20, 0.6), (22, 0.7), (24, 0.95), (28, 0.7), (29, 0.6), (30, 0.75), (31, 0.85)),  # noqa: E501
+    ((0, 1.0), (3, 0.7), (6, 0.8), (8, 0.95), (11, 0.7), (14, 0.8), (16, 1.0), (19, 0.7), (22, 0.8), (24, 0.9), (26, 0.8), (28, 0.9), (30, 1.0)),  # noqa: E501
+    ((0, 1.0), (4, 0.6), (6, 0.6), (8, 0.9), (12, 0.6), (16, 1.0), (24, 0.9), (27, 0.7), (30, 0.8)),
+)  # fmt: skip
+
+
+def march(p: Plan, rnd: random.Random) -> list[Note]:
+    """Big drums on the song's own note: two bars, over and over."""
+    way = rnd.choice(MARCHES)
+    key = p.root + (36 if p.root < 5 else 24)
+    size = len(p.prog) * 16
+    return [(float(b + at), 1.8, key, round(118 * hard)) for b in range(0, size, 32)
+            for at, hard in way if b + at < size]  # fmt: skip
 
 
 def tune(part: str, p: Plan, rnd: random.Random, middle: int = 60) -> list[Note]:
     """A part of the Create tab, written. Played by a person: no two hits quite the same."""
     if part in SHOTS:
         return shot(p, part, len(p.prog))
-    if part in LOW:
-        notes = bass(p, part, rnd)
+    if part == "wardrums":
+        notes = march(p, rnd)
+    elif part in LOW:
+        notes = [(b * 16.0, 15.8, c.root % 12 + 36 if c.root % 12 < 5 else c.root % 12 + 24, 100)
+                 for b, c in enumerate(p.prog)] if p.built_in else bass(p, part, rnd)  # fmt: skip
     elif part == "arp" or part == "harp" or re.search(r"\b(arp|arpeggio)\b", p.style):
         notes = arp(p, rnd, max(55, middle - 7))
     elif part in CHORDAL and not re.search(r"\b(melody|line|riff|solo|hook)\b", p.style):

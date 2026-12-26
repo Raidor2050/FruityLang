@@ -20,10 +20,15 @@ sys.path.insert(0, str(HERE.parents[1] / "core"))
 from fruitylang.studio import catalog, model, suite  # noqa: E402
 
 OUT = HERE.parents[1] / "core" / "fruitylang" / "studio" / "loud.json"
-LOW = {"Subs", "808", "Basses", "Log Drums", "Glides", "Growls", "Impacts"}
-HELD = {"Pads", "Strings", "Choir"}
+LOW = {"Subs", "808", "Basses", "Log Drums", "Glides", "Growls", "Impacts", "Rolls",
+       "Rumbles", "Wobbles", "Braams"}
+HELD = {"Pads", "Strings", "Choir", "Orchestra", "Ambience"}
 CHORDS = {"Chords", "Stabs", "Keys", "Pianos", "Organs"}
 SHARE = 3
+
+
+# still coming up when the phrase is over: these count as on long notes
+SWELLS = {"Orchard": -22.0, "Third Act": -23.0}
 
 
 def phrase(group: str) -> list[tuple[float, float, int, int]]:
@@ -52,6 +57,8 @@ def work(share: int, out: Path) -> None:
         song.clips.append(model.Clip(id="c", pattern="p", lane=0, start=0, bars=2))
         x = here.render(song, 120.0, 44100)[: 4 * 44100]
         loud[name] = round(suite.measure(x[:, 0], x[:, 1], 44100)[0], 1)
+        if plugin in SWELLS and loud[name] < -27:  # it is still coming up: as on long notes
+            loud[name] = SWELLS[plugin]
     out.write_text(json.dumps(loud), encoding="utf-8")
 
 

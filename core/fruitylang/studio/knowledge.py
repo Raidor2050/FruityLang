@@ -430,8 +430,9 @@ SINGS = {
     "brass",
     "mallet",
     "pluck",
+    "winds",
 }  # out in front
-BEDS = {"chords", "pad", "keys", "strings", "organ", "stab"}
+BEDS = {"chords", "pad", "keys", "strings", "organ", "stab", "orchestra"}
 _DUCKS = re.compile(r"(?i)breather|pump|duck|side ?chain")
 _SPACE = re.compile(r"(?i)verb|delay|echo|halo|boomerang|hall|room|plate|convolver")
 Note = tuple[float, float, int, int]

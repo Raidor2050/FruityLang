@@ -81,7 +81,8 @@ PARTS: dict[str, Part] = {
                               "xylophone", "mallet", "mallets", "balafon", "steel drum",
                               "steel drums"),
                    fallback="Sytrus: Mallet", middle=72, color="#ffd9a0"),
-    "strings": Part("Strings", ("strings", "string", "violin", "violins", "cello", "orchestra"),
+    "strings": Part("Strings", ("strings", "string", "violin", "violins", "cello", "cellos", "viola",  # noqa: E501
+                                "violas", "double bass", "string section"),
                     fallback="Sytrus: Dark heaven", middle=64, color="#ff7ad9"),
     "guitar": Part("Guitar", ("guitar", "guitars"), fallback="Sytrus: Acoustic nylon", middle=60,
                    color="#ffb35c"),
@@ -89,8 +90,17 @@ PARTS: dict[str, Part] = {
                  color="#fbf5ea"),
     "vocal": Part("Vocal", ("vocal", "vocals", "voice", "voices", "choir", "vox", "talkbox"),
                   fallback="Sytrus: Glass", middle=67, color="#ffd9a0"),
-    "brass": Part("Brass", ("brass", "horn", "horns", "trumpet", "trumpets", "trombone"),
+    "brass": Part("Brass", ("brass", "horn", "horns", "trumpet", "trumpets", "trombone",
+                            "trombones", "tuba", "french horn", "french horns"),
                   fallback="Sytrus: Fat saw", middle=60, color="#ffd84d"),
+    "winds": Part("Woodwinds", ("woodwind", "woodwinds", "oboe", "clarinet", "bassoon", "piccolo",
+                                "cor anglais"), fallback="Sytrus: Glass", middle=69, color="#a6f04f"),  # noqa: E501
+    "orchestra": Part("Orchestra", ("orchestra", "whole orchestra", "full orchestra"),
+                      fallback="Sytrus: Dark heaven", middle=60, color="#ffb85c"),
+    "braam": Part("Braam", ("braam", "braams", "bram", "brams", "trailer horn", "trailer horns"),
+                  middle=36, color="#ff8a2b"),
+    "wardrums": Part("War drums", ("war drums", "war drum", "taiko", "taikos", "taiko drums", "timpani",  # noqa: E501
+                                   "kettle drums", "kettledrums"), middle=36, color="#ff6370"),
     "sax": Part("Sax", ("sax", "saxophone"), fallback="Sytrus: Fat saw", middle=65,
                 color="#ffb35c"),
     "flute": Part("Flute", ("flute", "flutes", "whistle", "whistling"), fallback="Sytrus: Glass",
@@ -148,6 +158,13 @@ HINTS: dict[str, tuple[str, ...]] = {
     "plucky": ("pluck",), "narrow": ("mono",), "mellow": ("velvet", "soft"), "gentle": ("soft", "felt"),  # noqa: E501
     "sharp": ("sharp", "bright"), "thick": ("thick", "fat", "super"), "fat": ("fat", "thick"),
     "detuned": ("detuned", "crooked"), "broken": ("broken", "crooked"), "swelling": ("swell",),
+    "rolling": ("rolling",), "pizzicato": ("pizz",), "staccato": ("short",), "spiccato": ("short",),
+    "solo": ("solo",), "timpani": ("timpani",), "taiko": ("taiko",), "oboe": ("oboe",),
+    "clarinet": ("clarinet",), "bassoon": ("bassoon",), "piccolo": ("piccolo",),
+    "violin": ("violin",), "violins": ("violins",), "cello": ("cello",), "cellos": ("cello",),
+    "trombone": ("trombone",), "trombones": ("trombone",), "tuba": ("tuba",), "horns": ("horns",),
+    "trumpets": ("trumpets",), "orchestral": ("orchestra",), "cinematic": ("cinematic",),
+    "dubstep": ("dubstep",),
     "mono": ("mono",), "floating": ("cloud", "float"), "shiny": ("chrome", "glass"),
 }  # fmt: skip
 GENERAL = {"lead", "pad", "keys", "bass", "pluck", "bell"}  # a sound by its whole name knows better
@@ -156,7 +173,7 @@ GENERIC = {"synth", "synths"}  # a part only when nothing else is named: "a synt
 SOUND_WORDS = {"rhodes", "piano", "keys"}
 
 ROLE_WORDS = r"melody|melodies|riff|solo|hook|topline|chords|chord|progression|stabs?|line"
-INSTRUMENTS = ("mallet", "flute", "sax", "harp", "guitar", "strings", "brass", "organ", "keys", "bell",  # noqa: E501
+INSTRUMENTS = ("mallet", "flute", "sax", "harp", "guitar", "strings", "brass", "winds", "organ", "keys", "bell",  # noqa: E501
                "vocal", "arp", "pluck", "pad", "siren")  # fmt: skip
 
 NUMBERS = {
@@ -175,13 +192,13 @@ class Command:
     stop, clear, save, help, or none; busier, simpler, sound, octave (`value` up or down); section
     (a new one, `part` its kind), goto (`part`, or `value` its number), playall, send (`hints`
     "only": this loop); and what wishes.py knows: whole (`what` a genre), vary, voice (`value`
-    bars, `hints` "silent"), key (`what`), fx (`what`, `value` how much, -9 gone), dry, mute, unmute,
+    bars, `hints` "silent"), key (`what`), fx (`what`, `value` how much, -9 gone), dry, mute, unmute,  # noqa: E501
     solo, pan, level, swing, human, tight, quick, slow, reverse, harmony, layer, roll, fill,
-    transpose, bars, mix; phrasing.py's: short, long, broken, strum, sevenths, lock (to the kick), become
+    transpose, bars, mix; phrasing.py's: short, long, broken, strum, sevenths, lock (to the kick), become  # noqa: E501
     (`what` a part), next (what is missing), facts, export, nice, ask (`what` to ask back). A drum's
     `what`: the 16ths of a bar it hits on; orders.py's: screen (`what` main or loop), look (the
-    picture behind, a `plan`), view, app (`what` know: a question, tip: what to tune, tips: on or off;
-    knowledge.py), teach, sounds (which there are), tune (into the key); main (the main playlist) and sections (Create's own), with a `plan`. `part`: a key
+    picture behind, a `plan`), view, app (`what` know: a question, tip: what to tune, tips: on or off;  # noqa: E501
+    knowledge.py), teach, sounds (which there are), tune (into the key); main (the main playlist) and sections (Create's own), with a `plan`. `part`: a key  # noqa: E501
     of PARTS, or "drums"."""  # noqa: E501
 
     do: str

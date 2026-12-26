@@ -24,9 +24,11 @@ from fruitylang.studio import suite
 
 # a part -> where its sounds are: (a preset group, what its name must have), the best first
 WHERE: dict[str, tuple[tuple[str, str], ...]] = {
-    "sub": (("Subs", ""), ("Basses", r"sub|round|redondo|sofa|soft")),
+    "sub": (("Subs", ""), ("Basses", r"sub|round|redondo|sofa|soft"),
+            ("Rumbles", ""), ("Rolls", "")),
     "808": (("808", ""),),
-    "bass": (("Basses", ""), ("Subs", "")),
+    "bass": (("Basses", ""), ("Subs", ""), ("Growls", ""), ("Rolls", ""), ("Wobbles", ""),
+             ("Rumbles", "")),
     "log": (("Log Drums", ""), ("Basses", r"log|donk")),
     "lead": (("Leads", ""), ("Plucks", "")),
     "pad": (("Pads", ""), ("Choir", ""), ("Strings", "")),
@@ -39,17 +41,25 @@ WHERE: dict[str, tuple[tuple[str, str], ...]] = {
     "organ": (("Organs", ""), ("Keys", r"organ|drawbar"), ("Chords", "organ")),
     "bell": (("Bells", ""),),
     "mallet": (("Mallets", ""), ("Plucks", r"marimba|kalimba|mallet"), ("Bells", "vib")),
-    "strings": (("Strings", ""), ("Pads", r"string"), ("Choir", "")),
+    "strings": (("Strings", ""), ("Pads", r"string"), ("Choir", ""),
+                ("Short Notes", r"string|pizz|cell|violin|bass|chase|horse"), ("Solos", r"violin|cello"),
+                ("Orchestra", "string")),
     "guitar": (("Guitars", ""), ("Strings Plucked", r"guitar|strum"),
                ("Plucks", r"guitar|requinto|nylon")),
     "harp": (("Harps", ""), ("Strings Plucked", "harp"), ("Plucks", "harp"), ("Arps", "harp")),
     "vocal": (("Choir", ""), ("Leads", r"voc|vox|voz|chop|talkbox|voice|choir|diva"),
               ("Pads", "choir")),
-    "brass": (("Brass and Winds", r"brass|horn|metales"), ("Horns", "")),
+    "brass": (("Brass and Winds", r"brass|horn|metales|trumpet|trombone|tuba"), ("Horns", ""),
+              ("Short Notes", "brass"), ("Solos", r"horn|trumpet")),
+    "winds": (("Solos", r"flute|piccolo|oboe|cor anglais|clarinet|bassoon"),
+              ("Brass and Winds", r"woodwind|flute"), ("Short Notes", "woodwind")),
+    "orchestra": (("Orchestra", ""), ("Strings", "whole"), ("Brass and Winds", r"full|low brass")),
+    "braam": (("Braams", ""),),
+    "wardrums": (("War Drums", ""), ("Percussion", "timpani")),
     "sax": (("Leads", "sax"), ("Brass and Winds", r"reed|sax")),
-    "flute": (("Leads", r"flute|flauta|whistl"),),
-    "riser": (("Effects", r"riser|sweep"),),
-    "impact": (("Effects", "impact"), ("Stabs", "metal")),
+    "flute": (("Leads", r"flute|flauta|whistl"), ("Solos", r"flute|piccolo")),
+    "riser": (("Effects", r"riser|sweep|climb|breath in|backwards sky"),),
+    "impact": (("Effects", "impact"), ("Impacts", ""), ("Stabs", "metal")),
     "downer": (("Effects", r"down|steam"),),
     "siren": (("Effects", "siren"), ("Leads", r"siren|alarm")),
 }  # fmt: skip
@@ -62,21 +72,30 @@ FIRST = {
     "mallet": "Warm Marimba", "strings": "Dusk Strings", "guitar": "Nylon Guitar",
     "harp": "Concert Harp", "vocal": "Silk Choir", "brass": "Big Horns", "sax": "Afro Sax",
     "flute": "Flute Dreams", "riser": "Riser", "impact": "Impact", "downer": "Downlifter",
-    "siren": "Siren",
+    "siren": "Siren", "winds": "Woodwind Choir", "orchestra": "Everyone at Once",
+    "braam": "The City Folds", "wardrums": "War Drums",
 }  # fmt: skip
 GENRE_OF = {  # the instrument made for a genre
     "Trapdoor": "trap", "Slidewinder": "drill", "House Keys": "house", "Skyhook": "trance",
     "Steelworks": "techno", "Breakneck": "dnb", "Rain Check": "lofi", "Cratedigger": "boombap",
     "Kaleido": "futurebass", "Sunset Grid": "synthwave", "Calor": "reggaeton",
-    "Palmwine": "afrobeats", "Timber": "amapiano",
+    "Palmwine": "afrobeats", "Timber": "amapiano", "Orchard": "cinematic", "Third Act": "cinematic",
+    "Jawbreaker": "dubstep",
 }  # fmt: skip
 STYLES = {  # said beside a sound -> that genre's instrument
     "trap": "trap", "plugg": "trap", "drill": "drill", "house": "house", "trance": "trance",
     "techno": "techno", "jungle": "dnb", "liquid": "dnb", "lofi": "lofi", "dusty": "boombap",
     "soul": "boombap", "soulful": "boombap", "retro": "synthwave", "eighties": "synthwave",
     "synthwave": "synthwave", "latin": "reggaeton", "afro": "afrobeats", "amapiano": "amapiano",
-    "future": "futurebass",
+    "future": "futurebass", "dubstep": "dubstep", "orchestral": "cinematic", "cinematic": "cinematic",
 }  # fmt: skip
+KINDS = {  # said beside a sound -> the group that is meant, whatever its sounds are called
+    "rolling": "Rolls", "wobble": "Wobbles", "growl": "Growls", "rumble": "Rumbles",
+    "short": "Short Notes", "pizzicato": "Short Notes", "staccato": "Short Notes",
+    "spiccato": "Short Notes", "solo": "Solos",
+}  # fmt: skip
+BEST = {"growl": "Say It Again", "wobble": "Old School Wobble", "rolling": "Night Freight",
+        "rumble": "Warehouse Floor"}  # fmt: skip
 NOT_A_TUNE = {"Drums", "Kits"}
 
 
@@ -122,7 +141,9 @@ def fitting(part: str, hints: list[str], words: dict[str, tuple[str, ...]], genr
     from fruitylang.studio import kits
 
     want = [f for h in hints for f in words.get(h, (h,))]
+    first = {FIRST.get(part), *(BEST[h] for h in hints if h in BEST)}
     styles = {STYLES[h] for h in hints if h in STYLES}
+    kinds = {KINDS[h] for h in hints if h in KINDS}
     tune = {"bass": 1, "808": 1, "sub": 1, "log": 1, "chords": 2, "lead": 3}.get(part, 0)
     own = kits.GENRES[genre][tune] if tune and genre in kits.GENRES else ""
     out: list[tuple[float, Voice]] = []
@@ -132,9 +153,11 @@ def fitting(part: str, hints: list[str], words: dict[str, tuple[str, ...]], genr
         low = v.name.lower()
         score = 2.0 * sum(1 for w in want if w in low) - v.rank * 0.5
         score += 1.6 if v.genre in styles else 0
+        score += 3.0 + v.rank * 0.5 if v.group in kinds else 0
         score += 1.0 if v.genre and v.genre == genre else 0
         score += 1.0 if v.name == own and v.genre == genre else 0
-        score += 0.4 if v.name == FIRST.get(part) else 0
+        score += 0.4 if v.name in first else 0
+        score += 1.5 if v.name in first and v.group in kinds else 0
         score += like.get(v.full, 0.0)
         out.append((score, v))
     return out
@@ -200,7 +223,22 @@ PART_OF = {  # what a sound asked for by its own name is played as
     "808": "808", "Basses": "bass", "Log Drums": "log", "Chords": "chords", "Stabs": "stab",
     "Glides": "808", "Growls": "bass", "Impacts": "riser",
     "Arps": "arp", "Brass and Winds": "brass", "Horns": "brass", "Effects": "riser",
+    "Rolls": "bass", "Rumbles": "sub", "Wobbles": "bass", "Braams": "braam", "Short Notes": "strings",
+    "Solos": "winds", "Orchestra": "orchestra", "War Drums": "wardrums", "Percussion": "wardrums",
+    "Pulses": "arp", "Ambience": "pad",
 }  # fmt: skip
+
+
+_IN_NAME = {"harp": "harp", "flute": "flute", "sax": "sax", "impact": "impact", "violin": "strings",
+            "cello": "strings", "horn": "brass", "trumpet": "brass", "brass": "brass",
+            "woodwind": "winds", "celesta": "bell", "glockenspiel": "bell", "tubular": "bell",
+            "xylophone": "mallet"}  # fmt: skip
+
+
+def _part_of(said: str, group: str) -> str:
+    if group == "Braams":
+        return "braam"  # "Foghorn Over Midtown" is no horn
+    return next((k for w, k in _IN_NAME.items() if w in said), PART_OF[group])
 
 
 @cache
@@ -210,9 +248,7 @@ def _called() -> list[tuple[str, str, str]]:
     for (_, name), (full, group) in _every().items():
         said = " ".join(re.sub(r"[^a-z0-9 ]+", " ", name.replace("'", "")).split())
         if group in PART_OF and " " in said:
-            part = {"harp": "harp", "flute": "flute", "sax": "sax", "impact": "impact"}
-            kind = next((k for w, k in part.items() if w in said), PART_OF[group])
-            out.append((said, full, kind))
+            out.append((said, full, _part_of(said, group)))
     return sorted(out, key=lambda x: (-len(x[0]), not x[1].startswith("The LangLibrary")))
 
 
@@ -288,6 +324,7 @@ def _like(some: list[Voice], hints: list[str]) -> dict[str, float]:
 
 # ── by name, as people say it ────────────────────────────────────────────
 
+_SMALL = ("the", "a", "an", "it", "to", "sound", "sounds", "called")
 SAID_AS = {"langlibrary": "The LangLibrary", "lang library": "The LangLibrary",
            "language library": "The LangLibrary", "the library": "The LangLibrary",
            "trap door": "Trapdoor", "slide winder": "Slidewinder", "sky hook": "Skyhook",
@@ -316,7 +353,10 @@ def _spoken_names() -> dict[str, list[tuple[str, str]]]:
     for (_, name), (full, group) in _every().items():
         if group in PART_OF:
             said = " ".join(re.sub(r"[^a-z0-9 ]+", " ", name.replace("'", "")).split())
-            out.setdefault(said, []).append((full, PART_OF[group]))
+            out.setdefault(said, []).append((full, _part_of(said, group)))
+            bare = " ".join(w for w in said.split() if w not in _SMALL)  # find() leaves these out
+            if bare and bare != said:
+                out.setdefault(bare, []).append((full, _part_of(said, group)))
     return out
 
 
@@ -367,7 +407,8 @@ def find(t: str) -> tuple[str, str, str] | None:
             if (some := [x for x in v if x[0].startswith(plugin + ":")])
         }
     if not body:
-        first = next(iter(names.values()), None) if plugin else None
+        # "use night freight": the plugin, and the sound in it with that name
+        first = names.get(said) or next(iter(names.values()), None) if plugin else None
         return (*first[0], where) if first else None
     hit = names.get(body)
     if hit is None and (called or plugin or " " in body):
@@ -420,7 +461,8 @@ SITS = {
     "chords": -23.5, "stab": -23.5, "pluck": -24.0, "arp": -27.0, "keys": -23.5, "organ": -25.0,
     "bell": -25.5, "mallet": -24.0, "strings": -26.0, "guitar": -24.0, "harp": -26.0,
     "vocal": -25.0, "brass": -23.5, "sax": -23.0, "flute": -24.0, "riser": -25.0,
-    "impact": -20.0, "downer": -25.0, "siren": -26.0,
+    "impact": -20.0, "downer": -25.0, "siren": -26.0, "winds": -24.5, "orchestra": -23.5,
+    "braam": -19.5, "wardrums": -21.0,
 }  # fmt: skip
 USUAL = 0.78125  # the rack's own volume, and what the sounds were measured at
 

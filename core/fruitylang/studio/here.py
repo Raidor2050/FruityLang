@@ -955,21 +955,38 @@ def tune(group: str) -> list[tuple[float, float, int, float]]:
         beat += [(b, 38, 0.95) for b in range(16) if b % 2]
         beat += [(b / 2, 42, 0.8 if b % 2 else 0.55) for b in range(32)]
         return [(at, 0.2, key, vel) for at, key, vel in beat]
-    if group in ("808", "Subs", "Basses", "Log Drums", "Glides", "Growls", "Impacts"):
+    if group in (
+        "808",
+        "Subs",
+        "Basses",
+        "Log Drums",
+        "Glides",
+        "Growls",
+        "Impacts",
+        "Rumbles",
+        "Wobbles",
+    ):
         steps = [(0, 1.4), (1.5, 0.4), (2.5, 0.9), (3.5, 0.4)]
         return [
             (bar * 4 + at, n, chord[0] - 24, 0.9)
             for bar, chord in enumerate(minor)
             for at, n in steps
         ]
-    if group in ("Leads", "Plucks", "Arps", "Mallets", "Bells", "Strings Plucked", "Guitars"):
+    if group in ("Rolls", "Braams", "Pulses", "Ambience"):  # held: they play by themselves
+        low = {"Pulses": 12, "Ambience": 0}.get(group, 24)
+        return [(bar * 4, 3.9, chord[0] - low, 0.9) for bar, chord in enumerate(minor)]
+    if group == "War Drums":
+        beat = [(0, 0.95), (1.5, 0.7), (2, 0.9), (3.5, 0.6), (3.75, 0.75)]
+        return [(bar * 4 + at, 0.4, 33, hard) for bar in range(4) for at, hard in beat]
+    if group in ("Leads", "Plucks", "Arps", "Mallets", "Bells", "Strings Plucked", "Guitars",
+                 "Short Notes", "Solos", "Percussion"):  # fmt: skip
         line = [0, 1, 2, 1, 0, 2, 1, 2]
         return [
             (bar * 4 + k / 2, 0.45, chord[line[k]] + 12, 0.85 if k % 2 == 0 else 0.65)
             for bar, chord in enumerate(minor)
             for k in range(8)
         ]
-    if group in ("Pads", "Strings", "Choir"):
+    if group in ("Pads", "Strings", "Choir", "Orchestra", "Brass and Winds"):
         return [(bar * 4, 3.9, key, 0.75) for bar, chord in enumerate(minor) for key in chord]
     hits = [(0, 1.4), (1.5, 0.9), (3, 0.8)]
     return [
