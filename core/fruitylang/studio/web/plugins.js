@@ -83,7 +83,7 @@ async function scanPlugins() { try { await api("POST", "/system/scan_plugins"); 
 const ART = new Map();  // name + version → a promise of an object URL
 const hue = (s) => COLORS[[...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
 function artURL(p) {
-  const own = LY.list.find(x => x.id === p.ours || x.name === p.name); if (own && !p.mine) return Promise.resolve(lyPic(own));
+  const own = LY.list.find(x => x.id === p.ours || x.name === p.name); if (own && !p.mine) return lyCompiled(own).then(() => lyPic(own));
   if (!p.art) return Promise.resolve(faceplate(p.name));
   const key = `${p.name}|${p.art.join()}`;
   if (!ART.has(key)) ART.set(key, fetch(`/api/v1/plugins/art?name=${encodeURIComponent(p.name)}&path=${encodeURIComponent(p.path)}`, { headers: { "X-Fruity-Token": TOKEN } })

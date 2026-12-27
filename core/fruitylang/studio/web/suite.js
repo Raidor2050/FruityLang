@@ -5,7 +5,7 @@
 // A knob is heard while it turns (over the live socket) and is saved with the song when let go.
 "use strict";
 
-const LY = { list: [], scenes: "", paths: new Map(), gl: null, cv: null, ways: new Map(), faces: new Set(), raf: 0, pics: new Map(), stage: null, levels: {} };
+const LY = { list: [], scenes: "", paths: new Map(), gl: null, cv: null, ways: new Map(), soon: new Map(), line: Promise.resolve(), faces: new Set(), raf: 0, pics: new Map(), stage: null, levels: {} };
 const lyReady = (async () => {
   try { const r = await api("GET", "/suite", undefined, { quiet: true }); LY.list = r.plugins; LY.scenes = r.scenes; } catch { return; }
   LY.list.forEach((p, i) => { p.i = i; p.at = new Map(p.params.map((k, n) => [k.id, n])); LY.paths.set(`${lySafe(p.name)}/${lySafe(p.name)}.fst`.toLowerCase(), [p, 0]); p.presets.forEach((s, n) => LY.paths.set(`${lySafe(p.name)}/${lySafe(s.group)}/${lySafe(s.name)}.fst`.toLowerCase(), [p, n])); });
@@ -62,14 +62,26 @@ void main() {
 function lyGL() {
   if (LY.gl || LY.dead) return LY.gl; const cv = (LY.cv = el("canvas")), g = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" }); if (!g) { LY.dead = true; return null; }
   LY.gl = g; g.bindVertexArray(g.createVertexArray()); g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); LY.gl = null; LY.ways.clear(); }); return g;
+  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); LY.gl = null; LY.ways.clear(); LY.soon.clear(); }); return g;
 }
 /** The program for one plugin's picture, compiled the first time it is looked at. */
-function lyWay(i) {
-  const g = lyGL(); if (!g) return null; if (LY.ways.has(i)) return LY.ways.get(i);
+function lyBegin(i) {
+  const g = lyGL(); if (!g || g.isContextLost()) return null; if (LY.soon.has(i)) return LY.soon.get(i);
   const make = (kind, text) => { const s = g.createShader(kind); g.shaderSource(s, text); g.compileShader(s); return s; }, p = g.createProgram();
   g.attachShader(p, make(g.VERTEX_SHADER, "#version 300 es\nvoid main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }"));
-  const f = make(g.FRAGMENT_SHADER, `#version 300 es\n#define SCENE ${i}\n${LY_HEAD}${LY.scenes}${LY_FOOT}`); g.attachShader(p, f); g.linkProgram(p);
+  const f = make(g.FRAGMENT_SHADER, `#version 300 es\n#define SCENE ${i}\n${LY_HEAD}${LY.scenes}${LY_FOOT}`); g.attachShader(p, f); g.linkProgram(p); LY.soon.set(i, { p, f }); return LY.soon.get(i);
+}
+/** Waits beside everything else until its program is there: compiling one takes up to a fifth of a
+ *  second, and asking for it sooner would hold up the page. One after the other. */
+function lyCompiled(p) {
+  const wait = (ms) => new Promise(done => setTimeout(done, ms)), one = async () => {
+    if (LY.ways.has(p.i) || !lyBegin(p.i)) return; const g = LY.gl, ext = g.getExtension("KHR_parallel_shader_compile"), b = LY.soon.get(p.i);
+    if (!ext) return wait(40); for (let n = 0; n < 300 && LY.gl === g && !g.isContextLost() && !g.getProgramParameter(b.p, ext.COMPLETION_STATUS_KHR); n++) await wait(16);
+  };
+  return (LY.line = LY.line.then(one, one));
+}
+function lyWay(i) {
+  if (LY.gl && LY.ways.has(i)) return LY.ways.get(i); const b = lyBegin(i), g = LY.gl; if (!b) return null; const { p, f } = b; LY.soon.delete(i);
   if (!g.getProgramParameter(p, g.LINK_STATUS)) { console.error("scene", i, g.getShaderInfoLog(f)); LY.ways.set(i, null); return null; }
   const u = {}; for (const n of ["size", "now", "tint", "knob", "extra"]) u[n] = g.getUniformLocation(p, n); LY.ways.set(i, { p, u }); return LY.ways.get(i);
 }
@@ -177,7 +189,7 @@ function lyHome(f) {
   head.append(el("b", "", "FruityLang sounds"), el("small", "", `${synths.length} instruments · ${fx} effects · ${sounds} presets. All play right here, FL or not`));
   LY.list.forEach((q, i) => {
     const t = btn("", "ly-tile" + (q === p ? " me" : "") + (q.kind === "effect" ? " fx" : ""), () => lyGo(f, q, t), q === p ? "You are here: play it" : q.kind === "effect" ? `${q.name}: put it on this sound` : `${q.name}: play this instead`), img = el("img");
-    img.src = lyPic(q); img.alt = ""; img.draggable = false; t.style.setProperty("--c", "#" + q.look.split(" ")[0]); t.style.setProperty("--d", (i % 7) * -1.9 + "s");
+    lyCompiled(q).then(() => (img.src = lyPic(q))); img.alt = ""; img.draggable = false; t.style.setProperty("--c", "#" + q.look.split(" ")[0]); t.style.setProperty("--d", (i % 7) * -1.9 + "s");
     t.append(img, lyBadge(q), el("b", "", q.name), ...(q === p ? [el("small", "", "You are here")] : [])); lyWake(t, q); grid.append(t);
   });
   return [head, grid];

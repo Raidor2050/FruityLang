@@ -14,6 +14,8 @@
   program on both.
 - **Not on the Mac yet:** plugins of other makers, and the live link to FL Studio. Turning another app down while Passthrough plays it
   isn't possible either: a Mac mutes that app instead.
+- **Smoother plugin pictures, also on Windows.** The Plugins tab draws them beside everything else, so it no longer holds its breath the
+  first time you open it.
 - **The app isn't signed by Apple yet,** so a Mac stops it the first time. System Settings, Privacy & Security, Open Anyway lets it in.
 
 ### 0.37.0 · A new song at every press, and the Temps tab (27 December 2026)
