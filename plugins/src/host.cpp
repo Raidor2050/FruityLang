@@ -1,7 +1,6 @@
 // What FruityLang itself calls: the same sounds, played straight to the speakers, so a plugin can
 // be heard and tried in the app before (or without) FL having it.
 #ifdef _WIN32
-#include <cstdlib>
 #include <windows.h>
 #include <audioclient.h>
 #include <avrt.h>
@@ -14,6 +13,7 @@
 #endif
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <atomic>
 #include <memory>
 #include <cstring>
