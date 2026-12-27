@@ -1,6 +1,7 @@
 // What FruityLang itself calls: the same sounds, played straight to the speakers, so a plugin can
 // be heard and tried in the app before (or without) FL having it.
 #ifdef _WIN32
+#include <cstdlib>
 #include <windows.h>
 #include <audioclient.h>
 #include <avrt.h>
@@ -583,6 +584,10 @@ void speak() {  // the speaker's own thread
 static void speaker(bool on) {
     static std::mutex one;
     std::lock_guard hold(one);
+#ifndef _WIN32  // a program that ends while it plays: the speakers go quiet first, or its end is a crash
+    static const int quits = std::atexit([] { speaker(false); });
+    (void)quits;
+#endif
     if (live.aside) on = false;
     if (on && !live.go) live.go = true, live.th = std::thread(speak);
     if (!on && live.go) live.go = false, live.th.join();

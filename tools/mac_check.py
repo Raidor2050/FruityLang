@@ -221,6 +221,11 @@ def main() -> None:
     from fruitylang import __version__
 
     said = json.loads((SEEN / "app.json").read_text("utf-8"))
+    crashed = [x.name for x in (Path.home() / "Library/Logs/DiagnosticReports").glob("*.ips")
+               if x.name.lower().startswith(("fruity", "python"))]  # fmt: skip
+    print("crash reports:", crashed)
+    if crashed:
+        raise SystemExit("something crashed")
     if failed or said.get("version") != __version__:
         raise SystemExit("the app doesn't run")
 
