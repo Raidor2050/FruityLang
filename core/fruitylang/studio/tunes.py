@@ -1,8 +1,12 @@
 """MIDI files of real songs: "Look up MIDI" on the song screen.
 
-They come from two places: the user's own folders, and BitMidi, an archive of MIDI files people
-made and shared. Its search is asked for a list; a file is fetched only when the user picks it,
-one at a time, and kept in the song's folder of the MIDI library. Nothing here comes from YouTube.
+They come from the user's own folders, from BitMidi, an archive of MIDI files people made and
+shared, and from the Mutopia Project, whose volunteers typeset music that belongs to everybody
+(each piece's licence is kept with the row). Anyone can call a file anything, so none is shown
+before it is checked: the few likeliest are compared with what the video sounds like (match.py),
+and only one that is the same music, note for note in time, is kept and shown. When none is, there
+is no MIDI. What was checked is written down in the MIDI library (``checked.json``), so a song is
+listened to once. Nothing here comes from YouTube.
 
 A file is read into what the screen needs to play it beside the video: every note with its time in
 seconds and in sixteenths, sorted into drums, bass, chords and melody.
@@ -12,11 +16,17 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import html
 import itertools
+import json
+import logging
 import math
+import os
 import re
 import threading
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import OrderedDict
 from pathlib import Path
@@ -27,13 +37,17 @@ from fruitylang.studio import analysis, keys, midi, reference, songbook, stems
 from fruitylang.studio.roles import role
 
 ARCHIVE = "https://bitmidi.com"
+SCORES = "https://www.mutopiaproject.org"
 BIGGEST = 2_000_000
 LONGEST = 40_000  # notes sent to the page
+ACCURATE = 0.5  # how sure a match has to be: other songs reach about 0.1
+TRIES = 5  # files compared for one song
 KINDS = ("drums", "bass", "chords", "melody")
 SMALL = {"the", "a", "of", "and", "by", "feat", "ft", "official", "video", "audio", "lyrics"}
 
 _read: OrderedDict[str, dict[str, Any]] = OrderedDict()  # the last files read, by id
 _lock = threading.Lock()
+log = logging.getLogger("fruitylang.studio")
 
 
 def _words(text: str) -> set[str]:
@@ -67,8 +81,34 @@ def _archive(q: str) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def search(studio: Any, title: str, artist: str = "") -> dict[str, Any]:
-    """MIDI files of this song, the likeliest first."""
+def _scores(q: str) -> list[dict[str, Any]]:
+    """Mutopia's answers: free sheet music, each with a MIDI file and a licence."""
+    page = reference.text(
+        f"{SCORES}/cgibin/make-table.cgi?" + urllib.parse.urlencode({"searchingfor": q}),
+        {"User-Agent": "FruityLang"}, 6,
+    )  # fmt: skip
+    rows: list[dict[str, Any]] = []
+    for part in page.split('result-table">')[1:13]:
+        file = re.search(rf'href="{re.escape(SCORES)}(/ftp/[\w./+-]+\.mid)"', part)
+        cells = [
+            html.unescape(re.sub(r"<[^>]+>|\s+", " ", x)).strip()
+            for x in re.findall(r"<td>(.*?)</td>", part, re.S)
+        ]
+        if not file or len(cells) < 2:
+            continue
+        who = re.sub(r"^by |\s*\(.*", "", cells[1])
+        free = re.search(r"Public Domain|Creative Commons[^<]*", part)
+        rows.append(
+            {"id": "m" + hashlib.sha1(file[1].encode()).hexdigest()[:12], "from": "Mutopia",
+             "name": f"{who} - {cells[0]}"[:90], "url": SCORES + file[1],
+             "free": free[0].strip() if free else ""}
+        )  # fmt: skip
+    return rows
+
+
+def search(studio: Any, title: str, artist: str = "", video: str = "") -> dict[str, Any]:
+    """MIDI files that say they are this song, the likeliest first. `checked`: the one that was
+    already found to be right for this video."""
     title, artist = title.strip()[:120], artist.strip()[:80]
     if not title:
         raise ValueError("which song?")
@@ -98,6 +138,9 @@ def search(studio: Any, title: str, artist: str = "") -> dict[str, Any]:
             break
         if sum(near(r["name"], title, artist) > 0.75 for r in found.values()) >= 3:
             break
+    with contextlib.suppress(OSError, ValueError):  # the archive alone is enough
+        for row in _scores(title):
+            found.setdefault(row["id"], row)
     names = {r["name"].lower() for r in found.values() if r["from"] == "Your library"}
     rows = [
         {**r, "near": r.get("near") or near(r["name"], title, artist)}
@@ -108,7 +151,89 @@ def search(studio: Any, title: str, artist: str = "") -> dict[str, Any]:
         r for r in rows if r["near"] >= max(0.45, top - 0.3)
     ]  # with the real one there, others aren't it
     rows.sort(key=lambda r: (-r["near"], -int(r.get("plays") or 0)))
-    return {"results": rows[:12], "why": "" if rows else why, "audio": audio[:6]}
+    return {"results": rows[:12], "why": "" if rows else why, "audio": audio[:6],
+            "checked": checked(title, artist, video)}  # fmt: skip
+
+
+# ── only what is right ─────────────────────────────────────────────────────
+
+
+def _book() -> Path:
+    return songbook.folder() / "checked.json"
+
+
+def _checked() -> dict[str, Any]:
+    try:
+        data: Any = json.loads(_book().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}  # pyright: ignore[reportUnknownVariableType]
+
+
+def checked(title: str, artist: str, video: str) -> dict[str, Any] | None:
+    """The file that was found to be right for this video, while it is still there."""
+    got: Any = _checked().get(video) if video else None
+    if not isinstance(got, dict):
+        return None
+    if near(f"{got.get('artist')} {got.get('title')}", title, "") < 0.6:  # pyright: ignore[reportUnknownMemberType]
+        return None
+    path = songbook.folder() / str(got.get("file") or "")  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+    if not path.is_file():
+        return None
+    return {**got, "id": _name_id(path), "path": str(path)}
+
+
+def check(studio: Any, body: dict[str, Any]) -> dict[str, Any]:
+    """{"title", "artist", "video", "tempo"?, "spots"}: compares the likeliest files with what was
+    heard. {"found": true, "song", "row", "at", "shift", "sure"} for the best one that is right,
+    else {"found": false, "tried"}."""
+    from fruitylang.studio import match
+
+    title, artist = str(body.get("title") or "")[:120], str(body.get("artist") or "")[:80]
+    video = str(body.get("video") or "")[:11]
+    spots: list[Any] = body.get("spots") or []
+    rows = [r for r in search(studio, title, artist)["results"] if not r["id"].startswith("s:")]
+    best: tuple[float, dict[str, Any], dict[str, Any]] | None = None
+    tried = 0
+    for row in rows[:TRIES]:
+        try:
+            read({**row, "title": title, "artist": artist}, keep=False)
+            fit = match.match({"id": row["id"], "spots": spots, "tempo": body.get("tempo")})
+        except ValueError as e:  # not there, or not a MIDI file: the next one
+            log.info("midi check: %s", e)
+            if not spots or "Listen" in str(e):
+                raise
+            continue
+        tried += 1
+        if fit["sure"] >= ACCURATE and (best is None or fit["sure"] > best[0]):
+            best = (fit["sure"], row, fit)
+        if fit["sure"] >= 0.8:
+            break
+    if best is None:
+        return {"found": False, "tried": tried}
+    _, row, fit = best
+    song = got(row["id"])
+    home = _home(title, artist)
+    home.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", str(song["name"])).strip(" .") or row["id"]
+    path = home / f"{safe}.mid"
+    if not path.is_file():
+        path.write_bytes(song["data"])
+    row = {**row, "from": "Your library", "path": str(path)}
+    if video:
+        with _lock:
+            book = _checked()
+            book[video] = {
+                "title": title, "artist": artist, "name": song["name"],
+                "file": path.relative_to(songbook.folder()).as_posix(),
+                "line": fit["at"], "shift": fit["shift"], "sure": fit["sure"],
+                "key": song["key"], "tempo": song["tempo"], "at": int(time.time()),
+            }  # fmt: skip
+            tmp = _book().with_suffix(".tmp")
+            tmp.write_text(json.dumps(book, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, _book())
+    return {"found": True, "song": shown(song), "row": row, "at": fit["at"],
+            "shift": fit["shift"], "sure": fit["sure"], "tried": tried}  # fmt: skip
 
 
 def _name_id(path: Path) -> str:
@@ -125,24 +250,25 @@ def _kept(title: str, artist: str) -> list[Path]:
     return []
 
 
-def _fetch(number: int) -> bytes:
-    ask = urllib.request.Request(
-        f"{ARCHIVE}/uploads/{number}.mid", headers={"User-Agent": "FruityLang"}
-    )
+def _fetch(which: int | str) -> bytes:
+    """A file of BitMidi's by its number, or of Mutopia's by its address."""
+    who = "BitMidi" if isinstance(which, int) else "Mutopia"
+    url = f"{ARCHIVE}/uploads/{which}.mid" if isinstance(which, int) else which
+    ask = urllib.request.Request(url, headers={"User-Agent": "FruityLang"})
     try:
         with urllib.request.urlopen(ask, timeout=15) as r:
             data: bytes = r.read(BIGGEST + 1)
     except urllib.error.HTTPError as e:
-        raise ValueError(f"BitMidi didn't give that file ({e.code}). Try another one") from None
+        raise ValueError(f"{who} didn't give that file ({e.code}). Try another one") from None
     except OSError:
-        raise ValueError("BitMidi can't be reached right now. Try again in a minute") from None
+        raise ValueError(f"{who} can't be reached right now. Try again in a minute") from None
     if len(data) > BIGGEST:
         raise ValueError("that file is too big to be a song's MIDI")
     return data
 
 
-def read(body: dict[str, Any]) -> dict[str, Any]:
-    """One file, read: from the archive (and kept), or from this PC."""
+def read(body: dict[str, Any], *, keep: bool = True) -> dict[str, Any]:
+    """One file, read: from the archive (and kept, unless it is only being checked), or this PC."""
     ident = str(body.get("id") or "")
     with _lock:
         if ident in _read:
@@ -154,13 +280,17 @@ def read(body: dict[str, Any]) -> dict[str, Any]:
             _read[ident] = song
         return shown(song)
     name = _tidy(str(body.get("name") or ""))[:90]
-    if re.fullmatch(r"b\d{1,9}", ident):
-        data = _fetch(int(ident[1:]))
+    score = str(body.get("url") or "") if ident.startswith("m") else ""
+    if score and not re.fullmatch(rf"{re.escape(SCORES)}/ftp/[\w./+-]+\.mid", score):
+        raise ValueError("that isn't one of Mutopia's files")
+    if score or re.fullmatch(r"b\d{1,9}", ident):
+        data = _fetch(score or int(ident[1:]))
         song = look(data)  # raises for anything that isn't a MIDI file, before it is kept
-        home = _home(str(body.get("title") or name), str(body.get("artist") or ""))
-        home.mkdir(parents=True, exist_ok=True)
-        safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", name).strip(" .") or ident
-        (home / f"{safe}.mid").write_bytes(data)
+        if keep:
+            home = _home(str(body.get("title") or name), str(body.get("artist") or ""))
+            home.mkdir(parents=True, exist_ok=True)
+            safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", name).strip(" .") or ident
+            (home / f"{safe}.mid").write_bytes(data)
     else:
         path = Path(str(body.get("path") or ""))
         if path.suffix.lower() not in (".mid", ".midi", ".rmi") or not path.is_file():
@@ -362,8 +492,10 @@ def chart(parts: list[dict[str, Any]], half: int = 8) -> list[list[Any]]:
 def send(studio: Any, body: dict[str, Any]) -> dict[str, Any]:
     """Every part of a file that was read, on free tracks of the open song. `at` lists where it
     lies on the video ([video second, MIDI second], ...). The clips keep it as "video second:
-    sixteenth", so the two can be played together from the playlist as well."""
+    sixteenth", so the two can be played together from the playlist as well. `parts` picks some of
+    drums, bass, chords and melody."""
     song = got(str(body.get("id") or ""))
+    only = {str(k) for k in body.get("parts") or KINDS}
     asked: list[list[float]] = body.get("at") or []
     line = [(float(x[0]), float(x[1])) for x in asked][:8]
     corners = [(float(a), float(b)) for a, b in song["clock"]]
@@ -391,7 +523,7 @@ def send(studio: Any, body: dict[str, Any]) -> dict[str, Any]:
             out, report = midi.add_to(
                 now, song["data"], studio.rack(), name=title, start=0, lane=lane, grow=True, up=up,
                 own=bool(now.rack) or not studio.rack(),
-                tracks=[k.title() for k in song["kinds"]],
+                tracks=[k.title() for k in song["kinds"]], only={k.title() for k in only},
             )  # fmt: skip
         source = {
             "title": title, "artist": artist, "key": key, "to": key,

@@ -19,5 +19,5 @@
 .dj-chips { gap: 6px; overflow-x: auto; scrollbar-width: none; animation: chips-more linear both; animation-timeline: scroll(self inline); } .dj-chips > * { flex: none; } .dj-chip { padding: 4px 8px; }
 .dj-beat { width: 300px; } .dj-beat .bp { width: 110px; font-size: 26px; text-align: center; padding: 6px; border-radius: 14px; background: #14120f; color: var(--ink); } .dj-beat .key-acts { margin-top: 10px; } .dj-beat p { color: var(--dim); font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .lane, .row, .lane-grab::before { transition: none !important; } }
-@media (min-width: 1180px) { #help { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); font-size: 13.5px; } }
+
 body.crt :is(#master, #swing) { --c: #b6ffd0; }

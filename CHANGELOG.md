@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### 0.35.0 · A big video, MIDI that is right, and a smoother app (27 December 2026)
+
+- **The song screen has a big video**, like YouTube, with the name, key and tempo under it. Chords, lyrics, MIDI and key are
+  beside it.
+- **Only MIDI that matches the recording.** Anyone can call a file anything, so FruityLang now listens along while the video plays
+  and compares the files with what it hears. The one that is the same music is shown, lined up with the video. When none is, none
+  is shown. It no longer writes parts of its own there. Only which notes sounded is worked out, on your computer; the sound itself
+  is never kept.
+- **Any key, now and later.** Pick a key on the wheel or step it up and down, and every note moves by the same step, so it stays
+  the same tune. Change it again any time with the key button at the top. A song belongs to its writers in every key.
+- **No Claude needed.** Key and tempo are heard from the video, chords come from the matching MIDI file. Asking Claude is still
+  there, as a small extra.
+- **Your own song library.** Files that matched, with their key, tempo and chords, are kept on your computer, so a song is only
+  checked once. Files come from your folders, from BitMidi and now from the Mutopia Project's free scores.
+- **Audio output and input in Settings.** Choose where FruityLang plays and which microphone it uses. It switches while it plays.
+- **Hums: hear it again and change its sound.** After you hum, a bar lets you hear the notes alone or with the song, step through
+  sounds, pick any instrument or plugin, or switch to your own voice. Right-click a hum later for the same.
+- **The ? button opens a window** with a short summary of FruityLang and every shortcut, with a search.
+- **Smooth updates and menus.** The download bar glides instead of jumping. Settings opens at once, menus close softly, and
+  changing views and the side panel draw much less at a time.
+- **Fixed:** matching a song did nothing when its video was paused.
+
 ### 0.34.0 · Lengths and scrolling in the piano roll (27 December 2026)
 
 - **Set the pattern's length in the piano roll.** Minus and plus for a bar at a time, or click the number for 1 to 64 bars. The sound

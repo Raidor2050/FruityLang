@@ -245,6 +245,7 @@ def add_to(
     own: bool = False,
     up: int = 0,
     tracks: list[str] | None = None,
+    only: set[str] | None = None,
 ) -> tuple[Project, dict[str, Any]]:
     """The project with this MIDI file added as clips from bar `start`, and what happened.
 
@@ -252,9 +253,13 @@ def add_to(
     with hits between the steps (rolls, triplets, a human hand) keeps its timing as notes. With
     `grow`, a part no channel can play gets an instrument of its own; with `own` every
     part does. `up` moves all but the drums that many semitones.
-    `tracks` names a playlist track for each part of the file; parts of one name share it.
+    `tracks` names a playlist track for each part of the file; parts of one name share it, and
+    `only` keeps the ones with these names.
     """
     song = parse(data)
+    if tracks and only is not None:
+        keep = [i for i, t in enumerate(tracks[: len(song.parts)]) if t in only]
+        song.parts, tracks = [song.parts[i] for i in keep], [tracks[i] for i in keep]
     if not song.parts:
         raise ValueError("there are no notes in that MIDI file")
     out = project.model_copy(deep=True)

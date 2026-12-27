@@ -29,8 +29,8 @@ async function riWords() {
 function riTab(id) { if (RI.tab !== id) { RI.tab = id; localStorage.refInfo = id; RI.fresh = true; } riRender(); if (id === "key") refWheel(); }
 function riRender() {
   if (!REF.song) return; const w = RI.words, n = (TN.rows || []).length;
-  const mark = { chords: riSheet().rows.length ? "on" : "", lyrics: !w ? "wait" : w.lines.length ? "on" : "", midi: TN.busy === "find" || !TN.rows ? "wait" : tnOn() ? "on" : n ? String(n) : "", key: REF.song.key ? "on" : "" };
-  $("#ref-itabs").replaceChildren(...RI_TABS.map(([id, name]) => { const b = btn("", id === RI.tab ? "on" : "", () => riTab(id)); b.append(el("span", "", name)); const m = mark[id]; if (m === "wait" || m === "on") b.append(el("i", m)); else if (m) b.append(el("small", "", m)); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", id === RI.tab); b.title = { chords: "The chords, with fingerings", lyrics: "The words, line by line with the video", midi: "MIDI files of this song: hear one with the video, or put it in your playlist", key: "The key to write in, its notes and chords" }[id]; return b; }));
+  const mark = { chords: riSheet().rows.length ? "on" : "", lyrics: !w ? "wait" : w.lines.length ? "on" : "", midi: TN.busy === "find" || !TN.rows ? "wait" : tnOn() ? "on" : "", key: REF.song.key ? "on" : "" };
+  $("#ref-itabs").replaceChildren(...RI_TABS.map(([id, name]) => { const b = btn("", id === RI.tab ? "on" : "", () => riTab(id)); b.append(el("span", "", name)); const m = mark[id]; if (m === "wait" || m === "on") b.append(el("i", m)); else if (m) b.append(el("small", "", m)); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", id === RI.tab); b.title = { chords: "The chords, with fingerings", lyrics: "The words, line by line with the video", midi: "MIDI files of this song: the one that matches the recording, or none", key: "The key to write in, its notes and chords" }[id]; return b; }));
   for (const [id, box] of [["chords", "#ri-chords"], ["lyrics", "#ri-lyrics"], ["midi", "#ref-more"], ["key", "#ri-key"]]) { const x = $(box), was = x.hidden; x.hidden = id !== RI.tab; if (was && !x.hidden && RI.fresh && !still.matches) spring(x, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { ms: 380 }); } RI.fresh = false;
   if (RI.tab === "chords") riChords(); else if (RI.tab === "lyrics") riLyrics(); else if (RI.tab === "midi") { if ($("#ref-more .tn")) tnShow(); else $("#ref-more").replaceChildren(tnPanel()); } else riScale();
   riTools(); riTick();
@@ -79,8 +79,9 @@ function riRound() {
 /** What a MIDI file knows about the song and nothing else did: its key, tempo and the chords it goes round. */
 function riLearn() {
   const s = REF.song, f = TN.song; if (!s || !f || !tnOn()) return; const got = s.byFile || (s.byFile = {});
-  if (f.key && (!s.key || got.key)) { const k = refKey(f.key); if (k) { s.key = refName(k.root + (riMatched() ? TN.shift : 0), k.minor); got.key = true; } }
-  if (f.tempo && (!s.tempo || got.tempo)) { s.tempo = Math.round(f.tempo * (riMatched() ? tnPace() : 1) * 10) / 10; got.tempo = true; }
+  const heard = s.heard || {}, k = refKey(f.key), now = k && refName(k.root + (riMatched() ? TN.shift : 0), k.minor);
+  if (k && (!s.key || got.key || heard.key || (riMatched() && refShift(s.key, now)))) { s.key = now; got.key = true; heard.key = false; }  // its notes are the song's: they know the key best
+  if (f.tempo && (!s.tempo || got.tempo || heard.tempo)) { s.tempo = Math.round(f.tempo * (riMatched() ? tnPace() : 1) * 10) / 10; got.tempo = true; }
   RI.sheet = null; if (!(s.chords || []).length || got.chords) { const four = riRound(); if (four.length) { s.chords = four; got.chords = true; } } refRemember(); refBar();
 }
 function riPlay(name) { const c = riParts(name); if (!c) return; refTone(36 + c.root); c.tones.slice(0, 4).forEach(t => refTone(48 + c.root + t)); }
@@ -127,16 +128,16 @@ function riChords() {
     sheet.append(row);
   }
   if (own && to && refShift(own, to)) foot.append(btn(RI.move ? `Shown in ${to}` : `Show in ${to}`, "ref-pill" + (RI.move ? " on" : ""), () => { RI.move = !RI.move; riRender(); }, RI.move ? `Back to ${own}, the song's own key` : "The key you write in"));
-  foot.append(btn("Chords to Playlist", "ref-pill", () => refSend(["chords"]), `${(s.chords || []).slice(0, 8).join(" ")}, played by a sound of yours`)); foot.lastChild.disabled = !(s.chords || []).length || REF.busy;
-  const file = S.from === "file", hint = file ? (riMatched() ? "" : TN.busy === "match" ? "Listening to the video" : null) : S.from === "loop" && REF.playing && s.tempo && !REF.one ? "Click “Tap on the 1” and they follow the video" : "";
-  if (hint === null && s.video) foot.append(btn("Follow the video", "ref-pill", () => tnMatch(), "Lines the MIDI file up with the video. About half a minute, with sound")); else if (hint) foot.append(el("small", "", hint));
+  if (S.from === "file" && !tnReal() && TN.song.parts.some(p => p.part === "chords")) { foot.append(btn("Chords to Playlist", "ref-pill", () => tnSend(["chords"]), "Only the chords of the MIDI file, in the key you picked")); foot.lastChild.disabled = REF.busy; }
+  const file = S.from === "file", hint = file ? (riMatched() ? "" : TN.busy === "match" ? "Listening to the video" : null) : "";
+  if (hint === null && s.video) foot.append(btn("Follow the video", "ref-pill", () => tnMatch(), "Lines the MIDI file up with the video. About half a minute, with sound")); else if (hint) foot.append(el("small", "", hint)); if (S.from === "loop" && REF.playing && s.tempo) foot.append(btn("Tap on the 1", "ref-pill" + (REF.one ? " on" : ""), () => { REF.one = riNow(); riRender(); }, "Click it on the first beat of a bar, and the chords follow the video"));
   if (S.from === "loop" && !file) foot.append(...riWays(true)); foot.append(el("small", "ri-from", file ? `from ${TN.row.id.startsWith("s:") ? "the stems" : "the MIDI file"}` : (s.byFile || {}).chords ? "from a MIDI file" : ""));
   box.replaceChildren(big, sheet, foot); sheet.scrollTop = was; for (const t of ["wheel", "pointerdown"]) sheet.addEventListener(t, () => (RI.hand = performance.now()), { passive: true }); const at = RI.at; RI.at = -2; riFollow(at === -2 ? -1 : at); riBig();
 }
 /** Where chords can still come from. */
 function riWays(more) {
-  const s = REF.song, rows = TN.rows || [], out = []; if (rows.length && !tnOn()) { const b = btn(TN.busy && TN.busy !== "find" ? "Reading the file" : more ? "All of the song, from MIDI" : "Read them from a MIDI file", "ref-pill" + (TN.busy && TN.busy !== "find" ? " busy" : ""), () => tnPick(rows[0]), `Gets “${rows[0].name}” from ${rows[0].from} and reads every chord in it`); out.push(b); }
-  if (AI && !(s.sections || []).length) { const busy = REF.looking === refWho(s), b = btn(busy ? "Looking it up" : more ? "Verse and chorus, with Claude" : "Look them up, with Claude", "ref-pill" + (busy ? " busy" : ""), () => refLook(), "Your own Claude searches the web, about half a minute"); b.disabled = busy; out.push(b); } return out;
+  const s = REF.song, rows = TN.rows || [], out = []; if (rows.length && !tnOn() && !TN.none && s.video) { const b = btn(TN.busy && TN.busy !== "find" ? "Listening" : more ? "All of the song, from its MIDI" : "Find them by listening", "ref-pill" + (TN.busy && TN.busy !== "find" ? " busy" : ""), () => tnMatch(), "Listens to the video for half a minute, finds the MIDI file that matches it and reads every chord in it"); out.push(b); }
+  if (AI && !(s.sections || []).length) { const busy = REF.looking === refWho(s), b = btn(busy ? "Looking it up" : more ? "Ask Claude for verse and chorus" : "Ask Claude", "ref-pill" + (busy ? " busy" : ""), () => refLook(), "Your own Claude searches the web, about half a minute"); b.disabled = busy; out.push(b); } return out;
 }
 function riNoChords(box) {
   const d = el("div", "ri-none"), ways = riWays(false), row = el("div", "ri-foot"); row.append(...ways); d.append(el("p", "", TN.busy === "find" || REF.asking ? "Looking for this song's chords" : ways.length ? "No chords for this one yet." : "Nobody has the chords of this one. Find its key by ear, and the Key tab shows the ones that fit."), row); box.replaceChildren(d); RI.big = "";
@@ -187,6 +188,6 @@ function riTools() {
 /** Ten times a second while the screen is in sight: the loop, and what is lit. */
 function riTick() {
   if (!REF.open || REF.mode !== "song" || !REF.song) return; const l = RI.loop, t = riNow(); if (l && l[1] !== null && REF.playing && t >= l[1] && t < l[1] + 2 && performance.now() - (RI.jumped || 0) > 700) { RI.jumped = performance.now(); refYT({ seek: l[0] }); }
-  if (RI.tab === "chords") riFollow(riChordAt()); else if (RI.tab === "lyrics") riLine();
+  tnWatch(); if (RI.tab === "chords") riFollow(riChordAt()); else if (RI.tab === "lyrics") riLine();
 }
 setInterval(riTick, 100);

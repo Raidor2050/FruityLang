@@ -535,8 +535,8 @@ class Updater:
         def progress(p: float) -> None:
             nonlocal shown
             self._progress = p
-            if p - shown >= 0.02 or p >= 1:
-                shown = p
+            if (now := time.monotonic()) - shown >= 0.25 or p >= 1:  # so the bar can glide
+                shown = now
                 self._tell()
 
         try:

@@ -20,7 +20,7 @@ function openPicker(from, ch) {
   const find = el("input", "find"), tabs = el("div", "seg"), bar = el("div"), list = el("div", "pick-list"), now = ch ? soundNow(ch) : "";
   find.placeholder = "Search"; find.spellcheck = false; find.ariaLabel = "Search sounds";
   const KINDS = [...(ch ? [["like", "Similar"]] : []), ["audio", "Audio clips"], ["instrument", "Instruments"], ["vst", "VSTs"]], at = { audio: 0, instrument: 0 };
-  let kind = ch ? "like" : localStorage.addKind || "audio", t, n = 0; if (!KINDS.some(([k]) => k === kind)) kind = KINDS[0][0];
+  let kind = ch ? "like" : localStorage.addKind || "audio", t, n = 0, went = false; if (!KINDS.some(([k]) => k === kind)) kind = KINDS[0][0];
   const pick = (s) => { closePop(); const what = s.kind === "instrument" ? s.path || s.name : s.path; addSound(what, ch && ch.index); };
   const look = async () => {
     const me = ++n, q = find.value.trim().toLowerCase(), ws = q.split(/\s+/).filter(Boolean); let r;
@@ -30,7 +30,7 @@ function openPicker(from, ch) {
       else if (kind === "vst") r = (await allPlugins()).list.filter(p => p.vst && p.kind === "instrument");
       else { const f = SYNTH_KINDS[at.instrument][1]; r = (await api("GET", `/plugins?kind=instrument&limit=1000&query=${encodeURIComponent(q)}`)).filter(s => !f || f(s)); }
     } catch { return; }
-    if (me !== n) return;
+    if (me !== n) return; if (kind === "like" && !q && !r.length && !went) { went = true; [...tabs.children][2].click(); return; }  // nothing alike: straight to the instruments
     r = r.filter(s => ws.every(w => `${s.name} ${s.group}`.toLowerCase().includes(w))); const total = r.length; r = r.slice(0, 200);
     const wide = kind === "instrument" || kind === "vst"; $("#pop").classList.toggle("with-pics", wide); const all = wide || r.some(s => s.kind === "instrument") ? (await allPlugins().catch(() => ALL_PLUGINS)).list || [] : []; if (me !== n) return;
     if (wide) r = [...r.filter(isOurs), ...r.filter(s => !isOurs(s))];

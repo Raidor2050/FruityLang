@@ -1,7 +1,8 @@
-"""The MIDI library: songs that were looked up or sent to the playlist, kept in ``MIDI``.
+"""The song library: songs that were looked up or sent to the playlist, kept in ``MIDI``.
 
-Each song has a folder with its key, tempo and chords (``song.json``) and one MIDI file per part,
-so opening it again asks nobody, and the files can be dragged into any program.
+Each song has a folder with its key, tempo and chords (``song.json``), and in ``Found`` its MIDI
+file, when there is one that matched the recording (tunes.py). Parts FruityLang writes itself are
+never kept here: they aren't the song.
 """
 
 from __future__ import annotations
@@ -41,22 +42,17 @@ def _read(path: Path) -> dict[str, Any]:
 
 
 def save(song: dict[str, Any]) -> dict[str, Any]:
-    """Keep a song: its facts, and the parts written over them in its own key."""
+    """Keep a song's facts."""
     title, artist = str(song.get("title") or "")[:120], str(song.get("artist") or "")[:80]
     if not title.strip():
         raise ValueError("which song?")
-    body = {**song, "to": song.get("key") or "", "parts": None}
-    made = reference.preview(body)
     path = place(title, artist)
     path.mkdir(parents=True, exist_ok=True)
-    tracks = [(p["name"], p["part"] == "drums", [tuple(n) for n in p["notes"]])
-              for p in made["parts"] if p["notes"]]  # fmt: skip
-    for t in tracks:
-        (path / f"{t[0]}.mid").write_bytes(reference.midi_file(made["pace"], [t]))
-    (path / "All parts.mid").write_bytes(reference.midi_file(made["pace"], tracks))
     row = {**reference.blank(title, artist), **{k: song[k] for k in SHOWN if song.get(k)}}
     row |= {k: song[k] for k in FACTS if song.get(k)}
-    row |= {"genre": made["genre"], "at": int(time.time())}
+    genre = str(song.get("genre") or "")
+    row |= {"genre": genre or reference.guess_genre(song.get("genres") or [], song.get("tempo")),
+            "at": int(time.time())}  # fmt: skip
     tmp = path / "song.tmp"
     tmp.write_text(json.dumps(row, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, path / "song.json")

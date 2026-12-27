@@ -729,11 +729,21 @@ def build(
         return wrap(lambda: lyrics.find(title, artist, seconds))
 
     @api.get("/songs/midi")
-    def songs_midi(title: str, artist: str = "") -> Any:
-        """MIDI files of a song: the user's own, then BitMidi's. Only a list: nothing is fetched."""
+    def songs_midi(title: str, artist: str = "", video: str = "") -> Any:
+        """MIDI files that say they are this song: the user's own, then BitMidi's. Only a list:
+        nothing is fetched. `checked`: the one already found to be right for this YouTube video."""
         from fruitylang.studio import tunes
 
-        return wrap(lambda: tunes.search(engine.studio, title, artist))
+        return wrap(lambda: tunes.search(engine.studio, title, artist, video))
+
+    @api.post("/songs/midi/check")
+    def songs_midi_check(body: JsonBody) -> Any:
+        """{"title", "artist"?, "video"?, "tempo"?, "spots": [{"heard", "t"}]}: compares the
+        likeliest files with what was heard and keeps the best one that is right. {"found": false}
+        when none is."""
+        from fruitylang.studio import tunes
+
+        return wrap(lambda: tunes.check(engine.studio, body))
 
     @api.post("/songs/midi/read")
     def songs_midi_read(body: JsonBody) -> Any:

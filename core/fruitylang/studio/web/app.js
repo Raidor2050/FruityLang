@@ -186,7 +186,7 @@ function clipEl(c) {
     box.onpointerenter = () => $$(".strip").forEach(s => s.classList.toggle("hint", ins.has(+s.dataset.insert))); box.onpointerleave = () => $$(".strip.hint").forEach(s => s.classList.remove("hint"));
   }
   const swap = humSwitch(c); if (swap) box.append(swap);
-  requestAnimationFrame(() => drawClip(cv, p, c));
+  drawSoon(cv, p, c);
   box.ondblclick = () => openPattern(c.pattern);
   rightClick(box, () => (isPicked(c.id) && pickedOnes().length > 1 ? muteItems(pickedOnes()) : muteItem(c)), (e) => openMenu(e, manyMenu(e, c) || [
     [c.mute ? "Unmute" : "Mute", () => muteItem(c)], ...humMenu(c), ...ftMenu([c]), ...auMenu([c]),
@@ -209,8 +209,18 @@ function sizeCanvas(cv, w, h) {
   if (g.reset && cv.width === W && cv.height === H) g.reset(); else { cv.width = W; cv.height = H; }
   g.scale(cv.width / w, cv.height / h); return g;
 }
-function drawClip(cv, p, c) {
-  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || drawWave(cv, p, c)) return;
+/** Every clip's picture, measured together first: measuring between drawings lays the whole page out again each time.
+    What is on screen is drawn now, the rest in the frames after it. */
+const DRAWS = { list: [], raf: 0 };
+function drawSoon(cv, p, c) { DRAWS.list.push({ cv, p, c }); DRAWS.raf = DRAWS.raf || requestAnimationFrame(drawAll); }
+function drawAll() {
+  DRAWS.raf = 0; const t0 = performance.now(), all = DRAWS.list.filter(d => d.cv.isConnected); DRAWS.list = [];
+  for (const d of all) { d.w = d.cv.clientWidth; d.h = d.cv.clientHeight; const r = d.cv.getBoundingClientRect(); d.on = r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }
+  for (const d of all) if (d.on || performance.now() - t0 < 6) drawClip(d.cv, d.p, d.c, d.w, d.h); else DRAWS.list.push(d);
+  if (DRAWS.list.length && !DRAWS.raf) DRAWS.raf = requestAnimationFrame(drawAll);
+}
+function drawClip(cv, p, c, w = cv.clientWidth, h = cv.clientHeight) {
+  if (!w || !h || drawWave(cv, p, c)) return;
   const g = sizeCanvas(cv, w, h), n = STEPS * c.bars, len = p.bars * STEPS, sw = w / n;
   const mix = together(), ink = (k) => (isPicked(c.id) ? "#000" : mix ? insertHex(insertOf(k)) : p.color), dim = (k) => (mix && MIXSEL !== null && insertOf(k) !== MIXSEL ? .2 : 1);
   const drums = Object.keys(p.rows).filter(k => !(p.notes || {})[k]), tunes = [...Object.keys(p.rows).filter(k => (p.notes || {})[k]), ...Object.keys(p.roll || {})];
@@ -658,9 +668,6 @@ function openMenu(e, items) {
   m.hidden = false; m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + "px";
   spring(m, [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { ms: 420 });
 }
-const KEYS = [["Ctrl+S", "Save the song"], ["Drag a channel's name", "Move it up or down the rack. Right-click it to rename, copy or remove it"], ["Right-click the metronome", "How loud it clicks"], ["Ctrl+Z on Mix/DJ", "Bring back a hot cue you removed"], ["A S D, J K L on Mix/DJ", "Cue, play and sync, deck 1 and deck 2"], ["Enter on Mix/DJ", "Dream Mix into the other song"], ["F11", "Full screen"], ["Space on Record", "Record, then stop"], ["Z to M, Q to P", "Play the sound that is lit in the channel rack. Left and right arrows change octave on Record"], ["I on a track", "Record that sound onto it. Space keeps the take, Esc throws it away"], ["Ctrl+C, Ctrl+V", "Copy notes from the sound under the mouse to another one, in the channel rack or the piano roll"], ["Ctrl+L", "Link a knob, fader or pad of your MIDI controller"], ["Right-click any knob", "Link it to a controller, or automate it"], ["Ctrl+K", "Show or hide the prompt"], ["/", "Type in the prompt"], ["Ctrl+Tab", "Switch view: tap for the last one, hold Ctrl to choose"], ["1 to 9", "Playlist, channel rack, piano roll, mixer, plugins, record, create, Mix/DJ, 3D"], ["On 3D", "Scroll or arrows travel along the song, Ctrl+scroll zooms, F fits it all. Click a bar to start there"], ["D", "The sound's instrument and effects, along the bottom"], ["Keyboard icon", "Z to M and Q to P play the picked sound everywhere, and the plugin on the Plugins stage. [ ] octave, - = velocity. Right-click it: piano, scale, chords, drum pads"], ["Space", "Play or stop"], ["L", "Play the pattern or the song: the PAT and SONG switch, as in FL"], ["M", "Metronome"], ["Drag the orange arrow", "Choose where the playlist starts"], ["Shift+drag on the bars", "Loop that part, as in FL. Shift+click there lets go of it"], ["Y", "Change the key"], ["B", "Genres, sounds, synths, effects"], ["G", "Snap to grid on or off. Shift while dragging does the opposite"], ["N, Shift+N", "New pattern, copy pattern"],
-  ["Ctrl+Z, Ctrl+Y", "Undo, redo (Claude's edits too)"], ["Tap, then Space", "Tap a channel's rhythm in, on the channel rack"], ["Drag in the piano roll", "Select notes. Click to add one"], ["Shift+scroll, or swipe sideways", "Move along the piano roll. The bar under the notes does it too, and Home and End"], ["The two lengths over the piano roll", "The pattern's, and the open sound's own: shorter than the pattern, it repeats"], ["Click above the piano roll", "The green arrow goes there, and it plays from there. Alt: off the grid"], ["Right-click in the piano roll", "Chords: types, voicings, what fits. Right-drag rubs notes out"], ["Right-click picked notes", "Quantize them. Ctrl+Q does it at once, on the grid that is lit"], ["Right-click a clip", "The playlist's tempo and key or its own, match the track above, turn it into audio, split it"], ["Ctrl+B", "Duplicate the picked clips or notes to the right, as in FL. Ctrl+D does the same"], ["Ctrl+drag on the playlist", "Pick several clips. Ctrl+click adds one, Ctrl+A picks all"], ["Ctrl+C, X, V on the playlist", "Copy, cut and paste clips, at the orange arrow"], ["Arrows on the playlist", "Move the picked clips. Shift for small steps"], ["S on the playlist", "Scissors: click a clip to cut it in two"], ["Delete", "Remove clips or notes"], ["Ctrl+scroll", "Zoom"], ["Scroll on a step", "Velocity"], ["Right-click a clip", "Mute it. Hold for its menu"], ["Right-click a channel or step", "Fill every x steps, shift, change the sound"], ["Shift+drag on a note", "Duplicate it, as in FL. Beside the notes it picks more of them"], ["Arrows", "Move notes, Shift for an octave"], ["C", "CRT mode"], ["Settings, View", "Collage: playlist, channel rack, piano roll and mixer on one screen. Drag the gaps between them"]];
-function help(on) { const h = $("#help"); h.hidden = !on; if (on) h.replaceChildren(...KEYS.flatMap(([k, t]) => [el("b", "", k), el("span", "", t)])); }
 function renderAll() { renderPlaylist(); renderStrip(); renderRack(); renderRoll(); if (shows("mixer")) renderMixer(); if (view === "record") renderRecord(); renderFocus(); renderKey(); refreshBoxes(); lySync(); renderDeck(); renderArrange(); renderPads(); renderSpace(); renderMaster(); renderSwing(); }
 
 // ── drag and drop, one handler for the whole window ──────────────────────
@@ -703,7 +710,7 @@ function wire() {
   $("#loop").onclick = () => edit(() => (P.loop = !P.loop));
   wireSettings(); wirePlugins();
   $("#magnet").onclick = () => setGrid(0, !snapOn); $("#grid-size").onclick = openGrid; renderSnap();
-  $("#help-btn").onclick = () => help(true); $("#help").onclick = () => help(false);
+  $("#help-btn").onclick = () => help(true); $("#help").onclick = (e) => { if (e.target === e.currentTarget) help(false); };
   $("#new-pattern").onclick = () => newPattern();
   $("#import").onclick = () => $("#file").click();
   $("#file").onchange = (e) => { importFiles([...e.target.files]); e.target.value = ""; };
@@ -745,7 +752,7 @@ function wire() {
   document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); });
   addEventListener("beforeunload", () => { if (dirty) save(); });
   // tracks can always be scrolled clear of the prompt, however tall it gets
-  new ResizeObserver(() => document.documentElement.style.setProperty("--float", $("#ask").offsetHeight + "px")).observe($("#ask"));
+  { let was = 0; new ResizeObserver(() => { const h = $("#ask").offsetHeight; if (h !== was) document.documentElement.style.setProperty("--float", (was = h) + "px"); }).observe($("#ask")); }  // only when it changed: it restyles the whole page
   wireDrops(); wireViews(); wireBoxes(); wireDeck(); wireArrange(); wireLoops(); wireDials();
 
   addEventListener("keydown", (e) => {

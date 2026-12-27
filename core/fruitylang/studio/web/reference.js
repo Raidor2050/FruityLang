@@ -8,9 +8,9 @@
 
 const REF = {
   open: false, mode: "finding", tab: "home", list: [], recent: JSON.parse(localStorage.refRecent || "[]"), notes: [], song: null, now: null, queue: [], query: 0,
-  to: null, genre: "", bars: 8, parts: new Set(["drums", "bass", "chords", "melody"]), useTempo: null, busy: false, taps: [], ear: new Set(), earOpen: false, asking: "", looking: "", mine: {},
+  to: null, genre: "", parts: new Set(["drums", "bass", "chords", "melody"]), useTempo: null, busy: false, taps: [], ear: new Set(), earOpen: false, asking: "", looking: "", mine: {},
   vid: "down", loaded: "", ytReady: false, ytWant: null, playing: false, t: 0, d: 0, tAt: 0, one: 0, why: "", tried: new Set(), pinned: false, moved: 0, loud: +(localStorage.refVolume ?? 80),
-  spin: 0, pv: null, pvKey: "", pvAt: 0, raf: 0, hear: null, lay: null, drawn: 0,
+  spin: 0, pv: null, pvAt: 0, raf: 0, lay: null, drawn: 0,
 };
 const REF_GENRES = { trap: "trap", drill: "drill", house: "house", trance: "trance", techno: "techno", dnb: "drum & bass", lofi: "lo-fi", boombap: "boom bap", futurebass: "future bass", synthwave: "synthwave", reggaeton: "reggaeton", afrobeats: "afrobeats", amapiano: "amapiano", garage: "UK garage", jersey: "jersey club", phonk: "phonk", afrohouse: "afro house", rnb: "R&B", disco: "disco", dubstep: "dubstep", cinematic: "cinematic" };
 const REF_PARTS = { drums: ["Drums", "#3fd6dd"], bass: ["Bass", "#ff6fa8"], chords: ["Chords", "#ffc46b"], melody: ["Melody", "#b18cff"] };
@@ -46,14 +46,14 @@ function refToggle(on = !REF.open) {
     s.hidden = false; spring(s, [{ transform: "translateX(-104%)", opacity: .6 }, { transform: "none", opacity: 1 }], { ms: 620 });
     refMode(REF.song ? "song" : "finding"); if (!REF.song) setTimeout(() => $("#ref-hq").focus({ preventScroll: true }), 60);
   } else {
-    refHush(); if (REF.vid === "full") REF.vid = "up";
+    if (REF.vid === "full") REF.vid = "up";
     s.animate([{ transform: "none", opacity: 1 }, { transform: "translateX(-104%)", opacity: .5 }], { duration: still.matches ? 0 : 300, easing: "cubic-bezier(.6, 0, .9, .5)" }).finished.then(() => { if (!REF.open) s.hidden = true; }).catch(quietly);
   }
   refPlace(); refBar(); glowRun(on);
 }
 /** "finding": the wall of results. "song": the one picked. */
 function refMode(mode) {
-  REF.mode = mode; $("#ref").classList.toggle("finding", mode === "finding"); if (mode === "finding") refHush();
+  REF.mode = mode; $("#ref").classList.toggle("finding", mode === "finding"); if (mode === "finding")
   $("#ref-back").title = mode === "song" ? "Back to the results (Esc)" : "Back to the studio (Esc)";
   if (mode === "song") refRender(); else refWall(); refPlace(); refBar();
 }
@@ -145,7 +145,7 @@ function refDoor(away) {
 }
 /** Open a song. From a tile, the video flies out of its picture to its place. */
 function refPick(song, tile, rows) {
-  refHush(); tnHush(); REF.song = { genres: [], chords: [], ...song }; Object.assign(REF, { to: null, genre: song.genre || "", earOpen: false, taps: [], one: 0, asking: "", pv: null, pvKey: "" }); REF.ear.clear(); glowArt(song.video); if (rows) REF.queue = rows.filter(x => x.video);
+  tnHush(); REF.song = { genres: [], chords: [], ...song }; Object.assign(REF, { to: null, genre: song.genre || "", earOpen: false, taps: [], one: 0, asking: "", pv: null }); REF.ear.clear(); glowArt(song.video); if (rows) REF.queue = rows.filter(x => x.video);
   REF.recent = [REF.song, ...REF.recent.filter(x => refWho(x) !== refWho(song))].slice(0, 16); refRemember();
   if (tile && song.video && !still.matches) { const r = tile.querySelector("i").getBoundingClientRect(), v = $("#ref-video"); v.classList.add("held"); Object.assign(v.style, { left: r.left + "px", top: r.top - REF_HEAD + "px", width: r.width + "px" }); v.classList.toggle("down", false); void v.offsetWidth; v.classList.toggle("held", false); }
   if (song.video) REF.vid = REF.vid === "full" ? "full" : "up"; refNow(REF.song, true); refFill(); refMode("song"); refQueue();
@@ -175,7 +175,7 @@ async function refLook() {
 async function refGot(s, job) { const got = await job; if (got) refLearned(s, got); if (got && REF.song && refWho(REF.song) === refWho(s) && !REF.genre) REF.genre = REF.song.genre || refGuess(REF.song.genres); return got; }
 function refShown() { if (REF.open && REF.mode === "song") refRender(); refBar(); }
 /** Into the MIDI library: its data and a MIDI file per part, so nobody has to be asked again. */
-function refKeep(s) { if (!s || !(s.key || s.tempo)) return; delete REF.mine.library; const { to, ...rest } = s; api("POST", "/songs/library", { ...rest, genre: s.genre || REF.genre || "", bars: REF.bars }, { quiet: true }).catch(quietly); }
+function refKeep(s) { if (!s || !(s.key || s.tempo)) return; delete REF.mine.library; const { to, ...rest } = s; api("POST", "/songs/library", { ...rest, genre: s.genre || REF.genre || "" }, { quiet: true }).catch(quietly); }
 function refGuess(names) {
   const t = (names || []).join(" ").toLowerCase(); for (const [id, r] of [["drill", /drill/], ["phonk", /phonk/], ["trap", /trap/], ["jersey", /jersey club|baltimore club/], ["garage", /uk garage|speed garage|2-?step/], ["dubstep", /dubstep|brostep/], ["afrohouse", /afro.?house/], ["boombap", /boom bap/], ["dnb", /drum and bass|jungle/], ["techno", /techno/], ["trance", /trance/], ["synthwave", /synth/], ["house", /house|edm|electro|\bdance/], ["disco", /disco|funk|boogie/], ["futurebass", /future bass/], ["reggaeton", /reggaeton|latin/], ["amapiano", /amapiano/], ["afrobeats", /afro|dancehall/], ["rnb", /r&b|rnb|neo.?soul/], ["cinematic", /soundtrack|orchestral|cinematic|epic/], ["lofi", /lo-?fi|chill|soul|jazz/], ["trap", /hip.?hop|rap/]]) if (r.test(t)) return id; return "";
 }
@@ -188,7 +188,7 @@ async function refQueue() {
 function refStep(dir) {
   if (dir < 0 && REF.t > 4) { refYT({ seek: 0 }); return; }
   const i = REF.queue.findIndex(x => REF.now && x.video === REF.now.video), next = REF.queue[i + dir]; if (!next) { if (dir < 0) refYT({ seek: 0 }); return; }
-  if (REF.open && REF.mode === "song") refPick(next); else { REF.song = { genres: [], chords: [], ...next }; REF.to = null; REF.pv = null; REF.pvKey = ""; refNow(REF.song, REF.vid !== "down"); glowArt(next.video); }
+  if (REF.open && REF.mode === "song") refPick(next); else { REF.song = { genres: [], chords: [], ...next }; REF.to = null; REF.pv = null; refNow(REF.song, REF.vid !== "down"); glowArt(next.video); }
 }
 
 // ── the player: YouTube's own, in a frame on "localhost" (see yt.html) ──────
@@ -207,7 +207,7 @@ addEventListener("message", (e) => {
   if (m.error) { REF.why = m.error === "offline" ? "YouTube can't be reached" : [101, 150, 152].includes(m.error) ? "Its owner lets this one play only on YouTube. Try another result" : "This video can't be played"; REF.playing = false; refVideo("down"); }
   if (typeof m.d === "number") { REF.t = m.t || 0; REF.d = m.d || REF.d; REF.tAt = performance.now(); refTime(); }
   if ("state" in m) {
-    const was = REF.playing; REF.playing = m.state === 1 || (m.state === 3 && was); if (m.state === 1) { REF.why = ""; refHush(); if (REF.vid === "down") refYT({ pause: 1 }); refSpin(); }
+    const was = REF.playing; REF.playing = m.state === 1 || (m.state === 3 && was); if (m.state === 1) { REF.why = ""; if (REF.vid === "down") refYT({ pause: 1 }); refSpin(); }
     if (m.state === 0 && REF.vid !== "down") refStep(1); if (was !== REF.playing) refBar();
   }
 });
@@ -245,7 +245,7 @@ function refSpots() {
 }
 function refPlace(now) {
   const v = $("#ref-video"), at = refSpots()[REF.vid]; if (now) v.classList.add("held"); else REF.moved = performance.now();
-  Object.assign(v.style, { left: at.left + "px", top: at.top + "px", width: at.width + "px" }); v.classList.toggle("down", REF.vid === "down"); v.classList.toggle("drawer", REF.vid === "up" && !(REF.open && REF.mode === "song"));
+  Object.assign(v.style, { left: at.left + "px", top: at.top + "px", width: at.width + "px" }); v.classList.toggle("down", REF.vid === "down"); v.classList.toggle("drawer", REF.vid === "up" && !(REF.open && REF.mode === "song")); const cut = REF.vid === "up" && REF.open && REF.mode === "song" ? 56 + $("#ref-stage").offsetTop - at.top : 0; v.style.clipPath = cut > 1 ? `inset(${Math.round(cut)}px 0 0 round 0 0 18px 18px)` : "";
   if (now) { void v.offsetWidth; v.classList.toggle("held", false); } document.body.classList.toggle("watching", REF.vid !== "down"); document.body.classList.toggle("videoed", v.classList.contains("drawer")); document.body.style.setProperty("--video", at.width + 16 + "px"); refHole();
 }
 /** Pull the bar up to raise the video, pull the video's top edge down to sink it. */
@@ -312,7 +312,7 @@ function refTime() {
 }
 /** From the bar back to the song's own page. */
 function refShow() {
-  const s = REF.now; if (!s) return; if (!REF.open) refToggle(true); if (!REF.song || refWho(REF.song) !== refWho(s)) { REF.song = s; REF.to = s.to || null; REF.genre = s.genre || ""; REF.pv = null; REF.pvKey = ""; glowArt(s.video); refFill(); refQueue(); } refMode("song");
+  const s = REF.now; if (!s) return; if (!REF.open) refToggle(true); if (!REF.song || refWho(REF.song) !== refWho(s)) { REF.song = s; REF.to = s.to || null; REF.genre = s.genre || ""; REF.pv = null; glowArt(s.video); refFill(); refQueue(); } refMode("song");
 }
 
 // ── the song itself ──────────────────────────────────────────────────────
@@ -326,9 +326,9 @@ function refRender() {
   beat.append(el("b", s.tempo || !wait ? "" : "wait", s.tempo ? refBpm(s.tempo) : wait ? "" : "Tap"), el("i")); const tweak = el("span", "ref-tweak"), half = btn("½", "ref-small", () => refTempo(s.tempo / 2), "Half time"), dbl = btn("×2", "ref-small", () => refTempo(s.tempo * 2), "Double time"); half.disabled = dbl.disabled = !s.tempo; tweak.append(half, dbl);
   tempo.append(beat, el("small", "", s.tempo ? `BPM${s.time ? "  " + s.time : ""}` : wait ? "Looking it up" : "Tap along to find it"), tweak);
   const loop = el("div", "ref-loop");
-  if (lacks.length && !REF.asking) { const names = lacks.length > 1 ? lacks.slice(0, -1).join(", ") + " and " + lacks.at(-1) : lacks[0], look = btn("", "ref-look" + (looking ? " busy" : ""), () => refLook(), `${names[0].toUpperCase() + names.slice(1)}: your own Claude searches the web for it, once. The answer is kept in your library`); look.append(el("b", "", looking ? "Looking it up" : s.asked ? "Look again" : "Look it up"), el("small", "", looking ? "about half a minute" : "with Claude")); look.disabled = looking || !AI; if (!AI) look.title = "This needs Claude Code on this computer"; loop.append(look); }
+  if (lacks.length && !REF.asking) { const names = lacks.length > 1 ? lacks.slice(0, -1).join(", ") + " and " + lacks.at(-1) : lacks[0], ear = ["ear", "match", "check"].includes(TN.busy); if (lacks[0] !== "chords" && s.video) { const b = btn("", "ref-look" + (ear ? " busy" : ""), () => tnMatch(), `${names[0].toUpperCase() + names.slice(1)}: FruityLang listens to three places in the video and works it out itself, with sound`); b.append(el("b", "", ear ? "Listening" : "Listen for it")); b.disabled = !!TN.busy; loop.append(b); } if (AI && (looking || !s.asked)) { const look = btn(looking ? "Asking Claude" : "Ask Claude", "ref-small", () => refLook(), `${names[0].toUpperCase() + names.slice(1)}: your own Claude can search the web for it, once. Nothing here needs it`); look.disabled = looking; loop.append(look); } }
   $("#ref-facts").replaceChildren(key, tempo, loop); riRender();
-  $("#ref-slot i").style.backgroundImage = s.video ? refArtUrl(s.video) : ""; refWheel(); refRenderSend(); refNames(); refPreviewSoon();
+  $("#ref-slot i").style.backgroundImage = s.video ? refArtUrl(s.video) : ""; refWheel(); refLanes();
 }
 function refTaught() {  // the user's own ear is kept with the song
   const s = REF.song; clearTimeout(REF.teach); REF.teach = setTimeout(() => api("POST", "/songs/facts", { title: s.title, artist: s.artist, key: s.key, tempo: s.tempo }, { quiet: true }).then(() => refKeep(s)).catch(quietly), 1200); refRemember();
@@ -365,7 +365,7 @@ function refWheel() {
     for (let n = 1; n <= 12; n++) for (const minor of [false, true]) {
       const a = (n - 1) * Math.PI / 6, gap = .03, [r0, r1] = minor ? [74, 122] : [127, 177], k = refAt(n, minor), mid = (r0 + r1) / 2, g = mk("g", { class: "rw-seg" + (minor ? " in" : ""), "data-key": k, tabindex: 0, role: "button", "aria-label": k });
       const tx = mk("text", { x: (mid * Math.sin(a)).toFixed(1), y: (-mid * Math.cos(a)).toFixed(1) }), tip = mk("title", {}); tx.textContent = refShort(k); tip.textContent = `${k}, ${n}${minor ? "A" : "B"}`;
-      g.append(tip, mk("path", { d: refArc(r0, r1, a - Math.PI / 12 + gap, a + Math.PI / 12 - gap) }), tx); const pick = () => { if (!REF.song) return; REF.to = k; refTone(48 + refKey(k).root); refWheel(); refRenderSend(); refPreviewSoon(); };
+      g.append(tip, mk("path", { d: refArc(r0, r1, a - Math.PI / 12 + gap, a + Math.PI / 12 - gap) }), tx); const pick = () => { if (!REF.song) return; REF.to = k; refTone(48 + refKey(k).root); refKeyed(); };
       g.onclick = pick; g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(); } }; spin.append(g);
     }
     const hub = mk("g", { class: "rw-hub" }); hub.append(mk("circle", { r: 68 }), mk("text", { class: "rw-big", y: 6 }), mk("text", { class: "rw-sub", y: 32 })); svg.append(spin, hub); box.append(svg);
@@ -380,22 +380,20 @@ function refWheel() {
 function refShift(a, b) { const x = refKey(a), y = refKey(b); if (!x || !y) return 0; const major = (k) => (k.minor ? k.root + 3 : k.root); return ((major(y) - major(x)) % 12 + 18) % 12 - 6; }
 
 // ── the small playlist: the parts to be written, each on its own lane ──────
-const refBody = () => { const s = REF.song; return { title: s.title, artist: s.artist || "", key: s.key || "", to: refTarget() || s.key || "", tempo: s.tempo || null, genre: REF.genre || s.genre || "trap", genres: s.genres || [], chords: s.chords || [], bars: REF.bars, video: s.video || "" }; };
 function refNames() {
-  const box = $("#ref-names"), on = REF.hear || TN.run, hear = btn("", "rl-hear" + (on ? " on" : ""), () => (TN.run ? tnHush() : tnOn() ? tnPlay(false) : refHear()), on ? "Stop" : "Hear the parts, with simple sounds. Sent to the playlist they play your own"); hear.innerHTML = refSvg(on ? "pause" : "play"); hear.append(el("span", "", on ? "Stop" : "Hear it"));
-  box.replaceChildren(hear, ...Object.entries(REF_PARTS).map(([id, [name, color]]) => { const b = btn("", "rl-part" + (REF.parts.has(id) ? " on" : ""), () => { if (REF.parts.has(id)) REF.parts.delete(id); else REF.parts.add(id); if (REF.hear) REF.hear.gains[id].gain.value = +REF.parts.has(id); if (TN.run && TN.run.era) TN.run.era[id].gain.value = +REF.parts.has(id); refNames(); refRenderSend(); refSpin(); }, `${REF.parts.has(id) ? "Leave out" : "Put back"} the ${name.toLowerCase()}`); b.style.setProperty("--c", color); b.append(el("i"), name); return b; }));
+  const box = $("#ref-names"), on = TN.run, hear = btn("", "rl-hear" + (on ? " on" : ""), () => (TN.run ? tnHush() : tnPlay(false)), on ? "Stop" : "Hear the MIDI by itself, with simple sounds. Sent to the playlist it plays your own"); hear.innerHTML = refSvg(on ? "pause" : "play"); hear.append(el("span", "", on ? "Stop" : "Hear it"));
+  box.replaceChildren(hear, ...Object.entries(REF_PARTS).map(([id, [name, color]]) => { const has = !tnOn() || TN.song.parts.some(p => p.part === id), b = btn("", "rl-part" + (has && REF.parts.has(id) ? " on" : ""), () => { if (REF.parts.has(id)) REF.parts.delete(id); else REF.parts.add(id); if (TN.run && TN.run.era) TN.run.era[id].gain.value = +REF.parts.has(id); refNames(); refRenderSend(); refSpin(); }, has ? `${REF.parts.has(id) ? "Leave out" : "Put back"} the ${name.toLowerCase()}` : `This file has no ${name.toLowerCase()}`); b.disabled = !has; b.style.setProperty("--c", color); b.append(el("i"), name); return b; }));
 }
-function refPreviewSoon() { clearTimeout(REF.pvTimer); REF.pvTimer = setTimeout(refPreview, 140); }
-async function refPreview() {
-  if (!REF.song || !REF.open) return; if (tnOn()) { refSpin(); return; } const body = refBody(), want = JSON.stringify(body); if (want === REF.pvKey) { refSpin(); return; } REF.pvKey = want;
-  try { const r = await api("POST", "/songs/preview", body, { quiet: true }); if (REF.pvKey !== want) return; REF.pv = r; REF.pvAt = performance.now(); if (REF.hear) { refHush(); refHear(); } refSpin(); } catch (e) { if (REF.pvKey === want) { REF.pvKey = ""; toast(e.message, true); } }
+/** The lanes and the send row are there when there is a MIDI file that is right, and only then. */
+function refLanes() {
+  const stage = $("#ref-stage"), on = tnOn(), was = stage.classList.contains("midi"); stage.classList.toggle("midi", on); if (on !== was) refPlace(); if (!on) return; refRenderSend(); refNames(); refSpin();
+  if (!was && !still.matches) for (const id of ["#ref-lanes", "#ref-send"]) spring($(id), [{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "none" }], { ms: 520 });
 }
+/** Another key was picked. */
+function refKeyed() { refWheel(); if (tnOn()) refRenderSend(); if (TN.run && !TN.run.video) tnAgain(); riRender(); }
 const refSpin = () => { if (!REF.raf) REF.raf = requestAnimationFrame(refScore); };
 /** Where the music is in the lanes, in sixteenths; -1 when nothing plays. */
-function refPos(now) {
-  const pv = REF.pv, steps = pv.bars * 16; if (REF.hear) { const at = (refAudio.currentTime - REF.hear.t0) / REF.hear.step; return at < 0 ? 0 : at % steps; }
-  const s = REF.song; if (!REF.playing || !s.tempo || !REF.now || REF.now.video !== s.video) return -1; const at = (riNow(now) - REF.one) * s.tempo / 15; return ((at % steps) + steps) % steps;
-}
+const refPos = () => (tnOn() ? tnSheet() : -1);
 /** Every note's place on the lanes, worked out once per size and song. */
 function refLayout(W, H) {
   const pv = REF.pv, top = 24, steps = pv.bars * 16, lane = (H - top) / 4, x = (v) => v / steps * W, notes = [];
@@ -416,7 +414,7 @@ function refScore(now) {
   REF.raf = 0; const file = REF.open && REF.mode === "song" && tnOn() ? tnSheet() : null, c = $("#ref-score"), pv = REF.pv, W = c.clientWidth, H = c.clientHeight; if (!REF.open || REF.mode !== "song" || !pv || !W) return;
   if (now - REF.drawn < 24) { refSpin(); return; } REF.drawn = now;
   const dpr = Math.min(1.5, devicePixelRatio || 1); if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
-  let L = REF.lay; if (!L || L.pv !== pv || L.W !== W || L.H !== H) L = REF.lay = refLayout(W, H); const g = c.getContext("2d"), age = still.matches ? 1e9 : now - REF.pvAt, pos = file ?? refPos(now), bar = pos < 0 ? -1 : Math.floor(pos / 16), set = [...REF.parts].join();
+  let L = REF.lay; if (!L || L.pv !== pv || L.W !== W || L.H !== H) L = REF.lay = refLayout(W, H); const g = c.getContext("2d"), age = still.matches ? 1e9 : now - REF.pvAt, pos = file ?? -1, bar = pos < 0 ? -1 : Math.floor(pos / 16), set = [...REF.parts].join();
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   if (age < 1700) {  // they rain in, bar by bar
     refSheet(g, L, bar, age); for (const n of L.notes) { const k = Math.max(0, Math.min(1, (age - n.at / L.steps * 620 - n.i * 110) / 460)); if (!k) continue; const e = 1 - (1 - k) ** 3, over = 1 + Math.sin(k * Math.PI) * .9; g.fillStyle = n.c; g.globalAlpha = Math.min(1, e * (REF.parts.has(n.part) ? n.a : .13)); g.beginPath(); g.roundRect(n.x, n.y - (1 - e) * 22 - (over - 1) * n.h / 2, n.w, n.h * over, n.h / 2); g.fill(); } g.globalAlpha = 1;
@@ -431,14 +429,6 @@ function refScore(now) {
   }
   $("#ref-lanes").classList.toggle("follow", REF.playing && pos >= 0); if (pos >= 0 || age < 1700) refSpin();
 }
-/** Hear the parts before they are sent, on plain sounds. */
-function refHear() {
-  if (REF.hear) { refHush(); return; } const pv = REF.pv; if (!pv) return; if (REF.playing) refYT({ pause: 1 }); refAudio = refAudio || new AudioContext(); refAudio.resume();
-  const out = refAudio.createGain(), squeeze = refAudio.createDynamicsCompressor(), gains = {}; out.gain.value = .75; out.connect(squeeze).connect(refAudio.destination); for (const id in REF_PARTS) { gains[id] = refAudio.createGain(); gains[id].gain.value = +REF.parts.has(id); gains[id].connect(out); }
-  const step = 15 / (pv.pace || 120), t0 = refAudio.currentTime + .08, long = pv.bars * 16 * step, h = REF.hear = { t0, step, gains, out, timer: 0 }; let round = 0;
-  const lay = () => { const from = t0 + round++ * long; for (const p of pv.parts) for (const n of p.notes) refVoice(p.part, n, from + n[0] * step, n[1] * step, gains[p.part]); h.timer = setTimeout(lay, (from + long - refAudio.currentTime - .4) * 1000); }; lay(); refNames(); refSpin();
-}
-function refHush() { const h = REF.hear; if (!h) return; REF.hear = null; clearTimeout(h.timer); h.out.gain.setTargetAtTime(0, refAudio.currentTime, .02); setTimeout(() => h.out.disconnect(), 200); refNames(); }
 function refVoice(part, [, , pitch, vel], t, len, out) {
   const A = refAudio, g = A.createGain(), v = vel / 127; let src, end; g.connect(out); const osc = (type, f) => { const o = A.createOscillator(); o.type = type; o.frequency.value = f; return o; }, pass = (type, f) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.connect(g); return b; };
   if (part === "drums") {
@@ -452,37 +442,24 @@ function refVoice(part, [, , pitch, vel], t, len, out) {
   src.start(t); src.stop(t + end + .02);
 }
 function refTone(n) {
-  refAudio = refAudio || new AudioContext(); refAudio.resume(); const t = refAudio.currentTime, o = refAudio.createOscillator(), g = refAudio.createGain();
+  refAudio = refAudio || ioContext(); refAudio.resume(); const t = refAudio.currentTime, o = refAudio.createOscillator(), g = refAudio.createGain();
   o.type = "triangle"; o.frequency.value = 440 * 2 ** ((n - 69) / 12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .9); o.connect(g).connect(refAudio.destination); o.start(t); o.stop(t + 1);
 }
 
 // ── send it ──────────────────────────────────────────────────────────────
-/** The key to write in: picked on the wheel, else the open song's key, else two semitones up. */
+/** The key to write in: picked on the wheel, else the open song's key, else two semitones up. A song keeps its
+    major or minor, so of a key and its relative (the same notes) it is the one of the song's own kind. */
 function refTarget() {
-  const s = REF.song; if (!s) return ""; if (REF.to) return REF.to; if (refKey(P.key || "")) return P.key; const k = refKey(s.key); return k ? refName(k.root + 2, k.minor) : "";
+  const s = REF.song; if (!s) return ""; const own = refKey(s.key), kind = (k) => (own && refKey(k).minor !== own.minor ? refRelative(k) : k); if (REF.to && refKey(REF.to)) return kind(REF.to); if (refKey(P.key || "")) return kind(P.key); return own ? refName(own.root + 2, own.minor) : "";
 }
 const refUseTempo = () => !!(REF.song && (REF.song.tempo || tnOn())) && (REF.useTempo ?? !P.clips.length);
 function refRenderSend() {
-  const s = REF.song, to = refTarget(), p = el("p", "ref-say"), word = (text, on, fn, title) => btn(text, "ref-word" + (on ? " on" : ""), fn, title), genre = REF.genre || s.genre || "trap", n = REF.parts.size;
-  if (tnOn()) p.append(TN.row.id.startsWith("s:") ? "The four sounds of " : "Every part of ", el("b", "", TN.row.name)); else p.append(word(`${REF.bars} bars`, true, () => { REF.bars = REF.bars === 4 ? 8 : REF.bars === 8 ? 16 : 4; refRenderSend(); refPreviewSoon(); }, "4, 8 or 16 bars"), " of ", word(REF_GENRES[genre] || genre, true, (e) => refGenres(e.currentTarget), "Pick the style"), " in ", word(to || "its style's own key", true, () => riTab("key"), "Pick another key"));
-  const bpm = tnOn() ? TN.song.tempo * tnPace() : s.tempo; if (bpm) { const use = refUseTempo(); p.append(", ", word(`at ${refBpm(bpm)} BPM`, use, () => { REF.useTempo = !use; refRenderSend(); }, use ? "Your song's tempo changes to this. Click to keep yours" : "Your song keeps its tempo. Click to use this one")); }
-  const go = btn("", "ref-go", () => refSend()); go.innerHTML = '<svg viewBox="0 0 20 20"><path d="M3 5h9M3 10h9M3 15h6M14 12l3 3-3 3M17 15h-5"/></svg><span>Send to Playlist</span>'; go.disabled = REF.busy || !(n || tnOn()); const one = btn("Tap on the 1", "ref-one", () => { REF.one = riNow(); squash(one); riRender(); }, "Lines the lanes up with the video: click it on the first beat of a bar");
-  $("#ref-send").replaceChildren(p, el("span", "grow"), one, go);
-}
-function refGenres(at) {
-  $$(".ref-menu").forEach(m => m.remove()); const m = el("div", "ref-menu"), now = REF.genre || REF.song.genre || "trap"; Object.entries(REF_GENRES).forEach(([id, name]) => m.append(btn(name, now === id ? "on" : "", () => { REF.genre = id; m.remove(); refRenderSend(); refPreviewSoon(); })));
-  document.body.append(m); const r = at.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(innerWidth - 250, r.left - 10)) + "px"; m.style.bottom = innerHeight - r.top + 10 + "px"; spring(m, [{ opacity: 0, transform: "translateY(8px) scale(.96)" }, { opacity: 1, transform: "none" }], { ms: 380 }); refAway(m);
+  if (!tnOn()) return; const s = REF.song, p = el("p", "ref-say"), word = (text, on, fn, title) => btn(text, "ref-word" + (on ? " on" : ""), fn, title), real = tnReal(), have = Object.keys(REF_PARTS).filter(id => TN.song.parts.some(x => x.part === id)), mine = have.filter(id => REF.parts.has(id));
+  p.append(real ? "The four sounds of " : mine.length === have.length ? "Every part of " : `${mine.map(id => REF_PARTS[id][0].toLowerCase()).join(", ") || "Nothing"} of `, el("b", "", s.title)); if (!real) p.append(" in ", word(refTarget() || tnKeySays(tnKey()), true, () => riTab("key"), `Pick another key. The notes stay the same tune, all moved by the same step${s.key ? `; the song itself is in ${s.key}` : ""}`));
+  const bpm = TN.song.tempo * tnPace(), use = refUseTempo(); p.append(", ", word(`at ${refBpm(bpm)} BPM`, use, () => { REF.useTempo = !use; refRenderSend(); }, use ? "Your song's tempo changes to this. Click to keep yours" : "Your song keeps its tempo. Click to use this one"));
+  const go = btn("", "ref-go", () => tnSend()); go.innerHTML = '<svg viewBox="0 0 20 20"><path d="M3 5h9M3 10h9M3 15h6M14 12l3 3-3 3M17 15h-5"/></svg><span>Send to Playlist</span>'; go.disabled = REF.busy || !(real || mine.length); $("#ref-send").replaceChildren(p, el("span", "grow"), go);
 }
 const refAway = (node) => setTimeout(() => { const off = (e) => { if (e.type === "keydown" ? e.key !== "Escape" : node.contains(e.target)) return; if (e.type === "keydown") e.stopImmediatePropagation(); node.remove(); removeEventListener("pointerdown", off, true); removeEventListener("keydown", off, true); }; addEventListener("pointerdown", off, true); addEventListener("keydown", off, true); }, 0);
-async function refSend(only) {
-  const s = REF.song; if (!s || REF.busy) return; if (tnOn() && !only) return tnSend(); REF.busy = true; refHush(); refRenderSend(); const use = refUseTempo();
-  try {
-    await save(); const r = await api("POST", "/songs/sketch", { ...refBody(), parts: only || [...REF.parts], use_tempo: use, start: 0 }, { quiet: true });
-    await pullSong(r.clips); if (r.tempo && use) setTempo(r.tempo); s.to = r.to; if (REF.now && refWho(REF.now) === refWho(s)) REF.now.to = r.to; else refNow(s); refKeep(s); REF.pinned = true; refVideo("down"); refToggle(false); goView("playlist"); landClips(r.clips); refBar();
-    say(`${r.parts.join(", ")} from "${s.title}", written in ${r.to}${r.key && r.key !== r.to ? ` (the song is in ${r.key})` : ""}. Its own key and its parts stay in the bar below.`, [["Open the notes", () => goView("roll")], ["Dismiss", dismiss]]);
-  } catch (e) { toast(e.message, true); }
-  REF.busy = false; if (REF.song) refRenderSend();
-}
 
 // ── a clip that came from a song ─────────────────────────────────────────
 const refSourceOf = (p) => (p && p.source && p.source.title ? p.source : null);

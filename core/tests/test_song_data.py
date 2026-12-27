@@ -172,16 +172,11 @@ SONG: dict[str, Any] = {
 }  # fmt: skip
 
 
-def test_the_library_keeps_a_song_as_midi(home: Path) -> None:
-    from fruitylang.studio import midi
-
+def test_the_library_keeps_facts_and_no_made_up_notes(home: Path) -> None:
     row = songbook.save(SONG)
     at = home / "MIDI" / row["saved"]
     assert at.name == "Band - One Two"
-    names = {f.name for f in at.iterdir()}
-    assert {"song.json", "All parts.mid", "Drums.mid", "Bass.mid", "Chords.mid"} <= names
-    assert (at / "Bass.mid").read_bytes()[:4] == b"MThd"
-    assert midi.parse((at / "All parts.mid").read_bytes()).parts
+    assert [f.name for f in at.iterdir()] == ["song.json"]
     kept = songbook.rows()
     assert len(kept) == 1 and kept[0]["key"] == "F# minor" and kept[0]["chords"] == SONG["chords"]
 

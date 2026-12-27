@@ -185,11 +185,12 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 | `POST /rack/{index}/pitch` | `{"semitones"}`: same length, new pitch. |
 | `GET /songs/find?query=` | Your own MIDI and audio files for a song. |
 | `GET /songs/lyrics?title=&artist=&seconds=` | The song's words from LRCLIB, to read along: `kind` (`timed`, `plain`, `instrumental` or empty), `lines` as `[second or null, words]`, and its `album`. Shown, never kept. |
-| `GET /songs/midi?title=&artist=` | MIDI files of a song: `results` (from BitMidi and this PC) and `audio`, the user's own recordings of it. |
+| `GET /songs/midi?title=&artist=&video=` | MIDI files that say they are a song: `results` (from BitMidi, the Mutopia Project and this PC), `audio`, the user's own recordings of it, and `checked`, the file already found to be right for that YouTube video. |
+| `POST /songs/midi/check` | `{"title", "artist", "video", "tempo"?, "spots": [{"heard", "t"}]}`: compares the likeliest files with what was heard and keeps the best one that is right: `found`, `song`, `row`, `at`, `shift`, `sure`. `found` is false when none is. |
 | `POST /songs/midi/read` | `{"id", "name", "path"?, "title", "artist"}` from a result: its parts, notes, tempo, key and `chords` as `[sixteenth, name]`. A file from BitMidi is fetched here and kept. |
 | `POST /songs/midi/hear` | `{"seconds"}`: listens to what the PC plays (not the microphone) and keeps numbers to match with, no sound. |
 | `POST /songs/midi/match` | `{"id", "spots": [{"heard", "t"}]}`: where the file fits the video: `at`, `shift` (semitones) and `sure` (0 to 1). |
-| `POST /songs/midi/send` | `{"id", "title", "artist", "at", "shift", "use_tempo"}`: the file on four tracks of the open song. Also puts stems there. |
+| `POST /songs/midi/send` | `{"id", "title", "artist", "at", "shift", "parts"?, "use_tempo"}`: the file on four tracks of the open song. Also puts stems there. |
 | `GET /songs/stems` | How far the splitter is. `POST {"path", "title", "artist", "fetch"?}` splits a recording (`fetch` allows the 166 MB download), `DELETE` stops it. Progress: `stems` events. |
 | `POST /songs/stems/file?name=` | A recording from the user's PC as the body, kept for splitting. |
 | `GET /songs/lookup?q=` | YouTube's results for words or a link: `results` (title, artist, video, length, views, and the key, tempo and chords that are known). |

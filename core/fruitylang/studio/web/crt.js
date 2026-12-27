@@ -158,9 +158,10 @@ void main() {
 
   // The shapes of the interface, redrawn a few times a second when something moved: outlines in
   // red for the code to run along, filled panels in green so text inside them stays calm.
-  const PANELS = ".pane, #ref-bar, #hum, #ref-find, #ref-slot, .ref-tile > i, .ref-go, #top, #strip, #browser, #views, .genre, .plug, #stage-pic, .strip, #ask, #panel, #pop, #menu, #switcher > button, .btn, #play, #stop, #metro, #key, .clip, .auto, .chip, .add-row, .upd, .mini-roll, .lane, .lane-head, .row, .bar-head, #rec-go, #rec-zone, .rc, .pk, .rl.armed, .rmx, #rec-metro, #side-toggle, .box, #deck, .dev, .dock, .dev-add, .pad, .try, .part, #span, .lt, .scan, #toast.show, #job.show";
+  const PANELS = ".pane, #ref-bar, #hum, #ref-find, #ref-slot, .ref-tile > i, .ref-go, #top, #strip, #browser, #views, .genre, .plug, #stage-pic, .strip, #ask, #panel, #pop, #menu, #switcher > button, .btn, #play, #stop, #metro, #key, .clip, .auto, .chip, .add-row, .upd, .mini-roll, .lane, .lane-head, .row, .bar-head, #rec-go, #rec-zone, .rc, .pk, .rl.armed, .rmx, #rec-metro, #side-toggle, .box, #deck, .dev, .dock, .dev-add, .pad, .try, .part, #span, .lt, .scan, #toast.show, #job.show, #kr-bar, .help-card";
   const HOLDERS = ["#stage", "#rack", "#strips", "#lib-list", "#plugins", "#rec-lanes", "#rec-mixer", "#patterns", "#pop"], BARE = new Set(["top", "strip", "browser"]), THIN = /^lane( |$)/, CALM = /lane-head|^row|bar-head/;
   let seen = "", shapeAt = 0, lit = [], known = new WeakMap(); const pad = document.createElement("canvas"), g = pad.getContext("2d", { alpha: false });
+  const corners = new WeakMap(), corner = (e) => { const was = corners.get(e); if (was && was[0] === e.className) return was[1]; const c = parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0; corners.set(e, [e.className, c]); return c; };
   /** Look at the interface again. True when its picture (`pad`) was drawn anew. */
   function look(now) {
     if (now - shapeAt < 30) return false; shapeAt = now;
@@ -178,7 +179,7 @@ void main() {
     const key = innerWidth + "|" + innerHeight + "|" + list.map(([, r]) => `${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0}`).join(";");
     lit = list.filter(([e]) => BARE.has(e.id) || !(THIN.test(e.className) || CALM.test(e.className))).map(([e, r, box]) => {
       let k = known.get(e); const at = e.dataset.id || e.id ? `${r.left | 0},${r.top | 0},${r.width | 0}` : "";
-      if (!k) known.set(e, (k = { at, seed: Math.random() * 10, born: now + Math.min(500, r.top * .45), round: Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, r.width / 2, r.height / 2) }));
+      if (!k) known.set(e, (k = { at, seed: Math.random() * 10, born: now + Math.min(500, r.top * .45), round: Math.min(corner(e), r.width / 2, r.height / 2) }));
       else if (k.at !== at && !BARE.has(e.id)) { if (now - k.born > 900) k.born = now - 60; k.at = at; }
       return [r, box, k, e.matches(":hover") ? 1 : 0];
     });
@@ -186,13 +187,13 @@ void main() {
     if (pad.width !== innerWidth || pad.height !== innerHeight) { pad.width = innerWidth; pad.height = innerHeight; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.fillStyle = "#000"; g.fillRect(0, 0, pad.width, pad.height);
     for (const [e, r, box] of list) {
-      const bare = BARE.has(e.id), thin = !bare && THIN.test(e.className), quiet = !bare && CALM.test(e.className), round = Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, r.width / 2, r.height / 2);
+      const bare = BARE.has(e.id), thin = !bare && THIN.test(e.className), quiet = !bare && CALM.test(e.className), round = Math.min(corner(e), r.width / 2, r.height / 2);
       g.save(); if (box) { g.beginPath(); g.rect(box.left, box.top, box.width, box.height); g.clip(); }
       g.beginPath(); g.roundRect(r.left + .5, r.top + .5, r.width - 1, r.height - 1, round);
       if (!bare && !thin) { g.globalCompositeOperation = "source-over"; g.fillStyle = "#00d800"; g.fill(); }  // covers outlines below it
       else if (bare) { g.globalCompositeOperation = "lighter"; g.fillStyle = "#007800"; g.fill(); }
       if (quiet) { g.restore(); continue; }  // labels: calm, but no outline of their own
-      g.globalCompositeOperation = "lighter"; g.strokeStyle = thin ? "#380000" : bare ? "#900000" : "#ff0000"; g.lineWidth = thin ? 2 : 3.5; g.shadowColor = thin ? "transparent" : "#ff0000"; g.shadowBlur = 7; g.stroke(); g.restore();
+      g.globalCompositeOperation = "lighter"; g.strokeStyle = thin ? "#380000" : bare ? "#900000" : "#ff0000"; g.lineWidth = thin ? 2 : 3.5; g.stroke(); if (!thin) for (const [wide, ink] of [[7, "#4a0000"], [12, "#260000"]]) { g.lineWidth = wide; g.strokeStyle = ink; g.stroke(); } g.restore();  // the glow, in two wide strokes: a real blur on every panel held each frame up
     }
     return true;
   }

@@ -58,16 +58,17 @@ const KT = { take: null, el: null, timer: 0, hearing: false, busy: false };
 const krAsks = () => localStorage.krAsk !== "off";
 function krTook(t) {
   krBarOff(); dismiss(); KT.take = t; t.after = JSON.stringify(P); t.answered = !P.rack.length;
-  KT.el = el("div"); KT.el.id = "kr-bar"; KT.el.role = "group"; KT.el.ariaLabel = "Your take"; document.body.append(KT.el); krBar(); krPlace();
+  KT.el = el("div"); KT.el.id = "kr-bar"; KT.el.role = "group"; KT.el.ariaLabel = "Your take"; document.body.append(KT.el); if (t.hum) KT.el.classList.add("ht"); krBar(); krPlace();
   spring(KT.el, [{ opacity: 0, transform: "translate(-50%, 24px) scale(.94)" }, { opacity: 1, transform: "translate(-50%, 0)" }], { ms: 520 });
-  KT.timer = setInterval(() => { if (!P.clips.some(c => c.id === KT.take.made.clip)) return krBarOff(); krPlace(); }, 250);
-  if (!t.answered && !krAsks()) { t.answered = true; if (localStorage.krTo === "new" || !t.made.insert) krRoute(0); else krBar(); }
+  KT.timer = setInterval(() => { if (!P.clips.some(c => c.id === KT.take.made.clip)) return krBarOff(); krPlace(); if (KT.take.hum) htTick(KT.take); }, 250);
+  if (!t.hum && !t.answered && !krAsks()) { t.answered = true; if (localStorage.krTo === "new" || !t.made.insert) krRoute(0); else krBar(); }
 }
 function krBarOff() { clearInterval(KT.timer); KT.el?.remove(); KT.el = KT.take = null; KT.hearing = false; if ($("#pop").className === "kr-pop") closePop(); }
 /** Above the prompt when it's there, else at the bottom. */
 function krPlace() { const r = $("#prompt").getBoundingClientRect(), low = r.height ? innerHeight - r.top + 10 : 66; KT.el.style.bottom = low + "px"; }
 function krBar() {
   const t = KT.take; if (!t || !KT.el) return; const m = t.made, p = pat(m.pattern), lane = P.lanes[m.lane]?.name || `Track ${m.lane + 1}`, top = el("div", "kr-row"), about = el("span"), act = (text, cls, fn, why) => btn(text, cls, (e) => { e.currentTarget.blur(); fn(e.currentTarget); }, why);
+  if (t.hum) return KT.el.replaceChildren(...htRows(t, act));
   about.append(el("b", "", p ? p.name : m.name), el("small", "", `${t.n} ${t.n === 1 ? "note" : "notes"} on ${lane}${m.lane !== t.wanted ? ". The track you picked had a clip there" : ""}`));
   const x = act("", "kr-x", krBarOff, "Close. The take stays"); x.innerHTML = '<svg viewBox="0 0 20 20"><path d="m6 6 8 8M14 6l-8 8"/></svg>'; x.ariaLabel = "Close";
   top.append(about, act(KT.hearing ? "Stop" : "Play it", "btn hot", krHear, "Hear this take with the song"), act("Again", "btn", krAgain, "Remove this take and record it again"), act("Undo", "btn", krUndo, "Remove this take"), x); const rows = [top];
@@ -97,14 +98,15 @@ async function krUndo() {
     if (at >= 0 && JSON.stringify(P) === t.after) while (undo.length > at) timeTravel(undo, redo);
     else {
       const was = JSON.parse(t.before), grown = P.rack.length; edit(() => {
-        const id = t.made.pattern, p = pat(id), used = Object.keys({ ...p?.roll, ...p?.rows }); P.clips = P.clips.filter(c => c.id !== t.made.clip); if (!P.clips.some(c => c.pattern === id)) P.patterns = P.patterns.filter(x => x.id !== id);
+        const mine = P.patterns.filter(p => p.id === t.made.pattern || (t.hum && p.hum?.twin === t.made.pattern)), used = Object.keys(Object.assign({}, ...mine.flatMap(p => [p.roll, p.rows]))).sort((a, b) => b - a);  // a hum has two: its notes and its recording
+        P.clips = P.clips.filter(c => c.id !== t.made.clip); if (!P.clips.some(c => mine.some(p => p.id === c.pattern))) P.patterns = P.patterns.filter(x => !mine.includes(x));
         for (const k of used) { if (was.rack[k]) { if (P.rack[k].insert === t.made.insert) P.rack[k].insert = was.rack[k].insert; } else if (+k === P.rack.length - 1 && !P.patterns.some(x => (x.roll || {})[k] || (x.rows || {})[k])) P.rack.pop(); }
       }); if (P.rack.length !== grown) save().then(() => { loadChannels(); loadMixer(); });
     }
     await save();
   } finally { KT.busy = false; }
 }
-async function krAgain() { const t = KT.take; if (!t || KT.busy) return; await krUndo(); playWith(t.ch); startBar = t.made.start; renderNums(); keyRec(t.wanted); }
+async function krAgain() { const t = KT.take; if (!t || KT.busy) return; await krUndo(); if (t.hum) return humStart(t.wanted); playWith(t.ch); startBar = t.made.start; renderNums(); keyRec(t.wanted); }
 async function krMixers(from, made, now) {
   if (!MX.length) await loadMixer(0);
   const list = el("div", "kr-mix"); for (const m of MX) {

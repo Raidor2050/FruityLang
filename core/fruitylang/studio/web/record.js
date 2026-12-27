@@ -25,7 +25,7 @@ const hidden = () => view !== "record" || document.hidden;
 
 // ── the clock, the microphone, sounds ────────────────────────────────────
 function ctx() {
-  if (!RC.ctx) { RC.ctx = new AudioContext({ latencyHint: "interactive" }); RC.bus = RC.ctx.createGain(); RC.bus.gain.value = .5; roomFor(RC.bus).connect(RC.ctx.destination); }
+  if (!RC.ctx) { RC.ctx = ioContext({ latencyHint: "interactive" }); RC.bus = RC.ctx.createGain(); RC.bus.gain.value = .5; roomFor(RC.bus).connect(RC.ctx.destination); }
   if (RC.ctx.state === "suspended") RC.ctx.resume().catch(quietly);
   return RC.ctx;
 }
@@ -60,7 +60,7 @@ async function micOn() {
     RC.stream = stream; const t = stream.getAudioTracks()[0], want = micRate(), reel = await micTape(stream, onTape, window.MediaStreamTrackProcessor ? { rate: want, side: MS.side } : {}); reel.want = want;
     if (RC.stream !== stream) { reel.stop(); return false; }  // closed while it was opening
     RC.reel = reel; hearMe();
-    RC.mic = t.getSettings().deviceId || ""; RC.micName = t.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, "").replace(/^(Default|Communications) - /, "") || "Microphone"; localStorage.micOk = "1";
+    ioFollow().catch(quietly); RC.mic = t.getSettings().deviceId || ""; RC.micName = t.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, "").replace(/^(Default|Communications) - /, "") || "Microphone"; localStorage.micOk = "1";
     t.onended = () => { if (RC.phase === "rec") recStop(); closeMic(); RC.micName = ""; recNote("The microphone was unplugged"); renderChips(); };
     recNote(null); return true;
   } catch (e) {
@@ -439,7 +439,7 @@ function renderSong() {
     const row = el("div", "rl" + (i === RC.lane ? " armed" : "") + (laneOff(i, lanes) ? " muted" : "")), head = btn("", "rh", () => { if (RC.phase === "idle") { RC.lane = i; picked(); } }, "Record on this track"), body = el("div", "rb"); head.append(el("i"), el("span", "", l.name));
     for (const c of P.clips) {
       const p = c.lane === i && pat(c.pattern); if (!p) continue; const d = el("div", "rc"), cv = el("canvas"); d.dataset.id = c.id; d.style.cssText = `left:calc(var(--bar) * ${c.start});width:calc(var(--bar) * ${c.bars} - 1px);--c:${p.color}`;
-      d.append(cv); if (c.bars * recPx > 46) d.append(el("span", "", p.name)); body.append(d); requestAnimationFrame(() => drawClip(cv, p, c));
+      d.append(cv); if (c.bars * recPx > 46) d.append(el("span", "", p.name)); body.append(d); drawSoon(cv, p, c);
     }
     if (i === RC.lane) { const z = el("div"); z.id = "rec-zone"; z.append(el("canvas")); body.append(z); }
     body.onpointerdown = (e) => armFrom(e, i); row.append(head, body); return row;

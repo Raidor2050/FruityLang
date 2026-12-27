@@ -9,6 +9,12 @@ function spring(node, frames, { ms = 620, delay = 0 } = {}) {
   if (!node || still.matches) return;
   return node.animate(frames, { duration: ms, delay, easing: SPRING, fill: "backwards" });
 }
+/** A bar that glides from one report to the next, however far apart they come. `null`: it only shows that something goes on. */
+function farBar(p, cls = "bar") { const b = el("div", cls); b.append(el("i")); farTo(b, p, true); return b; }
+function farTo(b, p, now) {
+  const i = b.firstChild, t = performance.now(), ms = Math.min(2500, Math.max(300, (t - (b.told || t)) * 1.25)); b.told = t; b.classList.toggle("wait", p === null);
+  i.style.transition = now || p === null ? "none" : `transform ${Math.round(ms)}ms linear`; i.style.transform = p === null ? "" : `translateX(${(Math.max(0, Math.min(1, p)) * 100 - 100).toFixed(2)}%)`;
+}
 const popIn = (node, delay = 0) => spring(node, [{ opacity: 0, transform: "scale(.7, .5) translateY(14px)" }, { opacity: 1, transform: "none" }], { delay });
 const squash = (node) => spring(node, [{ transform: "scale(1.08, .72)" }, { transform: "none" }], { ms: 560 });
 /** Clips that just arrived drop in, from the start of the song to its end. */
@@ -605,9 +611,13 @@ function showBrowser(kind, on = true) {
   // The panel slides and the page follows it, in one movement (style.css). What is drawn to
   // measure keeps up by itself (wireWidths) and gets its final drawing when it has settled.
   const p = pat(sel); if (shows("rack") && p) $("#rows").style.setProperty("--cell", rackCell(p.bars * STEPS) + "px");
-  document.body.classList.add("sliding"); clearTimeout(slideT); slideT = setTimeout(() => { document.body.classList.remove("sliding"); if (view !== "plugins") renderAll(); }, still.matches ? 0 : 400);
+  document.body.classList.add("sliding"); clearTimeout(slideT); slideT = setTimeout(() => { document.body.classList.remove("sliding"); slid(); }, still.matches ? 0 : 400);
 }
 let slideT;
+/** Only what is drawn to the width it has: the playlist and the mixer keep their sizes. */
+function slid() {
+  if (view === "plugins") return; if (view !== "playlist" && !inCollage(view)) return renderAll(); if (shows("rack")) renderRack(); if (shows("roll")) renderRoll();
+}
 /** The whole screen, and back. The app's own window does it; in a browser, the page does. */
 async function fullScreen() {
   const own = window.pywebview && window.pywebview.api && window.pywebview.api.fullscreen; let on;

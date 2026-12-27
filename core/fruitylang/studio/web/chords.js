@@ -122,7 +122,7 @@ function chordSmooth() {
 }
 function chordHear(c, len = .7) {
   const ch = CHD.ch; if (!c || !c.keys.length) return; if (ch && (!ch.away || LY.list.length)) { for (const n of c.keys) audition(ch, n); return; }
-  refAudio = refAudio || new AudioContext(); refAudio.resume(); const out = refAudio.createGain(); out.gain.value = .9; out.connect(refAudio.destination);
+  refAudio = refAudio || ioContext(); refAudio.resume(); const out = refAudio.createGain(); out.gain.value = .9; out.connect(refAudio.destination);
   for (const n of c.keys) refVoice("chords", [0, 1, n, 96], refAudio.currentTime + .01, len, out); setTimeout(() => out.disconnect(), (len + 1) * 1000);
 }
 function chordHearAll() {

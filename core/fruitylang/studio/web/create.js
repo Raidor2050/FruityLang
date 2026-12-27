@@ -376,7 +376,7 @@ async function crHumDone() {
   crHumEnd(); if (!made) return crSay(bad, h.label, [["Hum again", () => crHumStart(h, h.channel)], ["Dismiss", () => crSay("")]], true);
   crKind(made.channel, made.part); CR.pre = null; CR.born[made.channel] = performance.now(); CR.last = { part: made.part, ch: made.channel };
   await crPulled(); crLoop(true); const n = made.notes.length;
-  crSay(`${made.label}: ${n} ${n === 1 ? "note" : "notes"}`, [made.key, made.sound ? crSoundName(made.sound) : ""].filter(Boolean).join("  ·  "), [["Hum again", () => crHumStart(h, made.channel)], ["Remove", () => crChange("remove", [made.channel])]]); spkDid({ do: "hum" });
+  crSay(`${made.label}: ${n} ${n === 1 ? "note" : "notes"}`, [made.key, made.sound ? crSoundName(made.sound) : ""].filter(Boolean).join("  ·  "), [["Another sound", () => crChange("sound", [made.channel])], ["Choose a sound", (e) => openPicker(e.currentTarget, CH.find(c => c.index === made.channel) || { index: made.channel, name: made.label })], ["Hear it alone", () => crDo({ do: "solo", part: made.part })], ["Hum again", () => crHumStart(h, made.channel)], ["Remove", () => crChange("remove", [made.channel])]]); spkDid({ do: "hum" });
 }
 function crHumCancel() { crHumEnd(); crSay("", ""); }
 function crHumEnd() {

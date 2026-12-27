@@ -63,7 +63,7 @@ function palScale(name, run = PAL.run) {
 function palWire() {
   const roll = $("#roll"), wrap = el("div"), box = el("aside"), cv = $("#piano"); wrap.id = "roll-in"; box.id = "harmony"; box.ariaLabel = "Harmony"; cv.replaceWith(wrap); wrap.append(cv, box);
   const b = btn("Harmony", "text", () => { PAL.on = !PAL.on; localStorage.harmony = PAL.on ? "1" : "0"; palShow(true); }, "Scales, chords and what could come next, to drag into the notes"); b.id = "harmony-btn"; $("#roll [data-hear]").before(b); palShow();
-  new ResizeObserver(() => { if (shows("roll") && P) drawRoll(); }).observe(cv);
+  new ResizeObserver(() => { if (shows("roll") && P && !(inCollage(view) && document.body.classList.contains("sliding"))) drawRoll(); }).observe(cv);  // in the collage it stretches along and is drawn when it has settled
 }
 function palShow(moved) { const box = $("#harmony"); $("#harmony-btn").classList.toggle("on", PAL.on); $("#harmony-btn").ariaPressed = PAL.on; $("#roll").classList.toggle("harmony", PAL.on); if (PAL.on) { PAL.sig = ""; palSync(); if (moved) [...box.querySelectorAll(".pal-card")].slice(0, 16).forEach((c, i) => spring(c, [{ opacity: 0, transform: "translateX(40px)" }, { opacity: 1, transform: "none" }], { ms: 460, delay: 60 + i * 20 })); } }
 /** Redrawn when the notes, the key or a choice here changes. */

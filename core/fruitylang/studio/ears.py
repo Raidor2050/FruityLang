@@ -220,7 +220,7 @@ class Ears:
             "able": ok or coming, "on": self.on, "deaf": self.deaf, "live": live,
             "why": why or self.fetch.why, "bad": self.fetch.why, "by": by if ok else "",
             "here": hearing.here(), "offer": hearing.SIZE if self.offer() else 0,
-            "fetching": round(self.fetch.part, 2) if coming else None,
+            "fetching": round(self.fetch.part, 3) if coming else None,
         }  # fmt: skip
 
     # ── listening ─────────────────────────────────────────────────────────

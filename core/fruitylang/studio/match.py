@@ -220,7 +220,19 @@ def hear(length: float) -> dict[str, Any]:
     if len(sound) < out.rate * 2 or float(np.sqrt(np.mean(sound**2))) < 1e-5:
         raise ValueError("Nothing could be heard. Is the video playing, and its sound on?")
     return {"heard": keep(features(sound, out.rate)), "began": round(began or 0.0, 4),
-            "seconds": round(len(sound) / out.rate, 2)}  # fmt: skip
+            "seconds": round(len(sound) / out.rate, 2), **_sense(sound, out.rate)}  # fmt: skip
+
+
+def _sense(sound: Any, rate: int) -> dict[str, Any]:
+    """The key and tempo of what was heard. A few seconds can fool it: the page believes it only
+    when two places in the song say the same."""
+    from fruitylang.studio import listen
+
+    try:
+        got = listen.hear(listen.mono(np.asarray(sound, np.float32)[None, :], rate))
+    except (ValueError, IndexError, FloatingPointError):
+        return {"key": "", "tempo": None}
+    return {"key": got.key, "tempo": got.tempo}
 
 
 def keep(what: dict[str, Any]) -> str:

@@ -84,26 +84,25 @@ function humPitch(r, rate) {
 
 // ── the end of a take ────────────────────────────────────────────────────
 async function humDone() {
-  if (HUM.phase !== "listening") return HUM.phase === "opening" ? humCancel() : undefined; const run = HUM.run; HUM.phase = "reading"; HUM.stop = ctxNow(); clearInterval(HUM.tick); HUM.said = "Writing it out"; let made = null, bad = "";
+  if (HUM.phase !== "listening") return HUM.phase === "opening" ? humCancel() : undefined; const run = HUM.run; HUM.phase = "reading"; HUM.stop = ctxNow(); clearInterval(HUM.tick); HUM.said = "Writing it out"; let made = null, bad = "", before = "";
   try {
     if (!HUM.notes.length) throw new Error("No tune was heard. Hum a little louder, or closer to the microphone"); await new Promise(r => setTimeout(r, Math.min(260, inLag() * 1000 + 60)));
     const rate = RC.reel.rate, open = RC.tape[0][0] / rate, from = Math.max(open, HUM.first + inLag() - .7), end = Math.min(HUM.last + inLag() + .35, RC.tape.at(-1)[0] / rate + 1024 / rate), wav = cutTape(from, end - from); RC.tape = null; HUM.from = from - inLag();
-    const zero = HUM.sync ? HUM.z + inLag() - from : HUM.z + outLag() + inLag() - from; await save();
+    const zero = HUM.sync ? HUM.z + inLag() - from : HUM.z + outLag() + inLag() - from; await save(); before = JSON.stringify(P);
     made = await api("POST", "/record/hum?" + new URLSearchParams({ lane: HUM.lane, start: HUM.start, tempo: 240 / HUM.bar, zero: zero.toFixed(4), free: !HUM.sync }), wav, { quiet: true });
   } catch (e) { bad = e.message; }
-  if (run !== HUM.run) return; if (view !== "record") closeMic(); if (!made) { humEnd(); return say(bad, [["Try again", () => humStart(HUM.lane)], ["Dismiss", dismiss]], { bad: true }); } await humLand(made);
+  if (run !== HUM.run) return; if (view !== "record") closeMic(); if (!made) { humEnd(); return say(bad, [["Try again", () => humStart(HUM.lane)], ["Dismiss", dismiss]], { bad: true }); } await humLand(made, before);
 }
 function humCancel() { HUM.run = null; humEnd(); if (view !== "record") closeMic(); }
 function humEnd() { clearInterval(HUM.tick); RC.tape = null; HUM.on = false; HUM.phase = ""; humHide(); humMark(); }
 const humMark = () => $$("#lanes .h").forEach((b, i) => b.classList.toggle("on", HUM.on && HUM.lane === i));
 
 /** The notes leave the screen they were sung on and fall into the clip. */
-async function humLand(made) {
+async function humLand(made, before) {
   const cv = $("#hum canvas"), box = cv.getBoundingClientRect(), from = made.notes.map((n, i) => { const [a, b] = made.times[i], t0 = HUM.from + a, t1 = HUM.from + b, live = HUM.notes.find(x => x.t0 < t1 && x.t1 > t0); return { x: box.left + Math.max(-40, humX(t0, box.width, HUM.stop)), y: box.top + humY(live ? live.p : HUM.mid, box.height), w: Math.max(5, (t1 - t0) * humPace(box.width)), h: 9, c: humInk(live ? live.p : HUM.mid) }; });
   await pullSong().catch(quietly); loadChannels(); sel = made.pattern; selClip = made.clip; const clip = $(`#lanes .clip[data-id="${made.clip}"]`);
   humEnd(); if (clip) { clip.scrollIntoView({ block: "nearest", inline: "nearest" }); if (!still.matches && shows("playlist")) await humFly(made, from, clip); }
-  const p = pat(made.pattern), n = made.notes.length, ch = CH.find(c => c.index === made.channel) || { index: made.channel, name: made.sound };
-  say(`${n} ${n === 1 ? "note" : "notes"}${made.key ? " in " + made.key : ""}, played by ${made.sound}${made.from !== undefined && made.from !== made.lane ? `, the sound of ${P.lanes[made.from]?.name || "track " + (made.from + 1)}` : ""}.${made.lane !== HUM.lane ? ` Track ${HUM.lane + 1} was full there, so it went on track ${made.lane + 1}.` : ""}`, [["Hear it", () => { dismiss(); if (playing) stop(); paused = null; startBar = made.start; mode = "song"; renderNums(); play(); }], ["Use the recording", () => { dismiss(); humSwap(made.clip); }], ["Split to a track", () => { dismiss(); humSplit(made.clip); }], ["Another sound", (e) => openPicker(e.currentTarget, ch)], ["Hum again", () => { dismiss(); timeTravel(undo, redo); save().then(() => humStart(HUM.lane)); }], ["Undo", () => { dismiss(); timeTravel(undo, redo); }]]); if (p) renderAll();
+  krTook({ hum: true, made, n: made.notes.length, wanted: HUM.lane, before }); if (pat(made.pattern)) renderAll();
 }
 function humFly(made, from, clip) {
   const face = $("canvas", clip) || clip, r = face.getBoundingClientRect(), all = made.notes.map(n => n[2]), lo = Math.min(...all), hi = Math.max(...all), sw = r.width / (made.bars * STEPS), cv = el("canvas", "hum-fly"), dpr = Math.min(1.5, devicePixelRatio || 1), g = cv.getContext("2d"), n = from.length, gap = Math.min(26, 420 / n), one = 430, t0 = performance.now(); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; document.body.append(cv);
@@ -130,7 +129,7 @@ function humSwitch(c) {
   const h = humOf(c); if (!h) return null; const b = btn("", "hum-sw" + (h.voice ? " voice" : ""), (e) => { e.stopPropagation(); humSwap(c.id); }, h.voice ? "Playing the recording. Click for the notes" : "Playing the notes. Click for the recording"); b.innerHTML = '<svg viewBox="0 0 34 14"><path class="n" d="M4 10h4M7 6h4M11 3h3"/><path class="w" d="M21 5v4M24 3v8M27 1.5v11M30 4.5v5"/></svg><i></i>'; b.ariaLabel = b.title;
   b.onpointerdown = (e) => e.stopPropagation(); b.ondblclick = (e) => e.stopPropagation(); return b;
 }
-const humMenu = (c) => { const h = humOf(c); return h ? [[h.voice ? "Play the notes" : "Play the recording", () => humSwap(c.id)], ["Split the recording to a track", () => humSplit(c.id)]] : []; };
+const humMenu = (c) => { const h = humOf(c); return h ? [["Hear it and change its sound", () => htOpen(c)], [h.voice ? "Play the notes" : "Play the recording", () => humSwap(c.id)], ["Split the recording to a track", () => humSplit(c.id)]] : []; };
 const humAsk = async (body) => { await save(); let r; try { r = await api("POST", "/record/hum/voice", body); } catch { return null; } await pullSong().catch(quietly); loadChannels(); return r; };
 async function humSwap(id) {
   const c = P.clips.find(x => x.id === id), was = c && pat(c.pattern); if (!was) return; const r = await humAsk({ clip: id }); if (!r) return; const now = pat(r.pattern); sel = r.pattern; await humMorph(id, r.voice ? was : now, r.voice); renderPlaylist(); squash($(`#lanes .clip[data-id="${id}"] .hum-sw`)); toast(r.voice ? "Playing the recording" : "Playing the notes");

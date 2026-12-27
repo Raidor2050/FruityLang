@@ -34,7 +34,7 @@ async function djSound() {
     await A.audioWorklet.addModule("/studio/dj-worklet.js?" + Date.now());
     const node = new AudioWorkletNode(A, "fruity-decks", { numberOfInputs: 2, numberOfOutputs: 2, outputChannelCount: [2, 2] }); node.connect(A.destination, 0);
     node.port.onmessage = (e) => djHeard(e.data); node.onprocessorerror = () => { toast("The decks stopped. Open the tab again", true); DJ.node = DJ.starting = null; };
-    DJ.ctx = A; DJ.node = node; if (localStorage.djSpeaker && !localStorage.djSilent && A.setSinkId) A.setSinkId(localStorage.djSpeaker).catch(quietly);
+    DJ.ctx = A; DJ.node = node; if (!localStorage.djSilent && A.setSinkId) { if (localStorage.djSpeaker) A.setSinkId(localStorage.djSpeaker).catch(quietly); else { IO.made.add(A); ioFollow().catch(quietly); } }
     for (const k in DJ.c) djApply(k); djSend({ k: "mode", v: DJ.mode }); djJogSend(); djSend({ k: "syncs", beat: localStorage.djSyncs !== "bpm" }); djSend({ k: "phones", v: DJ.phones }); if (localStorage.djEar) djEar(localStorage.djEar).catch(quietly);
   })().catch((e) => { DJ.starting = null; toast("The decks couldn't start: " + e.message, true); throw e; }));
 }
