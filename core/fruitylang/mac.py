@@ -166,6 +166,8 @@ def dress(window: Any) -> None:
         import AppKit  # pyright: ignore
 
         w = window.native
+        if w is None:
+            return
         w.setAppearance_(AppKit.NSAppearance.appearanceNamed_("NSAppearanceNameDarkAqua"))
         w.setTitlebarAppearsTransparent_(True)
         w.setBackgroundColor_(AppKit.NSColor.blackColor())

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FruityLang: say the song, hear it play</title>
-<meta name="description" content="A free music studio for Windows with its own sound engine, plugins and recording. Say what you want, and it lands on the playlist as notes you can move.">
+<meta name="description" content="A free music studio for Windows and Mac with its own sound engine, plugins and recording. Say what you want, and it lands on the playlist as notes you can move.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="FruityLang">
 <meta property="og:description" content="Say the song. Hear it play.">
@@ -33,7 +33,10 @@
       <div class="under">
         <p class="lead">Say the song. Watch it land on the playlist, with every note yours to move.</p>
         <div class="cta">
-          <a class="get" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Windows</a>
+          <div class="pair">
+            <a class="get" data-os="win" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Windows</a>
+            <a class="get" data-os="mac" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/FruityLang-Mac-arm64.dmg"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Mac</a>
+          </div>
           <small>Free. <span class="version">Version 0.37.0</span>. A whole studio in one app.</small>
         </div>
       </div>
@@ -106,14 +109,24 @@
   <section id="get" data-name="Download" data-c="#ff8a3d">
     <div class="pin last">
       <h2>Go make something.</h2>
-      <a class="get big" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download the installer</a>
-      <small><span class="version">Version 0.37.0</span>, <span id="size">58 MB</span>. Windows 10 and 11.</small>
-      <ol id="next">
+      <div class="pair">
+        <a class="get big" data-os="win" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Windows</a>
+        <a class="get big" data-os="mac" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/FruityLang-Mac-arm64.dmg"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Mac</a>
+      </div>
+      <small class="win"><span class="version">Version 0.37.0</span>, <span id="size">58 MB</span>. Windows 10 and 11.</small>
+      <small class="mac"><span class="version">Version 0.37.0</span>, <span id="mac-size">60 MB</span>. MacBooks and Macs with an M chip, macOS 14 or newer. <a href="https://github.com/Raidor2050/FruityLang/releases/latest/download/FruityLang-Mac-x86_64.dmg">Download for an Intel Mac</a></small>
+      <ol class="next win">
         <li><b>Open the file.</b> The app isn't code-signed yet, so Windows may stop it. Choose More info, then Run anyway.</li>
         <li><b>Press Install.</b> When it's done, press Open FruityLang.</li>
         <li><b>Pick a genre, or start with a beat.</b> Press play. New versions show up under Settings.</li>
       </ol>
-      <p class="fine">You don't need FL Studio. FL project export and FL's own plugins do need it on your PC. Writing a song from a sentence needs Claude Code, signed in with your own Claude plan. Everything else works without it.</p>
+      <ol class="next mac">
+        <li><b>Drag it to Applications.</b> Open the file you downloaded, drag FruityLang onto Applications, and open it from there.</li>
+        <li><b>Allow it once.</b> The app isn't signed by Apple yet, so your Mac stops it. Go to System Settings, Privacy &amp; Security, and choose Open Anyway.</li>
+        <li><b>Pick a genre, or start with a beat.</b> Press play. New versions show up under Settings.</li>
+      </ol>
+      <p class="fine mac">On a Mac, FruityLang doesn't load other makers' plugins or work with FL Studio yet. FruityLang's own plugins are all there.</p>
+      <p class="fine win">You don't need FL Studio. FL project export and FL's own plugins do need it on your PC. Writing a song from a sentence needs Claude Code, signed in with your own Claude plan. Everything else works without it.</p>
       <footer>
         <a href="https://github.com/Raidor2050/FruityLang">Source on GitHub</a>
         <a href="https://github.com/Raidor2050/FruityLang/releases">All versions</a>

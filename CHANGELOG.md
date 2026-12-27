@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### 0.38.0 · FruityLang for the Mac (27 December 2026)
+
+- **FruityLang runs on MacBooks.** Two downloads on the website: one for Macs with an M chip, one for Intel Macs, both for macOS 14
+  or newer. Drag it to Applications and open it. It updates itself from Settings, as on Windows.
+- **Made for the Mac, not wrapped.** The sound engine is compiled for each chip and plays through Core Audio. On an M chip its helper
+  threads work to the same deadline as the speakers. MIDI keyboards and controllers are straight on Core MIDI. The app opens without
+  unpacking itself first.
+- **Cmd does what Ctrl does on a PC**, in every shortcut, click and drag, and the help says so.
+- **The same songs.** The .flang files, plugins, genres, templates, Mix/DJ, the analyzer, the song screen and Create are the same
+  program on both.
+- **Not on the Mac yet:** plugins of other makers, and the live link to FL Studio. Turning another app down while Passthrough plays it
+  isn't possible either: a Mac mutes that app instead.
+- **The app isn't signed by Apple yet,** so a Mac stops it the first time. System Settings, Privacy & Security, Open Anyway lets it in.
+
 ### 0.37.0 · A new song at every press, and the Temps tab (27 December 2026)
 
 - **Press a genre and get a new song, another one every time.** It takes the groove from one of FruityLang's written songs and gives

@@ -172,6 +172,9 @@ API int lang_tap_read(void* t, float* out, int room) {  // frames
 }
 API void lang_tap_close(void* t) { delete (Tap*)t; }
 
+const char* resource(int id, size_t& size);
+API const char* lang_scene(size_t* size) { return resource(3, *size); }  // what the plugins look like
+
 Engine* foreign_open(const wchar_t*, const char*, double, std::string& why) {
     return why = "Other makers' plugins play on Windows so far", nullptr;
 }

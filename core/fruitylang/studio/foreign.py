@@ -224,6 +224,8 @@ def _try(path: str, key: str, done: threading.Event) -> None:
     try:
         if dll is None:
             found = {"classes": [], "why": "FruityLang's sound engine isn't here"}
+        elif os.name != "nt":
+            found = {"classes": [], "why": "Other makers' plugins play on Windows so far"}
         else:
             out = (
                 fruity_home()
@@ -296,7 +298,7 @@ def knobs_of(ref: Ref) -> list[dict[str, Any]]:
 @cache
 def _dll() -> Any:
     d = suite.dll()
-    if d is None:
+    if d is None or not hasattr(d, "lang_finfo"):  # it is only in the one for Windows
         return None
     ptr, i, dbl, text = ctypes.c_void_p, ctypes.c_int, ctypes.c_double, ctypes.c_char_p
     shapes: dict[str, tuple[Any, list[Any]]] = {

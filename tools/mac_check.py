@@ -70,6 +70,10 @@ def engine() -> dict[str, Any]:
     out["keyboards"] = buf.value.decode()
     names.lang_tap_list(buf, len(buf))
     out["programs"] = buf.value.decode()
+    from fruitylang.studio import djlook, hearing, ort
+
+    out["quick ears"] = djlook._ears() is not None
+    out["model engine"], out["live speech"] = str(ort.dll()), hearing.able()
     return out
 
 

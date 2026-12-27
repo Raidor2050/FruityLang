@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ctypes as C
 import importlib.util
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -18,13 +19,14 @@ NO_PATTERN, NO_ARENA = 17, 19
 TENSOR, DATA, MEMORY = 49, 51, 69
 FREE_STATUS, FREE_SESSION, FREE_VALUE = 93, 95, 96
 FLOAT = 1
+MAC = sys.platform == "darwin"
 
 
 def dll() -> Path | None:
     spec = importlib.util.find_spec("sherpa_onnx")
     for at in (spec.submodule_search_locations or []) if spec else []:
-        path = Path(at) / "lib" / "onnxruntime.dll"
-        if path.is_file():
+        name = "libonnxruntime*.dylib" if MAC else "onnxruntime.dll"
+        for path in sorted((Path(at) / "lib").glob(name)):
             return path
     return None
 
@@ -54,7 +56,8 @@ class Model:
         self._do(THREADS, options, C.c_int(threads))
         for lighter in (NO_PATTERN, NO_ARENA):  # memory goes back as soon as it isn't needed
             self._do(lighter, options)
-        self._do(SESSION, self.env, C.c_wchar_p(str(path)), options, C.byref(self.session))
+        file = C.c_char_p(str(path).encode()) if MAC else C.c_wchar_p(str(path))
+        self._do(SESSION, self.env, file, options, C.byref(self.session))
         self.memory = C.c_void_p()
         self._do(MEMORY, C.c_int(1), C.c_int(0), C.byref(self.memory))
 

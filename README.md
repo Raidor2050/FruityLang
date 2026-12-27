@@ -4,19 +4,27 @@
 
 *Make music by saying it, playing it or drawing it.*
 
-FruityLang is a music studio for Windows: a playlist, channel rack, piano roll, mixer, recording, its own
+FruityLang is a music studio for Windows and the Mac: a playlist, channel rack, piano roll, mixer, recording, its own
 plugins and a VST3 host, on its own sound engine, with natural language on top. FL Studio isn't needed. A song can
 be exported as audio, stems, MIDI or an FL Studio 21 project, and FL can be linked live if you want both.
 
-> **Status: 0.36.0.** See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
+> **Status: 0.38.0.** See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
 ## Install
+
+**On Windows**
 
 Run **Install FruityLang.exe** (in the [latest release](https://github.com/Raidor2050/FruityLang/releases/latest)).
 It finds Claude Code, or installs it for the prompt. Tick "Link FL Studio live" only if you want FL to follow
 along: that adds [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) from its maker. No admin rights otherwise.
 The app isn't code-signed: if Windows warns, choose **More info**, then **Run anyway**.
+
+**On a Mac** (macOS 14 or newer): download the [app for M chips](https://github.com/Raidor2050/FruityLang/releases/latest/download/FruityLang-Mac-arm64.dmg)
+or [for Intel](https://github.com/Raidor2050/FruityLang/releases/latest/download/FruityLang-Mac-x86_64.dmg), drag FruityLang to
+Applications and open it there. It isn't signed by Apple, so the first time choose **Open Anyway** under System
+Settings, Privacy & Security. Other makers' plugins and the live link to FL Studio are for Windows only so far.
+`.github/workflows/mac.yml` builds it on GitHub's Macs and adds it to every release.
 
 Updates come from this repo's releases, under **Settings** in the Studio. To publish one, write its
 section in CHANGELOG.md and run `uv run python ../tools/release.py 0.9.8` in `core/`;

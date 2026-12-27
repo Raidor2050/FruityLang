@@ -97,7 +97,7 @@ function toggle() { tube = !tube; crtBtn.ariaPressed = tube; crtBtn.textContent 
 crtBtn.onclick = toggle; addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) toggle(); });
 
 /* what there is to download, from GitHub itself */
-$$("a.get").forEach(a => a.addEventListener("click", () => { $("#next").classList.add("hot"); Swarm.pop(1); }));
+$$("a.get").forEach(a => a.addEventListener("click", () => { $$(".next").forEach(n => n.classList.add("hot")); Swarm.pop(1); }));
 fetch("https://api.github.com/repos/Raidor2050/FruityLang/releases/latest").then(r => (r.ok ? r.json() : null)).then(r => { if (!r) return; $$(".version").forEach(v => { v.textContent = "Version " + r.tag_name.replace(/^v/, ""); }); const a = r.assets.find(x => x.name === "Install.FruityLang.exe"); if (a) $("#size").textContent = Math.round(a.size / 1048576) + " MB"; }).catch(() => {});
 
 /* every frame */
@@ -115,3 +115,8 @@ function frame(ms) {
   requestAnimationFrame(frame);
 }
 measure(); addEventListener("resize", measure); document.fonts.ready.then(measure); requestAnimationFrame(frame);
+
+// The download that fits: a Mac's first on a Mac. Choosing either shows how to install that one.
+const forMac = (on) => document.documentElement.classList.toggle("for-mac", on);
+if (/Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints) { forMac(true); document.documentElement.classList.add("on-mac"); document.querySelector(".get.small").href = document.querySelector('.get[data-os="mac"]').href; measure(); }
+document.querySelectorAll(".get[data-os]").forEach((a) => a.addEventListener("click", () => { forMac(a.dataset.os === "mac"); measure(); }));
