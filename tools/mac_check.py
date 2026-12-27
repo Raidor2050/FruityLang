@@ -125,6 +125,17 @@ def packed() -> dict[str, Any]:
         ["pgrep", "-lf", "FruityLang.app"], capture_output=True, text=True
     ).stdout
     out["busy, doing nothing"] = busy("FruityLang.app"), busy("WebKit")
+    try:  # the packed app's own answers: can it run models, and hear?
+        import urllib.request
+
+        card = json.loads((Path.home() / "FruityLang" / "run" / "daemon.json").read_text("utf-8"))
+        for path in ("analyzer/ear", "create"):
+            ask = urllib.request.Request(f"http://127.0.0.1:{card['port']}/api/v1/{path}",
+                                         headers={"X-Fruity-Token": card["token"]})  # fmt: skip
+            with urllib.request.urlopen(ask, timeout=20) as r:
+                out[path] = r.read()[:500].decode()
+    except Exception as e:
+        out["asked"] = repr(e)
     log = Path.home() / "FruityLang" / "run" / "daemon.log"
     out["log"] = log.read_text("utf-8")[-3000:] if log.is_file() else "none"
     subprocess.run(["pkill", "-f", "FruityLang.app"], check=False)

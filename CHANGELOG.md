@@ -12,7 +12,7 @@
 - **Cmd does what Ctrl does on a PC**, in every shortcut, click and drag, and the help says so.
 - **The same songs.** The .flang files, plugins, genres, templates, Mix/DJ, the analyzer, the song screen and Create are the same
   program on both.
-- **Not on the Mac yet:** plugins of other makers, and the live link to FL Studio. Turning another app down while Passthrough plays it
+- **Not on the Mac yet:** plugins of other makers, FL Studio projects and the live link to FL Studio. Turning another app down while Passthrough plays it
   isn't possible either: a Mac mutes that app instead.
 - **Smoother plugin pictures, also on Windows.** The Plugins tab draws them beside everything else, so it no longer holds its breath the
   first time you open it.
