@@ -68,6 +68,18 @@ def kept() -> Path:
     return at
 
 
+def _together(waves: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Waves of one name added up, and all as long as the longest: each rings out its own way."""
+    import numpy as np
+
+    long = max(len(x) for _, x in waves)
+    sound: dict[str, Any] = {}
+    for name, x in waves:
+        x = np.pad(x, ((0, long - len(x)), (0, 0)))
+        sound[name] = sound[name] + x if name in sound else x
+    return sound
+
+
 def clean(name: str) -> str:
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", name).strip(" .")[:100] or "Song"
 
@@ -1101,10 +1113,7 @@ class Box:
                 _done_with(j[3])
             if bad := [s for s in states.values() if not s.get("ok")]:
                 raise ValueError(bad[0].get("error") or "A plugin in it stopped the song")
-            sound: dict[str, Any] = {}
-            for name, to, *_ in jobs:
-                x = np.load(to)
-                sound[name] = sound[name] + x if name in sound else x
+            sound = _together([(name, np.load(to)) for name, to, *_ in jobs])
         finally:
             for j in jobs:
                 with contextlib.suppress(OSError):

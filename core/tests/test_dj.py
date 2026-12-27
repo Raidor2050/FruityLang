@@ -420,3 +420,12 @@ def test_no_two_scripts_of_the_page_use_a_name_twice() -> None:
         ):
             assert name not in where, f"{name} is in {where.get(name)} and {f.name}"
             where[name] = f.name
+
+
+def test_parts_that_ring_out_differently_long_add_up() -> None:
+    from fruitylang.studio import djbox
+
+    long, short = np.ones((9, 2), np.float32), np.ones((6, 2), np.float32)
+    got = djbox._together([("drums", long), ("drums", short), ("bass", short)])
+    assert [len(x) for x in got.values()] == [9, 9]
+    assert got["drums"][5, 0] == 2 and got["drums"][8, 0] == 1 and got["bass"][8, 0] == 0
