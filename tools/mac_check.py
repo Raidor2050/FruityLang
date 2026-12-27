@@ -60,6 +60,24 @@ def engine() -> dict[str, Any]:
             out[f"{genre}, {'one core' if hands else 'all cores'}"] = (
                 f"{n / 48000 / took:.0f}x real time, peak {loud:.2f}"
             )
+    d.lang_loud(0.0)  # through the speakers, silently: do they open, and does time go by right?
+    here = Here()
+    here.load(p)
+    here.song(p, None, None, True, float(p.tempo or 120))
+    here.play(0.0)
+    time.sleep(1)
+    b0, t0 = here.now()[0], time.perf_counter()
+    time.sleep(6)
+    beats, went = here.now()[0] - b0, time.perf_counter() - t0
+    from fruitylang import mac
+
+    ear = mac.Own()
+    here.now()
+    out["own sound heard"] = sum(len(x) for x in ear.read())
+    out["speakers open"] = bool(d.lang_works())
+    out["beats played, and due"] = round(beats, 2), round(went * float(p.tempo or 120) / 60, 2)
+    out["share of its time used, and ms to the speakers"] = [round(x, 3) for x in here.health()]
+    here.stop()
     names = suite.dll()
     import ctypes
 
@@ -116,10 +134,11 @@ def packed() -> dict[str, Any]:
     mine = room / "FruityLang.app"
     subprocess.run(["ditto", str(app), str(mine)], check=True)
     zipped = str(next((ROOT / "dist").glob("*.zip")))
-    swapped = subprocess.run([mine / "Contents" / "MacOS" / "FruityLang", "update", "--file", zipped],
+    run = mine / "Contents" / "MacOS" / "FruityLang"
+    swapped = subprocess.run([run, "update", zipped],
                              capture_output=True, text=True)  # fmt: skip
     out["update"] = (swapped.stdout + swapped.stderr)[-600:]
-    after = subprocess.run([mine / "Contents" / "MacOS" / "FruityLang", "version"],
+    after = subprocess.run([run, "version"],
                            capture_output=True, text=True)  # fmt: skip
     out["after it"] = after.stdout.strip(), sorted(f.name for f in room.iterdir())
     time.sleep(2)
@@ -146,6 +165,12 @@ def window() -> None:
                 w.evaluate_js(FRAMES)
                 time.sleep(3.2)
                 seen[v] = w.evaluate_js("window.__got"), busy("WebKit")
+            w.evaluate_js("goView('plugins'); 1")
+            time.sleep(1)
+            w.evaluate_js(FRAMES)
+            time.sleep(3.2)
+            seen["plugins again"] = w.evaluate_js("window.__got")
+            picture("view-plugins-again")
             seen["after"] = json.loads(w.evaluate_js(KNOWS))
         except Exception as e:
             seen["stopped"] = repr(e)

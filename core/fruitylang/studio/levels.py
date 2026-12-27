@@ -214,6 +214,16 @@ def output(stereo: bool = False) -> Any:
     return Output(stereo)
 
 
+def _lights() -> Any:
+    """What moves the pictures. A Mac would ask to record everything it plays: there it is our
+    own sound."""
+    if sys.platform == "darwin":
+        from fruitylang import mac
+
+        return mac.Own()
+    return output()
+
+
 def watch(send: Callable[[bytes], None], stop: threading.Event) -> bool:
     """Measure until told to stop. False: this computer has nothing to measure."""
     if sys.platform not in ("win32", "darwin"):
@@ -226,7 +236,7 @@ def watch(send: Callable[[bytes], None], stop: threading.Event) -> bool:
         ever, checked = False, time.monotonic()
         while not stop.is_set():
             try:
-                out = output()
+                out = _lights()
                 meter, ever = Meter(out.rate), True
                 while not stop.wait(EVERY):
                     for x in out.read():

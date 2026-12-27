@@ -129,6 +129,38 @@ class Output:
             self.ptr = None
 
 
+class Own:
+    """What FruityLang itself plays, for the lights that move with the music: hearing everything
+    would make the Mac ask to record its sound, only for looks."""
+
+    rate = 48000
+
+    def __init__(self) -> None:
+        import ctypes
+
+        import numpy as np
+
+        from fruitylang.studio import suite
+
+        self.d = suite.dll()
+        if self.d is None:
+            raise OSError("no sound engine")
+        self.d.lang_own.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_uint64)]
+        self.room, self.at = np.zeros((8192, 2), np.float32), ctypes.c_uint64()
+
+    def moved(self) -> bool:
+        return False
+
+    def read(self) -> list[Any]:
+        import ctypes
+
+        n = self.d.lang_own(self.room.ctypes.data, len(self.room), ctypes.byref(self.at))
+        return [self.room[:n].mean(axis=1)] if n else []
+
+    def close(self) -> None:
+        pass
+
+
 # ── the window ────────────────────────────────────────────────────────────
 
 

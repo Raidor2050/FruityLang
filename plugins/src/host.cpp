@@ -764,6 +764,15 @@ void host_move(int track, int what, float v) {
     Engine* e = track < (int)live.rack.tracks.size() ? live.rack.tracks[track].play : nullptr;
     if (e) what == 0 ? e->bend(v) : what == 1 ? e->wheel(v) : e->pedal(v >= .5f);
 }
+#ifndef _WIN32
+API int lang_own(float* to, int room, uint64_t* at) {  // what went to the speakers since `at`, in stereo
+    uint64_t now = gone.load(std::memory_order_acquire);
+    if (now < *at || now - *at > KEPT / 2) *at = now > KEPT / 2 ? now - KEPT / 2 : 0;
+    int n = 0;
+    for (; n < room && *at < now; n++, ++*at) to[n * 2] = kept[*at % KEPT * 2], to[n * 2 + 1] = kept[*at % KEPT * 2 + 1];
+    return n;
+}
+#endif
 API int lang_works() { return live.works; }
 API void lang_loud(float gain) { live.gain = gain; }
 // notes: (beat, length, key, velocity) each; none stops it

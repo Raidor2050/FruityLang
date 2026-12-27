@@ -193,7 +193,9 @@ class Ears:
         if self._fake:
             return False, "The simulator doesn't listen. Type what to make"
         if sys.platform != "win32":
-            return False, "Speech needs Windows. Type what to make"
+            if hearing.able():
+                return False, "Get live voice to talk (in Settings), or type what to make"
+            return False, "Speech isn't in this build. Type what to make"
         try:
             self._recogniser()
         except Exception as e:

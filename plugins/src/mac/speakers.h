@@ -47,6 +47,10 @@ std::atomic<int> late{0};         // times the sound wasn't ready
 std::atomic<float> speed{48000};  // samples a second
 OSStatus moved(AudioObjectID, UInt32, const AudioObjectPropertyAddress*, void*) { return look = true, noErr; }
 OSStatus tripped(AudioObjectID, UInt32, const AudioObjectPropertyAddress*, void*) { return late++, noErr; }
+// the last of what went out, for the lights that move with it: listening to the whole Mac needs a permission
+constexpr uint64_t KEPT = 1 << 14;
+float kept[KEPT * 2];
+std::atomic<uint64_t> gone{0};
 OSStatus pull(void*, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32, UInt32 n, AudioBufferList* to) {
     float *l = (float*)to->mBuffers[0].mData, *r = (float*)to->mBuffers[to->mNumberBuffers > 1].mData;
     auto was = calm();
@@ -54,7 +58,12 @@ OSStatus pull(void*, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32,
     block(l, r, (int)n);
     float used = (float)((ticks() - t0) * (double)speed / ticks_a_second() / n), old = live.load, g = live.gain;
     live.load = old + (used - old) * (used > old ? .2f : .02f);
-    for (UInt32 i = 0; i < n; i++) l[i] *= g, r[i] *= g;
+    uint64_t at = gone.load(std::memory_order_relaxed);
+    for (UInt32 i = 0; i < n; i++, at++) {
+        l[i] *= g, r[i] *= g;
+        kept[at % KEPT * 2] = l[i], kept[at % KEPT * 2 + 1] = r[i];
+    }
+    gone.store(at, std::memory_order_release);
     uncalm(was);
     return noErr;
 }
