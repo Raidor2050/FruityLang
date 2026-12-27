@@ -8,7 +8,7 @@ FruityLang is a music studio for Windows: a playlist, channel rack, piano roll, 
 plugins and a VST3 host, on its own sound engine, with natural language on top. FL Studio isn't needed. A song can
 be exported as audio, stems, MIDI or an FL Studio 21 project, and FL can be linked live if you want both.
 
-> **Status: 0.35.0.** See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
+> **Status: 0.36.0.** See [CHANGELOG.md](CHANGELOG.md), the [API](docs/api.md), the
 > [design](docs/ui-design.md), the [language](docs/dsl.md) and the [architecture](docs/architecture.md).
 
 ## Install
@@ -44,7 +44,9 @@ needed for natural language.
   track at the bottom, press the button (Space), and it lands there with its own mixer track.
 - **Hum a tune** (H on a playlist track): it becomes notes in the song's key (each one the nearest in it), on the beat, played by
   your lead. Over a playing song they land where you sang them. **S** solos a track.
-- **Song screen** (the arrow on the left edge): watch a song from YouTube with its key, tempo and
+- **Analyzer** (the wave button on the Playlist): windows with notes, spectrum, spectrogram, hills, oscilloscope,
+  stereo, loudness and tones of what plays, as many as you like. The studio ear, fetched once, makes the notes exact.
+- **Song screen** (the arrow on the left edge): watch a song from YouTube, see its notes appear live, with its key, tempo and
   chords beside it, and send drums, bass, chords and a melody of FruityLang's own over them to the
   playlist, in any key. Songs you look up are kept as MIDI files in a library.
 - **Arrange** (side panel): a genre starts with the layout its song was written with. Shuffle (any,

@@ -18,6 +18,14 @@ Splitting a song into stems uses:
   It is not inside FruityLang: it is fetched once from Hugging Face, when you ask for stems, and checked before use.
   It runs in the ONNX Runtime above.
 
+The studio ear, which finds the notes in a recording, uses:
+
+- **Dettato** 2.0.1, Copyright 2026 KobiMusic (https://github.com/kobimusic/dettato): its transcriber and its drum-kit
+  model. Apache License 2.0. This product includes software and model weights developed by KobiMusic. Changed: turned into
+  ONNX files, with the transcriber's weights stored in half precision, and its input and output code written again in Python
+  with NumPy. It is not inside FruityLang: it is fetched once, when asked for, from FruityLang's own release page, with its
+  licence. It runs in the ONNX Runtime above.
+
 MIDI files are looked up on **BitMidi** (https://bitmidi.com) when you press Look up MIDI, one file at a time. They are
 made by fans; the songs belong to their writers. FruityLang includes none of them.
 

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import io
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -125,3 +126,13 @@ def test_send_to_playlist_needs_a_part(studio: Studio) -> None:
         reference.sketch(
             studio, {"title": "X", "key": "A minor", "genre": "house", "parts": ["kazoo"]}
         )
+
+
+def test_an_answer_with_a_stray_line_after_it_still_counts(monkeypatch: pytest.MonkeyPatch) -> None:
+    says = [b'{"a": 1}\n<!-- 12 ms -->\n', b"<html>busy</html>"]
+    monkeypatch.setattr(
+        reference.urllib.request, "urlopen", lambda *_, **__: io.BytesIO(says.pop(0))
+    )
+    assert reference._get("https://notes.test/one") == {"a": 1}
+    with pytest.raises(ValueError, match=r"notes\.test gave no clear answer"):
+        reference._get("https://notes.test/two")

@@ -6,8 +6,8 @@
 // shown and forgotten. Under the video: slower, and a loop round a part to learn.
 "use strict";
 
-const RI = { tab: localStorage.refInfo || "chords", who: "", words: null, why: "", asked: 0, pick: "", at: -1, line: -1, hand: 0, move: false, loop: null, sheet: null, big: "" };
-const RI_TABS = [["chords", "Chords"], ["lyrics", "Lyrics"], ["midi", "MIDI"], ["key", "Key"]];
+const RI = { tab: localStorage.refInfo || "live", who: "", words: null, why: "", asked: 0, pick: "", at: -1, line: -1, hand: 0, move: false, loop: null, sheet: null, big: "" };
+const RI_TABS = [["live", "Live"], ["chords", "Chords"], ["lyrics", "Lyrics"], ["midi", "MIDI"], ["key", "Key"]];
 
 /** The video's own second, between its reports. */
 const riNow = (now = performance.now()) => REF.t + (REF.playing && REF.now && REF.song && REF.now.video === REF.song.video ? (now - REF.tAt) / 1000 * (REF.rate || 1) : 0);
@@ -15,7 +15,7 @@ const riClockOf = (s) => (s || "").split(":").reduce((a, x) => a * 60 + (+x || 0
 
 /** Another song is on the screen: what is known of the last one goes, and this one's is asked for. */
 function riFor(s) {
-  const who = refWho(s); if (who === RI.who) return; Object.assign(RI, { who, words: null, why: "", pick: "", at: -1, line: -1, sheet: null, big: "" }); riLoop(null); riRate(1); clearTimeout(RI.timer);
+  const who = refWho(s); if (who === RI.who) return; Object.assign(RI, { who, words: null, why: "", pick: "", at: -1, line: -1, sheet: null, big: "" }); riLoop(null); riRate(1); riLiveOff(); clearTimeout(RI.timer);
   RI.timer = setTimeout(() => { if (REF.song && refWho(REF.song) === who) { riWords(); if (!TN.rows && !TN.busy) tnFind(); } }, 300);
 }
 async function riWords() {
@@ -25,14 +25,33 @@ async function riWords() {
   if (REF.open && REF.mode === "song") riRender();
 }
 
+// ── live: what the video plays, as notes and pictures ─────────────────────
+/** On while its tab is in sight; the stream shuts when nothing looks. */
+function riLive() {
+  const box = $("#ri-live"); if (RI.live) return riLiveBar(); const kinds = el("nav", "rv-kinds"), host = el("div", "wv-host"), foot = el("div", "rv-foot"); let kind = localStorage.riView; if (!(kind in WV_VIEWS)) kind = "notes"; let set = {}; try { set = JSON.parse(localStorage.riViewSet || "{}"); } catch { /* as it comes */ }
+  box.replaceChildren(kinds, host, foot); const v = RI.live = wvView(host, kind, { source: "video", set, quiet: () => (!REF.playing ? "Play the video: its notes come up here" : !REF.loud ? "The video is muted. Turn it up a little: it is heard from what plays" : "Nothing to hear yet") });
+  const draw = () => { kinds.replaceChildren(...Object.entries(WV_VIEWS).map(([k, o]) => { const b = btn("", k === v.kind ? "on" : "", () => { localStorage.riView = k; v.kindTo(k); draw(); }, `${o.name}: ${o.what}`); b.innerHTML = wvSvg(o.icon); b.ariaLabel = o.name; return b; }), el("span", "grow")); const out = btn("", "", () => wvOpen(v.kind, { from: out, set: { ...v.set } }), "This view in a window of its own: open as many as you like"); out.innerHTML = wvSvg('<path d="M9.500 2.500h4v4M13.500 2.500 8 8M12 9.500v3a1 1 0 0 1-1 1H3.500a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/>'); out.ariaLabel = "Own window"; kinds.append(out); };
+  draw(); riLiveBar();
+}
+function riLiveBar() {
+  const foot = $("#ri-live .rv-foot"); if (!foot || foot.childElementCount) return; const keep = btn("Put on the Playlist", "ref-pill", () => riKeep(0), "What was heard, tidied up: drums, bass, chords and melody on tracks of their own"), part = btn("Last bars", "ref-pill", (e) => openMenu(e, [4, 8, 16, 32].map(n => [`The last ${n} bars`, () => riKeep(n)])), "Only the last few bars");
+  foot.append(keep, part, earPill(), el("small", "", "By ear: a good sketch, not the exact score"));
+}
+async function riKeep(bars) {
+  const s = REF.song, foot = $("#ri-live .rv-foot"), go = $("button", foot); if (go.disabled) return; const t = WV.w / WV_RATE, bar = WV.beat ? 240 / WV.beat.tempo : 2; let by = ((riBy() % 12) + 12) % 12; if (by > 6) by -= 12;
+  go.disabled = true; go.textContent = "Tidying up…"; try { const r = await wvKeep({ from: bars ? t - bars * bar : 0, name: s.title, key: WV.key || s.key || "", shift: by, tell: (p) => { go.textContent = `Listening closely… ${Math.round(p * 100)}%`; } }); if (r) toast(`${r.notes} notes are on the Playlist, in ${Math.round(r.tempo * 10) / 10} BPM. Have a listen: what was hard to hear may be off`); } catch (e) { toast(e.message, true); } go.disabled = false; go.textContent = "Put on the Playlist";
+}
+function riLiveOff() { if (!RI.live) return; RI.live.off(); RI.live = null; $("#ri-live").replaceChildren(); }
+function riLiveTick() { const on = RI.tab === "live" && !document.hidden; if (!on) { if (RI.live) riLiveOff(); } else if (!RI.live) riLive(); }
+
 // ── tabs ──────────────────────────────────────────────────────────────────
 function riTab(id) { if (RI.tab !== id) { RI.tab = id; localStorage.refInfo = id; RI.fresh = true; } riRender(); if (id === "key") refWheel(); }
 function riRender() {
   if (!REF.song) return; const w = RI.words, n = (TN.rows || []).length;
-  const mark = { chords: riSheet().rows.length ? "on" : "", lyrics: !w ? "wait" : w.lines.length ? "on" : "", midi: TN.busy === "find" || !TN.rows ? "wait" : tnOn() ? "on" : "", key: REF.song.key ? "on" : "" };
-  $("#ref-itabs").replaceChildren(...RI_TABS.map(([id, name]) => { const b = btn("", id === RI.tab ? "on" : "", () => riTab(id)); b.append(el("span", "", name)); const m = mark[id]; if (m === "wait" || m === "on") b.append(el("i", m)); else if (m) b.append(el("small", "", m)); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", id === RI.tab); b.title = { chords: "The chords, with fingerings", lyrics: "The words, line by line with the video", midi: "MIDI files of this song: the one that matches the recording, or none", key: "The key to write in, its notes and chords" }[id]; return b; }));
-  for (const [id, box] of [["chords", "#ri-chords"], ["lyrics", "#ri-lyrics"], ["midi", "#ref-more"], ["key", "#ri-key"]]) { const x = $(box), was = x.hidden; x.hidden = id !== RI.tab; if (was && !x.hidden && RI.fresh && !still.matches) spring(x, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { ms: 380 }); } RI.fresh = false;
-  if (RI.tab === "chords") riChords(); else if (RI.tab === "lyrics") riLyrics(); else if (RI.tab === "midi") { if ($("#ref-more .tn")) tnShow(); else $("#ref-more").replaceChildren(tnPanel()); } else riScale();
+  const mark = { live: RI.live && WV.heard && (WV.w - WV.heard) / WV_RATE < 1 ? "on" : "", chords: riSheet().rows.length ? "on" : "", lyrics: !w ? "wait" : w.lines.length ? "on" : "", midi: TN.busy === "find" || !TN.rows ? "wait" : tnOn() ? "on" : "", key: REF.song.key ? "on" : "" };
+  $("#ref-itabs").replaceChildren(...RI_TABS.map(([id, name]) => { const b = btn("", id === RI.tab ? "on" : "", () => riTab(id)); b.append(el("span", "", name)); const m = mark[id]; if (m === "wait" || m === "on") b.append(el("i", m)); else if (m) b.append(el("small", "", m)); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", id === RI.tab); b.title = { live: "The notes as they are played, and other pictures of the sound", chords: "The chords, with fingerings", lyrics: "The words, line by line with the video", midi: "MIDI files of this song: the one that matches the recording, or none", key: "The key to write in, its notes and chords" }[id]; return b; }));
+  for (const [id, box] of [["live", "#ri-live"], ["chords", "#ri-chords"], ["lyrics", "#ri-lyrics"], ["midi", "#ref-more"], ["key", "#ri-key"]]) { const x = $(box), was = x.hidden; x.hidden = id !== RI.tab; if (was && !x.hidden && RI.fresh && !still.matches) spring(x, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { ms: 380 }); } RI.fresh = false;
+  if (RI.tab === "live") riLive(); else if (RI.tab === "chords") riChords(); else if (RI.tab === "lyrics") riLyrics(); else if (RI.tab === "midi") { if ($("#ref-more .tn")) tnShow(); else $("#ref-more").replaceChildren(tnPanel()); } else riScale();
   riTools(); riTick();
 }
 
@@ -187,7 +206,7 @@ function riTools() {
 
 /** Ten times a second while the screen is in sight: the loop, and what is lit. */
 function riTick() {
-  if (!REF.open || REF.mode !== "song" || !REF.song) return; const l = RI.loop, t = riNow(); if (l && l[1] !== null && REF.playing && t >= l[1] && t < l[1] + 2 && performance.now() - (RI.jumped || 0) > 700) { RI.jumped = performance.now(); refYT({ seek: l[0] }); }
-  tnWatch(); if (RI.tab === "chords") riFollow(riChordAt()); else if (RI.tab === "lyrics") riLine();
+  if (!REF.open || REF.mode !== "song" || !REF.song) { if (RI.live) riLiveOff(); return; } const l = RI.loop, t = riNow(); if (l && l[1] !== null && REF.playing && t >= l[1] && t < l[1] + 2 && performance.now() - (RI.jumped || 0) > 700) { RI.jumped = performance.now(); refYT({ seek: l[0] }); }
+  tnWatch(); riLiveTick(); if (RI.tab === "chords") riFollow(riChordAt()); else if (RI.tab === "lyrics") riLine();
 }
 setInterval(riTick, 100);

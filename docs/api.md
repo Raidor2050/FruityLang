@@ -64,6 +64,7 @@ PUT   /api/v1/dj/layouts             {"chosen", "own"}: controller layouts; POST
 POST  /api/v1/assistant              {"prompt"}: natural language, run by your Claude Code session
 WS    /api/v1/live                   realtime events (below)
 WS    /api/v1/levels                 the computer's sound, 40 times a second: 16 bands, loudness, beat (18 bytes)
+WS    /api/v1/analyzer               ?source=app|song|video|pc&notes=1: what plays, as 16-bit stereo at 44.1 kHz, with its notes, beat and key (below)
 GET   /studio                        the Studio UI (static; token goes in the URL fragment #t=)
 ```
 
@@ -154,7 +155,12 @@ and links go along. For the mixer: `{"do": "move_effect", "insert", "slot", "to_
 ]}
 ```
 
-New live events: `assistant` (`phase`: `start`, `step`, `done`, `error`), `meter` (`levels` per
+The analyzer's socket sends sound as binary messages and the rest as JSON: `{"from", "now", "notes"}` (they take the
+place of the notes since `from`), the same with `"fine"` and `"to"` (the studio ear's, for that stretch), `{"far"}` (0 to 1, or -1)
+while it goes over a part, and `{"tempo", "bar", "key"}`. Send `{"notes": false}` for sound alone, or `{"precise": [from, to]}` to
+have a part gone over.
+
+New live events: `hum` (`pattern`, `fixed`: how many notes the studio ear put right), `assistant` (`phase`: `start`, `step`, `done`, `error`), `meter` (`levels` per
 mixer insert, while playing) and `system` (`checks`, `next`).
 
 ## Added in 0.6.0
@@ -191,6 +197,8 @@ mixer insert, while playing) and `system` (`checks`, `next`).
 | `POST /songs/midi/hear` | `{"seconds"}`: listens to what the PC plays (not the microphone) and keeps numbers to match with, no sound. |
 | `POST /songs/midi/match` | `{"id", "spots": [{"heard", "t"}]}`: where the file fits the video: `at`, `shift` (semitones) and `sure` (0 to 1). |
 | `POST /songs/midi/send` | `{"id", "title", "artist", "at", "shift", "parts"?, "use_tempo"}`: the file on four tracks of the open song. Also puts stems there. |
+| `GET /analyzer/ear` | The studio ear: `here`, `able`, `size`, `busy`, `part` (0 to 1) and `why`. `POST` fetches it, once (28 MB). |
+| `POST /analyzer/keep` | `{"notes": [[start, end, pitch, velocity, part, sure]], "tempo"?, "bar"?, "key"?, "shift"?, "snap"?, "parts"?, "name"?, "fine"?}`, in seconds: what the analyzer heard, tidied up, on free tracks of the open song. |
 | `GET /songs/stems` | How far the splitter is. `POST {"path", "title", "artist", "fetch"?}` splits a recording (`fetch` allows the 166 MB download), `DELETE` stops it. Progress: `stems` events. |
 | `POST /songs/stems/file?name=` | A recording from the user's PC as the body, kept for splitting. |
 | `GET /songs/lookup?q=` | YouTube's results for words or a link: `results` (title, artist, video, length, views, and the key, tempo and chords that are known). |

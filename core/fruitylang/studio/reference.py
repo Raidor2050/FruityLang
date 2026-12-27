@@ -57,7 +57,11 @@ def _get(url: str, params: dict[str, Any] | None = None, timeout: float = 8.0) -
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
-        data = json.load(r)
+        body = r.read().decode("utf-8", "replace").lstrip("\ufeff \r\n\t")
+    try:  # some add a line of their own after the answer
+        data = json.JSONDecoder().raw_decode(body)[0]
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{urllib.parse.urlsplit(url).netloc} gave no clear answer") from e
     with _lock:
         if len(_cache) > 400:
             _cache.clear()

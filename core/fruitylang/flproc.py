@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 from dataclasses import dataclass
+from typing import Any
 
 # FL's executables on Windows; FL64.exe is the usual one. On macOS the app is "FL Studio N".
 WINDOWS_NAMES = frozenset({"fl64.exe", "fl.exe", "fl64 (scaled).exe", "fl (scaled).exe"})
@@ -80,9 +81,25 @@ def fl_running() -> bool:
 
 def _find_windows() -> list[FlProcess]:
     import ctypes
-    from ctypes import wintypes
 
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    some = [(pid, name) for pid, _, name in _snapshot(k32) if name.lower() in WINDOWS_NAMES]
+    return [FlProcess(pid, name, _image_path(k32, pid)) for pid, name in some]
+
+
+def parents() -> dict[int, int]:
+    """Every process that runs, and the one that started it."""
+    if sys.platform != "win32":
+        return {}
+    import ctypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    return {pid: up for pid, up, _ in _snapshot(k32)}
+
+
+def _snapshot(k32: Any) -> list[tuple[int, int, str]]:
+    import ctypes
+    from ctypes import wintypes
 
     class PROCESSENTRY32W(ctypes.Structure):
         _fields_ = [
@@ -102,16 +119,15 @@ def _find_windows() -> list[FlProcess]:
     snap = k32.CreateToolhelp32Snapshot(0x00000002, 0)  # TH32CS_SNAPPROCESS
     if snap in (None, wintypes.HANDLE(-1).value):
         return []
-    found: list[FlProcess] = []
+    found: list[tuple[int, int, str]] = []
     try:
         entry = PROCESSENTRY32W()
         entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
         ok = k32.Process32FirstW(snap, ctypes.byref(entry))
         while ok:
-            name = entry.szExeFile
-            if name.lower() in WINDOWS_NAMES:
-                pid = int(entry.th32ProcessID)
-                found.append(FlProcess(pid, name, _image_path(k32, pid)))
+            found.append(
+                (int(entry.th32ProcessID), int(entry.th32ParentProcessID), str(entry.szExeFile))
+            )
             ok = k32.Process32NextW(snap, ctypes.byref(entry))
     finally:
         k32.CloseHandle(snap)

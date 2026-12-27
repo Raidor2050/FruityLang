@@ -21,7 +21,7 @@ function htRows(t, act) {
   if (t.before) top.append(act("Hum again", "btn", krAgain, "Remove this one and hum it again"), act("Undo", "btn", krUndo, "Remove this one")); top.append(x); rows.push(top);
   const row = el("div", "kr-row kr-to ht-sound"), arrow = (by, d, why) => { const b = act("", "ht-go", () => htStep(by), why); b.innerHTML = `<svg viewBox="0 0 20 20"><path d="${d}"/></svg>`; b.ariaLabel = why; return b; }, name = act(htName(t), "btn ht-name", (b) => htPick(b), "Every instrument, preset and VST"); name.id = "ht-name";
   row.append(el("span", "", "Sound")); if (P.rack.length) row.append(arrow(-1, "m12 5-5 5 5 5", "The sound before"), name, arrow(1, "m8 5 5 5-5 5", "The next sound")); else row.append(name);
-  row.append(act("All sounds", "btn", (b) => htPick(b), "Every instrument, preset and VST")); if (humOf(c)) row.append(seg([["Notes", !voice, () => voice && htVoice(), "The notes, on the sound beside"], ["My voice", voice, () => !voice && htVoice(), "The recording of your hum"]])); rows.push(row);
+  row.append(act("All sounds", "btn", (b) => htPick(b), "Every instrument, preset and VST")); if (humOf(c)) row.append(seg([["Notes", !voice, () => voice && htVoice(), "The notes, on the sound beside"], ["My voice", voice, () => !voice && htVoice(), "The recording of your hum"]])); row.append(earPill()); rows.push(row);
   if (P.rack.length) { const kinds = el("div", "ht-kinds"); for (const [text, part] of HT_KINDS) { const b = act(text, t.kind === part ? "on" : "", () => htKind(part), t.kind === part ? "Again: the next one" : `Play it on ${text.toLowerCase()}`); b.ariaPressed = t.kind === part; kinds.append(b); } rows.push(kinds); }
   return rows;
 }

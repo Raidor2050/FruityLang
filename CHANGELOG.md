@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### 0.36.0 · The audio analyzer (27 December 2026)
+
+- **Watch the notes appear while a song plays.** The song screen has a new first tab, Live. Play the video and its notes, chords
+  and drums are written beside it as they sound, with the key and tempo. It is FruityLang's own listener and it runs on your computer.
+- **The studio ear.** A one-time download of 28 MB (press Get the studio ear) adds a much bigger listener. It goes over what was
+  heard and puts the quick notes right. On our own test songs, where every note is known, it was right far more often than the
+  quick one. It is a lot of work for the computer: a fast one keeps up while the song plays, a slower one goes on when you pause.
+- **Put on the Playlist.** What was heard, or only the last bars, goes onto free tracks: drums, bass, chords and melody, cleaned up,
+  in time and in the key you picked. It stays a sketch by ear, so have a listen.
+- **Humming uses it too.** Your tune is there at once, as before. With the studio ear it is then listened to again, and notes that
+  were wrong are put right, unless you already changed them.
+- **The analyzer button** is new on the Playlist, beside the scissors. It opens windows that show what plays in eight ways: notes,
+  spectrum, spectrogram, hills, oscilloscope, stereo, loudness (LUFS and true peak) and tones. Open as many as you like, move and
+  resize them, freeze them, and right-click the button for ready sets such as Mix check. They come back the way you left them.
+- **Fixed:** looking up MIDI could show an error and no results when BitMidi's answer had a stray line in it.
+
 ### 0.35.0 · A big video, MIDI that is right, and a smoother app (27 December 2026)
 
 - **The song screen has a big video**, like YouTube, with the name, key and tempo under it. Chords, lyrics, MIDI and key are

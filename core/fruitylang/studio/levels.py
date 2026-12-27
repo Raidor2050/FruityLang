@@ -81,7 +81,8 @@ class Com:
 class Output:
     """What the default speakers are playing right now."""
 
-    def __init__(self) -> None:
+    def __init__(self, stereo: bool = False) -> None:
+        self.stereo = stereo
         ole = C.OleDLL("ole32")
         self._free = ole.CoTaskMemFree
         self._free.argtypes, self._free.restype = [C.c_void_p], None
@@ -130,7 +131,7 @@ class Output:
             device.release()
 
     def read(self) -> list[Any]:
-        """Everything played since the last call, mono."""
+        """Everything played since the last call: mono, or with `stereo` two columns."""
         out: list[Any] = []
         while True:
             n = W.UINT()
@@ -144,7 +145,7 @@ class Output:
             )  # fmt: skip
             frames = int(count.value)
             if flags.value & SILENT or not data.value:
-                out.append(np.zeros(frames, np.float32))
+                out.append(np.zeros((frames, 2) if self.stereo else frames, np.float32))
             else:
                 raw = C.string_at(data.value, frames * self.channels * self.bits // 8)
                 x = (
@@ -152,7 +153,8 @@ class Output:
                     if self.bits == 32
                     else np.frombuffer(raw, np.int16).astype(np.float32) / 32768
                 )
-                out.append(x.reshape(-1, self.channels).mean(axis=1))
+                x = x.reshape(-1, self.channels)
+                out.append(x[:, [0, min(1, self.channels - 1)]] if self.stereo else x.mean(axis=1))
             self.capture.call(4, frames, types=(W.UINT,))
 
     def close(self) -> None:

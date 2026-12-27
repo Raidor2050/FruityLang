@@ -171,6 +171,8 @@ def main() -> int:
         f"{CORE / 'fruitylang' / 'studio' / 'knowledge.txt'}{SEP}fruitylang/studio",
         "--add-data",  # the songs the genres start with, and how they sound
         f"{CORE / 'fruitylang' / 'studio' / 'scores.txt'}{SEP}fruitylang/studio",
+        "--add-data",  # the analyzer's quick ear
+        f"{CORE / 'fruitylang' / 'studio' / 'notes_net.npz'}{SEP}fruitylang/studio",
         "--add-data",
         f"{CORE / 'fruitylang' / 'studio' / 'hear'}{SEP}fruitylang/studio/hear",
         # FruityLang's own plugins, played in the app (tools/build_plugins.py makes it)

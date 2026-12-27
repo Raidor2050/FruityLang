@@ -510,6 +510,7 @@ function connect() {
     else if (e.event === "assistant") onAssistant(e);
     else if (e.event === "update") takeUpdate(e);
     else if (e.event === "art") onArt();
+    else if (e.event === "hum") toast(e.fixed ? `The studio ear listened again: ${e.fixed} ${e.fixed === 1 ? "note" : "notes"} put right` : "The studio ear listened again: every note was right");
     else if (e.event === "fl") { fromFL(e); }
     else if (e.event === "sync") showSync(e);
     else if (e.event === "mode") { if (!playing) hearMode(e.mode, true); }

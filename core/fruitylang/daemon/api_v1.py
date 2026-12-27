@@ -777,6 +777,30 @@ def build(
 
         return wrap(lambda: tunes.send(engine.studio, body))
 
+    @api.get("/analyzer/ear")
+    def analyzer_ear() -> Any:
+        """The studio ear: is it "here", is this build "able" to use it, its "size" in bytes, and
+        whether its one download is "busy", which "part" of it is done (0 to 1) and "why" not."""
+        from fruitylang.studio import precise
+
+        return wrap(precise.state)
+
+    @api.post("/analyzer/ear")
+    def analyzer_ear_get() -> Any:
+        """Fetches the studio ear, once. The answer is as above."""
+        from fruitylang.studio import precise
+
+        return wrap(precise.get)
+
+    @api.post("/analyzer/keep")
+    def analyzer_keep(body: JsonBody) -> Any:
+        """{"notes": [[start s, end s, pitch, velocity, part, how sure], ...], "tempo"?, "bar"?: a
+        second that a bar starts on, "key"?, "shift"?: semitones, "snap"?, "parts"?, "name"?}:
+        what the analyzer heard, tidied up, on free tracks of the open song."""
+        from fruitylang.studio import analyzer
+
+        return wrap(lambda: analyzer.keep(engine.studio, body))
+
     @api.get("/songs/stems")
     def songs_stems_state() -> Any:
         """The splitter: "phase" ("", "model", "working", "done", "error"), "done" 0 to 1, whether
@@ -1690,6 +1714,62 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
         try:
             while True:  # nothing is expected from the page: this ends when it goes
                 await socket.receive()
+        except Exception:
+            pass
+        finally:
+            stop.set()
+            pumping.cancel()
+
+    @app.websocket("/api/v1/analyzer")
+    async def analyzer_live(
+        socket: WebSocket, token_q: str | None = Query(default=None, alias="token"),
+        source: str = "app", notes: int = 1,
+    ) -> None:  # fmt: skip
+        """What plays, for the analyzer: 16-bit stereo at 44.1 kHz, and as JSON the notes in it
+        ({"from", "now", "notes": [[start s, end s, pitch, velocity, part, how sure], ...]}: they
+        take the place of the ones since "from", or with "fine", the studio ear's, of those between
+        "from" and "to"), its beat and key. `source`: "app" (all of FruityLang), "song" (its own
+        engine), "video" (its window) or "pc". Send {"notes": false}
+        for the sound alone, {"precise": [from, to]} to have the studio ear go over that part."""
+        if token_q is None or not secrets.compare_digest(token_q, token):
+            await socket.close(code=4401)
+            return
+        from fruitylang.studio import analyzer
+
+        await socket.accept()
+        loop, stop, want = asyncio.get_running_loop(), threading.Event(), [bool(notes)]
+        asked: list[Any] = []
+        q: asyncio.Queue[bytes | dict[str, Any]] = asyncio.Queue(300)
+
+        def put(x: bytes | dict[str, Any]) -> None:
+            if not q.full():
+                q.put_nowait(x)
+
+        def send(x: bytes | dict[str, Any]) -> None:
+            with contextlib.suppress(RuntimeError):  # the loop is closing
+                loop.call_soon_threadsafe(put, x)
+
+        threading.Thread(
+            target=analyzer.listen, args=(source, lambda: want[0], send, send, stop, asked),
+            name="fruity-analyzer", daemon=True,
+        ).start()  # fmt: skip
+
+        async def pump() -> None:
+            while True:
+                x = await q.get()
+                await (socket.send_bytes(x) if isinstance(x, bytes) else socket.send_json(x))
+
+        pumping = asyncio.create_task(pump())
+        try:
+            while True:
+                said: Any = await socket.receive_json()
+                if isinstance(said, dict):
+                    said = cast("dict[str, Any]", said)
+                    if "notes" in said:
+                        want[0] = bool(said["notes"])
+                    part = cast("list[Any]", said.get("precise") or [])
+                    if len(part) == 2:
+                        asked.append((float(part[0]), float(part[1])))
         except Exception:
             pass
         finally:

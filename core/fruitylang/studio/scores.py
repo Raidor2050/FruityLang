@@ -43,6 +43,11 @@ class Score:
     kit: str = ""  # its own drums, "Plugin: Preset": the genre's when it names none
     pieces: dict[str, str] = field(default_factory=dict[str, str])  # part -> another of its pieces
     fx: list[tuple[str, str, float]] = field(default_factory=list[tuple[str, str, float]])
+    voiced: list[tuple[int, int, list[int]]] = field(
+        default_factory=list[tuple[int, int, list[int]]]
+    )  # the chords by themselves, the rhythm they are played in, and the arpeggio's order
+    comp: str = ""
+    order: str = ""
 
     @property
     def length(self) -> int:
@@ -222,11 +227,13 @@ def read(text: str) -> list[Score]:
             if what == "chords":
                 rhythm, _, voiced = rest.removeprefix("{").partition("}")
                 chords = voicings(voiced)
+                s.voiced, s.comp = chords, rhythm
                 s.notes[what] = comped(rhythm, chords)
             elif what == "pad":
                 s.notes[what] = held(chords)
             elif what == "arp":
-                s.notes[what] = arpeggio(rest.strip("()"), chords)
+                s.order = rest.strip("()")
+                s.notes[what] = arpeggio(s.order, chords)
             else:
                 s.notes[what] = tune(rest)
             tuned = what not in ("chords", "pad", "arp")

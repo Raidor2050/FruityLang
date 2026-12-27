@@ -103,7 +103,7 @@ class Fetch:
             ok = True
         except Exception as e:
             log.warning("the speech model didn't come: %s", e)
-            self.why = "The download stopped. Check the internet, then press the microphone again"
+            self.why = "The download stopped. Check the internet, then try again"
         finally:
             self.busy = False
             then(ok)

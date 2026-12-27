@@ -336,14 +336,8 @@ class Recorder:
                 self._strip(song, insert, "Keys", color)
         name = song.rack[channel].name if channel < len(song.rack) else ""
         key = hum.key_of(song.key or str(analysis.analyze(song, []).get("key") or ""))
-        tune = hum.transcribe(
-            hum.load(data),
-            tempo,
-            zero,
-            free=free,
-            key=key,
-            middle=43 if role(name) == "bass" else 67,
-        )
+        middle = 43 if role(name) == "bass" else 67
+        tune = hum.transcribe(hum.load(data), tempo, zero, free=free, key=key, middle=middle)
         at = max(0, start + tune.first)
         room = min(
             (c.start - at for c in song.clips if c.lane == lane and c.start > at), default=999
@@ -364,6 +358,14 @@ class Recorder:
             if pattern is not None:
                 pattern.hum = {"wav": str(path)}
                 s.put(song.model_dump())
+
+        def redo(ear: list[Any]) -> tuple[hum.Tune, list[Any]]:
+            t = hum.transcribe(
+                hum.load(data), tempo, zero, free=free, key=key, middle=middle, ear=ear
+            )
+            return t, t.notes
+
+        hum.again(s, data, tune, str(out["pattern"]), channel, redo, 15 / tempo)
         return {**out, "start": at, "bars": bars, "notes": tune.notes, "times": tune.times,
                 "key": tune.key, "sound": name or "Keys", "added": added,
                 "from": self._lane_of(song, channel, lane)}  # fmt: skip

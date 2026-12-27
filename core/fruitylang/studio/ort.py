@@ -36,7 +36,7 @@ class _Base(C.Structure):
 class Model:
     """A model file with one sound in and one out."""
 
-    def __init__(self, path: Path, threads: int) -> None:
+    def __init__(self, path: Path, threads: int, optimize: int = 0) -> None:
         at = dll()
         if at is None:
             raise RuntimeError("this build can't run models")
@@ -49,8 +49,8 @@ class Model:
         self.env, self.session, options = C.c_void_p(), C.c_void_p(), C.c_void_p()
         self._do(ENV, C.c_int(3), C.c_char_p(b"fruitylang"), C.byref(self.env))
         self._do(OPTIONS, C.byref(options))
-        # as it is: working the model over first took 4.6 GB, for no more speed
-        self._do(OPTIMIZE, options, C.c_int(0))
+        # 0, as it is: working the stem model over first took 4.6 GB, for no more speed
+        self._do(OPTIMIZE, options, C.c_int(optimize))
         self._do(THREADS, options, C.c_int(threads))
         for lighter in (NO_PATTERN, NO_ARENA):  # memory goes back as soon as it isn't needed
             self._do(lighter, options)

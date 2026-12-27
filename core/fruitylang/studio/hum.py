@@ -4,7 +4,8 @@ Signal processing only (numpy), on this computer, and the recording is not kept.
 from YIN (de Cheveigne and Kawahara, 2002) with a smooth path through its candidates; the notes
 from the cheapest way to explain that path. Singers drift, scoop into notes and come in a little
 late, so the tune is tuned to itself first, then to the song's key, then to its grid. Every note
-ends up in the key: one sung beside it becomes the nearest that is.
+ends up in the key: one sung beside it becomes the nearest that is. That is there at once; where the
+studio ear is installed (precise.py) it listens again behind the scenes and corrects the notes.
 """
 
 # pyright: basic
@@ -12,12 +13,17 @@ from __future__ import annotations
 
 import io
 import itertools
+import logging
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
 from fruitylang.studio import analysis
+
+log = logging.getLogger("fruitylang.hum")
 
 RATE, HOP, WIN = 16000, 160, 800  # a frame every 10 ms, 50 ms long
 LOWEST, HIGHEST = 55.0, 1150.0  # Hz: a low man to a high whistle-ish hum
@@ -325,6 +331,76 @@ def _beat(start: Any, long: Any) -> int:
     return max((0, -1, 1, 2), key=lambda by: on_beat(by) + (0.3 if by == 0 else 0))
 
 
+def _by_ear(ear: list[Any], line: Any, loud: Any) -> tuple[list[Sung], list[float]]:
+    """The notes the studio ear heard, one at a time, and how high each was really sung."""
+    rows = [[*r[:4], r[5]] for r in sorted(ear, key=lambda r: (r[0], -r[5])) if r[5] >= 0.3]
+    one: list[Any] = []
+    for r in rows:
+        if one and r[0] - one[-1][0] < 0.06:  # two at once: a voice has one, the surer one
+            if r[4] > one[-1][4]:
+                one[-1] = r
+            continue
+        if one:
+            one[-1][1] = min(one[-1][1], r[0])
+        one.append(r)
+    voiced = ~np.isnan(line)
+    turn = np.exp(2j * np.pi * line[voiced])
+    tuning = (
+        float(np.angle(turn.mean()) / (2 * np.pi)) if len(turn) and abs(turn.mean()) > 0.15 else 0.0
+    )
+    out, high = [], []
+    for r in one:
+        a, b = int(r[0] / FRAME), max(int(r[0] / FRAME) + 2, int(r[1] / FRAME))
+        here = line[a:b][~np.isnan(line[a:b])]
+        if r[1] - r[0] < 0.055 or (len(here) < 0.3 * (b - a) and r[4] < 0.6):
+            continue
+        p = float(np.median(here)) - tuning if len(here) else float(r[2])
+        high.append(p if abs(p - r[2]) < 0.8 else float(r[2]))
+        level = loud[a:b]
+        out.append(Sung(r[0], r[1], int(r[2]), float(level.max()) if len(level) else -40.0))
+    return out, high
+
+
+def again(
+    studio: Any, data: bytes, was: Tune, pattern: str, channel: int,
+    redo: Callable[[list[Any]], tuple[Tune, list[Any]]], step: float,
+) -> None:  # fmt: skip
+    """Where the studio ear is here it goes over a hum that was placed already, and puts right what
+    the quick look got wrong; unless its notes were changed since."""
+    from fruitylang.studio import precise
+
+    pat = studio.project.pattern(pattern)
+    if pat is None or not precise.here():
+        return
+    placed = [list(n) for n in pat.roll.get(str(channel), [])]
+
+    def go() -> None:
+        try:
+            ear = precise.notes_of(load(data), RATE, drums=False)
+            tune, notes = redo(ear)
+            by = round((tune.zero - was.zero) / step)
+            with studio.lock:
+                song = studio.project.model_copy(deep=True)
+                now = song.pattern(pattern)
+                if now is None or [list(n) for n in now.roll.get(str(channel), [])] != placed:
+                    return
+                whole = now.bars * 16
+                fresh = [(n[0] + by, min(n[1], whole - n[0] - by), int(n[2]), int(n[3]))
+                         for n in notes if 0 <= n[0] + by < whole]  # fmt: skip
+                had, new = ({(n[0], n[2]) for n in some} for some in (placed, fresh))
+                fixed = max(len(had - new), len(new - had))
+                if not fresh or len(fresh) < 0.5 * len(placed):
+                    return
+                if fixed:
+                    now.roll[str(channel)] = fresh
+                    studio.put(song.model_dump())
+            studio.emit({"event": "hum", "pattern": pattern, "fixed": fixed})
+        except Exception:
+            log.exception("listening to a hum again")
+
+    threading.Thread(target=go, name="fruity-hum", daemon=True).start()
+
+
 def transcribe(
     x: Any,
     tempo: float,
@@ -333,14 +409,16 @@ def transcribe(
     free: bool = True,
     key: tuple[int, str] | None = None,
     middle: int = 67,
+    ear: list[Any] | None = None,
 ) -> Tune:
     """`zero`: when a bar starts, in seconds of the recording. `free`: there was only a click, so
     `zero` is any beat, the tune starts where it was started and may move into the song's `key`.
     With a `key` every note is one of it; without, of the key the tune itself is in.
-    `middle`: about where the instrument that will play it sounds best."""
+    `middle`: about where the instrument that will play it sounds best.
+    `ear`: the notes as the studio ear heard them (precise.py), to go by instead."""
     line, loud = pitches(x)
     scale = _scale(*key) if key and not free else None
-    found = sung(line, loud, scale)
+    found, high = (sung(line, loud, scale), []) if ear is None else _by_ear(ear, line, loud)
     if not found:
         raise ValueError(QUIET)
     own = key or analysis.find_key(_weights(found))
@@ -350,7 +428,11 @@ def transcribe(
         if key is not None:
             moved = _fit(found, key, free)
         near = {(pc - moved) % 12 for pc in scale}  # the same scale, where it was sung
-        found = sung(line, loud, near, only=True) or found
+        if ear is None:
+            found = sung(line, loud, near, only=True) or found
+        else:
+            for n, p in zip(found, high, strict=True):
+                n.note = nearest(p, near)
     centre = float(np.median([n.note + moved for n in found]))
     moved += 12 * round((middle - centre) / 12)
 

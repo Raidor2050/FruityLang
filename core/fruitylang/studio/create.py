@@ -1058,6 +1058,16 @@ def hum(
         if not song.key and tune.key:  # what comes next is in the same key
             song.key = tune.key
         studio.put(song.model_dump())
+
+    def redo(ear: list[Any]) -> tuple[tunes.Tune, list[Any]]:
+        t = tunes.transcribe(
+            tunes.load(data), tempo, zero, free=False, key=key, middle=p.middle, ear=ear
+        )
+        again, _ = fold(t.notes, t.first, pat.bars)
+        t.zero = tune.zero  # folded into the loop: where it starts is settled
+        return t, chords(again, key or tunes.key_of(t.key)) if part == "chords" else again
+
+    tunes.again(studio, data, tune, pat.id, channel, redo, 15 / tempo)
     return {
         "pattern": pat.id, "name": pat.name, "bars": pat.bars, "channel": channel,
         "label": ins.name, "color": ins.color or p.color, "sound": ins.sound, "part": part,
