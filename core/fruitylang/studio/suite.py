@@ -26,7 +26,7 @@ from fruitylang.paths import fruity_home
 
 log = logging.getLogger("fruitylang.suite")
 
-NAME = "FruityLangSound.dll"
+NAME = "FruityLangSound" + {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
 MARK = b"LANGPICK:"
 MAKER = "FruityLang"
 INSTRUMENT, EFFECT = 8, 7  # what FL's wrapper calls a VST3 of each kind
@@ -37,7 +37,7 @@ Knobs = dict[str, float]
 def dll_path() -> Path | None:
     here = Path(__file__).parent / "sound" / NAME
     made = Path(__file__).resolve().parents[3] / "build" / "plugins" / NAME
-    return next((p for p in (here, made) if p.is_file()), None) if sys.platform == "win32" else None
+    return next((p for p in (here, made) if p.is_file()), None)
 
 
 class TrackIn(ctypes.Structure):

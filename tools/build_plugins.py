@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import platform
 import subprocess
 import sys
 import time
@@ -96,6 +97,105 @@ def build(sources: list[Path] | None = None, dll: Path = DLL) -> Path:
     return dll
 
 
+MAC = [
+    "engine",
+    "defs",
+    "synth",
+    "beat",
+    "dopamine",
+    "fx",
+    "mix",
+    "voicenox",
+    "stand",
+    "host",
+    "midi",
+]
+FRAMEWORKS = ["AudioToolbox", "CoreAudio", "CoreMIDI", "CoreFoundation", "AppKit"]
+WORDS = {1: "plugins.txt", 2: "kits.txt", 3: "scenes.txt", 4: "beats.txt"}
+
+
+def build_mac() -> list[Path]:
+    """Both libraries for the chip of this Mac, with Apple's own compiler."""
+    work = OUT / "mac"
+    work.mkdir(parents=True, exist_ok=True)
+    out = ["#include <cstddef>"]
+    for i, name in WORDS.items():
+        data = (SRC / name).read_bytes().replace(b"\r\n", b"\n")
+        out.append(
+            f"alignas(16) static const unsigned char w{i}[] = {{{','.join(map(str, data))}}};"
+        )
+    picks = "".join(f"if (id == {i}) return size = sizeof w{i}, (const char*)w{i}; " for i in WORDS)
+    out.append(f'const char* resource(int id, size_t& size) {{ {picks}return size = 0, ""; }}')
+    out.append("int which() { return 0; }\n")
+    words = work / "words.cpp"
+    words.write_text("\n".join(out), "utf-8")
+    flags = [
+        "-O3",
+        "-ffast-math",
+        "-fno-finite-math-only",
+        "-std=c++20",
+        "-flto",
+        "-fvisibility=hidden",
+        "-DNDEBUG",
+        "-mmacosx-version-min=13.0",
+        "-w",
+        f"-ffile-prefix-map={ROOT}=.",
+        f"-I{SRC}",
+        *(["-msse4.2"] if platform.machine() == "x86_64" else []),
+    ]
+
+    def run(*cmd: str | Path) -> None:
+        done = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
+        if done.returncode:
+            raise SystemExit(f"{cmd[-1]}\n{done.stderr[:6000]}")
+
+    files = [*(SRC / f"{n}.cpp" for n in MAC), SRC / "mac" / "tap.mm", words]
+    objs = [work / f"{f.stem}.o" for f in files]
+    with ThreadPoolExecutor(4) as pool:
+        list(
+            pool.map(
+                lambda x: run(
+                    "clang++",
+                    *flags,
+                    *(["-fobjc-arc"] if x[0].suffix == ".mm" else []),
+                    "-c",
+                    "-o",
+                    x[1],
+                    x[0],
+                ),
+                zip(files, objs, strict=True),
+            )
+        )
+    sound, ears = OUT / "FruityLangSound.dylib", OUT / "FruityLangEars.dylib"
+    end = ["-Wl,-dead_strip", "-mmacosx-version-min=13.0", "-flto", "-O3"]
+    run(
+        "clang++",
+        "-dynamiclib",
+        *end,
+        "-install_name",
+        "@rpath/FruityLangSound.dylib",
+        "-o",
+        sound,
+        *objs,
+        *(x for f in FRAMEWORKS for x in ("-framework", f)),
+    )
+    run(
+        "clang++",
+        *flags,
+        *end,
+        "-dynamiclib",
+        "-install_name",
+        "@rpath/FruityLangEars.dylib",
+        "-o",
+        ears,
+        ROOT / "plugins" / "ears" / "ears.cpp",
+    )
+    for lib in (sound, ears):
+        run("strip", "-x", lib)
+        run("codesign", "--force", "--sign", "-", lib)
+    return [sound, ears]
+
+
 def build_ears() -> Path:
     """The listeners' own small library (plugins/ears), beside the other one."""
     env, src = tools(), ROOT / "plugins" / "ears" / "ears.cpp"
@@ -115,6 +215,9 @@ def build_ears() -> Path:
 
 
 if __name__ == "__main__":
+    if sys.platform == "darwin":
+        print(*(f"{p} ({p.stat().st_size / 1024:.0f} KB)" for p in build_mac()), sep="\n")
+        raise SystemExit
     if sys.argv[1:] == ["ears"]:
         print(build_ears())
         raise SystemExit

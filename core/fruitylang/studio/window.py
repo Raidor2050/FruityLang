@@ -13,6 +13,7 @@ import sys
 from collections.abc import Callable
 from typing import Any
 
+from fruitylang import mac
 from fruitylang.update import note_window
 
 TITLE = "FruityLang Studio"
@@ -89,6 +90,8 @@ def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
         native = getattr(window, "native", None)
         if native is not None and sys.platform == "win32":
             _dress(int(native.Handle.ToInt64()))
+        elif sys.platform == "darwin":
+            mac.dress(window)
         try:
             window.load_url(url())
             KeepAlive(url, window.load_url, window.evaluate_js, fake=fake).start()
@@ -96,6 +99,8 @@ def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
             text = json.dumps(f"{e.message} {e.hint or ''}")
             window.evaluate_js(f"document.getElementById('m').textContent = {text}")
 
+    if mac.ON:
+        mac.allow_recording()
     webview.settings["ALLOW_DOWNLOADS"] = False
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
     window: Any = webview.create_window(
@@ -105,6 +110,10 @@ def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
 
     def fullscreen() -> bool:
         """For the page's button and F11. Says whether it is full screen now."""
+        if mac.ON:
+            to = not mac.is_fullscreen(window)
+            window.toggle_fullscreen()
+            return to
         window.toggle_fullscreen()
         return bool(getattr(window.native, "is_fullscreen", False))
 
@@ -135,6 +144,8 @@ def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
         webview.start(load, debug=False, private_mode=False, storage_path=folder)
     except Exception as e:
         _message(
-            "The Studio needs Microsoft's WebView2 runtime, which Windows normally has.\n"
+            f"The Studio's window can't start here: {e}"
+            if mac.ON
+            else "The Studio needs Microsoft's WebView2 runtime, which Windows normally has.\n"
             f"Get it from microsoft.com/edge/webview2, then start FruityLang again.\n\n{e}"
         )

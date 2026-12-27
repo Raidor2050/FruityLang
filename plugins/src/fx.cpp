@@ -8,9 +8,17 @@
 #undef OUT  // Windows has its own idea of this word
 #undef IN
 #endif
+#include <condition_variable>
 #include <cstdio>
+#include <ctime>
+#include <mutex>
 #include <string>
 #include <thread>
+#ifdef __APPLE__
+#include <sys/stat.h>
+#include <cstdlib>
+#endif
+#include <cstring>
 
 Engine* make_synth(const Def& d);
 Engine* make_beatmaker(const Def& d);
@@ -244,9 +252,19 @@ struct Timepeel final : Fx {
     }
 };
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
 // ── Take One: a vocal chain that records, and keeps the last minute anyway ───
-std::wstring recordings() {
+#ifdef __APPLE__
+using Path = std::string;
+Path recordings() {
+    if (const char* set = getenv("FRUITYLANG_RECORDINGS")) return set;
+    Path at = Path(getenv("HOME") ? getenv("HOME") : "/tmp") + "/FruityLang";
+    mkdir(at.c_str(), 0755), at += "/Recordings", mkdir(at.c_str(), 0755);
+    return at;
+}
+#else
+using Path = std::wstring;
+Path recordings() {
     PWSTR home = nullptr;
     wchar_t set[300];  // the tests keep theirs elsewhere
     if (DWORD n = GetEnvironmentVariableW(L"FRUITYLANG_RECORDINGS", set, 300); n && n < 300) return set;
@@ -256,11 +274,17 @@ std::wstring recordings() {
     CreateDirectoryW(at.c_str(), nullptr), at += L"\\Recordings", CreateDirectoryW(at.c_str(), nullptr);
     return at;
 }
+#endif
 struct Wav {  // 24-bit, written as it goes; the header is right after every write
     FILE* f = nullptr;
     uint32_t bytes = 0;
-    bool open(const std::wstring& path, uint32_t rate) {
-        if (f = _wfopen(path.c_str(), L"wb"); !f) return false;
+    bool open(const Path& path, uint32_t rate) {
+#ifdef __APPLE__
+        f = fopen(path.c_str(), "wb");
+#else
+        f = _wfopen(path.c_str(), L"wb");
+#endif
+        if (!f) return false;
         bytes = 0;
         uint32_t per = rate * 6, sixteen = 16;
         uint16_t form = 1, ch = 2, align = 6, bits = 24;
@@ -279,6 +303,13 @@ struct Wav {  // 24-bit, written as it goes; the header is right after every wri
     void close() { if (f) fclose(f); f = nullptr; }
 };
 
+struct Bell {  // wakes the one who waits for it, also when it rang before
+    std::mutex m;
+    std::condition_variable c;
+    bool rang = false;
+    void ring() { { std::lock_guard hold(m); rang = true; } c.notify_one(); }
+    void wait(int ms) { std::unique_lock hold(m); c.wait_for(hold, std::chrono::milliseconds(ms), [this] { return rang; }), rang = false; }
+};
 struct TakeOne final : Fx {
     using Fx::Fx;
     enum { REC = 1, FOLLOW, GRAB, GAIN, GATE, LOCUT, DEESS, LEVEL, WARM, AIR, ROOM, PRINT, MONITOR };
@@ -290,21 +321,21 @@ struct TakeOne final : Fx {
     std::atomic<uint64_t> head{0}, from{0}, until{0}, grab_at{0};
     std::atomic<bool> live{false}, quit{false};
     std::thread writer;
-    HANDLE wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    Bell wake;
     void setup() override {
         halt(), frames = (size_t)(sr * 64), ring.assign(frames * 2, 0), head = 0, live = false;
         drv.rate(rate), room.size(rate), g_gain.rate(sr), g_mon.rate(sr), g_gain.v = 1, g_mon.v = 1;
         for (auto& e : ess) e.set(6400, .8f, rate);
         quit = false, writer = std::thread([this] { write(); });
     }
-    void halt() { if (writer.joinable()) quit = true, SetEvent(wake), writer.join(); }
-    ~TakeOne() override { halt(), CloseHandle(wake); }
-    std::wstring name(const wchar_t* kind) {
-        SYSTEMTIME t;
-        GetLocalTime(&t);
-        wchar_t s[96];
-        swprintf(s, 96, L"\\%s %04d-%02d-%02d %02d-%02d-%02d.wav", kind, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-        return recordings() + s;
+    void halt() { if (writer.joinable()) quit = true, wake.ring(), writer.join(); }
+    ~TakeOne() override { halt(); }
+    Path name(const char* kind) {
+        std::time_t now = std::time(nullptr);
+        std::tm t = *std::localtime(&now);
+        char s[96];
+        snprintf(s, sizeof s, "/%s %04d-%02d-%02d %02d-%02d-%02d.wav", kind, t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
+        return recordings() + Path(s, s + strlen(s));
     }
     void copy(Wav& w, uint64_t a, uint64_t b) {
         while (a < b) { size_t at = (size_t)(a % frames), n = (size_t)std::min<uint64_t>(b - a, frames - at); w.put(&ring[at * 2], n), a += n; }
@@ -313,16 +344,16 @@ struct TakeOne final : Fx {
         Wav w;
         uint64_t done = 0;
         while (!quit) {
-            WaitForSingleObject(wake, 200);
+            wake.wait(200);
             if (uint64_t to = grab_at.exchange(0)) {
                 Wav g;
                 uint64_t a = to > (uint64_t)(sr * 60) ? to - (uint64_t)(sr * 60) : 0;
                 float top = 0;
                 for (uint64_t i = a; i < to; i += 7) top = std::fmax(top, std::fabs(ring[(size_t)(i % frames) * 2]));
-                if (to - a > sr / 4 && top > .0005f && g.open(name(L"Last minute"), (uint32_t)sr)) copy(g, a, to), g.close(), extra[2] = extra[2] + 1;
+                if (to - a > sr / 4 && top > .0005f && g.open(name("Last minute"), (uint32_t)sr)) copy(g, a, to), g.close(), extra[2] = extra[2] + 1;
             }
             bool on = live;
-            if (on && !w.f) { done = from; if (!w.open(name(L"Take"), (uint32_t)sr)) live = false; }
+            if (on && !w.f) { done = from; if (!w.open(name("Take"), (uint32_t)sr)) live = false; }
             if (w.f) {
                 uint64_t to = on ? head.load() : until.load();
                 if (to > done) copy(w, done, to), done = to;
@@ -335,8 +366,8 @@ struct TakeOne final : Fx {
         for (int c = 0; c < 2; c++) cut[c].set(x(LOCUT), .7f, rate), air[c].set(x(AIR) * 9, 7500, rate, true);
         rs.size = .45f, rs.decay = 1.5f, rs.tone = .6f, rs.pre = .02f;
         bool want = pick(REC) || (pick(FOLLOW) && t.playing);
-        if (want != live) { if (want) from = head.load(); else until = head.load(); live = want, SetEvent(wake); }
-        if (pick(GRAB)) grab_at = head.load(), turn(GRAB, 0), changed++, SetEvent(wake);
+        if (want != live) { if (want) from = head.load(); else until = head.load(); live = want, wake.ring(); }
+        if (pick(GRAB)) grab_at = head.load(), turn(GRAB, 0), changed++, wake.ring();
         extra[0] = live ? 1.f : 0.f, extra[1] = live ? (float)((head - from) / sr) : 0, extra[3] = (float)std::fmin(60, head / sr), extra[4] = loud.v;
         (void)m;
     }
@@ -377,7 +408,7 @@ Engine* Engine::make(const Def& d) {
         case Def::BREATHER: return new Breather(d);
         case Def::DRIFT: return new Drift(d);
         case Def::TIMEPEEL: return new Timepeel(d);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
         case Def::TAKEONE: return new TakeOne(d);
 #endif
         case Def::BEATMAKER: return make_beatmaker(d);

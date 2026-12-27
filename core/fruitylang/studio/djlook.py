@@ -40,11 +40,11 @@ VERSION = 2  # of what is written down about a song
 @cache
 def _ears() -> Any:
     """The quick way to do the long sums, or None: then numpy does them."""
-    name = "FruityLangEars.dll"
+    name = "FruityLangEars" + {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
     here = Path(__file__).parent / "sound" / name
     made = Path(__file__).resolve().parents[3] / "build" / "plugins" / name
     at = next((p for p in (here, made) if p.is_file()), None)
-    if at is None or sys.platform != "win32":
+    if at is None:
         return None
     try:
         lib = ctypes.CDLL(str(at))

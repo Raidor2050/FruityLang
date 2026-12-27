@@ -1,12 +1,14 @@
 // Several processor cores on one moment of music. The caller works along and waits for the last one,
 // so what comes out is the same as from one core, only sooner.
 #pragma once
-#include <windows.h>
-#include <immintrin.h>
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <thread>
+#include "os.h"
+#ifndef _WIN32
+#include <os/workgroup.h>
+#endif
 
 class Crew {
     using Job = void (*)(void*, int);
@@ -17,6 +19,10 @@ class Crew {
     std::atomic<Job> job{nullptr};
     std::atomic<void*> with{nullptr};
     int hands = -1;
+#ifndef _WIN32
+    std::atomic<os_workgroup_t> group{nullptr};  // whose deadline the hands work to: the speakers'
+    std::atomic<int> joins{0};
+#endif
     bool take(uint64_t& now, uint32_t round) {
         now = board.load(std::memory_order_acquire);
         while ((uint32_t)(now >> 32) == round && (now & 0xffff) < (now >> 16 & 0xffff))
@@ -30,29 +36,41 @@ class Crew {
         }
     }
     void hand(bool live) {
-        if (live) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-        _mm_setcsr(_mm_getcsr() | 0x8040);
-        LARGE_INTEGER hz, from, at;
-        QueryPerformanceFrequency(&hz);
-        const int64_t patience = hz.QuadPart / 5000;  // 0.2 ms awake: the next step of a block comes sooner
+        if (live) urgent();
+        calm();
+        const int64_t patience = ticks_a_second() / 5000;  // 0.2 ms awake: the next step of a block comes sooner
+#ifndef _WIN32
+        os_workgroup_t mine = nullptr;
+        os_workgroup_join_token_s token;
+        int joined = 0;
+#endif
         for (uint64_t was = 0;;) {
-            QueryPerformanceCounter(&from);
+            int64_t from = ticks();
             uint64_t now;
             while ((now = board.load(std::memory_order_acquire)) >> 32 == was >> 32) {
-                for (int i = 0; i < 32; i++) _mm_pause();
-                QueryPerformanceCounter(&at);
-                if (at.QuadPart - from.QuadPart < patience) continue;
+                for (int i = 0; i < 32; i++) breathe();
+                if (ticks() - from < patience) continue;
                 asleep.fetch_add(1);
                 if (board.load() >> 32 == was >> 32) board.wait(now);
                 asleep.fetch_sub(1);
-                QueryPerformanceCounter(&from);
+                from = ticks();
             }
             was = now;
+#ifndef _WIN32
+            if (int n = joins.load(std::memory_order_acquire); n != joined) {
+                if (mine) os_workgroup_leave(mine, &token), mine = nullptr;
+                joined = n;
+                if (os_workgroup_t g = group.load(); g && os_workgroup_join(g, &token) == 0) mine = g;
+            }
+#endif
             work((uint32_t)(now >> 32));
         }
     }
 
 public:
+#ifndef _WIN32
+    void together(os_workgroup_t with_) { group = with_, joins++; }  // never let go of: a hand may still be in it
+#endif
     int size = -1;  // hands beside the caller's; -1: what this computer has to spare
     // job(with, i) for every i below n, at most 65535
     void run(int n, Job what, void* how, bool live) {
@@ -70,6 +88,6 @@ public:
         board.store((uint64_t)round << 32 | (uint64_t)n << 16);
         if (asleep.load()) board.notify_all();
         work(round);
-        for (int i = 0; left.load(std::memory_order_acquire); i++) i < 4000 ? _mm_pause() : (void)SwitchToThread();
+        for (int i = 0; left.load(std::memory_order_acquire); i++) i < 4000 ? breathe() : step_aside();
     }
 };

@@ -89,6 +89,10 @@ def _find_windows() -> list[FlProcess]:
 
 def parents() -> dict[int, int]:
     """Every process that runs, and the one that started it."""
+    if sys.platform == "darwin":
+        from fruitylang import mac
+
+        return mac.parents()
     if sys.platform != "win32":
         return {}
     import ctypes

@@ -13,6 +13,15 @@ _busy = threading.Lock()
 
 def folder(title: str) -> str:
     """Where the user points, or "" when they change their mind. Waits for them."""
+    if sys.platform == "darwin":
+        from fruitylang import mac
+
+        if not _busy.acquire(blocking=False):
+            raise ValueError("The box to choose a folder is open already")
+        try:
+            return mac.choose_folder(title)
+        finally:
+            _busy.release()
     if sys.platform != "win32":
         raise ValueError("Drop the songs into the crate instead")
     if not _busy.acquire(blocking=False):

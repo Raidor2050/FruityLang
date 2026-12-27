@@ -309,7 +309,7 @@ Engine* make_mix(const Def& d) {
 #ifdef _WIN32
 #define OUT_OF_DLL __declspec(dllexport)
 #else
-#define OUT_OF_DLL
+#define OUT_OF_DLL __attribute__((visibility("default")))
 #endif
 extern "C" OUT_OF_DLL void lang_measure(const float* l, const float* r, int n, double rate, float* to) {
     Read m = measure(l, r, n, rate);

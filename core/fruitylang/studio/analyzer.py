@@ -111,7 +111,7 @@ class _Speakers:
     def __init__(self) -> None:
         from fruitylang.studio import levels
 
-        self.out = levels.Output(stereo=True)
+        self.out = levels.output(stereo=True)
         self.looked = self.began = time.monotonic()
         self.ran = 0
 

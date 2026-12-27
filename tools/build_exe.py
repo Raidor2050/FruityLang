@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +77,81 @@ def write_icon(path: Path) -> Path:
     return path
 
 
+def write_icns(path: Path) -> Path:
+    """The same picture for a Mac: PNGs of 128 to 1024 px."""
+    import struct
+
+    parts = b"".join(
+        name + struct.pack(">I", len(p) + 8) + p
+        for name, size in ((b"ic07", 128), (b"ic08", 256), (b"ic09", 512), (b"ic10", 1024))
+        for p in (_png(size),)
+    )
+    path.write_bytes(b"icns" + struct.pack(">I", len(parts) + 8) + parts)
+    return path
+
+
+ASKS = {
+    "NSMicrophoneUsageDescription": "For recording your voice or an instrument, humming a tune, "
+    "and saying what to make.",
+    "NSCameraUsageDescription": "For looking around in the 3D view by moving your head. Nothing "
+    "is recorded.",
+    "NSAudioCaptureUsageDescription": "For the analyzer, matching a song by ear, and playing "
+    "another app through the decks.",
+}
+
+
+def build_app(args: list[str], version: str) -> int:
+    """FruityLang.app, a .dmg to install it from, and a .zip for updates."""
+    import platform
+    import plistlib
+
+    shutil.rmtree(DIST, ignore_errors=True)
+    if code := subprocess.run(args, cwd=CORE, check=False).returncode:
+        return code
+    app = DIST / "FruityLang.app"
+    info = app / "Contents" / "Info.plist"
+    plist = plistlib.loads(info.read_bytes())
+    plist |= ASKS | {
+        "CFBundleShortVersionString": version, "CFBundleVersion": version,
+        "LSMinimumSystemVersion": "14.0", "NSHighResolutionCapable": True,
+        "LSApplicationCategoryType": "public.app-category.music",
+        "NSHumanReadableCopyright": "FruityLang. Not affiliated with Image-Line.",
+        # its own pages come from this Mac, over http
+        "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
+        "NSSupportsAutomaticGraphicsSwitching": True,
+    }  # fmt: skip
+    info.write_bytes(plistlib.dumps(plist))
+    shutil.rmtree(DIST / "FruityLang", ignore_errors=True)
+
+    def run(*cmd: str | Path) -> None:
+        subprocess.run([str(c) for c in cmd], check=True)
+
+    # signed by nobody: the Mac only runs programs on its own chip that are signed at all
+    run("codesign", "--force", "--deep", "--sign", "-", app)
+    run("codesign", "--verify", "--deep", "--strict", app)
+    name = f"FruityLang-Mac-{platform.machine()}"
+    run(
+        "ditto",
+        "-c",
+        "-k",
+        "--keepParent",
+        "--zlibCompressionLevel",
+        "9",
+        app,
+        DIST / f"{name}.zip",
+    )
+    room = WORK / "dmg"
+    shutil.rmtree(room, ignore_errors=True)
+    room.mkdir(parents=True)
+    run("ditto", app, room / "FruityLang.app")
+    (room / "Applications").symlink_to("/Applications")
+    run("hdiutil", "create", "-volname", "FruityLang", "-srcfolder", room, "-ov", "-format", "ULFO",
+        DIST / f"{name}.dmg")  # fmt: skip
+    for f in sorted(DIST.glob(f"{name}.*")):
+        print(f"built {f} ({f.stat().st_size / 1e6:.1f} MB)")
+    return 0
+
+
 NOTICE = (
     "MIT licence. Not affiliated with Image-Line. FL Studio is a trademark of Image-Line Software."
 )
@@ -116,29 +192,46 @@ def main() -> int:
     icon = write_icon(WORK / "fruitylang.ico")
     version_file = write_version_file(WORK / "version_info.txt", __version__)
     fl_dir = ROOT / "fl" / "Hardware" / "FruityLang"
-    sound = ROOT / "build" / "plugins" / "FruityLangSound.dll"
-    ears = sound.with_name("FruityLangEars.dll")
+    mac = sys.platform == "darwin"
+    end = ".dylib" if mac else ".dll"
+    sound = ROOT / "build" / "plugins" / f"FruityLangSound{end}"
+    ears = sound.with_name(f"FruityLangEars{end}")
     if not (sound.is_file() and ears.is_file()):
         print("build the plugins first: python tools/build_plugins.py, and again with: ears")
         return 1
-    speech = CORE / ".venv" / "Lib" / "site-packages" / "sherpa_onnx" / "lib"
+    speech = Path(sysconfig.get_paths()["purelib"]) / "sherpa_onnx" / "lib"
     args = [
         sys.executable,
         "-m",
         "PyInstaller",
         "--noconfirm",
         "--clean",
-        "--onefile",
-        # it unpacks into FruityLang's own folder, which can be on another drive (keeping.py)
-        "--runtime-tmpdir",
-        r"%USERPROFILE%\FruityLang\cache\app",
-        "--console",
+        *(
+            # a Mac app is a folder: nothing to unpack, so it is there at once
+            [
+                "--windowed",
+                "--osx-bundle-identifier",
+                "app.fruitylang.studio",
+                "--python-option",
+                "X utf8_mode=1",
+                "--icon",
+                str(write_icns(WORK / "fruitylang.icns")),
+            ]
+            if mac
+            # it unpacks into FruityLang's own folder, which can be on another drive (keeping.py)
+            else [
+                "--onefile",
+                "--runtime-tmpdir",
+                r"%USERPROFILE%\FruityLang\cache\app",
+                "--console",
+                "--icon",
+                str(icon),
+                "--version-file",
+                str(version_file),
+            ]
+        ),
         "--name",
         "FruityLang",
-        "--icon",
-        str(icon),
-        "--version-file",
-        str(version_file),
         "--distpath",
         str(DIST),
         "--workpath",
@@ -188,16 +281,22 @@ def main() -> int:
         "soundfile",
         # live speech: its two files side by side, or Windows' own, older onnxruntime is taken.
         # The rest of the package is for C programs
-        "--collect-submodules",
-        "sherpa_onnx",
         "--add-data",
         f"{ROOT / 'docs' / 'third-party.md'}{SEP}fruitylang/licences",
-        "--add-data",
-        f"{next(speech.parents[1].glob('sherpa_onnx-*.dist-info'))}{SEP}fruitylang/licences/sherpa",
+        *[
+            x
+            for f in speech.parents[1].glob("sherpa_onnx-*.dist-info")
+            for x in (
+                "--add-data",
+                f"{f}{SEP}fruitylang/licences/sherpa",
+                "--collect-submodules",
+                "sherpa_onnx",
+            )
+        ],
         *[
             x
             for f in sorted(Path(speech).glob("*"))
-            if f.name.startswith(("_sherpa_onnx", "onnxruntime"))
+            if f.name.startswith(("_sherpa_onnx", "onnxruntime", "libonnxruntime"))
             for x in ("--add-binary", f"{f}{SEP}sherpa_onnx/lib")
         ],
         # lazily imported modules PyInstaller can't see
@@ -221,6 +320,8 @@ def main() -> int:
         "build_lib",
         str(entry),
     ]
+    if mac:
+        return build_app(args, __version__)
     made = DIST / "FruityLang.exe"
     if sys.platform == "win32" and made.exists():
         # it may be running: Windows lets a running exe be renamed, just not replaced

@@ -272,6 +272,10 @@ class System:
             if sys.platform == "win32":
                 page = "microphone" if action == "mic_settings" else "webcam"
                 os.startfile(f"ms-settings:privacy-{page}")
+            elif sys.platform == "darwin":
+                from fruitylang import mac
+
+                mac.privacy("Microphone" if action == "mic_settings" else "Camera")
         elif action == "get_loopmidi":
             from fruitylang.setup import autoconfig
 

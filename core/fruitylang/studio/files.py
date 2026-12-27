@@ -1162,4 +1162,8 @@ class Files:
             raise ValueError("that file isn't in the FruityLang folder")
         if sys.platform == "win32":
             subprocess.Popen(["explorer", "/select,", str(p)])
+        elif sys.platform == "darwin":
+            from fruitylang import mac
+
+            mac.reveal(p)
         return {"shown": str(p)}

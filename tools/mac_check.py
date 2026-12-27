@@ -1,0 +1,165 @@
+"""On a Mac: does the built app run, how fast is the sound engine, how smooth is the window?
+
+uv run python ../tools/mac_check.py    -> build/seen (pictures and numbers)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+SEEN = ROOT / "build" / "seen"
+VIEWS = ("playlist", "mixer", "plugins", "create", "dj", "analyzer", "temps", "record")
+FRAMES = """(async () => { const t = [], end = performance.now() + 2500;
+  await new Promise(done => { const f = (n) => { t.push(n); n < end ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); });
+  const d = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b);
+  window.__got = JSON.stringify({fps: Math.round(1000 / d[d.length >> 1]), worst: Math.round(d[Math.floor(d.length * .99)])}); })(); 1"""  # noqa: E501
+KNOWS = """JSON.stringify({agent: navigator.userAgent, secure: isSecureContext, mic: !!(navigator.mediaDevices || {}).getUserMedia,
+  worklet: !!window.AudioWorkletNode, gl: !!document.createElement("canvas").getContext("webgl2"),
+  blur: CSS.supports("backdrop-filter", "blur(2px)") || CSS.supports("-webkit-backdrop-filter", "blur(2px)"),
+  speech: !!window.speechSynthesis, bad: window.__bad, view: document.body.dataset.view, scripts: document.scripts.length,
+  cmd: new KeyboardEvent("keydown", {key: "z", metaKey: true}).ctrlKey})"""  # noqa: E501
+BAD = """window.__bad = window.__bad || []; addEventListener("error", e => __bad.push(String(e.message) + " " + e.filename + ":" + e.lineno));
+  addEventListener("unhandledrejection", e => __bad.push("promise: " + String(e.reason && e.reason.stack || e.reason).slice(0, 300))); 1"""  # noqa: E501
+
+
+def picture(name: str) -> None:
+    subprocess.run(["screencapture", "-x", str(SEEN / f"{name}.png")], check=False)
+
+
+def busy(word: str) -> float:
+    said = subprocess.run(["ps", "-axo", "pcpu=,command="], capture_output=True, text=True).stdout
+    return round(sum(float(x.split()[0]) for x in said.splitlines() if word in x), 1)
+
+
+def engine() -> dict[str, Any]:
+    """Seconds of music made in a second, the way an export does it, and as the speakers ask."""
+    from fruitylang.studio import edits, genres, suite
+    from fruitylang.studio.here import Here
+    from fruitylang.studio.model import Project
+
+    out: dict[str, Any] = {"cores": os.cpu_count()}
+    for genre in ("lofi", "house", "trance"):
+        here, d = Here(), suite.dll()
+        p = edits.apply(Project(), genres.compose(genre, seed=1))
+        for hands in (0, 1):
+            d.lang_crew(hands)
+            t0 = time.perf_counter()
+            x = here.render(p, float(p.tempo or 120))
+            took = time.perf_counter() - t0
+            x = x.reshape(-1, 2) if x.ndim == 1 else x
+            n = max(x.shape)
+            loud = float(abs(x).max())
+            out[f"{genre}, {'one core' if hands else 'all cores'}"] = (
+                f"{n / 48000 / took:.0f}x real time, peak {loud:.2f}"
+            )
+    names = suite.dll()
+    import ctypes
+
+    buf = ctypes.create_string_buffer(4096)
+    names.lang_speakers(buf, len(buf))
+    out["speakers"] = buf.value.decode()
+    names.lang_midi(1, buf, len(buf))
+    out["keyboards"] = buf.value.decode()
+    names.lang_tap_list(buf, len(buf))
+    out["programs"] = buf.value.decode()
+    return out
+
+
+def packed() -> dict[str, Any]:
+    app = ROOT / "dist" / "FruityLang.app"
+    exe = app / "Contents" / "MacOS" / "FruityLang"
+    t0 = time.perf_counter()
+    said = subprocess.run([exe, "version"], capture_output=True, text=True)
+    out: dict[str, Any] = {"version": said.stdout.strip(), "says": said.stderr[-1500:]}
+    out["seconds to answer"] = round(time.perf_counter() - t0, 2)
+    t0 = time.perf_counter()
+    subprocess.run([exe, "version"], capture_output=True)
+    out["again"] = round(time.perf_counter() - t0, 2)
+    subprocess.run(["open", str(app)], check=False)
+    for n in (8, 20):
+        time.sleep(n)
+        picture(f"app-{n}")
+    out["running"] = subprocess.run(
+        ["pgrep", "-lf", "FruityLang.app"], capture_output=True, text=True
+    ).stdout
+    out["busy, doing nothing"] = busy("FruityLang.app"), busy("WebKit")
+    log = Path.home() / "FruityLang" / "run" / "daemon.log"
+    out["log"] = log.read_text("utf-8")[-3000:] if log.is_file() else "none"
+    subprocess.run(["pkill", "-f", "FruityLang.app"], check=False)
+    time.sleep(2)
+    return out
+
+
+def window() -> None:
+    """Runs in a process of its own: the Studio from the source, asked from inside."""
+    import webview
+
+    real, seen = webview.start, dict[str, Any]()
+
+    def look() -> None:
+        try:
+            time.sleep(14)
+            w = webview.windows[0]
+            w.evaluate_js(BAD)
+            seen["page"] = json.loads(w.evaluate_js(KNOWS))
+            picture("studio")
+            for v in VIEWS:
+                w.evaluate_js(f"goView('{v}'); 1")
+                time.sleep(2)
+                picture(f"view-{v}")
+                w.evaluate_js(FRAMES)
+                time.sleep(3.2)
+                seen[v] = w.evaluate_js("window.__got"), busy("WebKit")
+            seen["after"] = json.loads(w.evaluate_js(KNOWS))
+        except Exception as e:
+            seen["stopped"] = repr(e)
+        (SEEN / "window.json").write_text(json.dumps(seen, indent=1), "utf-8")
+        os._exit(0)
+
+    def start(*a: Any, **k: Any) -> None:
+        threading.Thread(target=look, daemon=True).start()
+        real(*a, **k)
+
+    webview.start = start
+    from fruitylang.launcher import run_cli
+
+    run_cli(["studio"])
+    print("the window ended by itself")
+
+
+def main() -> None:
+    SEEN.mkdir(parents=True, exist_ok=True)
+    if sys.argv[1:] == ["window"]:
+        return window()
+    failed = False
+    for name, do in (("engine", engine), ("app", packed)):
+        try:
+            got = do()
+        except Exception as e:
+            got, failed = {"failed": repr(e)}, True
+        (SEEN / f"{name}.json").write_text(json.dumps(got, indent=1), "utf-8")
+        print(name, json.dumps(got, indent=1, ensure_ascii=False))
+    try:
+        subprocess.run([sys.executable, __file__, "window"], timeout=150, check=False)
+    except subprocess.TimeoutExpired:
+        print("the window took too long")
+    subprocess.run([sys.executable, "-m", "fruitylang.launcher", "daemon", "stop"], check=False)
+    f = SEEN / "window.json"
+    print("window", f.read_text("utf-8") if f.is_file() else "nothing")
+    from fruitylang import __version__
+
+    said = json.loads((SEEN / "app.json").read_text("utf-8"))
+    if failed or said.get("version") != __version__:
+        raise SystemExit("the app doesn't run")
+
+
+if __name__ == "__main__":
+    main()

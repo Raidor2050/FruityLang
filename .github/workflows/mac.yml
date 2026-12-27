@@ -1,0 +1,71 @@
+# FruityLang for the Mac: built on GitHub's Macs, one for each chip. A tag puts it in the release.
+name: mac
+
+on:
+  push:
+    branches: [mac]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      FRUITY_SOUND: silent
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - run: uv sync --locked
+      - name: live speech
+        run: uv pip install "sherpa-onnx>=1.12"
+      - name: sound engine
+        run: uv run --no-sync python ../tools/build_plugins.py
+      - name: tests
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        continue-on-error: true
+        run: uv run --no-sync pytest -q -x --maxfail=40 -p no:cacheprovider 2>&1 | tail -80
+      - name: app
+        run: uv run --no-sync python ../tools/build_exe.py
+      - name: does it run
+        run: uv run --no-sync python ../tools/mac_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seen-${{ matrix.os }}
+          path: build/seen
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.os }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          compression-level: 0
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          path: got
+          merge-multiple: true
+      - run: python3 tools/mac_card.py "${GITHUB_REF_NAME}" got

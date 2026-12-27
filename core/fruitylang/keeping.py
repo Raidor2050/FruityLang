@@ -32,7 +32,7 @@ def begin() -> None:
         tmp.mkdir(parents=True, exist_ok=True)
     except OSError:
         return  # a full or missing drive: Windows' own folder it is
-    os.environ["TMP"] = os.environ["TEMP"] = str(tmp)
+    os.environ["TMP"] = os.environ["TEMP"] = os.environ["TMPDIR"] = str(tmp)
     tempfile.tempdir = str(tmp)
     for old in tmp.iterdir():
         with contextlib.suppress(OSError):

@@ -1,12 +1,20 @@
 // What FruityLang itself calls: the same sounds, played straight to the speakers, so a plugin can
 // be heard and tried in the app before (or without) FL having it.
+#ifdef _WIN32
 #include <windows.h>
 #include <audioclient.h>
 #include <avrt.h>
 #include <mmdeviceapi.h>
 #include <propsys.h>
-#include <immintrin.h>
+#else
+#include <AudioToolbox/AudioToolbox.h>
+#include <CoreAudio/CoreAudio.h>
+#include <unistd.h>
+#endif
 #include <algorithm>
+#include <cmath>
+#include <atomic>
+#include <memory>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -94,7 +102,7 @@ struct Rack {
 };
 struct Live {
     Rack rack;
-    std::mutex lock;
+    Gate lock;
     Engine *play = nullptr, *through = nullptr;  // the instrument, and an effect behind it
     std::vector<Note> phrase;                    // loops, when there is one
     std::vector<std::pair<double, int>> ends;
@@ -462,6 +470,9 @@ void block(float* l, float* r, int n) {
     live.beat += span;
 }
 
+#ifndef _WIN32
+#include "mac/speakers.h"
+#else
 struct Changed final : IMMNotificationClient {  // headphones were plugged in, or other speakers chosen
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** o) override {
         if (id == __uuidof(IUnknown) || id == __uuidof(IMMNotificationClient)) return *o = this, S_OK;
@@ -503,7 +514,7 @@ void speak() {  // the speaker's own thread
     if (all) all->RegisterEndpointNotificationCallback(&changed);
     DWORD task = 0;
     HANDLE fast = AvSetMmThreadCharacteristicsA("Pro Audio", &task);
-    _mm_setcsr(_mm_getcsr() | 0x8040);
+    calm();
     std::vector<float> l, r;
     LARGE_INTEGER hz, t0, t1;
     QueryPerformanceFrequency(&hz);
@@ -566,6 +577,7 @@ void speak() {  // the speaker's own thread
     if (fast) AvRevertMmThreadCharacteristics(fast);
     CoUninitialize();
 }
+#endif
 }  // namespace
 
 static void speaker(bool on) {
@@ -576,8 +588,7 @@ static void speaker(bool on) {
     if (!on && live.go) live.go = false, live.th.join();
 }
 
-#define API extern "C" __declspec(dllexport)
-std::mutex& host_lock() { return live.lock; }
+Gate& host_lock() { return live.lock; }
 Engine* engine_of(void* unit) { return unit ? ((Unit*)unit)->e.get() : nullptr; }
 Engine* foreign_open(const wchar_t* path, const char* cid, double rate, std::string& why);  // foreign.cpp
 // A VST 3 of another maker, as a unit like ours: `cid` (16 bytes) picks one class of the file, or
@@ -586,7 +597,7 @@ API Unit* lang_open(const wchar_t* path, const char* cid, double rate, char* why
     std::string said;
     Engine* e = foreign_open(path, cid, rate, said);
     if (!e) {
-        if (why && room > 0) strncpy_s(why, room, said.c_str(), _TRUNCATE);
+        if (why && room > 0) snprintf(why, room, "%s", said.c_str());
         return nullptr;
     }
     Unit* u = new Unit;
@@ -662,15 +673,14 @@ API int lang_restore(Unit* u, const char* state) {
 }
 // l and r: what goes in (an effect) and what comes out
 API void lang_run(Unit* u, float* l, float* r, int n, double tempo, double beat, int playing) {
-    unsigned was = _mm_getcsr();
-    _mm_setcsr(was | 0x8040);
+    auto was = calm();
     for (int at = 0; at < n; at += 512) {
         int m = n - at < 512 ? n - at : 512;
         float* o[2] = {l + at, r + at};
         const float* in[2] = {l + at, r + at};
         u->e->run(in, o, m, {tempo, beat + at / u->rate * tempo / 60, playing != 0});
     }
-    _mm_setcsr(was);
+    uncalm(was);
 }
 API int lang_scope(Unit* u, float* to, int n, float* level) {
     int at = u->e->scope_at;
@@ -692,8 +702,15 @@ API void lang_live(Unit* play, Unit* through) {
 }
 // The speakers there are, a line each: its id, a tab, its name
 API int lang_speakers(char* to, int room) {
-    bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
     std::string s;
+#ifndef _WIN32
+    for (AudioObjectID d : devices()) {
+        std::string id = called(d, kAudioDevicePropertyDeviceUID), name = called(d, kAudioObjectPropertyName);
+        for (std::string* x : {&id, &name}) for (char& c : *x) if (c == '\t' || c == '\n') c = ' ';
+        if (!id.empty() && name != "FruityLang listens") s += (s.empty() ? "" : "\n") + id + "\t" + name;
+    }
+#else
+    bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
     auto say = [&](const wchar_t* w) {
         char n[512] = "";
         WideCharToMultiByte(CP_UTF8, 0, w, -1, n, sizeof n, nullptr, nullptr);
@@ -720,7 +737,8 @@ API int lang_speakers(char* to, int room) {
     if (some) some->Release();
     if (all) all->Release();
     if (com) CoUninitialize();
-    if (to && room > 0) strncpy_s(to, room, s.c_str(), _TRUNCATE);
+#endif
+    if (to && room > 0) snprintf(to, room, "%s", s.c_str());
     return (int)s.size();
 }
 API void lang_speaker(const wchar_t* id) {  // play on these, or (none) on what Windows has chosen
@@ -863,10 +881,9 @@ API void lang_hit(int track, int key, float vel) {  // a key on one channel, int
 }
 // The song into memory, faster than it plays: for export without FL. The speakers have to be quiet.
 API void lang_render(float* l, float* r, int n) {
-    unsigned was = _mm_getcsr();
-    _mm_setcsr(was | 0x8040);
+    auto was = calm();
     for (int at = 0; at < n; at += 512) block(l + at, r + at, std::min(512, n - at));
-    _mm_setcsr(was);
+    uncalm(was);
 }
 // `lang_render` as it is, over full too: for parts that are added up later
 API void lang_bare(int on) { live.bare = on != 0; }

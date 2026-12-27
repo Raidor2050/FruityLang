@@ -36,6 +36,9 @@ inline int _mm_movemask_ps(__m128 a) {
     static const int32_t by[4] = {0, 1, 2, 3};
     return (int)vaddvq_u32(vshlq_u32(vshrq_n_u32(vreinterpretq_u32_f32(a), 31), vld1q_s32(by)));
 }
+inline __m128 _mm_sqrt_ps(__m128 a) { return vsqrtq_f32(a); }
+inline __m128 _mm_unpacklo_ps(__m128 a, __m128 b) { return vzip1q_f32(a, b); }
+inline __m128 _mm_unpackhi_ps(__m128 a, __m128 b) { return vzip2q_f32(a, b); }
 inline __m128i _mm_set1_epi32(int v) { return vdupq_n_s32(v); }
 inline __m128i _mm_cvttps_epi32(__m128 a) { return vcvtq_s32_f32(a); }   // towards zero
 inline __m128i _mm_cvtps_epi32(__m128 a) { return vcvtnq_s32_f32(a); }   // to the nearest

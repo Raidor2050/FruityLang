@@ -25,14 +25,16 @@ from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
-from fruitylang import __version__
+from fruitylang import __version__, mac
 from fruitylang.paths import home_dir
 
 REPO = "Raidor2050/FruityLang"
 ASSET = "FruityLang.exe"
 ENV_URL = "FRUITY_UPDATE_URL"  # a test server, instead of GitHub
 EVERY = 3600.0
-INSTALLER = f"https://github.com/{REPO}/releases/latest/download/Install.FruityLang.exe"
+INSTALLER = f"https://github.com/{REPO}/releases/latest/download/" + (
+    f"FruityLang-Mac-{mac.chip()}.dmg" if mac.ON else "Install.FruityLang.exe"
+)
 _NO_WINDOW = 0x08000000
 
 
@@ -74,6 +76,8 @@ def _card() -> dict[str, Any] | None:
     try:
         with _open(f"https://github.com/{REPO}/releases/latest/download/latest.json") as r:
             got: dict[str, Any] = json.loads(r.read(1 << 20))
+        if mac.ON:  # its own files, in the same card
+            got = {**got, **got["mac"][mac.chip()]}
         url, sha = str(got["url"]), str(got["sha256"]).lower()
         if not url.startswith(f"https://github.com/{REPO}/releases/download/"):
             return None
@@ -109,7 +113,9 @@ def fetch_latest() -> dict[str, Any]:
             raise
         raise UpdateError("Couldn't reach GitHub. Check your internet connection") from None
     assets: list[dict[str, Any]] = release.get("assets") or []
-    asset = next((a for a in assets if a.get("name") == ASSET), None)
+    asset = next((a for a in assets if a.get("name") == (mac.asset() if mac.ON else ASSET)), None)
+    if mac.ON and asset is None:
+        raise NothingYet("The newest version isn't ready for the Mac yet")
     digest = str(asset.get("digest") or "") if asset else ""
     return {
         "version": str(release.get("tag_name", "")).lstrip("v"),
@@ -145,6 +151,8 @@ def _patiently(do: Callable[[], Any], seconds: float = 20.0) -> Any:
 
 def place_for(target: Path) -> Path:
     """Where the download goes: beside the program. One that got stuck may still be in use."""
+    if mac.ON:
+        return mac.place()
     for name in ("new", *(f"new{i}" for i in range(1, 9))):
         spot = target.with_name(f"{target.stem}.{name}.exe")
         try:
@@ -184,7 +192,7 @@ def download(release: dict[str, Any], dest: Path, progress: Callable[[float], No
                     raise ConnectionError
                 time.sleep(min(8.0, 0.5 * 2**tries))
     except PermissionError:
-        raise UpdateError("Windows won't let FruityLang write to its own folder") from None
+        raise UpdateError("FruityLang may not write to its own folder") from None
     except OSError as e:
         with contextlib.suppress(OSError):
             dest.unlink(missing_ok=True)
@@ -305,7 +313,12 @@ def guard(archive: Any) -> None:
             here = False
         if not here:
             now = Path(archive._filename)
-            for exe in now.parent.glob("*.exe"):
+            app = mac.bundle(now)
+            beside = app.parent.glob(f"*.app/{mac.EXE}") if app else now.parent.glob("*.exe")
+            for exe in [
+                *beside,
+                *([app.with_name(".FruityLang-old.app") / mac.EXE] if app else []),
+            ]:
                 with contextlib.suppress(OSError):
                     if exe.stat().st_ino == mine:
                         archive._filename = str(exe)
@@ -320,6 +333,8 @@ def guard(archive: Any) -> None:
 
 def tidy(target: Path) -> bool:
     """Remove what updates leave beside the program. False: something still holds a file."""
+    if mac.ON:
+        return mac.tidy()
     clean = True
     for kind in ("old", "new"):
         for f in target.parent.glob(f"{target.stem}.{kind}*.exe"):
@@ -352,6 +367,12 @@ def apply_file(source: Path, target: Path | None = None) -> str:
         target = Path(sys.executable)
     if not source.is_file():
         raise UpdateError(f"There's no file at {source}")
+    if mac.ON:
+        version = mac.swap(source)
+        old = target.parents[2].with_name(".FruityLang-old.app") / mac.EXE
+        if frozen() and target.resolve() == Path(sys.executable).resolve():
+            _read_from(old)
+        return version
     new = source if source.name.startswith(f"{target.stem}.new") else place_for(target)
     if source.resolve() != new.resolve():
         shutil.copyfile(source, new)
@@ -380,6 +401,8 @@ def note_window() -> None:
 
 def relaunch(exe: Path) -> subprocess.Popen[Any]:
     """Start the new program detached; it closes the old window and daemon itself."""
+    if mac.ON:
+        return mac.relaunch()
     flags = 0x00000008 | 0x00000200 | 0x01000000 if os.name == "nt" else 0
     args = [str(exe), "--after-update"]
     quiet: dict[str, Any] = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL}
@@ -441,6 +464,9 @@ def finish() -> None:
         pids = [int(json.loads(window_file().read_text(encoding="utf-8"))["pid"])]
     with contextlib.suppress(Exception):  # it can be open more than once
         pids += [p for p in windows(here.parent) if p not in pids]
+    if mac.ON:
+        for pid in pids:
+            mac.close_window(pid)
     for force in ([], ["/F"]):
         left = [p for p in pids if os.name == "nt" and is_ours(p, here.parent)]
         for pid in left:

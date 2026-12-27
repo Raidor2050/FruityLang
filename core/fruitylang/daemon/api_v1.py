@@ -1378,14 +1378,17 @@ def build(
         return wrap(lambda: {"genres": genres.listing(), "pools": pools.credits()})
 
     @api.get("/templates/{name}/hear")
-    def template_hear(name: str) -> FileResponse:
+    def template_hear(name: str) -> Any:
         """A few bars of a written song, as it sounds."""
         from fruitylang.studio import scores
 
         file = next((scores.heard(s) for s in scores.every() if s.name == name), None)
         if file is None or not file.is_file():
             raise HTTPException(404, f"there's no song '{name}' to hear")
-        return FileResponse(file, media_type="audio/ogg", headers={"Cache-Control": "no-store"})
+        fresh = {"Cache-Control": "no-store"}
+        if (data := assets.for_browser(file)) is not None:
+            return Response(data, media_type="audio/wav", headers=fresh)
+        return FileResponse(file, media_type="audio/ogg", headers=fresh)
 
     @api.post("/project/new")
     def project_new(body: OptBody = None) -> Any:
@@ -1856,9 +1859,17 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
             stop.set()
             pumping.cancel()
 
+    def _web(f: Path, kind: str | None) -> Any:
+        from fruitylang import mac
+
+        fresh = {"Cache-Control": "no-store"}
+        if (text := mac.served(f)) is not None:
+            return Response(text, media_type=kind, headers=fresh)
+        return FileResponse(f, media_type=kind, headers=fresh)
+
     @app.get("/studio", include_in_schema=False)
     def studio_page() -> Any:
-        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-store"})
+        return _web(WEB / "index.html", "text/html")
 
     @app.get("/studio/{name}", include_in_schema=False)
     def studio_file(name: str) -> Any:
@@ -1867,4 +1878,4 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
             raise HTTPException(404)
         # a sound worklet only starts from what is called JavaScript, whatever Windows calls it
         kind = "text/javascript" if f.suffix == ".js" else None
-        return FileResponse(f, media_type=kind, headers={"Cache-Control": "no-store"})
+        return _web(f, kind or ("text/css" if f.suffix == ".css" else None))

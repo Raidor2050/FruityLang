@@ -214,18 +214,20 @@ def hear(length: float) -> dict[str, Any]:
     and `began`: how long after the call the first of it was played."""
     from fruitylang.studio import levels
 
-    if sys.platform != "win32":
-        raise ValueError("Matching by ear works on Windows")
+    if sys.platform not in ("win32", "darwin"):
+        raise ValueError("Matching by ear works on Windows and the Mac")
     length = max(3.0, min(20.0, length))
     called = time.perf_counter()
     if not _one.acquire(timeout=1):
         raise ValueError("It's already listening")
     try:
-        C.windll.ole32.CoInitializeEx(None, 0)
+        if sys.platform == "win32":
+            C.windll.ole32.CoInitializeEx(None, 0)
         try:
-            out = levels.Output()
-        except OSError:
-            raise ValueError("Windows has no speakers to listen to") from None
+            out = levels.output()
+        except OSError as e:
+            text = "Windows has no speakers to listen to" if sys.platform == "win32" else str(e)
+            raise ValueError(text) from None
         blocks: list[Any] = []
         count, began = 0, None
         try:

@@ -178,7 +178,8 @@ def for_browser(path: Path) -> bytes | None:
     sample's own rate and in full precision. None: the file is fine as it is."""
     kind = path.suffix.lower()
     data = audio(path) if kind == ".wav" else b""
-    if data[:4] != b"OggS" and kind not in (".aif", ".aiff"):
+    other = (".aif", ".aiff", ".ogg") if sys.platform == "darwin" else (".aif", ".aiff")
+    if data[:4] != b"OggS" and kind not in other:  # Safari's engine learned .ogg only in 2025
         return None
     import soundfile  # pyright: ignore[reportMissingTypeStubs]
 

@@ -27,13 +27,14 @@
 #include <type_traits>
 #include <vector>
 #include "engine.h"
+#include "os.h"
 #include "vst3.h"
 
 using namespace vst;
 
 extern "C" __declspec(dllimport) HRESULT __stdcall OleInitialize(void*);  // ole2.h, whose macros clash
 
-std::mutex& host_lock();          // host.cpp: what the rack and the speakers hold
+Gate& host_lock();          // host.cpp: what the rack and the speakers hold
 void host_held(Engine* e, uint32_t id, float v);  // a hand on something the automation moves
 Engine* engine_of(void* unit);    // host.cpp
 
@@ -823,7 +824,6 @@ int give(const std::string& s, char* to, int room) {
 // What host.cpp's lang_open makes: an engine, or null with the reason in `why`.
 Engine* foreign_open(const wchar_t* path, const char* cid, double rate, std::string& why) { return open_one(path, cid, rate, why); }
 
-#define API extern "C" __declspec(dllexport)
 // {name, vendor, kinds, cid, instrument, ins, outs, dead}
 API int lang_finfo(void* unit, char* to, int room) {
     Foreign* f = of(unit);

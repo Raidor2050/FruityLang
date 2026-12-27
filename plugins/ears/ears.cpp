@@ -4,10 +4,14 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <emmintrin.h>
+#include "../src/simd.h"
 #include <vector>
 
+#ifdef _WIN32
 #define OUT extern "C" __declspec(dllexport)
+#else
+#define OUT extern "C" __attribute__((visibility("default")))
+#endif
 typedef __m128 V;  // four pieces of the song side by side
 static inline V add(V a, V b) { return _mm_add_ps(a, b); }
 static inline V sub(V a, V b) { return _mm_sub_ps(a, b); }

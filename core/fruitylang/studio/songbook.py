@@ -92,4 +92,8 @@ def show(name: str = "") -> dict[str, Any]:
     path.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":
         os.startfile(path)
+    elif sys.platform == "darwin":
+        from fruitylang import mac
+
+        mac.reveal(path, inside=True)
     return {"path": str(path)}

@@ -206,17 +206,27 @@ class Meter:
         return bytes([*(int(v * 255) for v in now), int(level * 255), 255 if beat else 0])
 
 
+def output(stereo: bool = False) -> Any:
+    if sys.platform == "darwin":
+        from fruitylang import mac
+
+        return mac.Output(stereo)
+    return Output(stereo)
+
+
 def watch(send: Callable[[bytes], None], stop: threading.Event) -> bool:
     """Measure until told to stop. False: this computer has nothing to measure."""
-    if sys.platform != "win32":
+    if sys.platform not in ("win32", "darwin"):
         return False
-    C.windll.ole32.CoInitializeEx(None, 0)
-    out: Output | None = None
+    pc = sys.platform == "win32"
+    if pc:
+        C.windll.ole32.CoInitializeEx(None, 0)
+    out: Any = None
     try:
         ever, checked = False, time.monotonic()
         while not stop.is_set():
             try:
-                out = Output()
+                out = output()
                 meter, ever = Meter(out.rate), True
                 while not stop.wait(EVERY):
                     for x in out.read():
@@ -237,4 +247,5 @@ def watch(send: Callable[[bytes], None], stop: threading.Event) -> bool:
                     out = None
         return True
     finally:
-        C.windll.ole32.CoUninitialize()
+        if pc:
+            C.windll.ole32.CoUninitialize()
