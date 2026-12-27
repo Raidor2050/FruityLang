@@ -42,8 +42,10 @@ CL += " /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /DNOMINMAX /DWIN32_LEAN_AND_MEAN"
 
 def tools() -> dict[str, str]:
     """The compiler's environment, as its own batch file sets it up."""
-    base = Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Microsoft Visual Studio"
-    found = sorted(base.glob("20*/*/VC/Auxiliary/Build/vcvars64.bat"))
+    found: list[Path] = []  # the newest ones carry a plain number, 18, instead of a year
+    for place in ("PROGRAMFILES(X86)", "PROGRAMFILES"):
+        base = Path(os.environ.get(place, r"C:\Program Files")) / "Microsoft Visual Studio"
+        found += sorted(base.glob("*/*/VC/Auxiliary/Build/vcvars64.bat"))
     if not found:
         raise SystemExit("Visual Studio with C++ is needed to build the plugins")
     said = subprocess.run(f'cmd /s /c ""{found[-1]}" >nul && set"', capture_output=True, text=True)
