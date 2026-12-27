@@ -171,6 +171,9 @@ def dress(window: Any) -> None:
         w.setAppearance_(AppKit.NSAppearance.appearanceNamed_("NSAppearanceNameDarkAqua"))
         w.setTitlebarAppearsTransparent_(True)
         w.setBackgroundColor_(AppKit.NSColor.blackColor())
+        with contextlib.suppress(Exception):  # pywebview paints the bar grey after that
+            bar = w.contentView().superview().subviews().lastObject()
+            bar.setBackgroundColor_(AppKit.NSColor.blackColor())
         with contextlib.suppress(Exception):
             from webview.platforms.cocoa import BrowserView
 
@@ -198,7 +201,7 @@ def is_fullscreen(window: Any) -> bool:
 # ── the page ──────────────────────────────────────────────────────────────
 
 WORDS = (
-    ("Ctrl+Shift+", "⇧⌘"), ("Ctrl+", "⌘"), ("Windows settings", "System Settings"),
+    ("Ctrl+Shift+", "⇧⌘"), ("Ctrl+", "⌘"), ("Ctrl ", "⌘"), ("Windows settings", "System Settings"),
     ("Windows' settings", "System Settings"), ("Windows' ", "the Mac's "), ("Windows", "macOS"),
     ("this PC", "this Mac"), ("your PC", "your Mac"), ("the PC", "the Mac"),
     ("Explorer", "the Finder"),
@@ -273,7 +276,8 @@ def swap(source: Path) -> str:
         raise update.UpdateError(f"The new version couldn't be put in place ({e})") from None
     finally:
         shutil.rmtree(room, ignore_errors=True)
-        source.unlink(missing_ok=True)
+        if source.parent.name == "update":  # our own download, not a file someone chose
+            source.unlink(missing_ok=True)
     return version
 
 

@@ -533,7 +533,7 @@ TRACK_NAMES = ["Drums", "Tops and builds", "Bass", "Chords", "Lead"]
 # what a written genre song has besides (see scores.py), by the ids of its patterns. No form names
 # these: they come in where they always do, so the second drop is bigger than the first.
 EXTRA = {"pad": "p", "arp": "a", "counter": "n", "crash": "x", "riser": "r"}
-TRACKS |= {"p": 5, "a": 6, "n": 7, "x": 8, "r": 8}
+TRACKS.update({"p": 5, "a": 6, "n": 7, "x": 8, "r": 8})
 EXTRA_NAMES = ["Pad", "Arp", "Second voice", "Rises and hits"]
 
 

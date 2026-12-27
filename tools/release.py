@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,9 +85,12 @@ def site(version: str) -> None:
     page = ROOT / "site" / "index.html"
     text = page.read_bytes().decode("utf-8")
     size = f"{round(EXE.stat().st_size / 1048576)} MB"
+    ask = '.assets[] | select(.name == "FruityLang-Mac-arm64.dmg") | .size'
+    dmg = read("gh", "release", "view", f"v{version}", "--json", "assets", "-q", ask)
     for pattern, new in (
         (r'(<span class="version">)[^<]*(</span>)', f"Version {version}"),
         (r'(<span id="size">)[^<]*(</span>)', size),
+        (r'(<span id="mac-size">)[^<]*(</span>)', f"{round(int(dmg) / 1048576)} MB"),
     ):
         text, n = re.subn(pattern, rf"\g<1>{new}\g<2>", text)
         if not n:
@@ -100,6 +104,15 @@ def site(version: str) -> None:
         new = read("git", "commit-tree", "HEAD:site", "-p", "origin/gh-pages", "-m", message)
         run("git", "push", "origin", f"{new}:refs/heads/gh-pages")
     run("git", "push", "origin", "HEAD")
+
+
+def wait_for_mac(tag: str, minutes: int = 90) -> None:
+    """tools/mac_card.py makes the release the latest one when the Mac's files are in it."""
+    for _ in range(minutes * 2):
+        if read("gh", "release", "view", tag, "--json", "isPrerelease") == '{"isPrerelease":false}':
+            return
+        time.sleep(30)
+    raise SystemExit(f"{tag} waits for its Mac files: see the `mac` workflow on GitHub")
 
 
 def make_folder() -> None:
@@ -180,7 +193,10 @@ def main() -> int:
     installer = ROOT / "build" / "Install.FruityLang.exe"
     shutil.copy2(EXE, installer)  # the same program: under this name it installs itself
     files = [str(EXE), str(installer), str(card(a.version, text))]
-    run("gh", "release", "create", tag, *files, "--title", tag, "--notes", text)
+    # not "the latest" yet: GitHub's Macs add their files first (.github/workflows/mac.yml), so
+    # that the website's Mac button always leads somewhere
+    run("gh", "release", "create", tag, *files, "--title", tag, "--notes", text, "--prerelease")
+    wait_for_mac(tag)
     site(a.version)  # last, so the page never names a version nobody can download yet
     print(f"\n{a.version} is out. Installed copies offer it within a few hours.")
     return 0

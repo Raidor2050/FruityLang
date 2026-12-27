@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -75,6 +76,7 @@ class _NoPortsRtmidi:
         return self.Port()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="asks the registry")
 def test_doctor_without_ports_or_install(fl_user: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.platform", "win32")
     checks = run_checks(make_client=_fake_client, fl_dir=fl_user, rtmidi=_NoPortsRtmidi())

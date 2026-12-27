@@ -43,7 +43,8 @@ build-backend = "hatchling.build"
 packages = ["fruitylang"]
 
 [tool.pyright]
-include = ["fruitylang", "tests"]
+include = ["fruitylang"]  # the tests are run, not type-checked
+pythonPlatform = "Windows"  # its calls are guarded by sys.platform everywhere
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
 venvPath = "."

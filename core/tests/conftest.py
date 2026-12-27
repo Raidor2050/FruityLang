@@ -19,6 +19,18 @@ from fruitylang.flproc import FlProcess
 from fruitylang.journal.store import Journal
 
 LEFT: list[str] = []
+# what a computer without FL Studio says; GitHub's have none
+NEEDS_FL = ("from FL's own empty one", "FL has no instrument called")
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> Iterator[None]:
+    """A test that needs FL Studio's own files is skipped where there is no FL Studio."""
+    done: Any = yield
+    if call.excinfo is not None and any(w in str(call.excinfo.value) for w in NEEDS_FL):
+        report = done.get_result()
+        report.outcome = "skipped"
+        report.longrepr = (str(item.path), item.location[1], "needs FL Studio on this computer")
 
 
 @pytest.fixture

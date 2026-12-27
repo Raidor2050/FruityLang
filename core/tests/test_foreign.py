@@ -13,7 +13,9 @@ from fruitylang.flp import events as E
 from fruitylang.studio import foreign, here, model, suite
 
 np = pytest.importorskip("numpy")
-needs_dll = pytest.mark.skipif(suite.dll() is None, reason="the plugins aren't built here")
+needs_dll = pytest.mark.skipif(
+    not hasattr(suite.dll(), "lang_finfo"), reason="VST3 plugins play on Windows only"
+)
 VST3 = Path(r"C:\Program Files\Common Files\VST3")
 REAL = [p for p in (VST3 / "Visual Lab.vst3", VST3 / "Cymatics Memory.vst3") if p.exists()]
 

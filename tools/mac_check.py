@@ -16,7 +16,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 SEEN = ROOT / "build" / "seen"
-VIEWS = ("playlist", "mixer", "plugins", "create", "dj", "analyzer", "temps", "record")
+TABS = "JSON.stringify([...document.querySelectorAll('#views button')].map(b => b.dataset.view))"
 FRAMES = """(async () => { const t = [], end = performance.now() + 2500;
   await new Promise(done => { const f = (n) => { t.push(n); n < end ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); });
   const d = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b);
@@ -74,6 +74,18 @@ def engine() -> dict[str, Any]:
 
     out["quick ears"] = djlook._ears() is not None
     out["model engine"], out["live speech"] = str(ort.dll()), hearing.able()
+    try:
+        import sherpa_onnx  # pyright: ignore
+
+        out["speech engine"] = str(sherpa_onnx.__file__)
+    except Exception as e:
+        out["speech engine"] = repr(e)
+        import sysconfig
+
+        at = Path(sysconfig.get_paths()["purelib"])
+        out["its files"] = [
+            str(f.relative_to(at)) for f in at.glob("sherpa*/**/*") if "lib" in f.name
+        ]
     return out
 
 
@@ -98,6 +110,18 @@ def packed() -> dict[str, Any]:
     log = Path.home() / "FruityLang" / "run" / "daemon.log"
     out["log"] = log.read_text("utf-8")[-3000:] if log.is_file() else "none"
     subprocess.run(["pkill", "-f", "FruityLang.app"], check=False)
+    # an update, as an installed copy does it: the app puts a newer one in its own place
+    room = Path.home() / "FruityLang-try"
+    room.mkdir(exist_ok=True)
+    mine = room / "FruityLang.app"
+    subprocess.run(["ditto", str(app), str(mine)], check=True)
+    zipped = str(next((ROOT / "dist").glob("*.zip")))
+    swapped = subprocess.run([mine / "Contents" / "MacOS" / "FruityLang", "update", "--file", zipped],
+                             capture_output=True, text=True)  # fmt: skip
+    out["update"] = (swapped.stdout + swapped.stderr)[-600:]
+    after = subprocess.run([mine / "Contents" / "MacOS" / "FruityLang", "version"],
+                           capture_output=True, text=True)  # fmt: skip
+    out["after it"] = after.stdout.strip(), sorted(f.name for f in room.iterdir())
     time.sleep(2)
     return out
 
@@ -115,7 +139,7 @@ def window() -> None:
             w.evaluate_js(BAD)
             seen["page"] = json.loads(w.evaluate_js(KNOWS))
             picture("studio")
-            for v in VIEWS:
+            for v in json.loads(w.evaluate_js(TABS)):
                 w.evaluate_js(f"goView('{v}'); 1")
                 time.sleep(2)
                 picture(f"view-{v}")

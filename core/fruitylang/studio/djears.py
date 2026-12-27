@@ -105,7 +105,7 @@ class Ear:
 
     def __init__(self, room: Path, keep: Path) -> None:
         key, name = secrets.token_hex(24), f"fruity-{secrets.token_hex(8)}"
-        pipe = rf"\\.\pipe\{name}" if sys.platform == "win32" else str(room / name)
+        pipe = rf"\\.\pipe\{name}" if sys.platform == "win32" else f"/tmp/{name}"  # these are short
         job = room / f"job-{time.time_ns()}-{key[:4]}.json"
         put(job, {"do": "stay", "pipe": pipe, "key": key, "keep": str(keep)})
         me = [] if getattr(sys, "frozen", False) else ["-m", "fruitylang.launcher"]

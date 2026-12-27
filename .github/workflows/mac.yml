@@ -12,11 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
-      FRUITY_SOUND: silent
       PYTHONUTF8: "1"
     defaults:
       run:
@@ -34,10 +33,12 @@ jobs:
       - name: tests
         if: "!startsWith(github.ref, 'refs/tags/')"
         continue-on-error: true
-        run: uv run --no-sync pytest -q -x --maxfail=40 -p no:cacheprovider 2>&1 | tail -80
+        run: uv run --no-sync pytest -q --maxfail=60 -p no:cacheprovider 2>&1 | tail -80
       - name: app
         run: uv run --no-sync python ../tools/build_exe.py
       - name: does it run
+        env:
+          FRUITY_SOUND: silent
         run: uv run --no-sync python ../tools/mac_check.py
       - uses: actions/upload-artifact@v4
         if: always()

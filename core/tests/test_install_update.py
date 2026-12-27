@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 import threading
 from collections.abc import Iterator
 from functools import partial
@@ -18,6 +19,10 @@ from fruitylang import update
 from fruitylang.setup import installer, locate
 
 # ── finding ────────────────────────────────────────────────────────────────
+
+pytestmark = pytest.mark.skipif(
+    sys.platform == "darwin", reason="a Mac swaps an .app: tools/mac_check.py tries that"
+)
 
 
 @pytest.fixture

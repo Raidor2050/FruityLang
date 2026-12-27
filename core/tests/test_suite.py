@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -151,6 +152,7 @@ def test_a_preset_file_says_which_plugin_and_how_it_is_set() -> None:
 
 
 @needs_dll
+@pytest.mark.skipif(sys.platform != "win32", reason="VST3 plugins are for Windows")
 def test_install_writes_numbered_copies_once(home: Path) -> None:
     fl = home / "fl"
     assert suite.install(fl) > 400

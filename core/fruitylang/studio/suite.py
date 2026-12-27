@@ -469,8 +469,8 @@ def install(fl_user_dir: Path | None) -> int:
     """Put every plugin where FL finds it: the .vst3, its presets, and its card in FL's plugin
     database. How many files were new."""
     path = dll_path()
-    if path is None or not plugins():
-        return 0
+    if path is None or sys.platform != "win32" or not plugins():
+        return 0  # they are VST3 plugins on Windows only
     raw, new = path.read_bytes(), 0
     at = raw.index(MARK) + len(MARK)
     for old in folder().glob("*.old"):  # what FL had open last time

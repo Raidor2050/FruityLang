@@ -36,6 +36,9 @@ def main(tag: str, folder: Path) -> None:
     }
     card.write_text(json.dumps(said, indent=1), "utf-8")
     subprocess.run(["gh", "release", "upload", tag, str(card), "--clobber"], check=True)
+    # now everything is there: the website's links and installed copies may find it
+    done = ["gh", "release", "edit", tag, "--prerelease=false", "--latest"]
+    subprocess.run(done, check=True)
     print(json.dumps(said["mac"], indent=1))
 
 
