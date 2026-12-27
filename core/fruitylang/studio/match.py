@@ -21,6 +21,7 @@ from collections import OrderedDict
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 FINE = 100  # strikes, per second
 WIDE = 20  # notes, per second
@@ -122,27 +123,30 @@ def align(file: dict[str, Any], spots: list[tuple[float, dict[str, Any]]],
     frames = sum(s.shape[1] for _, s in shapes)
     heard = np.conj(np.fft.rfft(line, axis=1))
     found: list[tuple[float, float, int, int]] = []
+
+    def places(pace: float, up: int, song: NDArray[Any] | None = None) -> NDArray[Any]:
+        if song is None:
+            song = np.fft.rfft(_shape(_at_pace(file["notes"], pace)), size, axis=1)
+        return np.fft.irfft((song * np.roll(heard, -up, axis=0)).sum(axis=0), size)
+
+    def off(i: int) -> int:
+        return i if i < size // 2 else i - size
+
     for pace in paces:
         song = np.fft.rfft(_shape(_at_pace(file["notes"], pace)), size, axis=1)
         for up in range(12):
-            both = np.fft.irfft((song * np.roll(heard, -up, axis=0)).sum(axis=0), size)
-            for i in np.argpartition(both, -3)[-3:]:
-                late = int(i) if i < size // 2 else int(i) - size
-                found.append((float(both[i]) / frames, pace, up, late))
+            both = places(pace, up, song)
+            found += [(float(both[i]) / frames, pace, up, off(int(i)))
+                      for i in np.argpartition(both, -3)[-3:]]  # fmt: skip
     found.sort(reverse=True)
     # the notes say about where; the strikes say exactly where
     soft = _smooth(file["hits"], 2.0)
-    best: dict[str, Any] = {"sure": 0.0}
-    tried: list[tuple[float, int]] = []
-    for score, pace, up, late in found[:40]:
-        if any(abs(p - pace) < 1e-9 and abs(q - late) < 3 for p, q in tried):
-            continue
-        tried.append((pace, late))
+    struck = [(t, _smooth(h["hits"] - h["hits"].mean(), 1.5)) for t, h in spots]
+
+    def closely(score: float, pace: float, up: int, late: int) -> dict[str, Any]:
         at: list[tuple[float, float]] = []
         hit = 0.0
-        for t, h in spots:
-            x = h["hits"] - h["hits"].mean()
-            x = _smooth(x, 1.5)
+        for t, x in struck:
             centre = len(x) / 2 / FINE
             guess = (t + late / WIDE) * pace
             top, where = -1.0, 0.0
@@ -156,10 +160,33 @@ def align(file: dict[str, Any], spots: list[tuple[float, dict[str, Any]]],
                     top, where = c, float(by)
             hit += max(0.0, top) / len(spots)
             at.append((round(t + centre, 3), round(guess + where + centre * pace, 3)))
-        total = score + 0.6 * hit
-        if total > best.get("total", 0):
-            shift = (up + 6) % 12 - 6
-            best = {"total": total, "notes": score, "hits": hit, "at": at, "shift": shift}
+        return {"total": score + 0.6 * hit, "notes": score, "hits": hit, "at": at,
+                "shift": (up + 6) % 12 - 6, "place": (pace, up, late)}  # fmt: skip
+
+    best: dict[str, Any] = {"total": 0.0}
+    tried: list[tuple[float, int]] = []
+    for score, pace, up, late in found[:40]:
+        if any(abs(p - pace) < 1e-9 and abs(q - late) < 3 for p, q in tried):
+            continue
+        tried.append((pace, late))
+        one = closely(score, pace, up, late)
+        if one["total"] > best["total"]:
+            best = one
+    if best.get("at"):  # a song that says the same again fits there as well: then the first time
+        pace, up, late = best["place"]
+        both = places(pace, up) / frames
+        near = sorted((abs(off(int(i))), off(int(i)), float(both[i]))
+                      for i in np.flatnonzero(both > best["notes"] - 0.005))  # fmt: skip
+        seen: list[int] = []
+        for far, at, score in near:
+            if far >= abs(late) or len(seen) > 8:
+                break
+            if all(abs(at - x) > 2 for x in seen):
+                seen.append(at)
+                one = closely(score, pace, up, at)
+                if one["total"] > best["total"] - 0.005:
+                    best = one
+                    break
     if not best.get("at"):
         return {"sure": 0.0, "at": [], "shift": 0}
     # the wrong song reaches about 0.35 and 0.1; the right one is well above both

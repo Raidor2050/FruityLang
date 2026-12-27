@@ -128,9 +128,30 @@ class Recorder:
         backing = "none" if empty else "fl" if fl else "studio"
         return {"backing": backing, "fl": fl, "tempo": tempo}
 
+    @staticmethod
+    def waiting(song: model.Project, lane: int, channel: int) -> model.Clip | None:
+        """A template's track has clips of a pattern that is still empty: the first take on its own
+        sound goes in there, so that it plays wherever the template put it."""
+        if not 0 <= lane < len(song.lanes) or song.lanes[lane].plays != channel:
+            return None
+        clip = min((c for c in song.clips if c.lane == lane), key=lambda c: c.start, default=None)
+        its = song.pattern(clip.pattern) if clip else None
+        full = (
+            its is None or its.notes or any(its.roll.values()) or any(map(any, its.rows.values()))
+        )
+        return None if full else clip
+
     def place(
         self, song: model.Project, pattern: model.Pattern, lane: int, start: float, bars: float
     ) -> dict[str, Any]:
+        its = pattern.channels()
+        clip = self.waiting(song, lane, next(iter(its))) if len(its) == 1 else None
+        there = song.pattern(clip.pattern) if clip else None
+        if clip and there:
+            there.bars, there.rows, there.roll = pattern.bars, pattern.rows, pattern.roll
+            there.own = pattern.own
+            return {"clip": clip.id, "pattern": there.id, "lane": lane, "name": there.name,
+                    "start": clip.start}  # fmt: skip
         lane = free_lane(song, lane, start, bars)
         if lane > 98:
             raise ValueError("there's no free track there")
@@ -179,6 +200,8 @@ class Recorder:
             song = s.project.model_copy(deep=True)
             color = COLORS[len(song.patterns) % len(COLORS)]
             if index is None:
+                if insert is None and lane < len(song.lanes):  # a template's track has its own
+                    insert = song.lanes[lane].insert or None
                 insert = free_insert(song, []) if insert is None else insert
                 index = len(song.rack)
                 song.rack.append(
@@ -248,6 +271,9 @@ class Recorder:
         nearest in time first; else that of the nearest track with notes; else the best melody
         sound of the rack. None: there is only drums."""
         live = [] if song.rack else self.studio.channels()
+        own = song.lanes[lane].plays if 0 <= lane < len(song.lanes) else None
+        if own is not None and own < len(song.rack):  # a template's track knows its sound
+            return own
         names = {i: r.name for i, r in enumerate(song.rack)} or {
             int(c["index"]): str(c.get("name", "")) for c in live
         }
@@ -339,8 +365,10 @@ class Recorder:
         middle = 43 if role(name) == "bass" else 67
         tune = hum.transcribe(hum.load(data), tempo, zero, free=free, key=key, middle=middle)
         at = max(0, start + tune.first)
-        room = min(
-            (c.start - at for c in song.clips if c.lane == lane and c.start > at), default=999
+        room = (
+            min((c.start - at for c in song.clips if c.lane == lane and c.start > at), default=999)
+            if not self.waiting(song, lane, channel)
+            else 999
         )
         bars = next((b for b in (1, 2, 4, 8) if b >= tune.bars), -(-tune.bars // 4) * 4)
         bars = bars if bars <= room else tune.bars
@@ -366,7 +394,7 @@ class Recorder:
             return t, t.notes
 
         hum.again(s, data, tune, str(out["pattern"]), channel, redo, 15 / tempo)
-        return {**out, "start": at, "bars": bars, "notes": tune.notes, "times": tune.times,
+        return {**out, "bars": bars, "notes": tune.notes, "times": tune.times,
                 "key": tune.key, "sound": name or "Keys", "added": added,
                 "from": self._lane_of(song, channel, lane)}  # fmt: skip
 
@@ -471,7 +499,7 @@ class Recorder:
             )
             out = self.place(song, pattern, lane, start, min(bars, whole))
             s.put(song.model_dump())
-        return {**out, "channel": channel, "insert": insert, "start": start}
+        return {**out, "channel": channel, "insert": insert, "start": out.get("start", start)}
 
     def route(self, clip: str, insert: int) -> dict[str, Any]:
         """The mixer track a take goes to; 0 is a new one. Only the take moves: a sound other

@@ -67,7 +67,9 @@ needed for natural language.
 - **Loop session** (Record tab): a loop of 1 to 16 bars where each go becomes a layer, from keys,
   a MIDI keyboard or the microphone. The side panel becomes pads of the channel rack. Put it on
   the playlist when it's good.
-- **Sounds** (B): 13 genres with two written songs each that you can hear before you start from one, free sample pools, your own samples, synths
+- **Temps** (side panel): 35 templates for songs, recording, sessions, ideas, covers and finishing, with channels, mixer tracks and
+  effects connected, first steps that tick themselves off, and your own.
+- **Sounds** (B): 21 genres that write a new song at every press, with written songs you can hear before you start from one, free sample pools, your own samples, synths
   and effects. Drag them in.
 - **Add channel** under the rack: audio clips, instruments, VSTs or your own file, with filters.
 - **Right-click a channel or step** to fill every 2, 4, 8... steps from there.

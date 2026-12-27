@@ -45,7 +45,7 @@ def test_what_is_silent(text: str, off: set[int]) -> None:
 
 def test_only_the_soloed_track_plays(studio: Studio) -> None:
     song = studio.project
-    bar = 20
+    bar = next(c.start for c in song.clips if c.lane == 2)
     everything = song.song_bar(bar)
     song.lanes[2].solo = True
     alone = song.song_bar(bar)

@@ -435,7 +435,7 @@ async function importFiles(files, lane = freeLane(), start = startBar, onto) {
       const use = async () => {
         let r; LIB = null; try { r = await api("POST", `/library/import?name=${encodeURIComponent(f.name)}`, f); } catch { return; }
         await pullSong(); await loadChannels(); const i = r.index ?? CH.length - 1; if (onto || view !== "playlist") return;
-        const id = uid("p"), cid = uid("c"); edit(() => { while (P.lanes.length <= lane) P.lanes.push({ name: `Track ${P.lanes.length + 1}`, mute: false }); P.patterns.push({ id, name: f.name.replace(/\.\w+$/, "").slice(0, 24), color: COLORS[P.patterns.length % COLORS.length], bars: 4, rows: { [i]: [100] }, notes: {}, roll: {} }); P.clips.push({ id: cid, pattern: id, lane, start, bars: 4 }); }); landClips([cid]);
+        const id = uid("p"), cid = uid("c"); edit(() => { while (P.lanes.length <= lane) P.lanes.push({ name: `Track ${P.lanes.length + 1}`, mute: false }); P.patterns.push({ id, name: f.name.replace(/\.\w+$/, "").slice(0, 24), color: COLORS[P.patterns.length % COLORS.length], bars: 4, rows: { [i]: [100] }, notes: {}, roll: {} }); P.clips.push({ id: cid, pattern: id, lane, start, bars: 4 }); if (P.lanes[lane].insert && P.rack[i]) P.rack[i].insert = P.lanes[lane].insert; }); landClips([cid]);
       };
       if (f.size > 900000 && !onto) say(`${f.name}: write out its notes, or use the sound?`, [["Write out its notes", () => transcribe(f)], ["Use the sound", () => { dismiss(); use(); }], ["Dismiss", dismiss]]); else await use();
     }

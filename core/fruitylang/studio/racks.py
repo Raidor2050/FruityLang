@@ -62,6 +62,8 @@ def _follow(p: Project, now: dict[int, int]) -> None:
             a.target.index = now[a.target.index]
         return True
 
+    for lane in (x for holder in (p, *p.arrangements) for x in holder.lanes):
+        lane.plays = None if lane.plays is None else now.get(lane.plays)
     _automations(p, there)
     _links(p, "ch", lambda n: str(now[int(n)]) if int(n) in now else None)
 

@@ -1,0 +1,149 @@
+# The sounds picked by hand for each genre and part: `fresh` draws from these. Behind each,
+# the decibels its fader needs, measured by tools/hear_shelves.py.
+= trap
+chords Trapdoor: Dark Piano=0.2; Trapdoor: Crooked Keys=0.2; Trapdoor: Blackout Keys=1.2; Trapdoor: Night Guitar=-5.0; The LangLibrary: Midnight Felt=0.3; The LangLibrary: Dark Hall Piano=0.2; Graveyard Shift: Toy Piano in the Attic=-1.5; Dopamine: Upright Memory=2.5; The LangLibrary: Neo Soul Keys=1.3
+lead Trapdoor: Haunted Bell=4.9; Trapdoor: Icy Bell=5.0; Trapdoor: Plugg Bell=4.6; Trapdoor: Locksmith Bell=3.9; The LangLibrary: Sad Guitar=5.0; The LangLibrary: Music Box=4.2; The LangLibrary: Flute Dreams=5.9; Oxy: Trap Bell=4.2; Dopamine: Moonlit Box=4.0; Graveyard Shift: Last Turn of the Key=4.6; Palmwine: Kora=4.7
+pad Trapdoor: Fog=-1.2; Trapdoor: Phantom Choir=-1.5; Trapdoor: Crawlspace=0.7; AlleyWoop: Cathedral Hush=0.8; Oxy: Deep Water=-1.3; Dopamine: Northern Veil=-0.1; The LangLibrary: Deep Ocean=2.5; The LangLibrary: Breath of Glass=-0.2
+arp The LangLibrary: Glass Bells=6.9; Trapdoor: Plugg Bell=6.2; The LangLibrary: Frozen Lake=7.6; Oxy: Frosted Music Box=6.0; Dopamine: Ice in a Glass=4.8; Kimbala: Glass Rain=4.6; Trapdoor: Barbed Harp=4.6; The LangLibrary: Island Kalimba=5.6
+counter Trapdoor: Ghost Flute=3.0; Trapdoor: Siren Lead=3.0; Slidewinder: Sorrow Lead=3.1; Oxy: Hillside Flute=3.5; Oxy: Ooh Tape=6.5; Dopamine: One Voice=9.4; Slidewinder: Cold Strings=7.1; The LangLibrary: Flute Dreams=3.6
+bass Trapdoor: Trapdoor 808=-3.8; Trapdoor: Basement 808=-4.0; Trapdoor: Gliding 808=-4.0; Trapdoor: Spinz Punch=-3.0; Sub Bass: Ground Zero=-2.5; Sub Bass: Tube Warmer=-4.0; Sub Bass: Ten Second Tail=-4.0; Oxy: Oxy 808=-3.7; Dopamine: Long Grin 808=-4.2
+= drill
+chords Slidewinder: Empty Hall Piano=0.5; Slidewinder: Detuned Piano=1.6; Trapdoor: Dark Piano=0.2; Slidewinder: Cold Strings=6.7; Slidewinder: Staccato Strings=-3.6; The LangLibrary: Dark Hall Piano=0.6; Orchard: Nervous Violins=8.4; Slidewinder: Drill Guitar=-3.4; Cratedigger: Jazz Upright Piano=2.2
+lead Slidewinder: Drill Guitar=3.8; Slidewinder: Night Flute=4.3; Slidewinder: Icicle=3.6; Slidewinder: Sleet=3.8; Slidewinder: Ghost Voice=4.4; Orchard: Solo Cello=3.7; The LangLibrary: Sad Guitar=4.3; Slidewinder: Lone Fiddle, Far Room=5.3; Slidewinder: Empty Hall Piano=6.9; Cratedigger: Mute Trumpet=3.0
+pad Slidewinder: Winter Choir=2.2; Slidewinder: Monk Choir=3.0; Slidewinder: Held Breath Choir=5.5; Slidewinder: Tremolo Strings=3.5; Trapdoor: Fog=5.0; Orchard: Shivering=2.8; Slidewinder: Cold Strings=2.9; Cratedigger: Soul Strings=4.0
+arp Slidewinder: Icicle=0.8; Slidewinder: Frostbite Pizzicato=1.1; Slidewinder: Sleet=1.8; Trapdoor: Barbed Harp=0.4; The LangLibrary: Frozen Lake=3.4; Rain Check: Vibes After Dark=0.9
+counter Slidewinder: Night Flute=3.6; Slidewinder: Sorrow Lead=4.5; Slidewinder: Ghost Voice=4.7; Slidewinder: Harbour Horn=6.7; Orchard: Low Brass=6.3; Orchard: Solo Violin=3.5; Slidewinder: Tremolo Strings=9.1; The LangLibrary: Reed Solo=4.4
+bass Slidewinder: Slidewinder=-4.6; Slidewinder: Brixton Slide=-4.7; Slidewinder: Brooklyn Growl=-4.6; Slidewinder: Short Slide=-2.8; Slidewinder: Ice Under Snow=-3.8; Sub Bass: Drill Slider=-5.2; Oxy: Cold Slide=-5.4; Slidewinder: Frozen Sub=-5.3
+= house
+chords House Keys: Piano House=3.9; House Keys: Classic M Piano=4.6; House Keys: Minor Nine Stab=8.3; House Keys: Vinyl Stab=7.7; House Keys: Deep Electric=8.0; Oxy: Warehouse Piano=3.7; Oxy: Filter Disco Chords=4.8; House Keys: Bump Organ=9.6; AlleyWoop: Bounce Pass House=1.7; Oxy: Deep House Organ=4.5
+lead House Keys: Funk Lead=7.7; House Keys: Diva Chop=5.6; House Keys: Gospel Organ=8.9; Oxy: Sun Deck Pluck=7.1; Oxy: Vocal Chop Lead=6.5; Dopamine: Sunroof Open=8.2; Oxy: Bright Dance Pluck=7.3; Dopamine: Citrus Zest=5.7; The LangLibrary: Talkbox=7.1
+pad House Keys: Disco Strings=2.0; The LangLibrary: Warm Analog=1.3; Oxy: Warm Poly Pad=1.5; Oxy: Dark String Machine=2.7; Steelworks: Night Shift=1.4; Dopamine: Velvet Cloud=2.5; House Keys: Deep Electric=4.4
+arp The LangLibrary: Crystal Pluck=4.0; Skyhook: Dream Pluck=5.0; Dopamine: Skipping Stones=3.8; Dopamine: Hop Skip=2.3; Oxy: Sun Deck Pluck=5.5; Palmwine: Palm Muted=3.2
+counter House Keys: Disco Strings=6.0; House Keys: Offbeat Violins=3.9; Oxy: Disco High Strings=4.0; The LangLibrary: Vocal Chop=2.0; AppleHead: Stacked Oohs=-0.1; House Keys: Gospel Organ=1.8; The LangLibrary: Dusk Strings=5.4
+bass House Keys: Jackin Bass=1.0; House Keys: Organ Bass=1.0; House Keys: Bassline Wobble=1.3; House Keys: Slap House=0.9; House Keys: Donk=1.7; House Keys: Basement Slippers=-0.2; Oxy: Round Mono Bass=1.2; Dopamine: Side to Side=0.3; The LangLibrary: Slap Bass=0.9
+= techno
+chords Steelworks: Warehouse Stab=10.6; Steelworks: Girder=8.5; Steelworks: Sodium Light=8.7; Oxy: Smoke Dub Chord=9.8; Kaleido: Prism Pluck=5.9
+lead Steelworks: Ping=-8.2; Steelworks: Alarm=-8.6; Steelworks: Hypnotic Loop=-8.8; Steelworks: Screech=-8.6; Steelworks: Rivet Gun=-10.0; The LangLibrary: Acid Line=-10.0; Oxy: Rave Hoover=-8.2; Steelworks: Acid Box=-10.6
+pad Steelworks: Concrete Drone=3.6; Steelworks: Night Shift=4.6; Steelworks: Cooling Tower=3.2; Oxy: Thin Air=1.1; Oxy: Melodic Night Pad=3.3; The LangLibrary: Dirty Halo=3.5
+arp The LangLibrary: Glassy Drops=3.9; Steelworks: Ping=3.8; Oxy: Night Drive Pluck=3.8; The LangLibrary: Rubber Pluck=6.0
+counter Steelworks: Alarm=10.7; Steelworks: Ping=7.4; Steelworks: Screech=9.7; The LangLibrary: Acid Line=9.1; Oxy: Rave Hoover=10.9; Breakneck: Siren Dub=11.7; Steelworks: Rivet Gun=6.4
+bass Steelworks: Acid Box=1.6; Steelworks: Square Acid=1.6; Steelworks: Rumble=3.1; Steelworks: Industrial Drive=3.8; Steelworks: Pulse Bass=2.2; Steelworks: Conveyor=3.4; Oxy: Acid Line=2.6; Night Freight: Machine Prayer=2.8; Night Freight: Copper Wire=4.8
+= trance
+chords The LangLibrary: Supersaw Wall=6.9; Oxy: Festival Saws=5.0; Skyhook: Anthem=4.2; The LangLibrary: Cloud Piano=0.8; Skyhook: Classic Pluck=-1.1; Skyhook: Dream Pluck=1.9; The LangLibrary: Glassy Drops=-0.1
+lead Skyhook: Uplift Saw=5.1; Skyhook: Anthem=5.0; Skyhook: Sunrise Lead=5.1; Skyhook: Classic Pluck=5.0; Skyhook: Psy Lead=4.9; Skyhook: Thermal Lift=5.4; Dopamine: Wind It Up=6.3; The LangLibrary: Hyper Lead=4.6
+pad Skyhook: Stratosphere=5.5; Skyhook: Breakdown Choir=5.0; Skyhook: Above the Weather=3.1; Oxy: Cinema Floor=7.2; Dopamine: Rising Choir=5.3; The LangLibrary: Orion Sweep=6.4; Skyhook: Trance Gate Pad=6.4
+arp Skyhook: Crystal Gate=2.8; Skyhook: Dream Pluck=3.5; Skyhook: Classic Pluck=1.7; Skyhook: Kite String=1.5; Oxy: Night Drive Pluck=1.0; Skyhook: Rolling Sixteens=5.9
+counter Skyhook: Sunrise Lead=4.7; Orchard: Slow Strings=8.9; Dopamine: Humming Wire=3.1; Skyhook: Breakdown Choir=9.4; The LangLibrary: Theremin=5.6
+bass Skyhook: Offbeat Bass=0.2; Skyhook: Rolling Bass=0.8; Skyhook: Psy Bass=1.0; Skyhook: Undercarriage=0.4; Night Freight: Dawn Patrol=1.5; The LangLibrary: Rolling House Bass=0.0
+= dnb
+chords Breakneck: Liquid Keys=-0.9; Breakneck: Rave Piano=-2.7; Breakneck: Headlight Keys=-2.1; Breakneck: Rave Chord=0.5; The LangLibrary: Velvet Rhodes=-1.7; Oxy: Suitcase Tine=-1.8; Oxy: Stage Grand=-2.9
+lead Breakneck: Siren Dub=5.5; Breakneck: Dew Pluck=4.3; Breakneck: Liquid Bell=4.9; Breakneck: Ricochet=2.0; The LangLibrary: Vocal Chop=6.0; Oxy: Smooth Mono Lead=5.4; Dopamine: Almost There=6.5; Orchard: Flute=6.9; The LangLibrary: Flute Dreams=6.3
+pad Breakneck: Liquid Skies=1.8; Breakneck: Jungle Mist=2.6; Breakneck: Rollers Pad=2.3; Breakneck: Slipstream=-0.0; Dopamine: Tidal Heart=4.1; The LangLibrary: Northern Lights=1.7
+arp Breakneck: Dew Pluck=0.7; Breakneck: Liquid Bell=3.4; The LangLibrary: Glassy Drops=0.9; Dopamine: Raindrop Kiss=0.6; Breakneck: Rave Piano=5.2; The LangLibrary: Glass Marimba=4.2
+counter Orchard: Slow Strings=7.6; Dopamine: One Voice=9.5; Oxy: Clean Air Choir=6.8; The LangLibrary: Flute Dreams=1.1; Orchard: Solo Cello=1.1; The LangLibrary: Silk Choir=6.6; Breakneck: Foghorn=0.0; House Keys: Diva Chop=4.6
+bass Breakneck: Phase Reese=1.7; Breakneck: Classic Reese=1.2; Breakneck: Neuro Growl=2.1; Breakneck: Liquid Sub=-1.0; Breakneck: Foghorn=1.1; Breakneck: Black Tarmac=0.2; Breakneck: Rolling Pebbles=-0.5; Night Freight: Glass Horizon=2.7; Night Freight: Red Moon Line=2.7; Night Freight: Velvet Engine=2.6; Night Freight: Black Ice=4.2
+= lofi
+chords Rain Check: Rainy Rhodes=-0.6; Rain Check: Bedroom Piano=1.9; Rain Check: Cassette Grand=2.6; Rain Check: Study Hall Keys=-0.3; Rain Check: Fogged Glasses=-0.1; Rain Check: Parlour Upright=2.6; The LangLibrary: Tape Piano=2.5; Oxy: Lo-fi Window=0.9; StationWagon: Notebook Lo-fi=1.7; Dopamine: Faded Photo=-0.1; Pawyano: Rain on the Window=1.3; The LangLibrary: Nylon Guitar=-2.7
+lead Rain Check: Window Guitar=7.8; Rain Check: Vibes After Dark=7.6; Rain Check: Muted Horn=7.7; Rain Check: Whistling Home=6.6; Rain Check: Clarinet Next Door=6.7; Rain Check: Tea Kalimba=7.1; Rain Check: Ukulele in a Raincoat=7.8; Oxy: Midnight Vibes=7.3; Kimbala: Tape from the Attic=7.5; Pawyano: Porch Guitar=7.8
+pad Rain Check: Tape Clouds=0.0; Rain Check: Old Film=0.3; Rain Check: Blanket=0.5; Rain Check: Radiator Choir=0.8; The LangLibrary: Lost Tape Pad=-0.1; Dopamine: Old Film Glow=0.1; Kimbala: Embers=0.5
+arp Rain Check: Dusty Harp=5.1; Rain Check: Tea Kalimba=5.0; The LangLibrary: Music Box=5.7; Kimbala: Sunday Slow=5.1; Dopamine: Paper Lantern=4.9; The LangLibrary: Island Kalimba=5.4; Rain Check: Vibes After Dark=5.1; The LangLibrary: Warm Marimba=4.8
+counter Rain Check: Muted Horn=-0.9; Rain Check: Whistling Home=0.4; Rain Check: Clarinet Next Door=-0.3; Orchard: Clarinet=-0.0; Cratedigger: Mute Trumpet=0.1; Dopamine: Old Flute=4.1; Cratedigger: Flute Sample=0.2
+bass Rain Check: Sofa Bass=0.2; Rain Check: Upright Nap=2.1; Rain Check: Wool Socks=0.3; Cratedigger: Flatwound Fingers=2.3; Dopamine: Round Table=1.2
+= boombap
+chords Cratedigger: Soul Rhodes=-0.7; Cratedigger: Dusty Grand=-1.8; Cratedigger: Smoky Organ=-0.5; Cratedigger: Jazz Upright Piano=-0.7; Cratedigger: Side B Strut=-2.0; Cratedigger: Loose Splice Piano=6.4; Oxy: Tape Room Upright=-1.6; Oxy: Suitcase Tine=-0.4; Cratedigger: Soul Strings=0.4; Cratedigger: Sampled Guitar=-5.4
+lead Cratedigger: Crate Horns=4.6; Cratedigger: Vibraphone=3.2; Cratedigger: Flute Sample=3.5; Cratedigger: Sampled Guitar=5.1; Cratedigger: Harp Loop=4.0; Cratedigger: Mute Trumpet=2.3; Cratedigger: Smoke Break Sax=4.7; Cratedigger: Boulevard Whine=6.6; Cratedigger: Dime Bin Zither=3.3; Cratedigger: Stab Horns=5.3
+pad Cratedigger: Smoke=0.1; Cratedigger: Soul Strings=-0.2; Cratedigger: Rain-Damaged Quartet=-1.2; The LangLibrary: Dusk Strings=-0.7; Oxy: Seventies Strings=-0.9; Cratedigger: Smoky Organ=-1.7
+arp Cratedigger: Harp Loop=4.1; Cratedigger: Vibraphone=4.0; Cratedigger: Dime Bin Zither=3.0; The LangLibrary: Concert Harp=4.7; Cratedigger: Dusty Grand=6.4
+counter Cratedigger: Stab Horns=3.6; Cratedigger: Mute Trumpet=5.2; Cratedigger: Flute Sample=4.6; Cratedigger: Smoke Break Sax=7.7; AppleHead: Stacked Oohs=3.6; Cratedigger: Smoky Organ=4.4; Cratedigger: Crate Horns=6.1
+bass Cratedigger: Boom Bass=-2.9; Cratedigger: Upright Walk=-1.8; Cratedigger: Moog Walk=-2.5; Cratedigger: Filtered Loop Bass=-2.2; Cratedigger: Flatwound Fingers=-1.6; Oxy: Thumb and Pop=-1.9
+= synthwave
+chords Sunset Grid: FM Electric=-0.8; Sunset Grid: Digital Bell Keys=0.7; Sunset Grid: Skyline Brass=-4.3; Sunset Grid: Hero Brass=-3.8; Sunset Grid: Arcade Harpsichord=0.3; Oxy: Big Analog Brass=-4.8; AppleHead: Swelling Poly Brass=-4.0; Sunset Grid: Marquee Fanfare=-3.3
+lead Sunset Grid: Neon Lead=7.0; Sunset Grid: Chrome Lead=6.6; Sunset Grid: Turbo Solo=6.3; Sunset Grid: Blue Flame Exhaust=6.6; Sunset Grid: Tail Lights=7.6; Oxy: Smooth Mono Lead=6.4; AppleHead: Spotlight Solo=6.0; The LangLibrary: Reed Solo=7.8
+pad Sunset Grid: Outrun Pad=3.8; Sunset Grid: Miami Dusk=3.2; Sunset Grid: VHS Dream=3.4; Sunset Grid: Heat Haze=2.4; AppleHead: Dry Ice=2.0; Oxy: Dark String Machine=3.0
+arp Sunset Grid: Grid Runner=4.4; Sunset Grid: Night Drive=4.7; Sunset Grid: Digital Bell Keys=4.5; The LangLibrary: Retro Runner=3.9
+counter Sunset Grid: Skyline Brass=4.6; Sunset Grid: Tail Lights=5.3; AppleHead: Stacked Oohs=3.2; The LangLibrary: Synth Brass=4.0; Sunset Grid: VHS Dream=8.2; Sunset Grid: Hero Brass=5.8; The LangLibrary: Silk Choir=8.4
+bass Sunset Grid: Pulse Runner=0.7; Sunset Grid: Arp Bass=1.4; Sunset Grid: Octave Bass=1.7; Sunset Grid: Deep Neon=1.0; Sunset Grid: Turbo Lag=1.6; Dopamine: Warm Engine=1.4
+= reggaeton
+chords Calor: Piano Montuno=3.7; Calor: Rhodes Suave=7.4; Calor: Guitarra=0.4; Calor: Teclado de Feria=6.6; Calor: Cuatro al Sol=0.3; Oxy: Modern Pop Keys=4.9; Calor: Neon Tropical=3.5
+lead Calor: Perreo Lead=5.3; Calor: Marimba Caliente=5.8; Calor: Flauta=5.6; Calor: Voz=4.9; Calor: Neon Tropical=8.9; Calor: Requinto=6.4; Calor: Fuelle=4.8; Calor: Campanas=4.9; Calor: Metales=5.8
+pad Calor: Atardecer=2.8; Oxy: Warm Poly Pad=3.5; Dopamine: Honey Light=2.4; The LangLibrary: Breath of Glass=1.7; Dopamine: Slow Sunrise=2.0; The LangLibrary: Dusk Strings=2.8; The LangLibrary: Warm Analog=3.0
+arp Calor: Kalimba Sol=4.8; Calor: Cubo de Hielo=3.5; Calor: Vidrio y Sal=4.9; Calor: Marimba Caliente=4.4; Dopamine: Bubble Wrap=4.1; Calor: Requinto=5.3; Calor: Campanas=5.0
+counter Calor: Metales=7.8; Calor: Trompeta de Esquina=8.6; Calor: Voz=7.0; Calor: Flauta=7.8; Calor: Fuelle=6.6; Calor: Requinto=10.9
+bass Calor: Bajo Redondo=-4.7; Calor: Bajo Sucio=-4.8; Calor: Bajo Largo=-4.7; Calor: Bajo Pluck=-3.1; Calor: Bajo de Goma=-3.6
+= afrobeats
+chords Palmwine: Afro Rhodes=0.8; Palmwine: Church Organ=0.9; Palmwine: Sunny Piano=-1.2; Palmwine: Highlife Guitar=-4.6; Palmwine: Palm Muted=-4.6; Oxy: Suitcase Tine=1.4; The LangLibrary: Dream Electric=2.0
+lead Palmwine: Kora=4.1; Palmwine: Log Flute=4.4; Palmwine: Afro Sax=7.7; Palmwine: Balafon=4.5; Palmwine: Juju Lead Guitar=5.1; Palmwine: Market Day Lead=6.1; Palmwine: Twenty-One Strings=4.9; Palmwine: Lagos Mallet=4.1; Palmwine: Highlife Guitar=4.8
+pad Palmwine: Golden Hour=1.4; Palmwine: Harmattan=-3.1; The LangLibrary: Breath of Glass=-0.2; Dopamine: Honey Light=0.7; Oxy: Warm Poly Pad=0.9; Palmwine: Church Organ=-0.7; The LangLibrary: Deep Ocean=1.8
+arp Palmwine: Kalimba Village=-0.2; Palmwine: Lagos Mallet=-0.7; Palmwine: Palm Muted=-0.0; Palmwine: Kora=0.3; Kimbala: Bamboo Morning=-1.0; Oxy: Afro Wood Pluck=-0.8; Palmwine: Balafon=-0.4
+counter Palmwine: Choir Shout=4.9; Palmwine: Afrobeat Horns=5.3; Palmwine: Afro Sax=5.4; Palmwine: Log Flute=5.3; Palmwine: Two Guitars Talking=7.5
+bass Palmwine: Talking Bass=1.3; Palmwine: Round Bass=-1.5; Palmwine: Log Bass=-1.6; Palmwine: Muted Thumb=-0.5; Dopamine: Jelly Bounce=-0.2
+= amapiano
+chords Timber: Lounge Rhodes=0.8; Timber: Amapiano Piano=-1.3; Timber: Sunday Organ Bed=1.3; Timber: Soft Jazz Keys=1.2; Timber: Veranda Grand=-0.6; Timber: Amber Glass Keys=-0.2
+lead Timber: Flute Solo=6.1; Timber: Sax Solo=6.6; Timber: Private School Guitar=7.2; Timber: Wooden Bell=6.4; Timber: Hum in the Rafters=6.2; Timber: Shaker Pluck=7.3; Timber: Bottle Top Bell=5.4; The LangLibrary: Whistle=6.3
+pad Timber: Pretoria Night=3.4; Timber: Dust Road=3.6; Timber: Soulful Strings=2.8; Oxy: Thin Air=0.6; Dopamine: Slow Sunrise=2.5; Slidewinder: Monk Choir=1.5
+arp Timber: Wooden Bell=2.8; Timber: Shaker Pluck=2.5; The LangLibrary: Warm Marimba=3.6; Kimbala: Cupped Hands=3.6; Timber: Wood Shavings Pizzicato=4.0; Timber: Private School Guitar=3.5
+counter Timber: Soulful Strings=6.2; Timber: Sax Solo=1.9; Timber: Flute Solo=1.2; Timber: Hum in the Rafters=1.6; Timber: Soft Jazz Keys=10.0; Calor: Voz=2.5
+bass Timber: Classic Log=-3.3; Timber: Deep Log=-3.4; Timber: Angry Log=-3.1; Timber: Short Log=-2.7; Timber: Singing Log=-3.1; Timber: FM Log=-2.6; Timber: Sliding Log=-3.6; Timber: Hollow Trunk=-3.4
+= garage
+chords Oxy: Garage Organ=-0.2; The LangLibrary: Garage Organ=10.7; Oxy: Garage Chord Stab=1.7; House Keys: Minor Nine Stab=3.1; House Keys: Deep Electric=3.6; House Keys: Smoked Glass Keys=4.1; The LangLibrary: Neo Soul Keys=3.3; House Keys: Bump Organ=4.4
+lead The LangLibrary: Vocal Chop=5.3; House Keys: Diva Chop=4.4; Oxy: Vocal Chop Lead=6.1; House Keys: Funk Lead=6.6; Kaleido: Vox Chop=5.8; Dopamine: Secret Handshake=6.6; The LangLibrary: Rubber Pluck=5.9; Kaleido: Prism Pluck=5.6
+pad The LangLibrary: Warm Analog=1.9; Oxy: Dark String Machine=3.5; Dopamine: Velvet Cloud=2.5; Breakneck: Rollers Pad=1.5; The LangLibrary: Dusk Strings=1.7
+arp The LangLibrary: Crystal Pluck=3.6; Kaleido: Bubble Pluck=2.2; Dopamine: Hop Skip=0.3; The LangLibrary: Glassy Drops=2.6; Oxy: Sun Deck Pluck=4.2; The LangLibrary: Glass Marimba=6.8; Skyhook: Dream Pluck=3.3
+counter House Keys: Disco Strings=5.0; House Keys: Offbeat Violins=3.0; AppleHead: Stacked Oohs=-0.8; Oxy: Ooh Tape=2.7; Dopamine: One Voice=6.5; The LangLibrary: Talkbox=0.1
+bass The LangLibrary: Garage Sub=-1.4; House Keys: Bassline Wobble=0.5; House Keys: Organ Bass=0.4; Oxy: Speed Garage Warp=1.7; House Keys: Wet Paint Bass=0.0; Dopamine: Side to Side=-0.3
+= jersey
+chords Kaleido: Candy Wall=5.1; Kaleido: Stained Glass=10.6; Oxy: Garage Chord Stab=4.1; Kaleido: Vocal Chords=4.3; The LangLibrary: Cloud Piano=-1.5; Oxy: Modern Pop Keys=3.5; The LangLibrary: Neo Soul Keys=5.6; House Keys: Piano House=0.6
+lead The LangLibrary: Vocal Chop=3.3; Kaleido: Vox Chop=3.9; Kaleido: Chirp=2.0; Oxy: Vocal Chop Lead=4.2; House Keys: Diva Chop=1.9; Kaleido: Sugar Bell=3.7; Dopamine: Open Mouth=4.7; The LangLibrary: Toy Chimes=2.6
+pad Kaleido: Aurora=2.9; Kaleido: Slow Prism=2.1; Dopamine: Velvet Cloud=4.0; The LangLibrary: Warm Analog=3.6; Oxy: Future Chords=3.0; The LangLibrary: Silk Choir=1.7; Skyhook: Trance Gate Pad=3.3
+arp Kaleido: Bubble Pluck=1.7; Kaleido: Prism Pluck=2.4; Kaleido: Gummy Pluck=1.8; Dopamine: Sugar Pop=1.3; The LangLibrary: Crystal Pluck=2.3
+counter AppleHead: Stacked Oohs=-0.7; Dopamine: One Voice=6.6; Kaleido: Helium Flute=1.5; The LangLibrary: Whistle=2.5; Dopamine: Morning Voices=11.7; Slidewinder: Ghost Voice=1.4; Kaleido: Chirp=4.0
+bass Sub Bass: Short Fuse=-0.6; Sub Bass: Clean Foundation=-1.2; Trapdoor: Spinz Punch=-1.2; Oxy: Oxy 808=-1.2; Dopamine: Knock Knock 808=-1.4; Sub Bass: Bump=-0.0; House Keys: Slap House=0.7; The LangLibrary: FM Donk=1.0
+= phonk
+chords Cratedigger: Loose Splice Piano=9.7; Trapdoor: Dark Piano=0.3; The LangLibrary: Dark Hall Piano=0.3; Trapdoor: Blackout Keys=-0.4; Cratedigger: Smoky Organ=2.5; Slidewinder: Detuned Piano=-0.3; Trapdoor: Crooked Keys=-0.2; The LangLibrary: Tape Piano=0.9
+lead Oxy: Cowbell Hook=-7.3; Oxy: West Side Whine=-6.5; Trapdoor: Rage Lead=-7.0; Cratedigger: Boulevard Whine=-6.9; Trapdoor: Glass Jaw=-6.5; Steelworks: Ping=-5.2; Trapdoor: Plugg Bell=-7.4
+pad Trapdoor: Fog=3.0; Slidewinder: Monk Choir=2.6; Trapdoor: Phantom Choir=2.3; Trapdoor: Crawlspace=3.9; The LangLibrary: Film Tension=0.8; Rain Check: Old Film=3.9
+arp Oxy: Cowbell Hook=1.0; Trapdoor: Icy Bell=5.4; Trapdoor: Barbed Harp=3.0; The LangLibrary: Frozen Lake=7.1; Rain Check: Broken Toy=7.0
+counter Slidewinder: Monk Choir=0.8; Slidewinder: Ghost Voice=-5.1; Trapdoor: Horror Brass=-3.2; Trapdoor: Siren Lead=-3.6; Graveyard Shift: Theremin Ghost=-2.3
+bass Trapdoor: Phonk 808=-6.6; Trapdoor: Clipped 808=-6.9; The LangLibrary: Distorted 808=-6.5; Sub Bass: Fuzz Floor=-6.6; Sub Bass: Redline=-6.8; Trapdoor: Knuckle 808=-7.0; Trapdoor: Basement 808=-7.4
+= afrohouse
+chords Palmwine: Afro Rhodes=7.4; House Keys: Deep Electric=7.5; The LangLibrary: Dream Electric=7.3; Oxy: Suitcase Tine=7.3; Steelworks: Dub Chord=11.0; Oxy: Smoke Dub Chord=9.7; Kimbala: Tines and Felt=6.3; Timber: Sunday Organ Bed=8.7
+lead Palmwine: Kora=7.0; Palmwine: Balafon=7.2; Palmwine: Twenty-One Strings=7.3; Palmwine: Choir Shout=6.8; Oxy: Afro Wood Pluck=6.6; Kimbala: Stone Hall=6.2; Palmwine: Log Flute=8.1; Kimbala: Grandmother's Mbira=6.7; Palmwine: Lagos Mallet=7.0; Palmwine: Afrobeat Horns=7.9
+pad Palmwine: Harmattan=0.8; Palmwine: Golden Hour=2.5; Oxy: Melodic Night Pad=2.1; Dopamine: Tidal Heart=2.9; The LangLibrary: Orion Sweep=2.6; Timber: Dust Road=2.8; Slidewinder: Monk Choir=1.3
+arp Palmwine: Kalimba Village=5.6; The LangLibrary: Warm Marimba=5.2; Kimbala: Bamboo Morning=4.2; Oxy: Night Drive Pluck=3.7; Palmwine: Balafon=4.6
+counter Palmwine: Choir Shout=8.8; Orchard: Flute=7.6; Palmwine: Afro Sax=8.8; Timber: Hum in the Rafters=7.5; Palmwine: Log Flute=7.6
+bass Palmwine: Round Bass=1.3; House Keys: Organ Bass=2.0; Steelworks: Pulse Bass=2.3; Dopamine: Warm Engine=2.2; Oxy: Round Mono Bass=2.2; The LangLibrary: Hollow Bass=2.6; Kimbala: Gourd Bass=1.2; Timber: Short Log=1.8
+= rnb
+chords The LangLibrary: Velvet Rhodes=0.2; The LangLibrary: Neo Soul Keys=0.1; The LangLibrary: Bark Electric=0.5; Oxy: Blue Reed=0.9; Oxy: Suitcase Tine=-0.0; AppleHead: Ballad Tines=1.1; AppleHead: Side Street Electric=0.7; Dopamine: Milk and Sugar=3.3; Timber: Soft Jazz Keys=1.2; Sunset Grid: FM Electric=-1.1
+lead The LangLibrary: Sad Guitar=6.8; The LangLibrary: Talkbox=4.5; The LangLibrary: Nylon Guitar=6.5; The LangLibrary: Flute Dreams=4.9; Oxy: Porch Nylon=7.4; AppleHead: Squeezed Guitar=4.9; Dopamine: Humming Wire=4.5; Oxy: Smooth Mono Lead=5.2; Rain Check: Window Guitar=7.0
+pad The LangLibrary: Silk Choir=0.9; AppleHead: Velvet Rope Fog=2.4; Oxy: Warm Poly Pad=1.9; Dopamine: Pillow Fort=1.8; AppleHead: Candlelit Balcony=2.2; The LangLibrary: Warm Analog=1.4; Rain Check: Blanket=2.2
+arp The LangLibrary: Glass Bells=8.4; The LangLibrary: Music Box=8.2; The LangLibrary: Concert Harp=7.3; Oxy: Digital Tines=7.7; Dopamine: Fingertip Chimes=6.4; Rain Check: Vibes After Dark=7.1; The LangLibrary: Muted Pluck=6.9
+counter AppleHead: Stacked Oohs=2.6; Oxy: Ooh Tape=4.4; Dopamine: One Voice=9.3; Orchard: Slow Strings=6.1; The LangLibrary: Reed Solo=4.1; The LangLibrary: Silk Choir=8.2; The LangLibrary: Synth Brass=3.2
+bass The LangLibrary: Warm Sub=-4.3; The LangLibrary: Soft 808=-3.3; AppleHead: Layered Four Deep=-2.1; Dopamine: Floor Hug=-4.2; Sub Bass: Warm Blanket=-4.5; Oxy: Floor Sine=-4.3; Rain Check: Sofa Bass=-3.6; The LangLibrary: Slap Bass=-0.6
+= disco
+chords Oxy: Funk Clav=0.0; House Keys: Piano House=-1.2; AppleHead: Clavinet Swagger=-4.7; House Keys: Classic M Piano=-0.7; Oxy: Filter Disco Chords=0.9; AppleHead: Muted Funk Guitar=-5.3; House Keys: French Filter=6.7; The LangLibrary: Velvet Rhodes=2.8
+lead House Keys: Funk Lead=5.1; Oxy: Jump Brass=4.2; AppleHead: Tight Stab Section=1.5; Oxy: Disco High Strings=8.1; The LangLibrary: Big Horns=4.6; AppleHead: Whistle Down the Aisle=4.1; House Keys: Disco Strings=9.4; The LangLibrary: Whistle=4.8
+pad House Keys: Disco Strings=2.9; AppleHead: Disco Strings, Second Balcony=2.8; Oxy: Seventies Strings=2.0; The LangLibrary: Dusk Strings=2.4; The LangLibrary: Warm Analog=2.4
+arp The LangLibrary: Muted Pluck=-0.4; Oxy: Muted Clav=5.0; AppleHead: Finger Snaps and Marimba=-0.3; The LangLibrary: Retro Runner=2.2
+counter The LangLibrary: Big Horns=3.8; AppleHead: Curtain Up Brass=3.0; House Keys: Disco Strings=9.4; AppleHead: Stacked Oohs=2.4; Oxy: Jump Brass=3.3; House Keys: Funk Lead=4.8; Sunset Grid: Skyline Brass=3.9
+bass The LangLibrary: Slap Bass=1.9; AppleHead: Thumb and Pop=-1.4; Oxy: Thumb and Pop=2.0; AppleHead: Rubber Strut=1.8; Sunset Grid: Octave Bass=2.0; Dopamine: Slap Happy=1.4; Dopamine: Jelly Bounce=1.0; House Keys: Jackin Bass=1.3; House Keys: Donk=0.7
+= dubstep
+chords The LangLibrary: Dark Hall Piano=4.0; Oxy: Future Chords=9.1; The LangLibrary: Supersaw Wall=7.1; The LangLibrary: Cloud Piano=3.7; Trapdoor: Dark Piano=2.8; Steelworks: Dub Chord=7.7
+lead Jawbreaker: Fire Alarm Soprano=8.2; Jawbreaker: Colour Bass Prism=8.2; Jawbreaker: Neon Choir Bites Back=7.7; Jawbreaker: Angry Kettle=8.7; The LangLibrary: Vocal Chop=5.9; Jawbreaker: Sugar Rush=8.0; The LangLibrary: Frozen Lake=8.0; Slidewinder: Night Flute=8.3; The LangLibrary: Music Box=7.5
+pad The LangLibrary: Film Tension=0.9; The LangLibrary: Deep Ocean=3.7; Dopamine: Held Breath=3.7; Trapdoor: Crawlspace=3.2; The LangLibrary: Dirty Halo=1.5; Trapdoor: Phantom Choir=1.3; Trapdoor: Fog=1.6
+arp The LangLibrary: Glassy Drops=4.8; The LangLibrary: Frozen Lake=8.6; Skyhook: Crystal Gate=5.7; Dopamine: Ice in a Glass=5.2; Oxy: Frosted Music Box=7.9; The LangLibrary: Water Drop=3.6
+counter Dopamine: One Voice=9.4; Slidewinder: Ghost Voice=8.6; The LangLibrary: Theremin=10.3; Orchard: Solo Cello=11.6; Breakneck: Siren Dub=9.5
+bass Breakneck: Wobbler=-0.6; Breakneck: Neuro Growl=0.4; Breakneck: Tear Out=-0.6; Oxy: Shape Growl=-0.8; The LangLibrary: Wobble=-1.6; The LangLibrary: Growl=-2.0; Trapdoor: Gliding 808=-3.2
+= futurebass
+chords Kaleido: Kaleido Chord=-0.8; Kaleido: Candy Wall=-0.8; Kaleido: Kawaii Keys=-3.8; Kaleido: Vocal Chords=-1.3; Kaleido: Quarter Swell=-1.3; Kaleido: Stained Glass=4.3; Kaleido: Soda Fizz=-0.5; Oxy: Future Chords=-0.3; Oxy: Festival Saws=-2.8; Kaleido: Triplet Wobble=-0.8
+lead Kaleido: Vox Chop=8.3; Kaleido: Bendy Lead=7.6; Kaleido: Chirp=5.7; Kaleido: Helium Flute=7.2; Kaleido: Sugar Bell=7.4; Dopamine: Catch and Release=9.7; Oxy: Sugar Rush Lead=7.4; The LangLibrary: Vocal Chop=7.8
+pad Kaleido: Aurora=2.8; Kaleido: Slow Prism=1.6; Dopamine: Everything at Once=1.3; Dopamine: Goosebumps=2.1; The LangLibrary: Northern Lights=2.7; Kaleido: Vocal Chords=0.7
+arp Kaleido: Pixel Arp=2.3; Kaleido: Bubble Pluck=-1.9; Kaleido: Prism Pluck=-0.4; Dopamine: Marble Run=-0.7; Dopamine: Bubble Wrap=-0.3
+counter Kaleido: Helium Flute=4.2; The LangLibrary: Whistle=5.6; Kaleido: Vox Chop=8.4; Kaleido: Sugar Bell=5.4; Kaleido: Kawaii Keys=4.2; The LangLibrary: Frozen Lake=7.1
+bass Kaleido: Soft Sub=-3.3; Kaleido: Future Reese=-1.1; Kaleido: Bouncy Castle=-1.5; The LangLibrary: Deep Sub=-3.3; Sub Bass: Pure Pressure=-3.4; Dopamine: Quiet Giant=-2.7; The LangLibrary: Festival Sub=-2.2
+= cinematic
+chords Orchard: The Whole String Section=4.3; Orchard: Slow Strings=3.6; Orchard: Strings and Piano=2.8; The LangLibrary: Heavenly Grand=8.6; Orchard: Strings and Harp=4.0; Oxy: Film Strings=6.0; The LangLibrary: Dusk Strings=5.3; Orchard: Warm Low Bed=4.4; Slidewinder: Cold Strings=4.9; Slidewinder: Staccato Strings=4.8
+lead Orchard: French Horns=10.8; Orchard: Solo Violin=5.1; Orchard: Solo Cello=6.8; Orchard: Trumpets Held High=4.1; Orchard: Solo Horn=4.5; Orchard: First Violins=10.6; Orchard: Violin by the Window=6.4; Orchard: Oboe=4.9; The LangLibrary: Big Horns=7.6
+pad The LangLibrary: Film Tension=9.3; The LangLibrary: Heaven's Gate=7.3; Orchard: Held Back=8.8; Dopamine: Swell of the Sea=9.8; Oxy: Cinema Floor=7.8; AlleyWoop: Cathedral Hush=8.0; Orchard: Shivering=9.1; Slidewinder: Winter Choir=8.0; Slidewinder: Cold Strings=7.6
+arp The LangLibrary: Concert Harp=3.5; Oxy: Short Bows=5.3; Slidewinder: Frostbite Pizzicato=2.5; Slidewinder: Staccato Strings=1.2; Slidewinder: Icicle=2.3
+counter Orchard: French Horns=9.8; Orchard: Violas in the Middle=10.0; Orchard: Cor Anglais at Dusk=4.2; Orchard: Flute=6.6; Orchard: Solo Cello=6.0; Orchard: Trombones=4.5; The LangLibrary: Film Tension=6.0; Slidewinder: Sorrow Lead=5.2
+bass Orchard: Double Basses=-0.2; Orchard: Tuba=-2.7; Orchard: Low Brass=-3.5; Orchard: Trombones=-3.6; Slidewinder: Frozen Sub=-2.4; Slidewinder: Brooklyn Growl=-1.2

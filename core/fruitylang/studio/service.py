@@ -505,6 +505,19 @@ class Studio:
         self.songbox.belongs(None, same=not genre)
         return {"name": song.name, "length": song.length()}
 
+    def from_template(self, tid: str, genre: str = "", full: bool = False, seed: int | None = None
+                      ) -> dict[str, Any]:  # fmt: skip
+        """A song set up from one of the Temps tab's templates, or from one of your own."""
+        from fruitylang.studio import temps
+
+        song = temps.own(tid) if tid.startswith("my-") else temps.build(tid, genre, full, seed)
+        self.player.stop()
+        self.keep()
+        self.adopt(song, other=True)
+        self.songbox.belongs(None, same=False)
+        return {"name": song.name, "length": song.length(), "steps": len(song.temp.steps)
+                if song.temp else 0}  # fmt: skip
+
     def keep(self) -> None:
         """Put the current song aside before something replaces it, unless it is saved."""
         from fruitylang.studio.files import safe_name

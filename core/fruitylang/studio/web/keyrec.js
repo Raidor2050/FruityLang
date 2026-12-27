@@ -24,7 +24,7 @@ const krFrom = () => (playing && mode === "song" ? bar : startBar);
 const keyRecToggle = (li) => (KR.on ? (KR.lane === li ? keyRecDone() : keyRecCancel()) : keyRec(li));
 
 async function keyRec(li) {
-  if (KR.on || RC.phase !== "idle" || LS.on || HUM.on) return toast("Finish the recording first"); if (TRY.playing) stop(); const ch = chan();
+  if (KR.on || RC.phase !== "idle" || LS.on || HUM.on) return toast("Finish the recording first"); if (TRY.playing) stop(); { const own = (P.lanes[li] || {}).plays; if (own != null && CH.some(c => c.index === own)) playWith(own); } const ch = chan();
   if (!ch) { goView("rack"); return toast("Add a sound to the channel rack first, then record it"); }
   if (!LY.list.length && !isSample(soundOf(ch))) return toast("FruityLang's sound engine is missing. Install FruityLang again");
   krBarOff(); const here = krFrom(), now = playing && mode === "song"; startBar = here; const at = now ? here : humSpot(li); dismiss(); closePop(); TAP.k = null; if (!typing) setTyping(true, true);

@@ -579,7 +579,7 @@ function openExport(p) {
   openPop($("#export"), [el("h3", "", pat ? `Export "${pat.name}"` : "Export the song"), row, part, nums, how, stems, own, note, act, fl], "export-pop");
 }
 async function startSong(body) {
-  tryStop(); closePop(); if (!await saveFirst("starting a new song")) return; job("working", body.genre ? "Cooking it up" : "New song");
+  tryStop(); closePop(); dismiss(); if (!await saveFirst("starting a new song")) return; job("working", body.genre ? "Cooking it up" : "New song");
   try { const r = await api("POST", "/project/new", body, { quiet: true }); job("done", r.name); } catch (e) { job("error", e.message); return; }
   await arrive(); if (!Object.keys(body).length) bgOpen();
 }
@@ -665,7 +665,7 @@ function songRow(g, s) {
 }
 const TIP = {
   files: "Sounds and MIDI files on this PC. Click to hear, drag onto the playlist. A copy is kept with FruityLang, so your song still plays if you move the file.",
-  genres: "Pick a genre, or one of its songs. Each is written out: beat, bass, chords, hook, mix and arrangement, on FruityLang's own plugins. The round button lets you hear it first.",
+  genres: "Press a genre for a new song, another one every time, on sounds picked by hand from FruityLang's own plugins. Or start from a written song under it: the round button lets you hear it first.",
   free: "Free to use in anything (CC0, from Sonic Pi and VCSL). Click to hear, drag to use.",
   sample: "Click to hear. Drag onto a track, or onto a channel to swap its sound.",
   instrument: "Drag into the rack, or onto a channel to swap its sound. A VST3 on this PC plays right here.",

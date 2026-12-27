@@ -1401,6 +1401,40 @@ def build(
             )
         )
 
+    @api.get("/temps")
+    def temps_list() -> Any:
+        """The templates: ready ones by kind, with their tracks and sections, and your own."""
+        from fruitylang.studio import temps
+
+        return wrap(temps.listing)
+
+    @api.post("/temps/start")
+    def temps_start(body: JsonBody) -> Any:
+        """{"id", "genre"?: whose sounds, "full"?: with music in it, "seed"?}: a song from it."""
+        return wrap(
+            lambda: engine.studio.from_template(
+                str(body["id"]), str(body.get("genre") or ""), bool(body.get("full")),
+                body.get("seed"),
+            )
+        )  # fmt: skip
+
+    @api.post("/temps/mine")
+    def temps_keep(body: JsonBody) -> Any:
+        """{"name", "notes"?}: the open song as a template of your own, without its recordings."""
+        from fruitylang.studio import temps
+
+        return wrap(
+            lambda: temps.keep(
+                engine.studio.project, str(body.get("name") or ""), bool(body.get("notes"))
+            )
+        )
+
+    @api.delete("/temps/mine/{tid}")
+    def temps_drop(tid: str) -> Any:
+        from fruitylang.studio import temps
+
+        return wrap(lambda: temps.drop(tid))
+
     @api.get("/project")
     def project_state() -> Any:
         """Is this song open in FL, and is FL's copy current?"""

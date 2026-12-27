@@ -48,6 +48,7 @@ class Score:
     )  # the chords by themselves, the rhythm they are played in, and the arpeggio's order
     comp: str = ""
     order: str = ""
+    like: str = ""  # a new one (`fresh`): the song whose groove it has
 
     @property
     def length(self) -> int:

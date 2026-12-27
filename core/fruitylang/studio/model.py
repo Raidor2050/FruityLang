@@ -119,6 +119,10 @@ class Lane(BaseModel):
     mute: bool = False
     solo: bool = False
     color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$")
+    insert: int = Field(
+        default=0, ge=0, le=126
+    )  # where its recordings go in the mixer; 0: anywhere
+    plays: int | None = Field(default=None, ge=0)  # the channel its I button records
 
 
 def silent_lanes(lanes: list[Lane]) -> set[int]:
@@ -280,6 +284,22 @@ class Arrangement(BaseModel):
     take: str = ""  # what the shuffler made: it only writes over its own, untouched work
 
 
+class Step(BaseModel):
+    """One of a template's first steps."""
+
+    text: str = Field(max_length=200)
+    does: str = Field(default="", max_length=80)  # "rec:Lead vocal", see temps.js
+    done: bool = False
+
+
+class Temp(BaseModel):
+    """The template a song was started from, and how far its first steps are."""
+
+    id: str = Field(max_length=40)
+    name: str = Field(default="", max_length=60)
+    steps: list[Step] = Field(default_factory=list[Step], max_length=20)
+
+
 class Project(BaseModel):
     version: int = 1
     name: str = "Untitled"
@@ -303,6 +323,7 @@ class Project(BaseModel):
     arrangement: str = ""  # the open one
     jam: list[Jam] = Field(default_factory=list[Jam])  # what Create is making (jam.py)
     links: list[Link] = Field(default_factory=list[Link], max_length=2000)  # MIDI, for this song
+    temp: Temp | None = None  # the template it was started from (temps.py)
     base: str = ""  # the .flp this song is built on ("" = a blank project)
     linked: str = ""  # the .flp FruityLang last wrote and opened in FL
     built: str = ""  # what it held, to tell whether FL is up to date

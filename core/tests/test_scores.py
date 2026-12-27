@@ -141,12 +141,12 @@ def test_the_second_drop_is_bigger_than_the_first() -> None:
 
 
 def test_the_genre_button_takes_turns_and_a_name_picks() -> None:
-    names = []
-    for seed in range(4):
-        last = names[-1] if names else ""
-        p = edits.apply(model.Project(), genres.compose("lofi", seed=seed, avoid=last))
-        names.append(p.arrangements[0].name)
-    assert names[0] != names[1] and names[:2] == names[2:]
+    made = [edits.apply(model.Project(), genres.compose("lofi", seed=n)) for n in range(4)]
+    tunes = {str(next(q for q in p.patterns if q.id == "lead").roll) for p in made}
+    assert len(tunes) == 4  # another song at every press
+    for s in scores.of("lofi"):
+        p = edits.apply(model.Project(), genres.compose("lofi", seed=1, score=s.name))
+        assert p.arrangements[0].name == s.name
 
 
 def test_over_other_chords_the_weight_lands_in_them() -> None:

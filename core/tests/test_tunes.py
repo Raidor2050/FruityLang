@@ -9,13 +9,26 @@ import numpy as np
 import pytest
 
 from fruitylang.daemon.engine import Engine
-from fruitylang.studio import edits, export, genres, match, midi, model, reference, suite, tunes
+from fruitylang.studio import (
+    edits,
+    export,
+    genres,
+    match,
+    midi,
+    model,
+    reference,
+    scores,
+    suite,
+    tunes,
+)
 
 RATE = 22050
 
 
-def _song(genre: str = "house", seed: int = 3) -> tuple[model.Project, bytes]:
-    p = edits.apply(model.Project(), genres.compose(genre, seed=seed))
+def _song(
+    genre: str = "house", seed: int = 3, written: str | None = None
+) -> tuple[model.Project, bytes]:
+    p = edits.apply(model.Project(), genres.compose(genre, seed=seed, score=written))
     return p, export.midi(p, p.tempo or 120)
 
 
@@ -40,11 +53,13 @@ def _play(parts: list[dict[str, Any]], late: float, pace: float, up: int, t0: fl
     return x[:n] + 0.5 * voice + rng.normal(size=n) * 0.03
 
 
-def test_a_file_is_matched_to_the_sound(monkeypatch: pytest.MonkeyPatch) -> None:
-    _, data = _song()
+@pytest.mark.parametrize("genre", ["house", "trap"])  # the trap one says long parts twice
+def test_a_file_is_matched_to_the_sound(genre: str) -> None:
+    _, data = _song(genre, 3, scores.of(genre)[1].name)
     s = tunes.look(data)
-    late, pace, up = 7.3, 1.013, -2
-    spots = [(t, match.features(_play(s["parts"], late, pace, up, t), RATE)) for t in (40.0, 110.0)]
+    late, pace, up = 3.1, 1.013, -2
+    when = [round(s["seconds"] * x) for x in (0.33, 0.75)]
+    spots = [(t, match.features(_play(s["parts"], late, pace, up, t), RATE)) for t in when]
     got = match.align(
         match.from_midi(s["parts"], s["seconds"]), spots, match.paces_for(s["tempo"], None)
     )

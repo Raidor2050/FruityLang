@@ -1773,7 +1773,7 @@ Right-click a knob and choose to automate it: a line appears on the playlist and
 
 [app-genre] app | - | -
 ? choose genre; change genre; start genre; which genre; genre here; demo song; template
-There are 21 genres with written songs you can hear before you start from one: press B for the panel, then Genres. Or say “make it house”. The drums, tempo and sounds change, and it is all yours to edit.
+There are 21 genres: press B for the panel, then Genres. Press one for a new song, another one every time, or start from a written song you can hear first. Or say “make it house”. The drums, tempo and sounds change, and it is all yours to edit. For an empty song that is set up already, look in the Temps tab.
 
 [app-dj] app | - | -
 ? dj here; use deck; two deck; dj controller; ddj; how dj; mix song together

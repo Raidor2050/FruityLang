@@ -378,6 +378,7 @@ function mixerFor() {
   if (RC.insert) return { insert: RC.insert, text: mixName(RC.insert) };
   if (RC.insert === 0) return { insert: null, text: "New mixer track" };  // asked for
   for (const c of P.clips) if (c.lane === RC.lane) for (const k of Object.keys((pat(c.pattern) || { rows: {} }).rows)) { const i = P.rack[+k]; if (i && isTake(i.sound) && i.insert) return { insert: i.insert, text: mixName(i.insert) }; }
+  const own = (P.lanes[RC.lane] || {}).insert; if (own) return { insert: own, text: mixName(own) };  // a template's track has its own
   return { insert: null, text: "New mixer track" };
 }
 function recNote(text, acts = []) { RC.note = text ? { text, acts } : null; renderSay(); }

@@ -13,7 +13,7 @@ import random
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, cast
 
-from fruitylang.studio import analysis, catalog, drums, genres, model, scores
+from fruitylang.studio import analysis, catalog, drums, fresh, genres, model, scores
 from fruitylang.studio.arrange import channel_kind, digest
 from fruitylang.studio.edits import apply, new_id, row_cells
 from fruitylang.studio.record import free_insert, is_take
@@ -431,7 +431,7 @@ def blend(studio: Studio, genre: str, seed: int | None = None) -> dict[str, Any]
         raise ValueError(f"no genre '{genre}'. There's {', '.join(genres.BY_ID)}")
     g, rnd = genres.BY_ID[genre], random.Random(seed)
     in_fl = not studio.project.rack and bool(studio.channels())
-    like = rnd.choice(scores.of(genre)) if genres.ours() and not in_fl else None
+    like = fresh.song(genre, rnd, again=seed is not None) if genres.ours() and not in_fl else None
     if like:
         g = replace(g, beat=like.beat, light=like.light, swing=like.swing)
     names = studio.names()

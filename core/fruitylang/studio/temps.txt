@@ -1,0 +1,498 @@
+# The templates of the Temps tab, read by temps.py.
+# = id | kind | name | what it is for
+# song   genre whose sounds and space it has, then a tempo and a key if it isn't the song's own
+# form   section, bars, and the letters of the tracks that play in it (small: their second pattern)
+# X Name | what it is | a sound of its own (else one is picked from the genre's shelf)
+# > a first step | what pressing it does
+
+= pop | song | Pop song | Verse, build, chorus, twice, then a bridge and a last big chorus. Voice tracks are ready on top.
+song futurebass 104
+form Intro 4 PC, Verse 8 dBC, Build 4 dCP, Chorus 8 DBCLPA, Verse 8 DBC, Build 4 dCP, Chorus 8 DBCLPA, Bridge 8 CPS, Chorus 8 DBCLPAS, Outro 4 PC
+D Drums | drums
+B Bass | bass
+C Chords | chords
+L Hook | lead
+P Pad | pad
+A Arp | arp
+S Second voice | counter
+V Lead vocal | voice pop
+E Doubles left | double left
+F Doubles right | double right
+> Write four chords you like | open:Chords
+> Put a beat under them | open:Drums
+> Find the hook: hum it, or play it | hum:Hook
+> Sing the verse and chorus | rec:Lead vocal
+> Finish the mix | mix
+
+= rap | song | Rap song | A hook that comes three times, two verses of sixteen, and voice tracks for lead, doubles and ad-libs.
+song trap
+form Intro 4 CP, Hook 8 DBCLP, Verse 16 DBC, Hook 8 DBCLP, Verse 16 DBCA, Hook 8 DBCLPS, Outro 4 dC
+D Drums | drums
+B 808 | bass
+C Keys | chords
+L Bell | lead
+P Dark air | pad
+A Arp | arp
+S Counter line | counter
+V Lead vocal | voice rap
+E Doubles | double left
+G Ad-libs | adlib
+> Make a loop on the keys | open:Keys
+> Put the 808 where the kick is | open:808
+> Program the drums | open:Drums
+> Record the hook first | rec:Lead vocal
+> Throw ad-libs in the gaps | rec:Ad-libs
+
+= club | song | Club track | Long intro and outro for DJs, two drops with a break in between.
+song house
+form Intro 16 dA, Groove 16 DBA, Break 8 CPS, Build 8 dCPA, Drop 16 DBCLA, Break 8 CPS, Build 4 dCPA, Drop 16 DBCLAPS, Outro 16 dB
+D Drums | drums
+B Bass | bass
+C Stabs | chords
+L Hook | lead
+P Pad | pad
+A Pluck | arp
+S Strings | counter
+> Get the kick and hats rolling | open:Drums
+> Write a bass that answers the kick | open:Bass
+> Add stabs on the offbeats | open:Stabs
+> Save the hook for the drop | open:Hook
+> Shuffle the arrangement | arrange
+
+= ballad | song | Ballad | Starts with a piano and a voice, and slowly opens up to strings and drums.
+song rnb 72
+form Intro 4 C, Verse 8 C, Verse 8 CP, Chorus 8 dBCPS, Verse 8 dBC, Chorus 8 DBCPSL, Bridge 8 CS, Chorus 8 DBCPSL, Outro 4 C
+C Piano | chords | Oxy: Stage Grand
+S Strings | counter | Orchard: Slow Strings
+P Pad | pad
+B Bass | bass
+D Drums | drums
+L Answer | lead | Oxy: Porch Nylon
+V Lead vocal | voice ballad
+H High harmony | harmony high
+J Low harmony | harmony low
+> Play the chords slowly | play:Piano
+> Sing it through once, without stopping | rec:Lead vocal
+> Add a harmony in the last chorus | rec:High harmony
+> Let the strings follow the voice | open:Strings
+
+= band | song | Band song | Drums, bass, keys and guitar the way a band plays them, with your own guitar and voice on top.
+song boombap 116 E minor
+form Intro 4 DG, Verse 8 DBG, Chorus 8 DBGK, Verse 8 DBG, Chorus 8 DBGK, Solo 8 DBK, Chorus 8 DBGK, Outro 4 DB
+D Drums | drums
+B Bass | bass | AppleHead: Thumb and Pop
+K Organ | chords | Oxy: Rock Tonewheel
+G Guitar | lead | AppleHead: Muted Funk Guitar
+X Your guitar, left | guitar left
+Y Your guitar, right | guitar right
+V Lead vocal | voice rock
+> Set the drums | open:Drums
+> Record your guitar, then again for the other side | rec:Your guitar, left
+> Write the bass | open:Bass
+> Sing | rec:Lead vocal
+
+= lofitape | song | Lo-fi tape | A short beat to study to: dusty drums, soft keys, one small tune.
+song lofi
+form Intro 4 CP, A 8 DBC, B 8 DBCL, A 8 DBCP, B 8 DBCLA, Outro 4 CP
+D Drums | drums
+B Bass | bass
+C Keys | chords
+L Little tune | lead
+P Tape air | pad
+A Second tune | arp
+> Pick four jazzy chords | chords:Keys
+> Lazy drums, a little late | open:Drums
+> Hum the little tune | hum:Little tune
+
+= filmcue | song | Film cue | From one held note to the whole orchestra and back to silence.
+song cinematic
+form Still 8 P, Rise 8 PCA, March 8 dBPCA, Climax 16 DBCLPAS, After 8 CP
+P Held air | pad
+C Strings | chords
+A Movement | arp
+S Second line | counter
+L Horns | lead
+B Low strings | bass
+D War drums | drums
+> Hold one note and let it breathe | open:Held air
+> Write the horns' theme | open:Horns
+> Watch it against your video | video
+
+= jingle | song | 15 second jingle | Three moments: catch the ear, say it, sign off.
+song disco 120
+form Catch 2 DBC, Say 4 DBCL, Sign 2 CLS
+D Drums | drums
+B Bass | bass
+C Chords | chords
+L Tune | lead
+S Sparkle | counter
+V Voice-over | talk
+> Hum five notes people will remember | hum:Tune
+> Speak over it | rec:Voice-over
+> Export it | export
+
+= overbeat | recording | Sing over a beat | Your beat on one track, your voice in layers above it: lead, doubles, harmonies, ad-libs.
+song rnb
+form Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 8, Bridge 8, Chorus 8
+Z Beat | beat
+V Lead vocal | voice pop
+E Doubles left | double left
+F Doubles right | double right
+H High harmony | harmony high
+J Low harmony | harmony low
+G Ad-libs | adlib
+> Drop your beat on the first track | drop:Beat
+> Set the song's tempo to the beat's | tempo
+> Record the lead, as many takes as you like | rec:Lead vocal
+> Sing the important words again, left | rec:Doubles left
+> And once more, right | rec:Doubles right
+
+= rapvocals | recording | Rap vocals | Lead up front and dry, stacks on the punchlines, ad-libs behind.
+song trap
+form Hook 8, Verse 16, Hook 8, Verse 16, Hook 8
+Z Beat | beat
+V Lead vocal | voice rap
+W Punch-ins | voice rap
+E Stacks left | double left
+F Stacks right | double right
+G Ad-libs | adlib
+> Drop your beat on the first track | drop:Beat
+> Set the song's tempo to the beat's | tempo
+> Record the first verse | rec:Lead vocal
+> Say the last word of each line again | rec:Stacks left
+> Ad-libs, louder than you think | rec:Ad-libs
+
+= melodictrap | recording | Tuned vocals | Voice tuned to the song's key, with wide doubles and a cloud of echoes.
+song trap 142 F minor
+form Intro 4, Hook 8, Verse 16, Hook 8, Outro 4
+Z Beat | beat
+V Tuned lead | voice tuned
+E Wide left | double left
+F Wide right | double right
+G Echo cloud | adlib
+> Say which key the beat is in, so the tuning is right | key
+> Drop your beat on the first track | drop:Beat
+> Record the hook | rec:Tuned lead
+
+= singerguitar | recording | Voice and guitar | One microphone, two passes: guitar first, then the voice.
+song rnb 92
+form Intro 4, Verse 8, Chorus 8, Verse 8, Chorus 8, Outro 4
+X Guitar | guitar
+Y Second guitar | guitar right
+V Voice | voice ballad
+H Harmony | harmony high
+> Pick a tempo you can hold | tempo
+> Record the guitar | rec:Guitar
+> Now sing to it | rec:Voice
+> Add a harmony in the chorus | rec:Harmony
+
+= stack | recording | A choir of you | Eight tracks for one voice, spread from left to right in one large room.
+song rnb 80
+form Part 8, Part 8, Part 8
+V Melody | voice ballad
+H High one | choir left
+I High two | choir right
+J Middle one | choir halfleft
+K Middle two | choir halfright
+L Low one | choir left
+M Low two | choir right
+N Whispers | whisper
+> Sing the melody | rec:Melody
+> The same, three notes higher | rec:High one
+> And lower | rec:Low one
+> Whisper it underneath | rec:Whispers
+
+= oneinstrument | recording | One instrument | For a kalimba, a ukulele, a flute or anything else in front of the microphone.
+song lofi 84
+form Take 16, Take 16
+X Instrument | acoustic
+Y Second layer | acoustic right
+R Room | roommic
+> Check the microphone's level | micset
+> Record the first layer | rec:Instrument
+> Play something that answers it | rec:Second layer
+
+= podcast | recording | Podcast or voice-over | Two voices that sit steady, music that stays out of their way.
+song lofi 90
+form Welcome 8, Talk 32, Goodbye 8
+V Host | talk
+W Guest | talk
+M Music | bed
+X Sounds | sfx
+> Check the microphone's level | micset
+> Record the host | rec:Host
+> Drop music under it | drop:Music
+> Export it | export
+
+= bandroom | session | Band in a room | Fourteen tracks for a live band: every drum, bass, guitars, keys and a guide voice.
+song boombap 120 E minor
+form Count-in 2, Intro 4, Verse 8, Chorus 8, Verse 8, Chorus 8, Bridge 8, Chorus 8, Outro 4
+K Kick | mic kick
+S Snare | mic snare
+T Toms | mic toms
+O Overheads left | mic over left
+P Overheads right | mic over right
+R Room | roommic
+B Bass | mic bass
+X Guitar left | guitar left
+Y Guitar right | guitar right
+Q Keys | mic keys
+G Guide vocal | scratch
+V Lead vocal | voice rock
+H Backing vocals | harmony high
+J Backing vocals low | harmony low
+> Agree on the tempo and switch the metronome on | tempo
+> Record a guide voice for everybody to follow | rec:Guide vocal
+> Drums next, one track at a time or from files | drop:Kick
+> Then bass and guitars | rec:Bass
+> The real voice comes last | rec:Lead vocal
+
+= drumkit | session | Drum kit session | Eight microphones on a kit, cleaned, punchy, with a crushed room underneath.
+song boombap 100
+form Take 8, Take 8, Take 8, Take 8
+K Kick inside | mic kick
+L Kick outside | mic kick
+S Snare top | mic snare
+U Snare bottom | mic hat
+H Hi-hat | mic hat
+T Toms | mic toms
+O Overheads left | mic over left
+P Overheads right | mic over right
+R Crushed room | roommic
+> Drop the files of your recorder on the tracks | drop:Kick inside
+> Set the tempo of the take | tempo
+> Balance the kit | mixer
+
+= vocalday | session | Vocal production day | Everything a finished vocal needs, in the order it is usually recorded.
+song futurebass 100
+form Verse 16, Pre 4, Chorus 8, Verse 16, Pre 4, Chorus 8, Bridge 8, Chorus 16
+Z Instrumental | beat
+R Reference song | reference
+V Lead, main take | voice pop
+W Lead, second take | voice pop
+E Doubles left | double left
+F Doubles right | double right
+H Harmony high left | choir left
+I Harmony high right | choir right
+J Harmony low left | choir halfleft
+K Harmony low right | choir halfright
+G Ad-libs | adlib
+N Whispers | whisper
+> Drop the instrumental on the first track | drop:Instrumental
+> Warm up: sing it all once | rec:Lead, main take
+> Keep the best lines of a second take | rec:Lead, second take
+> Doubles, left then right | rec:Doubles left
+> Harmonies, high ones first | rec:Harmony high left
+> Whispers and ad-libs are the fun part | rec:Ad-libs
+
+= writers | session | Writers' night | A quick band to write with, and tracks to catch every idea before it is gone.
+song rnb 90
+form Idea 8 DBC, Idea 8 DBCL, Idea 8 DBC, Idea 8 DBCL
+D Drums | drums
+B Bass | bass
+C Piano | chords | Oxy: Suitcase Tine
+L Guitar | lead | Oxy: Porch Nylon
+V Writer one | scratch
+W Writer two | scratch
+X Guitar in the room | guitar
+> Agree on four chords | chords:Piano
+> Let the beat run | open:Drums
+> Hum nonsense over it until a line sticks | rec:Writer one
+> Say what to add, and Create plays it | create
+
+= cypher | session | Rap session, four voices | One beat, a track and a sound for each rapper, and a shared hook.
+song drill
+form Hook 8, First 16, Hook 8, Second 16, Hook 8, Third 16, Hook 8, Fourth 16, Hook 8
+Z Beat | beat
+V First voice | voice rap
+W Second voice | voice rap
+X Third voice | voice rap
+Y Fourth voice | voice rap
+H Hook, everybody | choir
+G Ad-libs | adlib
+> Drop the beat on the first track | drop:Beat
+> Set the song's tempo to the beat's | tempo
+> The hook, all together | rec:Hook, everybody
+> First verse | rec:First voice
+
+= loop8 | idea | Eight bars | Drums, bass, chords and a tune, looping. Most songs start here.
+song house
+form Loop 8 DBCL
+D Drums | drums
+B Bass | bass
+C Chords | chords
+L Tune | lead
+> Drums first | open:Drums
+> A bass that locks to the kick | open:Bass
+> Chords | chords:Chords
+> Hum a tune over it | hum:Tune
+> Make a song of it | arrange
+
+= fourchords | idea | Four chords and a tune | Keys, a pad behind them and a voice for the tune. No drums to hide behind.
+song rnb
+form Loop 8 CPL
+C Keys | chords
+P Pad | pad
+L Tune | lead
+V Sung idea | scratch
+> Find four chords | chords:Keys
+> Hum the tune | hum:Tune
+> Or sing it | rec:Sung idea
+
+= beatfirst | idea | Beat first | A drum kit, percussion, and an 808 to answer the kick.
+song trap
+form Loop 8 DB
+D Drums | drums
+B 808 | bass
+> Pick a drum pattern to start from | arrange
+> Change it until it is yours | open:Drums
+> Write the 808 | open:808
+
+= humfirst | idea | Hum it first | Catch the tune in your head, then build around it.
+song rnb
+form Loop 8 LC
+L Tune | lead
+C Chords | chords
+B Bass | bass
+V What you sang | scratch
+> Hum it now, before it is gone | hum:Tune
+> Put chords under it | chords:Chords
+> Give it a bass | open:Bass
+
+= basslab | idea | Bass lab | One rolling bass, one kick, and room to turn knobs.
+song techno
+form Loop 8 DB
+D Drums | drums
+B Bass | bass | Night Freight: Velvet Engine
+C Stab | chords
+> Hold one key and listen | play:Bass
+> Turn the knobs while it plays | box:Bass
+> Look at what your subwoofer gets | wave
+
+= drift | idea | Drifting | No beat. Slow pads, a harp far away, and time.
+song cinematic 60 D minor
+form Drift 16 PQ, Drift 16 PQA
+P Slow air | pad | Orchard: Held Back
+Q Second air | pad | Oxy: Cinema Floor
+A Far harp | arp | The LangLibrary: Concert Harp
+X Sounds from outside | sfx
+> Hold two notes for eight bars | open:Slow air
+> Record rain, a street, a room | rec:Sounds from outside
+> Say a mood, and Create plays it | create
+
+= kalimbaidea | idea | Kalimba and tape | A kalimba, a soft bass and a dusty beat.
+song lofi 80 C major
+form Loop 8 KBD
+K Kalimba | lead | Kimbala: Sunday Slow
+B Bass | bass | Kimbala: Gourd Bass
+D Drums | drums
+P Embers | pad | Kimbala: Embers
+X Your kalimba | acoustic
+> Play your kalimba, and it becomes notes | box:Kalimba
+> Or record its sound | rec:Your kalimba
+> Add a slow beat | open:Drums
+
+= covervideo | cover | Cover from a video | Find the song, see its chords, set the key to your voice, and record your own version.
+song rnb 92
+form Intro 4 C, Verse 16 dBC, Chorus 8 DBCP, Verse 16 DBC, Chorus 8 DBCP, Bridge 8 CP, Chorus 8 DBCP, Outro 4 C
+R The original | reference
+C Piano | chords | Oxy: Stage Grand
+B Bass | bass
+D Drums | drums
+P Strings | pad | Orchard: Slow Strings
+V Lead vocal | voice pop
+H Harmony | harmony high
+> Find the song and look at its chords | video
+> Write them down for the piano | open:Piano
+> Move it to a key your voice likes | key
+> Record your version | rec:Lead vocal
+
+= acousticcover | cover | Acoustic cover | A guitar, a voice and very little else. The quickest way to a cover.
+song rnb 88
+form Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 8, Outro 4
+X Guitar | guitar
+P Percussion | percussion
+V Lead vocal | voice ballad
+H Harmony | harmony high
+> Find the song and look at its chords | video
+> Set the tempo | tempo
+> Record the guitar all the way through | rec:Guitar
+> Then the voice | rec:Lead vocal
+
+= pianocover | cover | Piano cover | The voice becomes the right hand, the band becomes the left.
+song rnb 80
+form Intro 4 L, Verse 16 LR, Chorus 8 LR, Verse 16 LR, Chorus 8 LR, Outro 4 L
+R Right hand | lead | Oxy: Stage Grand
+L Left hand | chords | Oxy: Stage Grand
+P A little air | pad
+> Look the song's notes up | video
+> Write the tune in the right hand | open:Right hand
+> Roll the chords in the left | open:Left hand
+
+= stemcover | cover | Cover on stems | Your own copy of the song, taken apart. Keep the band, replace the voice.
+song rnb 100
+form Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 8, Bridge 8, Chorus 8
+A Drums stem | stem drums
+B Bass stem | stem bass
+C Music stem | stem music
+R Original voice | reference
+V Your voice | voice pop
+E Doubles | double left
+H Harmony | harmony high
+> Take your copy of the song apart, on the song's page | video
+> Drop the drums here | drop:Drums stem
+> Then the bass and the music | drop:Bass stem
+> Sing it your way | rec:Your voice
+
+= flip | cover | Same song, other genre | Keep the tune, change everything around it.
+song garage
+form Intro 8 dC, Verse 16 DBC, Drop 16 DBCLA, Break 8 CP, Drop 16 DBCLA, Outro 8 dB
+R The original | reference
+D Drums | drums
+B Bass | bass
+C Chords | chords
+L Tune | lead
+P Pad | pad
+A Chops | arp
+V Vocal | voice pop
+> Look the song's notes up | video
+> Put its tune on this lead | open:Tune
+> Shuffle the arrangement | arrange
+
+= kalimbacover | cover | Kalimba cover | A song's tune on a kalimba, with soft company.
+song lofi 84 C major
+form Intro 4 P, Tune 16 KPB, Tune 16 KPBD, Outro 4 KP
+K Kalimba | lead | Kimbala: Front Porch
+P Embers | pad | Kimbala: Embers
+B Bass | bass | Kimbala: Gourd Bass
+D Drums | drums
+X Your kalimba | acoustic
+> Choose a song and learn it | box:Kalimba
+> Record yourself playing it | rec:Your kalimba
+
+= mixstems | finish | Mix my tracks | For files made somewhere else: tracks in groups, each with a sensible start, and a reference.
+song house 120
+form Song 32
+A Kick | mic kick
+B Snare | mic snare
+C Other drums | stem drums
+D Bass | stem bass
+E Music | stem music
+F Synths | stem music
+G Backing vocals | harmony high
+V Lead vocal | voice clean
+R A song you like | reference
+> Drop your files on their tracks | drop:Kick
+> Drop a finished song to compare with | drop:A song you like
+> Finish the mix | mix
+> Check the loudness | wave
+
+= mastering | finish | Master a song | One track in, a finished file out, with a reference beside it.
+song house 120
+form Song 32
+A Your mix | master
+R A song you like | reference
+> Drop your mix here | drop:Your mix
+> Drop a finished song to compare with | drop:A song you like
+> Look at the loudness and the low end | wave
+> Export it for streaming | export

@@ -10,11 +10,11 @@ const partColor = (name, i) => ({ intro: "#4fd8ff", outro: "#4fd8ff", verse: "#a
 function showSide(to, open = true) {
   if (to !== side) spring($("#browser"), [{ opacity: .3, transform: "translateX(26px)" }, { opacity: 1, transform: "none" }], { ms: 460 });
   side = localStorage.side = to; $("#browser").dataset.side = to; $$("#side-modes button").forEach(b => b.classList.toggle("on", b.dataset.side === to)); if (open && !document.body.classList.contains("browse")) showBrowser(null, true);
-  if (to === "arrange") { arrSig = ""; loadForms(); } else drumHush(); if (to === "loop") renderPads();
+  if (to === "arrange") { arrSig = ""; loadForms(); } else drumHush(); if (to === "loop") renderPads(); if (to === "temps") tpRender();
 }
 async function loadForms() { if (!P) return; if (side === "arrange") drumLoad(); try { FORMS = await api("GET", `/studio/arrange${arrGenre ? `?genre=${arrGenre}` : ""}`, undefined, { quiet: true }); } catch { return; } drawArrange(); }
 let formT;
-function renderArrange() { const sig = JSON.stringify([P.clips, P.sections, P.arrangement, P.arrangements.map(a => [a.id, a.name]), P.genre]); if (sig === arrSig) return; arrSig = sig; clearTimeout(formT); formT = setTimeout(loadForms, 180); renderMarks(); }
+function renderArrange() { if (side === "temps") tpSteps(); const sig = JSON.stringify([P.clips, P.sections, P.arrangement, P.arrangements.map(a => [a.id, a.name]), P.genre]); if (sig === arrSig) return; arrSig = sig; clearTimeout(formT); formT = setTimeout(loadForms, 180); renderMarks(); }
 
 // ── changing it ──────────────────────────────────────────────────────────
 /** One change by the arranger. If the song plays, it plays on with the new one. */
@@ -133,7 +133,7 @@ function renderSpan() {
   };
 }
 function wireArrange() {
-  $$("#side-modes button").forEach(b => (b.onclick = () => showSide(b.dataset.side))); if (!["sounds", "arrange"].includes(side)) side = "sounds"; $("#browser").dataset.side = side; $$("#side-modes button").forEach(b => b.classList.toggle("on", b.dataset.side === side));
+  $$("#side-modes button").forEach(b => (b.onclick = () => showSide(b.dataset.side))); if (!["sounds", "arrange", "temps"].includes(side)) side = "sounds"; if (side === "temps") setTimeout(tpRender, 0); $("#browser").dataset.side = side; $$("#side-modes button").forEach(b => b.classList.toggle("on", b.dataset.side === side));
   $("#loop-len").onclick = openSpan;
 }
 /** Still open in FL from before this page was loaded? */

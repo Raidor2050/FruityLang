@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### 0.37.0 · A new song at every press, and the Temps tab (27 December 2026)
+
+- **Press a genre and get a new song, another one every time.** It takes the groove from one of FruityLang's written songs and gives
+  it other chords, another tune, another arpeggio, another layout and a name of its own. The strong notes land in the chords, and the
+  bass follows them.
+- **Sounds picked by hand.** Every genre has a shelf for its bass, chords, lead, pad, arpeggio and second voice: 910 picks from
+  FruityLang's own plugins. Each was played in its genre and measured, so it sits at the right level in the mix. Two songs in a row
+  hardly ever share a sound. The written songs are still there under each genre, to hear first and start from.
+- **Adding a genre to your song** brings new parts each time too, in your key and over your chords.
+- **Temps, a new tab in the side panel.** 35 templates to start from: songs, recording, recording sessions, ideas, covers and
+  finishing. Each is drawn as the playlist it makes. Press one to see its tracks and sections, choose whose sounds it gets, and
+  whether it comes empty or with music in it.
+- **Everything is connected already.** Every instrument has its channel, pattern and mixer track with effects. Every microphone track
+  has its own chain, so a take on Lead vocal goes to the lead vocal's effects by itself, and the same goes for doubles, harmonies,
+  ad-libs, guitars and a whole drum kit.
+- **First steps.** An open template lists what to do first. Press a step and you are there; it ticks itself off when it's done.
+- **Write it once.** Play or hum into a template's empty pattern and it sounds in every section where that part belongs.
+- **Your own templates.** Keep any song as a template under Yours, with or without its notes. Recordings stay out of it.
+- **Fixed:** a MIDI file matched to a video could sit some bars off when the song says the same thing twice. That happens less now.
+
 ### 0.36.0 · The audio analyzer (27 December 2026)
 
 - **Watch the notes appear while a song plays.** The song screen has a new first tab, Live. Play the video and its notes, chords

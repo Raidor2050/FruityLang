@@ -937,13 +937,15 @@ def compose(
     score: str = "",
     plain: bool = False,
 ) -> list[dict[str, Any]]:
-    """A whole song as edits for a blank project: one of the genre's written ones (scores.py),
-    `score` by its name. With `chords`, or `plain`, or for FL's own synths, it's made up here.
+    """A whole song as edits for a blank project, a new one each time (`fresh`), or one of the
+    genre's written ones (scores.py), `score` by its name. With `chords`, or `plain`, or for FL's
+    own synths, it's made up here.
 
     `key` ("A minor"), `tempo` and `chords` (names, one per bar, up to 16) carry another song's
     harmony into this genre; without them they're chosen here. `avoid` names the arrangement
     that came out last time.
     """
+    from fruitylang.studio import fresh
     from fruitylang.studio.edits import row_cells
 
     if genre not in BY_ID:
@@ -953,10 +955,8 @@ def compose(
     tone, mode = (rnd.randint(*g.key_range), None) if key is None else parse_key(key)
     written = None
     if ours() and not chords and not plain:
-        some = scores.of(genre)
-        written = next((s for s in some if s.name == score), None) or rnd.choice(
-            [s for s in some if not avoid.startswith(s.name)] or some
-        )
+        written = next((s for s in scores.of(genre) if s.name == score), None)
+        written = written or fresh.song(genre, rnd, again=seed is not None)
         if key is None:  # around where it was written, so its sounds stay in their best range
             tone = (written.root + rnd.choice((-2, -1, 0, 0, 0, 1, 2))) % 12
             mode = written.key.split()[1]
@@ -970,7 +970,8 @@ def compose(
         prog = (prog * 4)[:4]
     bpm = tempo or (written.tempo if written else g.tempo)
     found = samples()
-    name = name or f"{g.name} {KEYS[tone]} {mode}"
+    made = written.name if written and written.like else ""
+    name = name or made or f"{g.name} {KEYS[tone]} {mode}"
     edits: list[dict[str, Any]] = [
         {"do": "song", "name": name, "tempo": bpm, "key": f"{KEYS[tone]} {mode}", "genre": genre}
     ]
@@ -1086,7 +1087,7 @@ def compose(
                           "bars": len(prog), "roll": {ch[part]: notes}})  # fmt: skip
 
     e = {"do": "arrange", "seed": rnd.randrange(1 << 30), "avoid": avoid}
-    if written:
+    if written and not written.like:
         e |= {"form": written.name, "exact": True}
     edits += [e, {"do": "arrange", "how": "keep"}]
     return effects(edits)
