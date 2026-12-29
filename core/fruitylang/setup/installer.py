@@ -212,12 +212,15 @@ def add_claude() -> Step:
     return Step("claude", "ok", "Claude Code installed. Run `claude` once to sign in")
 
 
-def connect_claude(exe: Path) -> None:
-    """Any Claude Code session can then read and change the open FL project."""
-    cli = locate.claude_cli()
-    if cli is not None:
-        _claude(cli, "mcp", "remove", "--scope", "user", "fruitylang")
-        _claude(cli, "mcp", "add", "--scope", "user", "fruitylang", "--", str(exe), "mcp")
+def connect_claude(exe: Path) -> Step:
+    """Any Claude Code session can then make music in FruityLang."""
+    from fruitylang.setup import claude_link
+
+    try:
+        claude_link.connect(exe)
+    except ValueError as e:
+        return Step("claude", "note", f"{e}")
+    return Step("claude", "ok", "Connected. Ask Claude Code for a beat")
 
 
 # ── our own files ──────────────────────────────────────────────────────────
@@ -399,7 +402,10 @@ def run(plan: Plan) -> Iterator[Step]:
             except Exception as e:  # no internet, a changed page: the Studio asks again later
                 yield Step(pid, "fail", f"Couldn't install it now ({type(e).__name__}): skipped")
     if plan.claude:
-        connect_claude(exe)
+        yield Step("claude", "doing", "Connecting Claude Code")
+        yield connect_claude(exe)
+    else:  # asked not to: the app doesn't do it at its first start either
+        locate.save_config(claude_linked=str(exe))
     if not plan.fl:
         return
     locate.save_config(fl="live")

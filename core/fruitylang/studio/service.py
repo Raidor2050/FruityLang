@@ -159,6 +159,14 @@ class Studio:
         self.updates = Updater(engine.emit)
         self.ears = Ears(self.emit, fake=engine.fake)  # the Create tab's voice commands
 
+    def hush(self) -> None:
+        """The window is gone: nothing is heard any more, whatever was playing."""
+        self.player.stop()
+        if self.here.able:
+            self.here.demo(False)
+            self.here.unshow()
+            self.here.rest()
+
     def close(self) -> None:
         self.ears.stop()
         self.exporter.close()

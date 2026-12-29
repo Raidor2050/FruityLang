@@ -22,6 +22,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from fruitylang import ending
 from fruitylang.paths import fruity_home
 from fruitylang.studio import model
 from fruitylang.studio.roles import role
@@ -445,8 +446,7 @@ class Exporter:
 
     def close(self) -> None:
         for p in self.procs:
-            if p.poll() is None:
-                p.kill()
+            ending.end(p)
 
     def _go(
         self, song: model.Project, formats: list[str], parts: bool, quality: str, loud: str,
@@ -534,7 +534,7 @@ class Exporter:
             job.write_text(json.dumps(doc), encoding="utf-8")
             jobs.append(job)
             self.procs.append(
-                subprocess.Popen(
+                ending.run(
                     [sys.executable, *me, "--render", str(job)], creationflags=quiet,
                     close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,

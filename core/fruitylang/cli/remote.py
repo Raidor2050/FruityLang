@@ -278,6 +278,23 @@ def call(
     )
 
 
+def window_opened(*, fake: bool) -> bool:
+    """Tell the engine whose window it plays for: it ends when that is gone. False: it's ending
+    already."""
+    try:
+        return bool(call("window.opened", {"pid": os.getpid()}, fake=fake).get("stays", True))
+    except (OSError, RpcError):
+        return True
+
+
+def window_closed(*, fake: bool) -> None:
+    card = read_card(fake)
+    if card:
+        body = json.dumps({"method": "window.closed", "params": {"pid": os.getpid()}}).encode()
+        with contextlib.suppress(OSError, ValueError, KeyError, RpcError):
+            _post(int(card["port"]), str(card["token"]), body, 3.0)
+
+
 def stop_daemon(*, fake: bool) -> bool:
     """Ask it to end. One that doesn't is ended: after an update, the old one must not stay."""
     card = read_card(fake)

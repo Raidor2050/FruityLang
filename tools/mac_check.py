@@ -5,6 +5,7 @@ uv run python ../tools/mac_check.py    -> build/seen (pictures and numbers)
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -107,7 +108,68 @@ def engine() -> dict[str, Any]:
     return out
 
 
+CLAUDE = """#!/usr/bin/python3
+import json, os, sys
+at = os.path.expanduser("~/.claude.json"); a = sys.argv[1:]; its = {}
+if a[:2] == ["mcp", "add"]:
+    c = a[a.index("--") + 1:]; its = {a[4]: {"command": c[0], "args": c[1:]}}
+json.dump({"mcpServers": its}, open(at, "w"))
+"""
+
+
+def pretend_claude() -> None:
+    """GitHub's Macs have no Claude Code: one that only keeps what it is connected to, where the
+    real one lives. The app has to find it from the Finder's short PATH."""
+    at = Path.home() / ".local" / "bin" / "claude"
+    if not at.exists():
+        at.parent.mkdir(parents=True, exist_ok=True)
+        at.write_text(CLAUDE, "utf-8")
+        at.chmod(0o755)
+
+
+def met_claude(app: Path) -> Any:
+    try:
+        its = json.loads((Path.home() / ".claude.json").read_text("utf-8"))["mcpServers"]
+        cmd = its["fruitylang"]
+        said = subprocess.run(
+            [cmd["command"], *cmd["args"]], capture_output=True, text=True, timeout=30,
+            input='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n',
+        ).stdout  # fmt: skip
+        return {"told": cmd, "answers": '"serverInfo"' in said}
+    except Exception as e:
+        return repr(e)
+
+
+def alive() -> list[str]:
+    said = subprocess.run(["pgrep", "-lf", "FruityLang.app"], capture_output=True, text=True)
+    return said.stdout.splitlines()
+
+
+def closing(app: Path) -> dict[str, Any]:
+    """The window quits, and is ended the hard way: nothing of FruityLang may stay either time."""
+    out: dict[str, Any] = {}
+    for how in ("quit", "killed"):
+        if not alive():
+            subprocess.run(["open", str(app)], check=False)
+            time.sleep(12)
+        before = len(alive())
+        card = Path.home() / "FruityLang" / "run" / "window.json"
+        pid = str(json.loads(card.read_text("utf-8"))["pid"])
+        if how == "quit":
+            script = 'tell application "FruityLang" to quit'
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                subprocess.run(["osascript", "-e", script], check=False, timeout=10)
+        subprocess.run(["kill", "-9" if how == "killed" else "-15", pid], check=False)
+        t0 = time.perf_counter()
+        while alive() and time.perf_counter() - t0 < 20:
+            time.sleep(0.2)
+        took = round(time.perf_counter() - t0, 1)
+        out[how] = {"before": before, "left": alive(), "seconds": took}
+    return out
+
+
 def packed() -> dict[str, Any]:
+    pretend_claude()
     app = ROOT / "dist" / "FruityLang.app"
     exe = app / "Contents" / "MacOS" / "FruityLang"
     t0 = time.perf_counter()
@@ -138,6 +200,8 @@ def packed() -> dict[str, Any]:
         out["asked"] = repr(e)
     log = Path.home() / "FruityLang" / "run" / "daemon.log"
     out["log"] = log.read_text("utf-8")[-3000:] if log.is_file() else "none"
+    out["claude"] = met_claude(app)
+    out["left after closing"] = closing(app)
     subprocess.run(["pkill", "-f", "FruityLang.app"], check=False)
     # an update, as an installed copy does it: the app puts a newer one in its own place
     room = Path.home() / "FruityLang-try"
@@ -226,6 +290,11 @@ def main() -> None:
     print("crash reports:", crashed)
     if crashed:
         raise SystemExit("something crashed")
+    left = said.get("left after closing", {})
+    if not left or any(x["left"] or not x["before"] for x in left.values()):
+        raise SystemExit("something stays when it is closed")
+    if not said.get("claude", {}).get("answers"):
+        raise SystemExit("Claude Code wasn't connected")
     if failed or said.get("version") != __version__:
         raise SystemExit("the app doesn't run")
 

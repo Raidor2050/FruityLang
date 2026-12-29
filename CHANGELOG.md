@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### 0.39.0 · Closed means closed, and Claude finds FruityLang (29 December 2026)
+
+- **Closing FruityLang ends all of it.** Until now only the window went, and the engine behind it stayed, so a song could go on
+  playing and the computer kept working for it. Now the sound stops the moment the window closes, and the engine, exports, stem
+  splitting, listening and mixing end with it. This also holds when the window crashes or is ended from the Task Manager. An export
+  that isn't done when you close is stopped too.
+- **Stopping a job really stops it.** In the installed app, cancelling a stem split or a request to Claude ended only its outer half,
+  and the half that does the work could go on.
+- **Claude Code is connected for you.** FruityLang looks for Claude Code on your computer and connects to it, in the installer and at
+  the first start. Then ask Claude for a beat in any Claude Code session, and it works on the song you have open. Settings shows
+  whether they are connected, with Connect and Disconnect.
+- **If it can't connect them by itself,** press Copy a prompt for Claude and paste it into Claude. Claude then does it for you.
+- **FruityLang opened by Claude with no window** closes by itself after ten minutes in which nobody asks it for anything.
+- **On Windows and on the Mac**, all of this.
+- **Fixed:** Mix/DJ couldn't put the song you're making on a deck when one of its sounds rings out longer than the others.
+
 ### 0.38.0 · FruityLang for the Mac (27 December 2026)
 
 - **FruityLang runs on MacBooks.** Two downloads on the website: one for Macs with an M chip, one for Intel Macs, both for macOS 14

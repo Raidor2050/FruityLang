@@ -13,7 +13,7 @@ import logging
 import re
 import secrets
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -72,6 +72,29 @@ async def _upload(request: Request) -> bytes:
 
 
 Upload = Annotated[bytes, Depends(_upload)]
+
+
+async def pass_on(
+    socket: WebSocket,
+    q: asyncio.Queue[dict[str, Any]],
+    hear: Coroutine[Any, Any, None] | None = None,
+) -> None:
+    """Events to a page, for as long as it's there, and `hear` for what the page says. That it
+    went is only heard by listening: with sending alone it would seem to be there until something
+    happens. Only one may listen at a time, or each gets half."""
+
+    async def pump() -> None:
+        while True:
+            await socket.send_json(await q.get())
+
+    going = asyncio.create_task(pump())
+    try:
+        if hear is not None:
+            await hear
+        while (await socket.receive())["type"] != "websocket.disconnect":
+            pass
+    finally:
+        going.cancel()
 
 
 async def _play_notes(socket: WebSocket, engine: Engine) -> None:
@@ -1250,6 +1273,17 @@ def build(
         """{"to": "E:\\FruityLang"}: keep all of FruityLang's files there from now on."""
         return wrap(lambda: engine.studio.system.move_files(str(body["to"])))
 
+    @api.get("/claude")
+    def claude_state() -> Any:
+        """Is Claude Code here, and does it know FruityLang? `words` is a prompt that lets Claude
+        connect them; `fresh` is true once, when FruityLang has just done it by itself."""
+        return wrap(engine.studio.system.claude)
+
+    @api.post("/claude")
+    def claude_link(body: JsonBody) -> Any:
+        """{"connect": true | false}"""
+        return wrap(lambda: engine.studio.system.claude(connect=bool(body["connect"])))
+
     @api.post("/system/start")
     def system_start() -> Any:
         """Keep FL's side healthy while a Studio is open; returns the checks."""
@@ -1706,15 +1740,12 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
             return
         await socket.accept()
         q = subscribe()
-        playing = asyncio.create_task(_play_notes(socket, engine))
         try:
             await socket.send_json({"event": "hello", "api": "v1", "version": __version__})
-            while True:
-                await socket.send_json(await q.get())
+            await pass_on(socket, q, _play_notes(socket, engine))
         except Exception:
             pass
         finally:
-            playing.cancel()
             unsubscribe(q)
             with contextlib.suppress(Exception):
                 await socket.close()

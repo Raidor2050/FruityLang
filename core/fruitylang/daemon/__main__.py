@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> None:
 
     import uvicorn
 
-    from fruitylang import keeping
+    from fruitylang import ending, keeping
 
     keeping.begin()
     from fruitylang.cli.remote import daemon_info
@@ -101,6 +101,7 @@ def main(argv: list[str] | None = None) -> None:
     engine.start_watcher()
     engine.studio.mirror.start()
     if not args.fake:
+        engine.studio.system.meet_claude()
         threading.Thread(
             target=suite.install_quietly, args=(engine.live,), name="fruity-plugins", daemon=True
         ).start()
@@ -118,7 +119,14 @@ def main(argv: list[str] | None = None) -> None:
     )
     server = uvicorn.Server(config)
 
+    def forget() -> None:
+        with contextlib.suppress(Exception):
+            current = json.loads(card.read_text(encoding="utf-8"))
+            if current.get("pid") == os.getpid():
+                card.unlink()
+
     def stop() -> None:
+        ending.last_word(forget)  # a plugin or a call that hangs doesn't keep it here
         # Let the "stopping" reply go out before uvicorn closes connections.
         threading.Timer(0.2, lambda: setattr(server, "should_exit", True)).start()
 
@@ -136,16 +144,23 @@ def main(argv: list[str] | None = None) -> None:
             },
         )
 
-    config.app = create_app(engine, token, on_shutdown=stop, on_startup=announce)
+    def stay() -> bool:  # it was started to be there: at login, or for the link with FL
+        return engine.live or os.environ.get("FRUITY_STAY") == "1"
+
+    doors = ending.Doors(engine.studio.hush, stop, stay)
+    app = create_app(engine, token, on_shutdown=stop, on_startup=announce, doors=doors)
+    config.app = doors.around(app)
+    doors.start()
     try:
         server.run()
     finally:
-        with contextlib.suppress(Exception):
-            current = json.loads(card.read_text(encoding="utf-8"))
-            if current.get("pid") == os.getpid():
-                card.unlink()
+        forget()
         engine.close()
+        ending.end_all()
 
 
 if __name__ == "__main__":
     main()
+    from fruitylang.ending import leave
+
+    leave()

@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from fruitylang import ending
 from fruitylang.paths import fruity_home
 from fruitylang.studio import hearing, model, ort
 
@@ -217,8 +218,7 @@ class Splitter:
 
     def stop(self) -> dict[str, Any]:
         self._stop.set()
-        if self.proc and self.proc.poll() is None:
-            self.proc.kill()
+        ending.end(self.proc)
         return self.state()
 
     close = stop
@@ -269,7 +269,7 @@ class Splitter:
             quiet = subprocess.CREATE_NO_WINDOW  # normal priority, or a busy PC leaves it standing
         said: dict[str, Any] = {}
         try:
-            self.proc = subprocess.Popen(
+            self.proc = ending.run(
                 [sys.executable, *me, "--stems", str(job)], creationflags=quiet, close_fds=True,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )  # fmt: skip

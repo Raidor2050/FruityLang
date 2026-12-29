@@ -71,7 +71,20 @@ def _allow_recording(window: Any) -> None:
         log.warning("microphone permission: %s", e)
 
 
-def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
+def run(address: Callable[[], str], splash: str, *, fake: bool = False) -> None:
+    from fruitylang.cli import remote
+
+    def url() -> str:
+        """Where the Studio is, once its engine knows this window. One that is just ending, from the
+        window before this, is waited for and followed by a new one."""
+        for _ in range(3):
+            at = address()
+            if remote.window_opened(fake=fake):
+                break
+            remote.stop_daemon(fake=fake)
+        return at
+
+    keeper: list[Any] = []
     if sys.platform == "win32":
         import ctypes
 
@@ -94,7 +107,8 @@ def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
             mac.dress(window)
         try:
             window.load_url(url())
-            KeepAlive(url, window.load_url, window.evaluate_js, fake=fake).start()
+            keeper.append(KeepAlive(url, window.load_url, window.evaluate_js, fake=fake))
+            keeper[0].start()
         except RpcError as e:
             text = json.dumps(f"{e.message} {e.hint or ''}")
             window.evaluate_js(f"document.getElementById('m').textContent = {text}")
@@ -142,6 +156,9 @@ def run(url: Callable[[], str], splash: str, *, fake: bool = False) -> None:
 
         folder = keeping.web_folder()
         webview.start(load, debug=False, private_mode=False, storage_path=folder)
+        for k in keeper:
+            k.stop()
+        remote.window_closed(fake=fake)
     except Exception as e:
         _message(
             f"The Studio's window can't start here: {e}"

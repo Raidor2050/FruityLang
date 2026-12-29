@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from fruitylang import ending
 from fruitylang.paths import fruity_home
 from fruitylang.studio import edits, genres, model, suite
 from fruitylang.studio.roles import DRUMS, role
@@ -296,8 +297,7 @@ class Mixing:
         return {"started": True, "channels": len(channels)}
 
     def close(self) -> None:
-        if self.proc is not None and self.proc.poll() is None:
-            self.proc.kill()
+        ending.end(self.proc)
 
     def _go(self, song: model.Project, channels: list[int]) -> None:
         files = self.studio.files
@@ -341,7 +341,7 @@ class Mixing:
         state: dict[str, Any] = {}
         last = ""
         try:
-            self.proc = subprocess.Popen(
+            self.proc = ending.run(
                 [sys.executable, *me, "--mix", str(job)], creationflags=quiet, close_fds=True,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 env=dict(os.environ),

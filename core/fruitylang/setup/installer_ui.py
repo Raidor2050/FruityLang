@@ -57,6 +57,7 @@ class Window:
             self.row(box, rid, name)
         self.change = self.link(self.rows["fl"][1].master, "Find it", self.pick_fl)
         self.change.pack(side="right", anchor="n")
+        self.words = self.link(self.rows["claude"][1].master, "Copy a prompt", self.copy)
 
         self.options = tk.Frame(box, bg=BLACK)
         self.options.pack(anchor="w", fill="x", pady=(self.px(16), 0))
@@ -64,7 +65,7 @@ class Window:
         self.login = tk.BooleanVar(value=plan.login)
         self.links = tk.BooleanVar(value=plan.shortcuts)
         self.live = tk.BooleanVar(value=plan.fl)
-        self.tick("Set up Claude Code, for the prompt", self.claude)
+        self.tick("Connect Claude Code, and get it if it isn't here", self.claude)
         self.tick("Link FL Studio live as well (adds loopMIDI, Windows asks first)", self.live)
         self.tick("Start with Windows, so it opens at once", self.login)
         self.tick("Add Start menu and desktop shortcuts", self.links)
@@ -177,9 +178,20 @@ class Window:
         else:
             self.set("fl", "ok", str(f.fl))
         self.change.configure(text="Find it" if f.fl is None else "Change")
-        self.set("claude", "ok" if f.claude else "note", "Found" if f.claude else "To be installed")
+        self.set(
+            "claude", "ok" if f.claude else "note",
+            "Found. It will be connected" if f.claude else "To be installed, then connected",
+        )  # fmt: skip
         web = "WebView2 found" if f.webview else "WebView2, to be installed"
         self.set("webview", "ok" if f.webview else "note", web)
+
+    def copy(self) -> None:
+        """What to tell Claude when it couldn't be connected from here."""
+        from fruitylang.setup import claude_link
+
+        self.root.clipboard_clear()
+        self.root.clipboard_append(claude_link.words(self.plan.folder / f"{installer.APP}.exe"))
+        self.words.configure(text="Copied")
 
     def pick_fl(self) -> None:
         path = filedialog.askopenfilename(
@@ -227,6 +239,8 @@ class Window:
                 self.show_found(item)
             elif isinstance(item, installer.Step):
                 self.set(item.id, item.kind, item.text)
+                if item.id == "claude" and item.kind in ("note", "fail"):
+                    self.words.pack(side="right", anchor="n")
             elif item:
                 self.go.configure(state="normal", text="Open FruityLang", command=self.open)
             else:

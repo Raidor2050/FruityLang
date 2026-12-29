@@ -33,6 +33,37 @@ function updateCard() {
   return card;
 }
 
+/** Claude Code and FruityLang: connected by itself where it can be, else with one press, else with a text for Claude. */
+let CLD = null;
+function claudeCard() {
+  const c = CLD, card = el("section", "upd"); card.id = "upd-claude"; card.hidden = !c; if (!c) return card;
+  const head = el("div", "upd-head"), acts = el("div", "fx-acts"), copy = btn("Copy a prompt for Claude", "btn", claudeWords, "Paste it into Claude, and Claude connects them for you"); card.append(head);
+  if (c.linked) {
+    head.append(el("b", "", "Claude Code is connected"), btn("Disconnect", "btn", () => claudeSet(false)));
+    card.append(el("p", "", "Open Claude Code anywhere and ask for a beat. It works on the song you have open"));
+    return card;
+  }
+  head.append(el("b", "", c.found ? "Connect Claude Code" : "Claude Code"));
+  card.append(el("p", c.bad ? "bad" : "", c.bad || (c.found ? "Then you can ask Claude for a beat, and it works on the song you have open" : `It isn't on this ${document.documentElement.classList.contains("mac") ? "Mac" : "PC"} yet. With it, you can ask for whole songs in your own words. Everything else works without it`)));
+  acts.append(c.found ? btn(c.busy ? "Connecting" : "Connect", "btn hot", () => claudeSet(true)) : btn("Get Claude Code", "btn hot", () => api("POST", "/system/get_claude").catch(quietly)), copy); card.append(acts); return card;
+}
+function claudeDraw() { $("#upd-claude")?.replaceWith(claudeCard()); }
+async function claudeSet(connect) {
+  CLD = { ...CLD, busy: true, bad: "" }; claudeDraw();
+  try { CLD = await api("POST", "/claude", { connect }, { quiet: true }); toast(connect ? "Claude Code is connected" : "Claude Code is disconnected"); } catch (e) { CLD = { ...CLD, busy: false, bad: e.message }; }
+  claudeDraw();
+}
+async function claudeWords() {
+  try { await navigator.clipboard.writeText(CLD.words); toast("Copied. Paste it into Claude, and Claude connects them"); } catch { toast("Couldn't copy it", true); }
+}
+const claudeLook = () => api("GET", "/claude", undefined, { quiet: true }).then((c) => { CLD = c; claudeDraw(); return c; });
+/** Said once: that they are connected now, or how to connect them. */
+async function claudeFirst() {
+  const c = await claudeLook(); if (c.fresh) { localStorage.claudeSaid = "1"; return void toast("Connected to your Claude Code. Ask it for a beat"); }
+  if (c.linked || localStorage.claudeSaid || !c.found) return; localStorage.claudeSaid = "1";
+  toast("Claude Code is here but not connected. Settings can connect it");
+}
+
 /** Live voice is an update of its own: the speech model, fetched once when it is asked for. */
 function voiceCard() {
   const s = CR.ears, card = el("section", "upd" + (s.offer && s.fetching == null ? " new" : "")), head = el("div", "upd-head"), going = s.fetching != null; card.id = "upd-voice"; card.hidden = !(s.here || s.offer || going);
@@ -85,7 +116,7 @@ function settingsNodes(s) {
   const keep = async () => { if (path.value.trim() && path.value.trim() !== s.fl_exe) try { const r = await setSet({ fl_exe: path.value.trim().replace(/^"|"$/g, "") }); path.value = s.fl_exe = r.fl_exe; toast("FL Studio found"); } catch { path.value = s.fl_exe || ""; } };
   path.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") path.blur(); }; path.onblur = keep;
   const links = el("div", "checks"); links.append(...fl);
-  return [el("h3", "", "Settings"), updateCard(), audioPick(s), voiceCard(), links, el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
+  return [el("h3", "", "Settings"), updateCard(), audioPick(s), voiceCard(), claudeCard(), links, el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
     toggle("Start with Windows", s.autostart, (v, box) => setSet({ autostart: v }).catch(() => (box.checked = !v))),
     toggle("Side panel", document.body.classList.contains("browse"), (v) => showBrowser(null, v)),
     toggle("Live link with FL Studio", s.live, (v, box) => setSet({ live: v }).then(() => { toast(v ? "FL Studio follows what you do here" : "FruityLang works by itself"); loadProject(); loadChannels(); openSettings().catch(quietly); }).catch(() => (box.checked = !v))),
@@ -97,12 +128,12 @@ function settingsNodes(s) {
 }
 async function openSettings() {
   const known = SETS; if (!known) await askSettings(); if (!UPD || !UPD.busy) UPD = SETS.update; openPop($("#settings-btn"), settingsNodes(SETS), "settings-pop"); if (known) freshSettings().catch(quietly);
-  api("GET", "/create/ears", undefined, { quiet: true }).then((e) => { CR.ears = e; voiceDraw(); }).catch(quietly);
+  api("GET", "/create/ears", undefined, { quiet: true }).then((e) => { CR.ears = e; voiceDraw(); }).catch(quietly); claudeLook().catch(quietly);
   if (!UPD.busy && Date.now() / 1000 - (UPD.checked || 0) > 120) api("POST", "/update/check", undefined, { quiet: true }).then(takeUpdate).catch(quietly);
 }
 
 function wireSettings() {
-  $("#settings-btn").onclick = () => openSettings().catch(quietly); $("#settings-btn").onpointerenter = () => { if (performance.now() - setsAt > 20000) askSettings().catch(quietly); }; setTimeout(() => { if (!SETS) askSettings().catch(quietly); }, 5000);
+  $("#settings-btn").onclick = () => openSettings().catch(quietly); $("#settings-btn").onpointerenter = () => { if (performance.now() - setsAt > 20000) askSettings().catch(quietly); }; setTimeout(() => { if (!SETS) askSettings().catch(quietly); }, 5000); setTimeout(() => claudeFirst().catch(quietly), 12000);
   $("#side-toggle").onclick = () => showBrowser(null, !document.body.classList.contains("browse"));
   $("#crt-toggle").onclick = () => CRT.toggle();
   if (localStorage.crtMode === "1") CRT.set("crt", false);

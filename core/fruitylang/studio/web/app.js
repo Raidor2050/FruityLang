@@ -604,7 +604,7 @@ async function ask(prompt) {
   try {
     const r = await api("POST", "/assistant", { prompt, focus: view === "playlist" ? (f ? f.full : "") : workingOn(), section: SECTION[view], model }, { quiet: true });
     if (r.instant) { setBusy(false); finished(r); }
-  } catch (e) { setBusy(false); say(e.message, [...(AI ? [] : [["Get Claude Code", () => api("POST", "/system/get_claude").catch(quietly)]]), ["Try again", () => ask(prompt)], ["Dismiss", dismiss]], { bad: true }); }
+  } catch (e) { setBusy(false); say(e.message, [...(AI ? [] : [["Get Claude Code", () => api("POST", "/system/get_claude").catch(quietly)], ["Copy a prompt for Claude", () => claudeLook().then(claudeWords).catch(quietly)]]), ["Try again", () => ask(prompt)], ["Dismiss", dismiss]], { bad: true }); }
 }
 /** What the open view is about, for its own prompt. */
 function workingOn() {

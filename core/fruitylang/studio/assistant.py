@@ -19,6 +19,7 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from fruitylang import ending
 from fruitylang.paths import fruity_home
 from fruitylang.setup.locate import claude_cli
 from fruitylang.studio import edits, instant
@@ -252,7 +253,7 @@ class Assistant:
             self.busy = False
 
     def _claude(self, exe: str, text: str, model: str) -> dict[str, Any]:
-        proc = subprocess.Popen(
+        proc = ending.run(
             command(exe, model=model, session=self._session, fake=self.studio.engine.fake),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -268,7 +269,7 @@ class Assistant:
         errors: list[str] = []
         drain = threading.Thread(target=lambda: errors.extend(proc.stderr or ()), daemon=True)
         drain.start()
-        timer = threading.Timer(TIMEOUT, proc.kill)
+        timer = threading.Timer(TIMEOUT, ending.end, (proc,))
         timer.start()
         result: dict[str, Any] | None = None
         try:
@@ -303,9 +304,7 @@ class Assistant:
 
     def cancel(self) -> dict[str, Any]:
         self._cancelled = True
-        if self._proc is not None:
-            with contextlib.suppress(OSError):
-                self._proc.kill()
+        ending.end(self._proc)
         return {"cancelled": self.busy}
 
     def forget(self) -> dict[str, Any]:

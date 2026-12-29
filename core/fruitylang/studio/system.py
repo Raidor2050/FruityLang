@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fruitylang import keeping
-from fruitylang.setup import locate
+from fruitylang.setup import claude_link, locate
 from fruitylang.studio import assets, assistant, suite
 
 if TYPE_CHECKING:
@@ -51,6 +51,8 @@ class System:
         self._script = _script_version()
         self._dead: tuple[float, bool] = (0.0, False)
         self._silent = 0  # probes in a row that got nothing back
+        self.fresh = False  # Claude Code was connected just now
+        self._cli: tuple[float, bool] = (-99.0, False)  # is Claude Code here, and when we looked
 
     # ── what's up ─────────────────────────────────────────────────────────
 
@@ -72,10 +74,27 @@ class System:
         return [_check("fl", True, "Simulated FL (no FL Studio needed)"), self._claude()]
 
     def _claude(self) -> Any:
-        if assistant.claude_cli():
-            return _check("claude", True, "Claude Code found")
+        if time.monotonic() - self._cli[0] > 20:  # looked for in a dozen places
+            self._cli = (time.monotonic(), assistant.claude_cli() is not None)
+        if self._cli[1]:
+            on = claude_link.linked()
+            return _check("claude", True, f"Claude Code {'connected' if on else 'found'}")
         text = "Claude Code isn't installed. Only the prompt needs it"
         return _check("claude", False, text, "get_claude", "Get Claude Code")
+
+    def claude(self, connect: bool | None = None) -> dict[str, Any]:
+        if connect is not None:
+            return (claude_link.connect if connect else claude_link.disconnect)()
+        fresh, self.fresh = self.fresh, False
+        return {**claude_link.state(), "fresh": fresh}
+
+    def meet_claude(self) -> None:
+        """At the start, beside everything else."""
+
+        def go() -> None:
+            self.fresh = claude_link.by_itself()
+
+        threading.Thread(target=go, name="fruity-claude", daemon=True).start()
 
     def _real(self) -> list[Any]:
         from fruitylang.bridge.rtmidi_transport import IN_PORT, OUT_PORT, list_ports

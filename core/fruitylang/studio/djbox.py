@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from fruitylang import ending
 from fruitylang.paths import fruity_home
 from fruitylang.studio import djclips, model
 from fruitylang.studio.djears import STAY, Ear, crew, fingerprint
@@ -193,7 +194,7 @@ def _start(job: dict[str, Any]) -> tuple[subprocess.Popen[bytes], Path]:
     quiet = 0
     if sys.platform == "win32":
         quiet = subprocess.CREATE_NO_WINDOW
-    p = subprocess.Popen(
+    p = ending.run(
         [sys.executable, *me, "--dj", str(at)], creationflags=quiet, close_fds=True,
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )  # fmt: skip
@@ -735,7 +736,7 @@ class Box:
                         self._heard(which, got, mark)
                 except Exception as e:
                     if ear is not None:
-                        ear.proc.kill()
+                        ending.end(ear.proc)
                         ear = None
                     if not self._over:
                         log.exception("listening to a song")
@@ -1210,8 +1211,7 @@ class Box:
                 self._save()
         self._cut()
         for p in list(self._procs):
-            if p.poll() is None:
-                p.kill()
+            ending.end(p)
 
 
 def _volumes_back() -> None:

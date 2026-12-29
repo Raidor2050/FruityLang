@@ -21,6 +21,8 @@ from multiprocessing import connection
 from pathlib import Path
 from typing import Any
 
+from fruitylang import ending
+
 log = logging.getLogger("fruitylang.dj")
 
 SLOW = 240  # seconds: no song takes this long, so something is stuck
@@ -114,7 +116,7 @@ class Ear:
             quiet = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS
         # one core each: several that each want all of them only stand in each other's way
         env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
-        self.proc = subprocess.Popen(
+        self.proc = ending.run(
             [sys.executable, *me, "--dj", str(job)], creationflags=quiet, close_fds=True, env=env,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )  # fmt: skip
@@ -126,7 +128,7 @@ class Ear:
                     return
                 except (FileNotFoundError, ConnectionRefusedError):
                     if self.proc.poll() is not None or time.monotonic() > end:
-                        self.proc.kill()
+                        ending.end(self.proc)
                         raise RuntimeError("The listener didn't start") from None
                     time.sleep(0.03)
         finally:

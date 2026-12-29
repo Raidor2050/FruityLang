@@ -189,6 +189,22 @@ def claude_cli() -> str | None:
     home = Path.home()
     places = [Path(found).parent / inner] if found else []
     places.append(home / ".local" / "bin" / ("claude.exe" if windows else "claude"))
+    if not windows:  # an app opened from the Finder has a PATH without any of these
+        places += [
+            home / ".claude/local/claude", Path("/opt/homebrew/bin/claude"),
+            Path("/usr/local/bin/claude"), home / ".npm-global/bin/claude",
+            home / ".volta/bin/claude", home / ".bun/bin/claude",
+        ]  # fmt: skip
+        inside = home / "Library/Application Support/Claude/claude-code"
+        places += [
+            p for p in (
+                _newest(home / ".nvm/versions/node", "*/bin/claude"),
+                _newest(inside, "*/claude.app/Contents/MacOS/claude"),
+                _newest(inside, "*/claude"),
+                _newest(home / ".vscode/extensions", "anthropic.claude-code-*/resources/**/claude"),
+                _newest(home / ".cursor/extensions", "anthropic.claude-code-*/resources/**/claude"),
+            ) if p is not None
+        ]  # fmt: skip
     if windows:
         roaming = Path(os.environ.get("APPDATA", home / "AppData/Roaming"))
         local = Path(os.environ.get("LOCALAPPDATA", home / "AppData/Local"))

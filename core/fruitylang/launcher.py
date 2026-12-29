@@ -203,11 +203,16 @@ def main(argv: list[str] | None = None) -> None:
         _hide_own_console()
         from fruitylang.cli import remote
 
+        os.environ["FRUITY_STAY"] = "1"  # wanted there without a window
         try:
             remote.ensure_daemon(fake=False)
         except remote.RpcError:
             sys.exit(1)
         sys.exit(0)
+    if args[:1] in (["--render"], ["--stems"], ["--dj"], ["--mix"]):
+        from fruitylang import ending
+
+        ending.with_parent()
     if args[:1] == ["--render"]:  # a song becoming files, beside the one that plays
         from fruitylang.studio.export import work
 
@@ -230,7 +235,9 @@ def main(argv: list[str] | None = None) -> None:
         _hide_own_console()  # the detached bootloader's child gets a fresh console: hide it
 
         daemon_main(args[1:])
-        return
+        from fruitylang import ending
+
+        ending.leave()
     if args and args[0] == "--console":  # the text console with a `fruity>` prompt
         sys.exit(console(fake="--fake" in args))
     if not args or args == ["--fake"]:  # double-click: the Studio, which sets everything up

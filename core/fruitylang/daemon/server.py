@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException
 
+from fruitylang import ending
 from fruitylang.daemon import api_v1
 from fruitylang.daemon.engine import Engine, EngineError
 
@@ -45,6 +46,7 @@ def create_app(
     *,
     on_shutdown: Callable[[], None] | None = None,
     on_startup: Callable[[], None] | None = None,
+    doors: ending.Doors | None = None,
 ) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -100,6 +102,13 @@ def create_app(
             if on_shutdown is not None:
                 on_shutdown()
             return {"ok": True, "result": {"stopping": True}}
+        if req.method in ("window.opened", "window.closed"):  # who has it open (ending.py)
+            stays, pid = True, int(req.params.get("pid", 0))
+            if doors is not None and req.method == "window.opened":
+                stays = doors.opened(pid)
+            elif doors is not None:
+                doors.closed(pid)
+            return {"ok": True, "result": {"stays": stays}}
         try:
             return {"ok": True, "result": engine.dispatch(req.method, req.params)}
         except EngineError as e:
@@ -130,8 +139,7 @@ def create_app(
         q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
         sockets.add(q)
         try:
-            while True:
-                await socket.send_json(await q.get())
+            await api_v1.pass_on(socket, q)
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
