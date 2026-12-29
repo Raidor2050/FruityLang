@@ -362,7 +362,7 @@ D, LAYERS, HEADS, FF = 144, 4, 6, 576
 F = np.float32
 
 
-def fresh(n_in: int, n_out: int, seed: int = 1) -> dict[str, Any]:
+def newborn(n_in: int, n_out: int, seed: int = 1) -> dict[str, Any]:
     r = np.random.default_rng(seed)
 
     def m(a: int, b: int, s: float) -> Any:
@@ -609,7 +609,7 @@ def train(minutes: float) -> None:
 
         ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
     words, end = Words(), time.time() + minutes * 60
-    p, start = fresh(len(words.known), len(words.out)), 0
+    p, start = newborn(len(words.known), len(words.out)), 0
     opt = Adam(p)
     last = WORK / "last.npz"
     if last.is_file():
@@ -700,7 +700,7 @@ def fresh() -> None:
     c = Corpus(11)
     book = [c.sample()[0].split() for _ in range(60000)]
     runs = {tuple(s[i : i + 4]) for s in book for i in range(len(s) - 3)}
-    small = set("a an the i im me my it its is are be to of in on at for and that this so some can we".split())  # fmt: skip # noqa: E501, SIM905
+    small = set("a an the i im me my it its is are be to of in on at for and that this so some can we".split())  # fmt: skip # noqa: SIM905
     bags = {frozenset(w for w in s if w not in small) for s in book}
     kept: list[str] = []
     for line in at.read_text("utf-8").splitlines():
@@ -708,7 +708,7 @@ def fresh() -> None:
             kept.append(line)
             continue
         said = line.split("=>")[0].split()
-        run = next((said[i : i + 4] for i in range(len(said) - 3) if tuple(said[i : i + 4]) in runs), None)  # fmt: skip # noqa: E501
+        run = next((said[i : i + 4] for i in range(len(said) - 3) if tuple(said[i : i + 4]) in runs), None)  # fmt: skip
         mine = {w for w in said if w not in small}
         near = max((b for b in bags if b), key=lambda b: len(mine & b) / len(mine | b))
         much = len(mine & near) / (len(mine | near) or 1)

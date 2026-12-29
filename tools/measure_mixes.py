@@ -48,7 +48,8 @@ def main() -> None:
             RAW.write_text(json.dumps(raw), encoding="utf-8")
             shares = " ".join(f"{k} {10 * np.log10(v + 1e-4):6.1f}" for k, v in m["bands"].items())
             hid = ", ".join(f"{r['who']}<{r['by']} {r['much']}" for r in got["hides"][:4])
-            print(f"{genre:11} {m['lufs']:6.1f} {m['peak']:5.1f}  {shares}  wide {m['wide']}  {hid}", flush=True)  # fmt: skip
+            print(f"{genre:11} {m['lufs']:6.1f} {m['peak']:5.1f}  {shares}  wide {m['wide']}"
+                  f"  {hid}", flush=True)  # fmt: skip
     if len(rows) >= 8:
         card(raw)
 

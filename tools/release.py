@@ -106,11 +106,20 @@ def site(version: str) -> None:
     run("git", "push", "origin", "HEAD")
 
 
+ASK_RUN = r'(.[0] // {}) | "\(.databaseId // "") \(.conclusion // "")"'
+
+
 def wait_for_mac(tag: str, minutes: int = 90) -> None:
     """tools/mac_card.py makes the release the latest one when the Mac's files are in it."""
+    asked = 0
     for _ in range(minutes * 2):
         if read("gh", "release", "view", tag, "--json", "isPrerelease") == '{"isPrerelease":false}':
             return
+        look = ("gh", "run", "list", "-w", "mac.yml", "-b", tag, "-L", "1", "--json")
+        run_id, _, how = read(*look, "databaseId,conclusion", "-q", ASK_RUN).partition(" ")
+        if how == "failure" and asked < 3:  # often there is only no Mac free at that moment
+            asked += 1
+            run("gh", "run", "rerun", run_id, "--failed")
         time.sleep(30)
     raise SystemExit(f"{tag} waits for its Mac files: see the `mac` workflow on GitHub")
 
