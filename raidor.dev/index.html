@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Raiyan Kabir: things you can play</title>
+<meta name="description" content="Raiyan Kabir builds music studios, fidget toys, shader labs and walkable rooms. Play with a piece of each one here.">
+<meta name="theme-color" content="#f9b62c">
+<link rel="canonical" href="https://raidor.dev/">
+<meta property="og:title" content="Raiyan Kabir: things you can play">
+<meta property="og:description" content="A music studio, a pocketful of fidget toys, a shader lab, a walkable room. Play with a piece of each.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raidor.dev/">
+<meta property="og:image" content="https://raidor.dev/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23f04a2a'/%3E%3Cpath d='M9 25V7h9a6 6 0 0 1 2 11.600l4 6.400h-6l-3.400-6H14v6zm5-10.500h3.500a1.700 1.700 0 0 0 0-3.500H14z' fill='%23fff3dc'/%3E%3C/svg%3E">
+<link rel="preload" href="/src/fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<a class="skip" href="#fruitylang">Skip to the projects</a>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header>
+  <a class="logo" href="#top">raidor.dev</a>
+  <button id="sound" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/><path class="off" d="m17 9.500 5 5m0-5-5 5"/></svg><span>Sound on</span></button>
+  <a class="btn" href="https://github.com/Raidor2050">GitHub</a>
+</header>
+
+<main id="top">
+  <section id="hello" data-bg="#f9b62c" data-ink="#1d1033" data-toy="letters" data-name="Hello">
+    <div class="pin hero">
+      <div class="stage" data-hint="Press the letters"><b class="ghost" aria-hidden="true">RAIDOR</b></div>
+      <div class="copy">
+        <h1>I’m Raiyan.<br>I build things you can&nbsp;play.</h1>
+        <p>A music studio, a pocketful of fidget toys, a shader lab, a room you can walk through. There’s a working piece of each one below, and they’re all in tune with each other.</p>
+        <p class="links"><a class="btn" href="#fruitylang">Start playing</a><a href="https://github.com/Raidor2050">See my GitHub</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="fruitylang" data-bg="#1d1033" data-ink="#fff3dc" data-toy="pads" data-name="FruityLang">
+    <div class="pin">
+      <div class="stage" data-hint="Tap the pads to change the beat"></div>
+      <div class="copy">
+        <h2>FruityLang</h2>
+        <p>A full music studio for Windows and Mac, on its own sound engine. Say what the song should be and it lands on the playlist as notes you can move.</p>
+        <div class="controls"><button type="button" class="btn" data-do="play" aria-pressed="false">Play the beat</button><button type="button" data-do="shuffle">New beat</button></div>
+        <p class="links"><a href="https://raidor2050.github.io/FruityLang/">Download it</a><a href="https://github.com/Raidor2050/FruityLang">Code</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="fidget" data-bg="#ff7eb0" data-ink="#1d1033" data-toy="pops" data-name="Fidget app">
+    <div class="pin flip">
+      <div class="stage" data-hint="Drag across the bubbles"></div>
+      <div class="copy">
+        <h2>The fidget app</h2>
+        <p>More than a hundred small toys for Android: bubble wrap, a lava lamp, a padlock to crack by feel, a cloud chamber. No ads, no streaks, no accounts, no notifications.</p>
+        <div class="controls"><button type="button" class="btn" data-do="all">Pop them all</button></div>
+        <p class="links"><a href="https://github.com/Raidor2050/fidget-app">Get the app and read more</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="indie-room" data-bg="#4fc7b5" data-ink="#1d1033" data-toy="room" data-name="The Indie Room">
+    <div class="pin">
+      <div class="stage" data-hint="Drag to turn it, tap to shake it"></div>
+      <div class="copy">
+        <h2>The Indie Room</h2>
+        <p>A website for a co-working space and events venue in Dhaka, with a first-person tour you can walk through, in a browser or a VR headset. This is the tour’s own 3D model with the ceiling off.</p>
+        <div class="controls"><button type="button" class="btn" data-do="shake">Shake the furniture</button></div>
+        <p class="links"><a href="https://application-rho-lyart.vercel.app/">Visit the site</a><a href="https://github.com/Raidor2050/TheIndieRoom">Code</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="animesh" data-bg="#3d1fa8" data-ink="#fff3dc" data-toy="blob" data-name="AniMesh">
+    <div class="pin flip">
+      <div class="stage" data-hint="Poke it, or play the beat and watch"></div>
+      <div class="copy">
+        <h2>AniMesh</h2>
+        <p>A shader lab for live visuals. It listens to a microphone, a tab or a file, finds the beat and drives more than 40 shaders with it. This one is listening to the sounds on this page.</p>
+        <div class="controls"><button type="button" class="btn" data-do="next">Next shader</button><button type="button" data-do="play" aria-pressed="false">Play the beat</button></div>
+        <p class="links"><a href="https://animesh-orcin.vercel.app/">Open the lab</a><a href="https://github.com/Raidor2050/AniMesh">Code</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="chordbook" data-bg="#ff5f3a" data-ink="#1d1033" data-toy="strings" data-name="Chordbook">
+    <div class="pin">
+      <div class="stage" data-hint="Strum across the strings"></div>
+      <div class="copy">
+        <h2>Chordbook</h2>
+        <p>A shared guitar songbook. Look up a song, see its chords drawn for your fingers, and find the notes to solo with. Pick a chord and strum it.</p>
+        <div class="controls chords" role="group" aria-label="Chords"><button type="button" data-do="G">G</button><button type="button" data-do="D">D</button><button type="button" data-do="Em">Em</button><button type="button" data-do="Cadd9">Cadd9</button><button type="button" data-do="Am">Am</button></div>
+        <p class="links"><a href="https://raidor2050.github.io/Chordbook/">Open the songbook</a><a href="https://github.com/Raidor2050/Chordbook">Code</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="echorepos" data-bg="#0d2f8c" data-ink="#fff3dc" data-toy="stars" data-name="EchoRepos">
+    <div class="pin flip">
+      <div class="stage" data-hint="Touch a dot, drag to spin"></div>
+      <div class="copy">
+        <h2>EchoRepos</h2>
+        <p>A way into open source: over 700 hand-picked repositories, a quiz that finds yours and lessons for beginners. Every dot here is one of them, grouped by ecosystem and sized by its stars.</p>
+        <div class="controls"><button type="button" class="btn" data-do="random">Pick one for me</button></div>
+        <p id="repo" aria-live="polite"></p>
+        <p class="links"><a href="https://raidor2050.github.io/EchoRepos/">Explore them all</a><a href="https://github.com/Raidor2050/EchoRepos">Code</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="more" data-bg="#b9e04c" data-ink="#1d1033" data-toy="shelf" data-name="More work">
+    <div class="pin">
+      <div class="stage" data-hint="Swipe to spin the shelf"></div>
+      <div class="copy">
+        <h2>More from the shelf</h2>
+        <ul id="shelf">
+          <li><a href="https://github.com/Raidor2050/caltrack-apps"><b>CalTrack</b> Meals, groceries and a food budget for two people who share a kitchen</a></li>
+          <li><a href="https://github.com/Raidor2050/TaxDiba"><b>Tax Diba?</b> Bangladesh income tax returns, explained in English and Bangla</a></li>
+          <li><a href="https://github.com/Raidor2050/OCRBangla"><b>OCRBangla</b> Reads Bangla text out of pictures, in the browser</a></li>
+          <li><a href="https://github.com/Raidor2050/EchoSheets"><b>EchoSheets</b> A spreadsheet that previews every AI change first</a></li>
+          <li><a href="https://github.com/Raidor2050/EchoTools"><b>EchoTools</b> A software directory for humans and for agents</a></li>
+          <li><a href="https://github.com/Raidor2050/LLWho"><b>LLWho?</b> Shows what sits between you and an AI model</a></li>
+          <li><a href="https://raidor2050.github.io/thearchive/"><b>The Archive</b> My career as a tiny pixel adventure</a></li>
+          <li><a href="https://raidor2050.github.io/FZdesignprotosite/"><b>FZ Design</b> A website for an interior design studio</a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="end" data-bg="#f9b62c" data-ink="#1d1033" data-toy="dev" data-name="GitHub">
+    <div class="pin hero">
+      <div class="stage" data-hint="These ones play too"><b class="ghost" aria-hidden="true">.DEV</b></div>
+      <div class="copy">
+        <h2>The rest is on GitHub.</h2>
+        <p>I work in affiliate marketing, partnerships and growth, and I make instruments, toys and tools. Most of it is open for you to read.</p>
+        <p class="links"><a class="btn" href="https://github.com/Raidor2050">github.com/Raidor2050</a><a href="#top">Back to the letters</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav id="rail" aria-label="Projects"></nav>
+<div id="hint" aria-hidden="true"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
