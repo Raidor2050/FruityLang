@@ -166,9 +166,10 @@ class _Window:
         if WINDOWS:
             return bool(self.handle) and self._k.WaitForSingleObject(self.handle, 0) != 0
         # one this engine started itself stays listed after its end until somebody asks how it ended
-        with contextlib.suppress(OSError):
-            if os.waitpid(self.pid, os.WNOHANG)[0] == self.pid:
-                return False
+        if sys.platform != "win32":
+            with contextlib.suppress(OSError):
+                if os.waitpid(self.pid, os.WNOHANG)[0] == self.pid:
+                    return False
         try:
             os.kill(self.pid, 0)
         except ProcessLookupError:
