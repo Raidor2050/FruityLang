@@ -14,14 +14,20 @@ function hiStart(root) {
   name.ariaLabel = "FruityLang"; name.append(...[..."FruityLang"].map((c, i) => { const n = el("i", "", c); n.style.setProperty("--i", i); return n; }));
   text.append(name, el("p", "hi-day", `${hello}${hello.endsWith("?") ? "" : "."} ${line}`), go); root.replaceChildren(cv, text); root.classList.add("awake");
   const g = cv.getContext("2d"); let W = 0, H = 0, raf = 0, left = 0, over = false, mx = 0, my = 0;
-  const size = () => { const d = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }; size(); addEventListener("resize", size);
+  let near = false, last = 0;  // near: only the part of the window where something still moves, and less often
+  const size = () => {
+    const d = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; const R = Math.min(74, H * .1), s = near ? Math.ceil(R * 9.8 + 40) : 0, x = near ? Math.round((W - s) / 2) : 0, y = near ? Math.round(H / 2 - Math.min(118, H * .16) - s / 2) : 0;
+    cv.width = (s || W) * d; cv.height = (s || H) * d; cv.style.cssText = near ? `left:${x}px;top:${y}px;width:${s}px;height:${s}px` : ""; g.setTransform(d, 0, 0, d, -x * d, -y * d);
+  }; size(); addEventListener("resize", size);
   const out = (x) => 1 - (1 - x) ** 3, mid = (x) => x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2, part = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   const spring = (x) => x <= 0 ? 0 : 1 - Math.exp(-6 * x) * Math.cos(11 * x);
   const drops = Array.from({ length: 34 }, (_, i) => ({ a: i * 2.39996, v: 90 + (i * 53) % 210, r: 1.2 + (i * 7) % 5 / 1.7, c: HI_RINGS[i % 3][0] }));
   const from = performance.now() - (calm ? 4000 : 0);
 
   function draw(now) {
+    if (near && !left && now - last < 30) { raf = requestAnimationFrame(draw); return; } last = now;
     const t = (now - from) / 1000, bye = left ? part((now - left) / 1000, 0, calm ? .01 : .62) : 0, R0 = Math.min(74, H * .1);
+    if (near !== (t > 3.4 && !left)) { near = !near; size(); }
     g.clearRect(0, 0, W, H);
     const bend = mid(part(t, .75, 1.6)), full = spring(part(t, 1.5, 3) * 1.5), up = mid(part(t, 1.5, 2.3));
     let cx = W / 2 + mx * 10 * up, cy = H / 2 - up * Math.min(118, H * .16) + my * 8 * up, R = R0;

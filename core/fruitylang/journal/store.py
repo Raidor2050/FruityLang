@@ -75,6 +75,7 @@ class Journal:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=NORMAL")  # WAL: no fsync per commit, still crash-safe
         self._db.executescript(SCHEMA)
+        self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # what a killed one left beside it
         self._migrate()
 
     def _migrate(self) -> None:

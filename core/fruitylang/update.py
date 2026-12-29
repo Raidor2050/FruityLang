@@ -3,7 +3,8 @@
 The GitHub repo is the hub. ``tools/release.py`` publishes a release holding ``FruityLang.exe``;
 every installed copy looks at the latest release and offers it. A download is only used if its
 SHA-256 matches the one GitHub lists and the new program starts and reports its version. The old
-exe stays next to it until the new one has run, and comes back if anything goes wrong.
+exe stays next to it until the new one has run, and comes back if anything goes wrong. What is
+downloaded is one file that brings the program and its folder of parts (folder.py, carrier.py).
 """
 
 from __future__ import annotations
@@ -25,7 +26,10 @@ from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
-from fruitylang import __version__, mac
+from fruitylang import __version__, folder, mac
+from fruitylang.folder import NO_WINDOW as _NO_WINDOW
+from fruitylang.folder import UpdateError, clean_env, note, read_from, swap
+from fruitylang.folder import patiently as _patiently
 from fruitylang.paths import home_dir
 
 REPO = "Raidor2050/FruityLang"
@@ -35,7 +39,6 @@ EVERY = 3600.0
 INSTALLER = f"https://github.com/{REPO}/releases/latest/download/" + (
     f"FruityLang-Mac-{mac.chip()}.dmg" if mac.ON else "Install.FruityLang.exe"
 )
-_NO_WINDOW = 0x08000000
 
 
 def latest_url() -> str:
@@ -48,10 +51,6 @@ def parse(version: str) -> tuple[int, ...]:
 
 def frozen() -> bool:
     return bool(getattr(sys, "frozen", False))
-
-
-class UpdateError(ValueError):
-    """Something the person can read."""
 
 
 class NothingYet(UpdateError):
@@ -126,41 +125,11 @@ def fetch_latest() -> dict[str, Any]:
     }
 
 
-def note(text: str) -> None:
-    """A line in run/update.log, so a PC where updating fails can say why."""
-    with contextlib.suppress(OSError):
-        f = Path(home_dir()) / "run" / "update.log"
-        f.parent.mkdir(parents=True, exist_ok=True)
-        if f.is_file() and f.stat().st_size > 200_000:
-            f.unlink()
-        with open(f, "a", encoding="utf-8") as out:
-            out.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {__version__}: {text}\n")
-
-
-def _patiently(do: Callable[[], Any], seconds: float = 20.0) -> Any:
-    """Antivirus programs hold a new file for a moment to look at it: try until they let go."""
-    end = time.monotonic() + seconds
-    while True:
-        try:
-            return do()
-        except PermissionError:
-            if time.monotonic() > end:
-                raise
-            time.sleep(0.25)
-
-
 def place_for(target: Path) -> Path:
     """Where the download goes: beside the program. One that got stuck may still be in use."""
     if mac.ON:
         return mac.place()
-    for name in ("new", *(f"new{i}" for i in range(1, 9))):
-        spot = target.with_name(f"{target.stem}.{name}.exe")
-        try:
-            spot.unlink(missing_ok=True)
-            return spot
-        except OSError:
-            continue
-    return target.with_name(f"{target.stem}.new9.exe")
+    return folder.free_name(target)
 
 
 def download(release: dict[str, Any], dest: Path, progress: Callable[[float], None]) -> Path:
@@ -204,11 +173,6 @@ def download(release: dict[str, Any], dest: Path, progress: Callable[[float], No
             dest.unlink(missing_ok=True)
         raise UpdateError("The download didn't match its fingerprint, so it was thrown away")
     return dest
-
-
-def clean_env() -> dict[str, str]:
-    """A one-file build must unpack its own copy, not borrow ours (it goes when we exit)."""
-    return {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
 
 
 BLOCKED = {  # what Windows says when something on the PC keeps a program from starting
@@ -258,38 +222,6 @@ def _end(p: subprocess.Popen[Any]) -> None:
         p.wait(5)
 
 
-def swap(target: Path, new: Path) -> Path:
-    """Put `new` where `target` is. Windows can rename a running exe, just not overwrite it."""
-    old = target.with_name(target.stem + ".old.exe")
-    for attempt in range(20):  # a leftover from last time may still be in use
-        try:
-            old.unlink(missing_ok=True)
-            break
-        except OSError:
-            old = target.with_name(f"{target.stem}.old{attempt}.exe")
-    try:
-        _patiently(lambda: os.replace(target, old))
-        try:
-            _patiently(lambda: os.replace(new, target))
-        except OSError:
-            _patiently(lambda: os.replace(old, target))
-            raise
-    except OSError as e:
-        note(f"swapping failed: {e}")
-        raise UpdateError(f"Windows wouldn't replace FruityLang.exe ({e.strerror})") from None
-    if frozen() and target.resolve() == Path(sys.executable).resolve():
-        _read_from(old)
-    return old
-
-
-def _read_from(exe: Path) -> None:
-    """This program still loads parts of itself from its own file, which just moved."""
-    with contextlib.suppress(Exception):
-        import pyimod02_importers as loader  # pyright: ignore
-
-        loader.pyz_archive._filename = str(exe)  # pyright: ignore
-
-
 def hold() -> None:
     """This program loads parts of itself from its own file, when they're first needed. That file
     can be put aside for a newer one while it runs (an update, a new build): then the parts come
@@ -335,14 +267,7 @@ def tidy(target: Path) -> bool:
     """Remove what updates leave beside the program. False: something still holds a file."""
     if mac.ON:
         return mac.tidy()
-    clean = True
-    for kind in ("old", "new"):
-        for f in target.parent.glob(f"{target.stem}.{kind}*.exe"):
-            try:
-                f.unlink()
-            except OSError:
-                clean = False
-    return clean
+    return folder.tidy(target)
 
 
 def tidy_later(target: Path) -> None:
@@ -371,18 +296,40 @@ def apply_file(source: Path, target: Path | None = None) -> str:
         version = mac.swap(source)
         old = target.parents[2].with_name(".FruityLang-old.app") / mac.EXE
         if frozen() and target.resolve() == Path(sys.executable).resolve():
-            _read_from(old)
+            read_from(old)
         return version
     new = source if source.name.startswith(f"{target.stem}.new") else place_for(target)
     if source.resolve() != new.resolve():
         shutil.copyfile(source, new)
+    real = new
     try:
         version = probe(new)
-        swap(target, new)
+        real = unfold(new, target.parent, version)
+        if real != new:
+            probe(real)
+        swap(target, real)
     finally:
-        with contextlib.suppress(OSError):
-            new.unlink(missing_ok=True)
+        for f in (new, real):
+            with contextlib.suppress(OSError):
+                f.unlink(missing_ok=True)
     return version
+
+
+def unfold(carrier: Path, to: Path, version: str) -> Path:
+    """Its parts go to `to`, and the program comes out beside them, not in place yet."""
+    if parse(version) < (0, 41):  # one file, which is the program itself
+        return carrier
+    r = subprocess.run(
+        [str(carrier), "--unfold", str(to)], capture_output=True, text=True, check=False,
+        stdin=subprocess.DEVNULL, env=clean_env(), timeout=900,
+        encoding="utf-8", errors="replace", creationflags=_NO_WINDOW if os.name == "nt" else 0,
+    )  # fmt: skip
+    said = (r.stdout.strip().splitlines() or [""])[-1]
+    if r.returncode or not Path(said).is_file():
+        note(f"unfolding ended with {r.returncode}: {said[:200]} {r.stderr[-300:]}")
+        no = "The new version couldn't be unpacked, so nothing was changed"
+        raise UpdateError(f"{said}, so nothing was changed" if r.returncode == 3 else no)
+    return Path(said)
 
 
 # ── restarting ─────────────────────────────────────────────────────────────

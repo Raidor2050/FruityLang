@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("fruitylang.keyboard")
 
 LOOK = 2.0  # s between looks for a keyboard that was plugged in
-ASK = 0.006  # s between questions what was played
+ASK = 0.006  # s: what is played this close together is told together
 
 
 class Keyboard:
@@ -94,8 +94,8 @@ class Keyboard:
         return self.native and not (self.away and bool(self.studio.engine.look_for_fl()))
 
     def _run(self) -> None:
-        here, looked = self.studio.here, 0.0
-        while not self._stop.wait(ASK if self.names else 0.25):
+        here, looked, told = self.studio.here, 0.0, 0.0
+        while not self._stop.wait(0 if self.names else 0.25):
             try:
                 if time.monotonic() - looked > LOOK:
                     looked = time.monotonic()
@@ -104,7 +104,10 @@ class Keyboard:
                         self.names = names
                         self.decks = [here.decks(i) for i in range(len(names))]
                         self.studio.emit({"event": "keyboards", **self.state()})
-                rows = here.played() if self.names else []
+                if not self.names or not here.wait_played(250):
+                    continue
+                self._stop.wait(ASK if time.monotonic() - told < 0.05 else 0)
+                told, rows = time.monotonic(), here.played()
                 if rows:
                     self.studio.emit(
                         {"event": "midi", "to": self._to,

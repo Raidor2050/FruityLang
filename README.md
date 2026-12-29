@@ -145,7 +145,7 @@ FruityLang notices FL starting or quitting by itself, even when FL is minimised.
 
 ```sh
 cd core
-uv run python ../tools/build_exe.py      # -> dist/FruityLang.exe (~35 MB)
+uv run python ../tools/build_exe.py      # -> dist/FruityLang.exe (~58 MB, brings its parts)
 ```
 
 Double-click `FruityLang.exe` for a console: it starts the background daemon, waits for FL, and

@@ -11,11 +11,12 @@ import logging
 import threading
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import quote
 
 from fruitylang.cli import remote
 
 EVERY, WAIT, MISSES = 5.0, 5.0, 4  # stuck for about 40 s: no engine is that busy
-UNSAVED = "typeof unsaved === 'function' && unsaved() ? JSON.stringify(P) : ''"
+UNSAVED = "typeof unsaved === 'function' && unsaved() ? JSON.stringify([BASE, P]) : ''"
 log = logging.getLogger("fruitylang.studio")
 
 
@@ -65,26 +66,37 @@ class KeepAlive:
 
     def revive(self, card: dict[str, Any]) -> None:
         self.misses = 0
-        left = self._unsaved()
+        left = self._unsaved(3)
         remote.end_stuck(card)
         address = self.url()  # starts another
         self.card = remote.read_card(self.fake)
         if left and self.card:
-            try:
-                remote.put(self.card, "/api/v1/studio", left)
-            except (OSError, remote.RpcError) as e:
-                log.warning("what wasn't saved yet couldn't be handed over: %s", e)
+            self._hand_over(self.card, "", left[1])  # a new engine knows no earlier copies
         self.revived += 1
         log.warning("the engine stood still and was started again")
         self.show(address)
 
-    def _unsaved(self) -> bytes:
+    def last_word(self) -> None:
+        """The window is closing: an edit of the last moment is saved from here, since the page's
+        own request may end with it."""
+        card, left = self.card or remote.read_card(self.fake), self._unsaved(1.5)
+        if left and card:
+            self._hand_over(card, left[0], left[1])
+
+    def _hand_over(self, card: dict[str, Any], base: str, song: bytes) -> None:
+        try:
+            remote.put(card, f"/api/v1/studio?base={quote(base)}", song)
+        except (OSError, remote.RpcError) as e:
+            log.warning("what wasn't saved yet couldn't be handed over: %s", e)
+
+    def _unsaved(self, patience: float) -> tuple[str, bytes] | None:
+        """(the copy it started from, the song), or None when all is saved."""
         got: list[Any] = []
         t = threading.Thread(target=lambda: got.append(self.ask(UNSAVED)), daemon=True)
         t.start()
-        t.join(3)  # a page that hangs too has nothing to give
-        text = got[0] if got else ""
+        t.join(patience)  # a page that hangs too has nothing to give
         try:
-            return text.encode() if isinstance(text, str) and json.loads(text) else b""
-        except ValueError:
-            return b""
+            base, song = json.loads(got[0]) if got and got[0] else ("", None)
+            return (str(base), json.dumps(song).encode()) if song else None
+        except (ValueError, TypeError):
+            return None

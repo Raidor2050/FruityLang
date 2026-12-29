@@ -3,9 +3,11 @@
     cd core
     uv run python ../tools/build_exe.py            # -> dist/FruityLang.exe
 
-One file holds the console (double-click), the `fruity` CLI (any arguments)
-and the daemon (`--daemon`, started by the CLI). The FL-side scripts ship
-inside it, so `FruityLang.exe setup` installs them without the source tree.
+The program is small and has a folder of parts beside it, so it starts at once
+(fruitylang/folder.py). What is published is one file that brings both: the
+carrier (fruitylang/carrier.py). The program holds the Studio, the `fruity` CLI
+(any arguments) and the daemon (`--daemon`). The FL-side scripts ship inside it,
+so `FruityLang.exe setup` installs them without the source tree.
 """
 
 from __future__ import annotations
@@ -218,11 +220,9 @@ def main() -> int:
                 str(write_icns(WORK / "fruitylang.icns")),
             ]
             if mac
-            # it unpacks into FruityLang's own folder, which can be on another drive (keeping.py)
             else [
-                "--onefile",
-                "--runtime-tmpdir",
-                r"%USERPROFILE%\FruityLang\cache\app",
+                "--contents-directory",
+                f"FruityLang-{__version__}",
                 "--console",
                 "--icon",
                 str(icon),
@@ -233,7 +233,7 @@ def main() -> int:
         "--name",
         "FruityLang",
         "--distpath",
-        str(DIST),
+        str(DIST if mac else WORK / "whole"),
         "--workpath",
         str(WORK),
         "--specpath",
@@ -322,13 +322,43 @@ def main() -> int:
             except OSError:
                 continue
     print("building FruityLang.exe ...", flush=True)
-    result = subprocess.run(args, cwd=CORE, check=False)
-    if result.returncode:
-        return result.returncode
-    exe = DIST / ("FruityLang.exe" if sys.platform == "win32" else "FruityLang")
+    code = subprocess.run(args, cwd=CORE, check=False).returncode
+    if code or (code := build_carrier(WORK / "whole" / "FruityLang", icon, version_file)):
+        return code
     shutil.rmtree(WORK / "FruityLang", ignore_errors=True)
-    print(f"built {exe} ({exe.stat().st_size / 1e6:.1f} MB)")
+    print(f"built {made} ({made.stat().st_size / 1e6:.1f} MB)")
     return 0
+
+
+def build_carrier(whole: Path, icon: Path, version_file: Path) -> int:
+    """One file with the program and its parts in it, packed."""
+    import tarfile
+
+    payload = WORK / "FruityLang.tar.xz"
+    parts = next(whole.glob("FruityLang-*"))
+    with tarfile.open(payload, "w:xz", preset=6) as tar:
+        tar.add(whole / "FruityLang.exe", "FruityLang.exe")
+        for f in sorted(parts.rglob("*"), key=lambda f: (f.suffix, f.name)):
+            if f.is_file():
+                tar.add(f, f.relative_to(parts).as_posix())
+    entry = WORK / "carrier_entry.py"
+    entry.write_text(
+        "import sys\n\nfrom fruitylang.carrier import main\n\nsys.exit(main())\n", encoding="utf-8"
+    )
+    leave = ("ssl", "_ssl", "_hashlib", "socket", "asyncio", "email", "http", "xml", "unittest",
+             "multiprocessing", "numpy", "tkinter")  # fmt: skip
+    cmd: list[str] = [
+            sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--console",
+            # it unpacks into FruityLang's own folder, which can be on another drive (keeping.py)
+            "--runtime-tmpdir", r"%USERPROFILE%\FruityLang\cache\app",
+            "--icon", str(icon), "--version-file", str(version_file), "--name", "FruityLang",
+            "--distpath", str(DIST), "--workpath", str(WORK / "carrier"),
+            "--specpath", str(WORK / "carrier"), "--paths", str(CORE),
+            "--add-data", f"{payload}{SEP}fruitylang",
+            *[x for name in leave for x in ("--exclude-module", name)],
+            str(entry),
+    ]  # fmt: skip
+    return subprocess.run(cmd, cwd=CORE, check=False).returncode
 
 
 if __name__ == "__main__":

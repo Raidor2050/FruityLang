@@ -44,7 +44,12 @@ def file_for(name: str) -> Path:
 def read(path: Path) -> model.Project:
     """A saved song. Unlike the open one, a damaged file is said to be damaged and left alone."""
     try:
-        return model.Project.model_validate(json.loads(path.read_text(encoding="utf-8")))
+        doc: Any = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(doc, dict) or not isinstance(doc.get("patterns"), list):  # type: ignore
+            raise TypeError
+        return model.Project.model_validate(doc)
+    except TypeError:
+        raise ValueError(f"{path.name} isn't a FruityLang song") from None
     except FileNotFoundError:
         raise ValueError(f"{path.name} isn't there any more") from None
     except ValueError:

@@ -96,3 +96,10 @@ def test_damaged_and_foreign_files_are_left_alone(app: Any, tmp_path: Path) -> N
 def test_any_name_makes_a_file(name: str) -> None:
     path = songs.file_for(name)
     assert path.parent == songs.folder() and not songs.WINDOWS.fullmatch(path.stem)
+
+
+def test_a_file_that_is_no_song_is_not_opened_as_an_empty_one(tmp_path: Path) -> None:
+    for body in ("{}", "[]", "7", '{"name": "x"}'):
+        (tmp_path / "x.flang").write_text(body)
+        with pytest.raises(ValueError, match="isn't a FruityLang song"):
+            songs.read(tmp_path / "x.flang")

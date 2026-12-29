@@ -115,6 +115,7 @@ class Studio:
         kit = "" if engine.fake else first_kit()  # so a first song sounds, with nothing else here
         self.project = model.load(self.path) if self.path.is_file() else model.starter(kit)
         self._library: list[assets.Sound] | None = None
+        self._looked = False  # through the folders themselves, since the start
         self.lock = threading.RLock()
         self.rev = 0
         self._fits = 0  # which change of tempo the clips are being fitted to
@@ -968,11 +969,28 @@ class Studio:
         """A file was added: look again next time."""
         self._library = None
 
+    def _scan(self) -> list[assets.Sound]:
+        from fruitylang.setup.install import find_fl_user_dir
+
+        found = assets.library(find_fl_user_dir(None))
+        assets.remember(found)
+        return found
+
+    def _look_again(self, before: list[assets.Sound]) -> None:
+        now = self._scan()
+        if self._library is before and now != before:
+            self._library = now
+            self.emit({"event": "library"})
+
     def library(self, *, refresh: bool = False) -> list[dict[str, Any]]:
         if self._library is None or refresh:
-            from fruitylang.setup.install import find_fl_user_dir
-
-            self._library = assets.library(find_fl_user_dir(None))
+            before = None if refresh or self._looked else assets.remembered()
+            self._looked = True
+            if before is None:
+                self._library = self._scan()
+            else:  # looking through thousands of files takes seconds: first what there was
+                self._library = before
+                threading.Thread(target=self._look_again, args=(before,), daemon=True).start()
         return [*(s.as_dict() for s in self._library), *pools.listing()]
 
     def rack(self) -> list[dict[str, Any]]:

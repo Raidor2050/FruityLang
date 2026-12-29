@@ -117,6 +117,10 @@ void speak() {  // opens the speakers, and again when they change; the music is 
             int64_t since = ticks();
             for (late = 0; ok && live.go && !live.again;) {
                 usleep(15000);
+                if (nap()) {
+                    AudioOutputUnitStop(unit), doze(look), live.quiet = 0;
+                    if (live.go && AudioOutputUnitStart(unit) != noErr) break;
+                }
                 if (look.exchange(false)) {
                     Float64 r = 0;
                     if (pick() != dev || !ask(dev, rated, r) || r != rate) break;

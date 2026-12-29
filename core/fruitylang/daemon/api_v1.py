@@ -25,6 +25,7 @@ from pydantic import ValidationError
 from fruitylang import __version__
 from fruitylang.bridge.client import Unsupported
 from fruitylang.daemon.engine import Engine, EngineError
+from fruitylang.daemon.pages import KEEP, Pages
 from fruitylang.studio import (
     assets,
     controllers,
@@ -196,6 +197,9 @@ log = logging.getLogger("fruityd")
 
 
 NOT_A_NUMBER = re.compile(r"(int|float)\(\) argument must be|cannot convert float")
+OF_ANOTHER_KIND = re.compile(  # a number where a list goes, a list where a name goes
+    r"'\w+' object is not (iterable|a mapping|subscriptable)|unhashable type: '(list|dict)'"
+)
 
 
 def refuse(status: int, code: str, message: str) -> JSONResponse:
@@ -236,6 +240,9 @@ def build(
             log.warning("api: %r was missing", e.args[:1], exc_info=True)
             return refuse(400, "bad_request", f"'{e.args[0] if e.args else '?'}' is missing")
         except (TypeError, OverflowError) as e:
+            if OF_ANOTHER_KIND.match(str(e)):
+                log.warning("api", exc_info=True)
+                return refuse(400, "bad_request", "Something in that request is of the wrong kind")
             if not NOT_A_NUMBER.match(str(e)):
                 log.exception("api")
                 return refuse(500, "internal", f"FruityLang hit a bug: {type(e).__name__}: {e}")
@@ -1618,6 +1625,11 @@ def build(
             )  # fmt: skip
         return wrap(lambda: s.files.export(fmts, close=bool(body.get("close"))))
 
+    @api.post("/project/export/cancel")
+    def project_export_cancel() -> Any:
+        """Stop the export that runs, and leave nothing of it behind."""
+        return wrap(engine.studio.exporter.cancel)
+
     @api.post("/project/show")
     def project_show(body: JsonBody) -> Any:
         return wrap(lambda: engine.studio.files.show(str(body["path"])))
@@ -1971,6 +1983,8 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
             stop.set()
             pumping.cancel()
 
+    pages = Pages(WEB)
+
     def _web(f: Path, kind: str | None) -> Any:
         from fruitylang import mac
 
@@ -1981,10 +1995,13 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
 
     @app.get("/studio", include_in_schema=False)
     def studio_page() -> Any:
-        return _web(WEB / "index.html", "text/html")
+        return Response(pages.page(), media_type="text/html", headers={"Cache-Control": "no-store"})
 
     @app.get("/studio/{name}", include_in_schema=False)
     def studio_file(name: str) -> Any:
+        if (piece := pages.piece(name)) is not None:
+            kind = "text/javascript" if name.endswith(".js") else "text/css"
+            return Response(piece, media_type=kind, headers=KEEP)
         f = (WEB / name).resolve()
         if f.parent != WEB.resolve() or not f.is_file():
             raise HTTPException(404)

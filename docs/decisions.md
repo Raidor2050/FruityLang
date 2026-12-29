@@ -146,7 +146,7 @@ itself; when FL quits, it drops the link so the next one is a fresh handshake. T
 "FL Studio isn't running" when there's no FL process. **Why:** users start FruityLang and FL in
 either order.
 
-## D23 · One standalone FruityLang.exe (PyInstaller one-file) (M2.1)
+## D23 · One standalone FruityLang.exe (PyInstaller one-file) (M2.1), replaced by D25 on Windows
 `tools/build_exe.py` builds `dist/FruityLang.exe` (~20 MB):
 - double-click: a console that starts the daemon, waits for FL and offers a `fruity>` prompt
 - with arguments: the `fruity` CLI
@@ -172,3 +172,14 @@ multi-frame reply (hello is 6 frames) hangs FL. Found in real-FL testing; a park
 
 The daemon's watcher restarts loopMIDI (at most every 30 s) if the ports vanish, and
 `fruity autostart on` adds an HKCU Run entry so FL links whenever it opens.
+
+## D25 · A small program with its parts beside it, brought by one file (0.41.0)
+The one-file exe of D23 grew to 110 MB unpacked, and unpacked itself for every window, helper and
+Claude connection. Installed copies are now `FruityLang.exe` and `FruityLang-<version>\` beside it.
+- **People still download one file.** The published `FruityLang.exe` is a carrier (`carrier.py`): a
+  one-file program that only holds `FruityLang.tar.xz`. Named "Install …" it runs the installer.
+- **Copies up to 0.40 need no change.** They swap the carrier in as they always did and start it
+  with `--after-update`; it unpacks beside itself, swaps the real program in and starts that.
+- **Newer copies** run `carrier --unfold FOLDER`, try the program that comes out, and swap it in.
+- **Each version has its own parts folder.** An update never writes into the one in use, and
+  `tidy` removes only older ones, when nothing holds them.

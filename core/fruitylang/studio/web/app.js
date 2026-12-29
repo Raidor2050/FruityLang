@@ -273,7 +273,7 @@ function movePlayhead() {
   const at = mode === "song";
   const still_ = !playing && at ? paused : null, b = playing ? bar : still_ ? still_.bar : at ? startBar : 0, f = playing ? frac : still_ ? still_.frac : 0;
   if (ph) { ph.hidden = !((playing || still_) && at); ph.classList.toggle("paused", !!still_); ph.style.transform = `translateX(${HEAD + (b + f) * barPx}px)`; }  // the playlist may not have been drawn yet
-  $("#pos").textContent = `${b + 1}.${Math.floor(f * 4) + 1}`; placeCue(); rqPlace();
+  const pos = $("#pos"), now = `${b + 1}.${Math.floor(f * 4) + 1}`; if (pos.textContent !== now) pos.textContent = now; placeCue(); rqPlace();
 }
 
 // ── pattern strip ────────────────────────────────────────────────────────
@@ -522,7 +522,8 @@ function connect() {
     else if (e.event === "dj") djEvent(e);
     else if (e.event === "midi") { e.rows = mlRows(e); e.rows = djMidi(e); if (e.rows.length) heardKeys(e); }
     else if (e.event === "keyboards") { keyboardsAre(e); djPorts(e); mlPorts(e); }
-    else if (e.event === "job") { job(e.phase, e.text, e.files); rdJob(e); if (e.phase === "done") loadChannels(); if (MIXING && e.phase !== "working") { mixEnds(); if (e.phase === "done") pullSong().then(loadMixer).catch(quietly); } }
+    else if (e.event === "library") { LIB = null; if (["free", "sample", "preset", "instrument", "vst"].includes(libKind) && !$("#browser").matches(":hover")) renderLibrary(); }
+    else if (e.event === "job") { job(e.phase, e.text, e.files, e.stop); rdJob(e); if (e.phase === "done") loadChannels(); if (MIXING && e.phase !== "working") { mixEnds(); if (e.phase === "done") pullSong().then(loadMixer).catch(quietly); } }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); showMetro(e.data.metronome); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
     else if (e.event === "project") setTimeout(() => { djClipsSoon(); if (!myRevs.has(e.rev)) followSong(); }, 80);  // let our own save's answer land first
     else if (e.event === "linked" || e.event === "fl_stopped") loadChannels();

@@ -1,6 +1,6 @@
 """Install FruityLang on a PC, and remove it again. Per user, so it needs no admin rights.
 
-``Install FruityLang.exe`` is FruityLang.exe under another name: the program installs itself. It
+``Install FruityLang.exe`` brings the program and its parts (carrier.py); this copies both. It
 finds what is missing (WebView2 and Claude Code; for a live link with FL Studio also loopMIDI), adds
 it from the makers' own installers, and leaves shortcuts, the `fruity` command and an entry in
 Windows' app list.
@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from fruitylang import __version__, update
+from fruitylang import __version__, carrier, folder, update
 from fruitylang.setup import autoconfig, autostart, install, locate
 
 APP = "FruityLang"
@@ -156,7 +156,7 @@ def _download(url: str, dest: Path) -> Path:
 
 def _beside(name: str) -> Path | None:
     """A file shipped in the install folder, next to the installer."""
-    here = Path(sys.executable).resolve().parent
+    here = Path(os.environ.get(carrier.FROM) or sys.executable).resolve().parent
     return next((p for p in (here / name, here / "files" / name) if p.is_file()), None)
 
 
@@ -232,7 +232,8 @@ def stop_running(folder: Path) -> None:
 
     with contextlib.suppress(Exception):
         card = remote.daemon_info(fake=False)
-        if card and Path(str(card.get("python", ""))).parent == folder:
+        where = Path(str((card or {}).get("python", ""))).parent
+        if card and where.resolve() == folder.resolve():  # one may be written the short way
             remote.stop_daemon(fake=False)
     with contextlib.suppress(OSError, ValueError, KeyError):
         pid = int(json.loads(update.window_file().read_text(encoding="utf-8"))["pid"])
@@ -246,19 +247,26 @@ def stop_running(folder: Path) -> None:
             time.sleep(0.5)
 
 
-def copy_program(source: Path, folder: Path) -> Path:
-    folder.mkdir(parents=True, exist_ok=True)
-    exe = folder / f"{APP}.exe"
+def _copy(parts: Path, half: Path) -> None:
+    shutil.copytree(parts, half)
+
+
+def copy_program(source: Path, to: Path) -> Path:
+    to.mkdir(parents=True, exist_ok=True)
+    exe = to / f"{APP}.exe"
     if source.resolve() != exe.resolve():
-        stop_running(folder)
-        new = folder / f"{APP}.new.exe"
+        stop_running(to)
+        parts = folder.parts_of(source)
+        if parts is not None:
+            folder.put_parts(to, __version__, lambda half: _copy(parts, half))
+        new = folder.free_name(exe)
         shutil.copyfile(source, new)
         if exe.exists():
-            update.swap(exe, new)
-            update.tidy(exe)
+            folder.swap(exe, new)
         else:
             os.replace(new, exe)
-    shim = folder / "bin" / "fruity.cmd"
+        folder.tidy(exe)
+    shim = to / "bin" / "fruity.cmd"
     shim.parent.mkdir(exist_ok=True)
     shim.write_text(f'@"%~dp0..\\{APP}.exe" %*\r\n', encoding="ascii", newline="")
     return exe
@@ -321,6 +329,10 @@ def set_path(folder: Path, *, add: bool) -> None:
     )
 
 
+def _weight(parts: Path | None) -> int:
+    return sum(f.stat().st_size for f in parts.rglob("*") if f.is_file()) if parts else 0
+
+
 def register(exe: Path) -> None:
     """Windows' list of installed apps."""
     import winreg
@@ -333,7 +345,7 @@ def register(exe: Path) -> None:
         "InstallLocation": str(exe.parent),
         "UninstallString": f'"{exe}" --uninstall',
         "QuietUninstallString": f'"{exe}" --uninstall --quiet',
-        "EstimatedSize": exe.stat().st_size // 1024,
+        "EstimatedSize": (exe.stat().st_size + _weight(folder.parts_of(exe))) // 1024,
         "NoModify": 1,
         "NoRepair": 1,
     }
@@ -416,15 +428,15 @@ def run(plan: Plan) -> Iterator[Step]:
         yield Step("fl", "fail", f"FL Studio isn't connected yet: {e}")
 
 
-def remove(folder: Path) -> Iterator[Step]:
+def remove(at: Path) -> Iterator[Step]:
     """Take FruityLang off this PC. Songs and projects in ~/FruityLang stay."""
     import winreg
 
-    exe = folder / f"{APP}.exe"
+    exe = at / f"{APP}.exe"
     yield Step("program", "doing", "Removing FruityLang")
-    stop_running(folder)
+    stop_running(at)
     drop_shortcuts(exe)
-    set_path(folder / "bin", add=False)
+    set_path(at / "bin", add=False)
     if str(exe).lower() in (autostart.enabled() or "").lower():
         autostart.disable()
     cli = locate.claude_cli()
@@ -441,25 +453,31 @@ def remove(folder: Path) -> Iterator[Step]:
             target.rmdir()  # only if nothing else is in it
     with contextlib.suppress(OSError):
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
-    _delete_after_exit(folder)
+    _delete_after_exit(at)
     yield Step("program", "ok", "FruityLang is removed. Your songs are still in your user folder")
 
 
-def _delete_after_exit(folder: Path) -> None:
+def _delete_after_exit(at: Path) -> None:
     """A running exe can't delete itself: a hidden helper does once we're gone. Our files only."""
     script = (
-        "$d = $env:FL_DIR; foreach ($i in 1..40) { Start-Sleep -Milliseconds 500;"
+        "$d = $env:FL_DIR; Get-Process FruityLang* -EA SilentlyContinue | Where-Object"
+        " { $_.Id -ne $env:FL_ME -and $_.Path -and (Split-Path $_.Path) -eq $d }"
+        " | Stop-Process -Force -EA SilentlyContinue;"  # helpers, such as Claude's
+        " foreach ($i in 1..40) { Start-Sleep -Milliseconds 500;"
         " Remove-Item -Force -EA SilentlyContinue -LiteralPath (Join-Path $d 'bin\\fruity.cmd');"
         " foreach ($f in Get-ChildItem -LiteralPath $d -Filter 'FruityLang*.exe')"
         " { Remove-Item -Force -EA SilentlyContinue -LiteralPath $f.FullName };"
-        " if (-not (Get-ChildItem -LiteralPath $d -Filter 'FruityLang*.exe')) { break } };"
+        " foreach ($f in Get-ChildItem -LiteralPath $d -Directory | Where-Object"
+        " { $_.Name -match '^FruityLang-\\d+(\\.\\d+)+(\\.part|\\.gone)?$' })"
+        " { Remove-Item -Recurse -Force -EA SilentlyContinue -LiteralPath $f.FullName };"
+        " if (-not (Get-ChildItem -LiteralPath $d -Filter 'FruityLang*')) { break } };"
         "foreach ($x in (Join-Path $d 'bin'), $d) {"
         " if ((Test-Path -LiteralPath $x) -and -not (Get-ChildItem -LiteralPath $x -Force))"
         " { Remove-Item -LiteralPath $x } }"
     )
     subprocess.Popen(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
-        env={**os.environ, "FL_DIR": str(folder)},
+        env={**os.environ, "FL_DIR": str(at.resolve()), "FL_ME": str(os.getpid())},
         close_fds=True,
         cwd=tempfile.gettempdir(),
         creationflags=_NO_WINDOW | 0x00000200,
@@ -475,27 +493,27 @@ def main(argv: list[str]) -> int:
     if sys.platform != "win32":
         print("The installer is for Windows")
         return 1
-    folder = default_folder()
+    at = default_folder()
     if "--dir" in argv[:-1]:
-        folder = Path(argv[argv.index("--dir") + 1]).resolve()
+        at = Path(argv[argv.index("--dir") + 1]).resolve()
     elif argv[:1] == ["--uninstall"] and update.frozen():
-        folder = Path(sys.executable).resolve().parent
+        at = Path(sys.executable).resolve().parent
     quiet = "--quiet" in argv
     if argv[:1] == ["--uninstall"]:
-        if not (folder / f"{APP}.exe").is_file():
+        if not (at / f"{APP}.exe").is_file():
             print("FruityLang isn't installed there")
             return 1
         if not quiet and not _box("Remove FruityLang from this PC?\n\nYour songs stay.", 0x24):
             return 0
         text = ""
-        for step in remove(folder):
+        for step in remove(at):
             text = step.text
             print(text, flush=True)
         if not quiet:
             _box(text, 0x40)
         return 0
     plan = Plan(
-        folder,
+        at,
         claude="--no-claude" not in argv,
         fl="--fl" in argv,
         login="--login" in argv,

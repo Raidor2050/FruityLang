@@ -8,8 +8,10 @@ built from FL's own "Sampler/Basic envelope.fst" with the sample-path event adde
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
+import json
 import os
 import struct
 import subprocess
@@ -117,6 +119,27 @@ def roots(fl_user_dir: Path | None) -> dict[str, Path]:
 
 
 # ── listing ────────────────────────────────────────────────────────────────
+
+
+def _notes() -> Path:
+    return fruity_home() / "cache" / "library.json"
+
+
+def remember(sounds: list[Sound]) -> None:
+    rows = [[s.kind, s.name, s.group, s.path, s.loadable] for s in sounds]
+    with contextlib.suppress(OSError):
+        _notes().parent.mkdir(parents=True, exist_ok=True)
+        half = _notes().with_suffix(".new")
+        half.write_text(json.dumps(rows), encoding="utf-8")
+        half.replace(_notes())
+
+
+def remembered() -> list[Sound] | None:
+    """What was found the last time FruityLang ran."""
+    try:
+        return [Sound(*row) for row in json.loads(_notes().read_text(encoding="utf-8"))]
+    except (OSError, ValueError, TypeError):
+        return None
 
 
 def library(fl_user_dir: Path | None) -> list[Sound]:

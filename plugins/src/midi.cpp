@@ -6,12 +6,13 @@
 #else
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreMIDI/CoreMIDI.h>
-#include <condition_variable>
 #include <thread>
 #endif
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -35,6 +36,7 @@ std::vector<std::string> seen;
 std::vector<char> missed;                     // of those, the ones another program had
 std::atomic<bool> lost{false}, closing{false};  // Windows closed one: its cable was pulled out
 std::deque<Said> said;
+std::condition_variable more;
 std::atomic<bool> quiet[16];                 // knobs and buttons only: its notes play nothing
 std::atomic<unsigned char> own[16][2][2048];  // [port][note, control][channel * 128 + number]: linked to something else
 std::atomic<int> to{-1}, one{-1};  // the channel that plays, and the one key it plays, if it does
@@ -53,9 +55,12 @@ void took(size_t who, size_t a) {  // a port's number (and 256 for a DJ's), and 
         else if (s == 0xB0 && n == 64) host_move(t, 2, v / 127.f);
     }
     if (s != 0x90 && s != 0x80 && s != 0xB0 && s != 0xE0 && s != 0xC0 && s != 0xF0) return;
-    std::lock_guard hold(telling);
-    said.push_back({ticks(), {(int)(a & 0xFF) | (int)(who & 255) << 8, n, v}});
-    if (said.size() > 1024) said.pop_front();
+    {
+        std::lock_guard hold(telling);
+        said.push_back({ticks(), {(int)(a & 0xFF) | (int)(who & 255) << 8, n, v}});
+        if (said.size() > 1024) said.pop_front();
+    }
+    more.notify_one();
 }
 #ifdef _WIN32
 void CALLBACK heard(HMIDIIN, UINT msg, DWORD_PTR who, DWORD_PTR a, DWORD_PTR) {
@@ -196,6 +201,10 @@ API void lang_midi_to(int track, int key) {
     one = key, to = track;
 }
 // What was played since the last time: how long ago (ms), and its three bytes, four numbers each
+API int lang_midi_wait(int ms) {  // until something is played, or for so long. Is there something?
+    std::unique_lock hold(telling);
+    return more.wait_for(hold, std::chrono::milliseconds(ms), [] { return !said.empty(); });
+}
 API int lang_midi_take(double* out, int most) {
     static const double tick = 1000. / ticks_a_second();
     std::lock_guard hold(telling);

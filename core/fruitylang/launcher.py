@@ -1,4 +1,4 @@
-"""FruityLang.exe: one executable for the console, the CLI and the daemon.
+"""FruityLang.exe: one program for the console, the CLI and the daemon.
 
 * ``FruityLang.exe`` (double-click): starts the daemon, waits until FL Studio is
   running (it may be minimised), shows the link, then a ``fruity>`` prompt.
@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from fruitylang import __version__
+from fruitylang.folder import hide_own_console
 
 BANNER = f"FruityLang {__version__}: say what your track should be; FL does the rest."
 NOTICE = "Not affiliated with Image-Line. FL Studio is a trademark of Image-Line Software."
@@ -159,33 +160,15 @@ def console(fake: bool = False) -> int:
         run_cli(prefix + argv)
 
 
-def _hide_own_console() -> None:
-    """Double-clicked: Windows gave us a console of our own. Hide it behind the Studio window.
-
-    Started from a terminal, the console is shared (more than one process on it): leave it.
-    """
-    if sys.platform != "win32":
-        return
-    import ctypes
-
-    k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-    procs = (ctypes.c_uint * 16)()
-    n = int(k32.GetConsoleProcessList(procs, 16))
-    ours = {os.getpid(), os.getppid()}  # us and the one-file bootloader
-    if 0 < n <= 16 and all(int(procs[i]) in ours for i in range(n)):
-        ctypes.windll.user32.ShowWindow(k32.GetConsoleWindow(), 0)  # type: ignore[attr-defined]
-
-
 def main(argv: list[str] | None = None) -> None:
     args = list(sys.argv[1:] if argv is None else argv)
     if args == ["version"]:  # what an update asks a new program first: answer before anything else
         print(__version__)
         return
-    installing = frozen() and os.path.basename(sys.executable).lower().startswith("install")
-    if args[:1] in (["--install"], ["--uninstall"]) or (installing and not args):
+    if args[:1] in (["--install"], ["--uninstall"]):
         from fruitylang.setup import installer
 
-        _hide_own_console()
+        hide_own_console()
         sys.exit(installer.main(args))
     if frozen():
         from fruitylang import keeping, update
@@ -195,12 +178,12 @@ def main(argv: list[str] | None = None) -> None:
     if args[:1] == ["--after-update"]:  # the new version, just swapped in
         from fruitylang import update
 
-        _hide_own_console()
+        hide_own_console()
         update.finish()
         update.tidy_later(Path(sys.executable))
         sys.exit(run_cli(["studio"]))
     if args[:1] == ["--start-daemon"]:  # login item: start the daemon detached, then exit
-        _hide_own_console()
+        hide_own_console()
         from fruitylang.cli import remote
 
         os.environ["FRUITY_STAY"] = "1"  # wanted there without a window
@@ -232,7 +215,7 @@ def main(argv: list[str] | None = None) -> None:
     if args[:1] == ["--daemon"]:
         from fruitylang.daemon.__main__ import main as daemon_main
 
-        _hide_own_console()  # the detached bootloader's child gets a fresh console: hide it
+        hide_own_console()  # the detached bootloader's child gets a fresh console: hide it
 
         daemon_main(args[1:])
         from fruitylang import ending
@@ -241,7 +224,7 @@ def main(argv: list[str] | None = None) -> None:
     if args and args[0] == "--console":  # the text console with a `fruity>` prompt
         sys.exit(console(fake="--fake" in args))
     if not args or args == ["--fake"]:  # double-click: the Studio, which sets everything up
-        _hide_own_console()
+        hide_own_console()
         sys.exit(run_cli([*args, "studio"]))
     sys.exit(run_cli(args))
 

@@ -389,11 +389,16 @@ def stems(p: model.Project) -> list[tuple[int, str]]:
 # ── and from here ─────────────────────────────────────────────────────────
 
 
+class Stopped(Exception):
+    """Somebody pressed Stop."""
+
+
 class Exporter:
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
         self.procs: list[subprocess.Popen[bytes]] = []
         self.met: dict[str, float] = {}  # how loud the last one came out
+        self.stopped = False
 
     def start(
         self,
@@ -435,7 +440,7 @@ class Exporter:
             bars = None
         if files.busy:
             raise ValueError("still busy with the last job")
-        files.busy = "Exporting"
+        files.busy, self.stopped = "Exporting", False
         threading.Thread(
             target=self._go,
             args=(song, formats, parts, quality, loud, bars),
@@ -447,6 +452,14 @@ class Exporter:
     def close(self) -> None:
         for p in self.procs:
             ending.end(p)
+
+    def cancel(self) -> dict[str, Any]:
+        """Stop the one that runs."""
+        if self.studio.files.busy != "Exporting":
+            return {"stopped": False}
+        self.stopped = True
+        self.close()
+        return {"stopped": True}
 
     def _go(
         self, song: model.Project, formats: list[str], parts: bool, quality: str, loud: str,
@@ -461,10 +474,15 @@ class Exporter:
                 text += f". {self.met['loud']:g} LUFS, peaks at {self.met['peak']:g} dB"
             files.busy = ""
             files._say("done", text=text, files=out)  # pyright: ignore[reportPrivateUsage]
+        except Stopped:
+            files.busy = ""
+            files._say("done", text="Export stopped", files=[])  # pyright: ignore[reportPrivateUsage]
         except Exception as e:
             log.exception("export")
             files.busy = ""
             files._say("error", text=str(e)[:300])  # pyright: ignore[reportPrivateUsage]
+        finally:
+            self.stopped = False
 
     def make(
         self,
@@ -488,8 +506,23 @@ class Exporter:
         if parts:  # many files: a folder of their own
             folder /= name
         folder.mkdir(parents=True, exist_ok=True)
-        out: list[str] = []
         self.met = {}
+        try:
+            return self._all(song, formats, parts, folder, name, say, quality, loud, bars)
+        except Stopped:  # the name was free before, so all there is of it is from now
+            for f in [*folder.iterdir()] if parts else [*folder.glob(f"{_literal(name)}.*")]:
+                with contextlib.suppress(OSError):
+                    f.unlink()
+            if parts:
+                with contextlib.suppress(OSError):
+                    folder.rmdir()
+            raise
+
+    def _all(
+        self, song: model.Project, formats: list[str], parts: bool, folder: Path, name: str,
+        say: Callable[..., None], quality: str, loud: str, bars: tuple[int, int] | None,
+    ) -> list[str]:  # fmt: skip
+        out: list[str] = []
         whole = song
         if bars:
             song = part(whole, *bars)
@@ -527,6 +560,8 @@ class Exporter:
         told = work_in / f"{time.time_ns()}.level"
         self.procs = []
         for n, share in enumerate(shares([*whole, *rest], many)):
+            if self.stopped:
+                break
             job = work_in / f"{time.time_ns()}-{n}.json"
             doc = {"song": song.model_dump(mode="json"), "formats": formats, "parts": share,
                    "folder": str(folder), "shared": bool(rest), "quality": quality,
@@ -555,12 +590,16 @@ class Exporter:
                 self.close()  # nobody is left to say how loud the others should be
             if text != last:
                 last = text
-                say("working", text=text, done=done)
+                say("working", text=text, done=done, stop="/project/export/cancel")
             time.sleep(0.2)
+            if self.stopped:  # also one that began just then
+                self.close()
         for job in jobs:
             for f in (job, job.with_suffix(".said"), told):
                 with contextlib.suppress(OSError):
                     f.unlink()
+        if self.stopped:
+            raise Stopped
         bad = [x for x in states if not x.get("ok")]
         if bad:
             why = bad[0].get("error") or "a plugin in it stopped the export"

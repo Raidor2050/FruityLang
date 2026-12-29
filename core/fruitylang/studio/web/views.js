@@ -548,8 +548,9 @@ async function openInFL() {
   await pullSong().catch(quietly); loadChannels();
 }
 let jobT;
-function job(phase, text, files = []) {
+function job(phase, text, files = [], stop = "") {
   const j = $("#job"), b = $("button", j); clearTimeout(jobT); j.className = "show " + phase; $("span", j).textContent = text; b.hidden = !files.length;
+  if (stop) { b.hidden = false; b.textContent = "Stop"; b.onclick = () => { b.hidden = true; api("POST", stop).catch(quietly); }; }
   if (files.length) { b.textContent = "Show file"; b.onclick = () => api("POST", "/project/show", { path: files[0] }).catch(quietly); }
   if (phase !== "working") { squash($("span", j)); jobT = setTimeout(() => (j.className = ""), files.length ? 15000 : phase === "error" ? 8000 : 3600); loadProject(); }
 }

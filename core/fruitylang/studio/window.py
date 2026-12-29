@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -141,6 +142,24 @@ def run(address: Callable[[], str], splash: str, *, fake: bool = False) -> None:
 
     window.expose(fullscreen, youtube)
     window.events.closed += tube.close
+    said: list[bool] = []
+
+    def closing() -> bool:
+        """First what the page hasn't saved yet, from a thread of its own; then it closes."""
+        if said or not keeper:
+            return True
+        said.append(True)
+
+        def last() -> None:
+            try:
+                keeper[0].last_word()
+            finally:
+                window.destroy()
+
+        threading.Thread(target=last, name="fruity-last-word", daemon=True).start()
+        return False
+
+    window.events.closing += closing
     note_window()
     if sys.platform == "win32":
         hooked: list[bool] = []

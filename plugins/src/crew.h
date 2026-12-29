@@ -16,6 +16,7 @@ class Crew {
     // hand never takes a job of the round after
     std::atomic<uint64_t> board{0};
     std::atomic<int> left{0}, asleep{0};
+    std::atomic<bool> pause{true};  // nothing comes until the speakers ask again: no use staying awake
     std::atomic<Job> job{nullptr};
     std::atomic<void*> with{nullptr};
     int hands = -1;
@@ -49,7 +50,7 @@ class Crew {
             uint64_t now;
             while ((now = board.load(std::memory_order_acquire)) >> 32 == was >> 32) {
                 for (int i = 0; i < 32; i++) breathe();
-                if (ticks() - from < patience) continue;
+                if (!pause.load(std::memory_order_relaxed) && ticks() - from < patience) continue;
                 asleep.fetch_add(1);
                 if (board.load() >> 32 == was >> 32) board.wait(now);
                 asleep.fetch_sub(1);
@@ -71,19 +72,21 @@ public:
 #ifndef _WIN32
     void together(os_workgroup_t with_) { group = with_, joins++; }  // never let go of: a hand may still be in it
 #endif
+    void rest() { pause.store(true, std::memory_order_relaxed); }  // that was all for this block
     int size = -1;  // hands beside the caller's; -1: what this computer has to spare
     // job(with, i) for every i below n, at most 65535
-    void run(int n, Job what, void* how, bool live) {
+    void run(int n, Job what, void* how, bool live, bool help = true) {
         if (hands < 0) {
             hands = size >= 0 ? size : std::clamp((int)std::thread::hardware_concurrency() / 2, 0, 3);
             for (int i = 0; i < hands; i++) std::thread([this, live] { hand(live); }).detach();
         }
-        if (!hands || n < 2) {
+        if (!hands || !help || n < 2) {
             for (int i = 0; i < n; i++) what(how, i);
             return;
         }
         job.store(what, std::memory_order_relaxed), with.store(how, std::memory_order_relaxed);
         left.store(n, std::memory_order_relaxed);
+        pause.store(false, std::memory_order_relaxed);
         uint32_t round = (uint32_t)(board.load() >> 32) + 1;
         board.store((uint64_t)round << 32 | (uint64_t)n << 16);
         if (asleep.load()) board.notify_all();

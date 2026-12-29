@@ -710,6 +710,11 @@ class Here:
         suite.dll().lang_midi_to(track, self._drums.get(track, -1))
 
     @staticmethod
+    def wait_played(ms: int) -> bool:
+        """Sleep until something is played on a keyboard, or for so long."""
+        return bool(suite.dll().lang_midi_wait(ms))
+
+    @staticmethod
     def played() -> list[tuple[float, int, int, int]]:
         """What came from the keyboards since the last look: (ms ago, status, number, value)."""
         buf = (ctypes.c_double * 1024)()

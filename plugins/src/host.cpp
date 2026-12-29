@@ -15,6 +15,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <memory>
 #include <cstring>
 #include <mutex>
@@ -116,12 +118,29 @@ struct Live {
     std::mutex which;
     std::wstring want;  // the speakers that were picked, or none: Windows' own choice
     std::thread th;
+    std::atomic<int64_t> quiet{0};  // samples for which there was nothing to work out
+    std::atomic<int64_t> hush{0};   // and for which nothing came out of `play`
+    std::atomic<bool> naps{false};  // the speakers are let go of, until something sounds
+    std::mutex bed;
+    std::condition_variable up;
+    void wake() {  // after every call that can make a sound
+        quiet = hush = 0;
+        if (!naps) return;
+        std::lock_guard hold(bed);
+        naps = false, up.notify_all();
+    }
 } live;
+const double kNap = 60;  // seconds of nothing, and the speakers are let go of: a laptop may sleep then
 Crew crew;
+// Several cores finish sooner, but it takes them half as much work again to wait for each other. So
+// one core works alone until a good third of the time for a block is gone; then the others help
+int64_t alone = 0;  // until when, in ticks
+bool help() { return live.aside || ticks() > alone; }
 
 const float kLevel = .776f;  // a channel at rest is as loud as in FL, so nothing jumps when it takes over
 
 void strike(Track& t, int key, float vel) {
+    live.wake();
     if (t.play) return t.play->still = 0, t.play->note(key, vel);
     if (!t.wave) return;
     float quick = 1.f / (float)(live.rate * .006);
@@ -355,7 +374,7 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
         if (many < 1024 && heavy(x) && !(x.play && !x.play->rests())) now.busy[many++] = i;
         else sound(x, n, t);
     }
-    crew.run(many, [](void* w, int i) { Moment& m = *(Moment*)w; sound(m.k.tracks[m.busy[i]], m.n, m.t); }, &now, !live.aside);
+    crew.run(many, [](void* w, int i) { Moment& m = *(Moment*)w; sound(m.k.tracks[m.busy[i]], m.n, m.t); }, &now, !live.aside, help());
     for (Track& x : k.tracks) {
         if (!x.play && !x.wave) continue;
         float *a = x.a, *b = x.b;
@@ -379,7 +398,7 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
         if (many < 1024 && ours) now.busy[many++] = i;
         else effects(u, n, t);
     }
-    crew.run(many, [](void* w, int i) { Moment& m = *(Moment*)w; effects(m.k.buses[m.busy[i]], m.n, m.t); }, &now, !live.aside);
+    crew.run(many, [](void* w, int i) { Moment& m = *(Moment*)w; effects(m.k.buses[m.busy[i]], m.n, m.t); }, &now, !live.aside, help());
     for (size_t i = k.buses.size(); i--;) {  // the master, 0, comes last
         Bus& u = k.buses[i];
         if (!i) effects(u, n, t);
@@ -428,9 +447,29 @@ float soft(float x) {  // nothing louder than full, and no hard edge on the way 
     return a < .8f ? x : std::copysign(.8f + .2f * std::tanh((a - .8f) / .2f), x);
 }
 
+// Nothing plays and everything has rung out. Other makers' plugins are asked all the time: some
+// play along by themselves
+bool silent() {
+    Rack& k = live.rack;
+    if (k.on || k.moved || k.cut > 0 || live.aside) return false;
+    if (live.play) {
+        double tail = std::max(live.play->tail(), live.through ? live.through->tail() : 0.);
+        if (!live.phrase.empty() || !live.play->rests() || (live.through && !live.through->rests()) || live.hush <= (int64_t)((tail + 1) * live.rate)) return false;
+    }
+    auto rings = [](Engine* e) { return !e->rests() || e->still <= (int64_t)((e->tail() + 1) * live.rate); };
+    for (const Track& x : k.tracks) if (heavy(x)) return false;
+    for (const Bus& u : k.buses) if (std::any_of(u.fx.begin(), u.fx.end(), rings)) return false;
+    return k.tick.amp <= .0005f;
+}
+
 void block(float* l, float* r, int n) {
     std::memset(l, 0, n * sizeof(float)), std::memset(r, 0, n * sizeof(float));
     std::lock_guard hold(live.lock);
+    if (silent()) {  // a moment more, for what is held back behind plugins that look ahead
+        if (live.quiet > (int64_t)(2 * live.rate)) return (void)(live.quiet += n);
+        live.quiet += n;
+    } else live.quiet = 0;
+    alone = live.load > .6f ? 0 : ticks() + (int64_t)(n / live.rate * .35 * ticks_a_second());
     if (!live.rack.tracks.empty()) for (int i = 0, m; i < n; i += m) {
         m = stride(live.rack, std::min(64, n - i));
         song(live.rack, l + i, r + i, m);
@@ -444,6 +483,7 @@ void block(float* l, float* r, int n) {
     Timing t{live.tempo, live.beat, !live.phrase.empty()};
     double span = n / live.rate * live.tempo / 60;
     if (live.play) {
+        float loud = 0;
         if (!live.phrase.empty()) {
             double from = live.beat, to = from + span;
             for (size_t i = 0; i < live.ends.size(); i++) if (live.ends[i].first < to) live.play->note(live.ends[i].second, 0), live.ends.erase(live.ends.begin() + i--);
@@ -458,6 +498,7 @@ void block(float* l, float* r, int n) {
         if (live.rack.tracks.empty()) {
             live.play->run(none, o, n, t);
             if (live.through) live.through->run((const float* const*)o, o, n, t);
+            loud = top(l, r, n);
         }
         else {
             static thread_local std::vector<float> a, b;
@@ -466,9 +507,21 @@ void block(float* l, float* r, int n) {
             live.play->run(none, q, n, t);
             if (live.through) live.through->run((const float* const*)q, q, n, t);  // what is tried, not the song
             for (int i = 0; i < n; i++) l[i] += a[i], r[i] += b[i];
+            loud = top(a.data(), b.data(), n);
         }
+        if (loud > 1e-5f) live.hush = 0;
+        else live.hush += n;
     }
     live.beat += span;
+    crew.rest();
+}
+bool nap() { return live.quiet > (int64_t)(kNap * live.rate); }
+// Asleep until something sounds, the speakers change or it ends. Looks up now and then by itself
+void doze(const std::atomic<bool>& change) {
+    std::unique_lock hold(live.bed);
+    live.naps = true;
+    while (live.naps && live.quiet && live.go && !live.again && !change) live.up.wait_for(hold, std::chrono::milliseconds(400));
+    live.naps = false;
 }
 
 #ifndef _WIN32
@@ -549,6 +602,10 @@ void speak() {  // the speaker's own thread
             }
             l.resize(size), r.resize(size), ac->Start(), live.works = true, live.wait = size * 1000.f / f->nSamplesPerSec;
             while (live.go && !live.again) {
+                if (nap()) {
+                    ac->Stop(), doze(live.again), live.quiet = 0;
+                    if (!live.go || live.again || FAILED(ac->Reset()) || FAILED(ac->Start())) break;
+                }
                 if (WaitForSingleObject(ready, 500) != WAIT_OBJECT_0) break;
                 UINT32 full = 0;
                 BYTE* to = nullptr;
@@ -590,7 +647,7 @@ static void speaker(bool on) {
 #endif
     if (live.aside) on = false;
     if (on && !live.go) live.go = true, live.th = std::thread(speak);
-    if (!on && live.go) live.go = false, live.th.join();
+    if (!on && live.go) live.go = false, live.wake(), live.th.join();
 }
 
 Gate& host_lock() { return live.lock; }
@@ -661,7 +718,7 @@ API void lang_preset(Unit* u, int n) {
 API void lang_note(Unit* u, int key, float vel) {
     if (key < 0 || key > 127) return;
     std::lock_guard hold(live.lock);
-    u->e->note(key, vel);
+    u->e->still = 0, u->e->note(key, vel), live.wake();
 }
 API void lang_hush(Unit* u) {
     std::lock_guard hold(live.lock);
@@ -702,6 +759,7 @@ API void lang_live(Unit* play, Unit* through) {
         live.phrase.clear(), live.ends.clear();
         if (live.play) live.play->prepare(live.rate);
         if (live.through) live.through->prepare(live.rate);
+        live.wake();
     }
     speaker(play || through || !live.rack.tracks.empty());
 }
@@ -767,7 +825,7 @@ void host_key(int track, int key, float vel) {  // midi.cpp
 void host_move(int track, int what, float v) {
     std::lock_guard hold(live.lock);
     Engine* e = track < (int)live.rack.tracks.size() ? live.rack.tracks[track].play : nullptr;
-    if (e) what == 0 ? e->bend(v) : what == 1 ? e->wheel(v) : e->pedal(v >= .5f);
+    if (e) live.wake(), what == 0 ? e->bend(v) : what == 1 ? e->wheel(v) : e->pedal(v >= .5f);
 }
 #ifndef _WIN32
 API int lang_own(float* to, int room, uint64_t* at) {  // what went to the speakers since `at`, in stereo
@@ -826,7 +884,7 @@ API void lang_rack(const TrackIn* t, int tracks, const BusIn* b, int buses) {
         }
         for (Bus& u : k.buses) u.l.resize(64), u.r.resize(64), u.dry.resize(u.fx.size());
         k.moved = false;  // the levels are as given: the automation sets its own again
-        lay_out(k);
+        lay_out(k), live.wake();
     }
     speaker(tracks || live.play || live.through);
 }
@@ -877,7 +935,7 @@ API void lang_play(double beat, int on) {
     let_go(k), k.over = false;
     if (on) find(k, beat), chase(k), k.began = beat;
     else for (Track& x : k.tracks) for (Hit& h : x.hits) h.down = 1.f / (float)(live.rate * .03);
-    k.on = on != 0;
+    k.on = on != 0, live.wake();
     if (!on) for (Curve& c : k.curves) c.held = false;
 }
 // where the song is, and how loud everything was since the last look. Below 0: it is over

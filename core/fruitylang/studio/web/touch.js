@@ -2,11 +2,12 @@
 "use strict";
 {
   // the peel in the bar keeps the beat, with the string from the welcome around it
-  const cv = el("canvas"); cv.id = "peel-string"; cv.width = cv.height = 88; $("#song").append(cv); const g = cv.getContext("2d"); let raf = 0;
+  const cv = el("canvas"); cv.id = "peel-string"; cv.width = cv.height = 88; $("#song").append(cv); const g = cv.getContext("2d"); let raf = 0; const peel = $("#song .peel");
   const frame = (now) => {
-    if (!playing || document.hidden || still.matches) { raf = 0; document.body.classList.remove("beating"); return; }
+    if (!playing || document.hidden || still.matches) { raf = 0; document.body.classList.remove("beating"); peel.style.scale = ""; return; }
     raf = requestAnimationFrame(frame); const at = (GLIDE.n ? glideAt(now) : bar + frac) * 4, on = ((at % 1) + 1) % 1, hit = Math.max(0, 1 - on * 2.6), t = now / 1000, first = Math.floor(at + 1e-6) % 4 === 0;
-    document.body.style.setProperty("--hit", hit.toFixed(3)); g.clearRect(0, 0, 88, 88); g.beginPath();
+    peel.style.scale = 1 + hit * .13;  // on the peel alone: a variable on the body has the whole page looked at again
+    g.clearRect(0, 0, 88, 88); g.beginPath();
     for (let i = 0; i <= 60; i++) { const a = i / 30 * Math.PI, r = 28 + (Math.sin(a * 7 + t * 3.1) + Math.sin(a * 4 - t * 2.3)) * (.9 + hit * (first ? 3.4 : 1.9)), x = 44 + Math.cos(a) * r, y = 44 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.strokeStyle = `rgba(255,190,130,${.32 + hit * .5})`; g.lineWidth = 2; g.stroke();
   };

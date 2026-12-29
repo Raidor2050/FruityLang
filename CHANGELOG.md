@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### 0.41.0 · Starts in a moment, and rests when you do (30 December 2026)
+
+- **Starts much faster on Windows.** FruityLang used to be one large file that unpacked itself every time anything started: the window,
+  each helper, each time Claude connected. Now the program is small and its parts lie unpacked in a folder beside it. On our test PC
+  it answers in about half a second instead of five to ten, so Claude no longer gives up waiting for it. You download one file as before, and
+  copies from before this version update from inside the app as always. That one update takes a little longer.
+- **Lighter while a song plays.** Marking the beat made the whole page be worked out again for every picture. Now only the orange peel is.
+- **It rests.** When nothing plays, the sound engine stops working, and after a minute it lets go of the speakers. It is back the moment you
+  play something. A made song also takes less of the processor, because the cores no longer wait for each other when one is enough.
+- **The start screen** stops painting the whole window once it has settled.
+- **The page opens faster:** 118 files became three, and the window keeps them until they change.
+- **Your sounds are listed at once.** FruityLang remembers what it found the last time, shows that, and looks for new files behind it. Settings open faster too.
+- **MIDI keyboards** are listened to instead of being asked 160 times a second.
+- **You can stop an export.** Press Stop while it runs, and nothing half finished is left in Exports.
+- **The last edit is safe.** Closing the window straight after a change waits until the change is saved.
+- **A file that isn't a song says so.** A wrong .flang file used to open as an empty song.
+- **Caches have a limit.** What the window keeps to be faster is thrown away when it grows past 150 MB, and what helpers leave behind is swept up.
+- **Fixed:** a few odd requests to the API were answered with a crash instead of a sentence.
+
 ### 0.40.0 · Create understands how you talk, hears your clips and reads your mixer (29 December 2026)
 
 - **Say it in your own words.** Create has a small language model of its own now, made for FruityLang and trained from nothing on

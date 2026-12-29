@@ -91,8 +91,18 @@ class Mute:
             s.close()
 
 
+def test_closing_saves_the_edit_of_the_last_moment(monkeypatch: pytest.MonkeyPatch) -> None:
+    put: list[Any] = []
+    monkeypatch.setattr(remote, "read_card", lambda fake: {"port": 1, "token": "t"})
+    monkeypatch.setattr(remote, "put", lambda card, path, body: put.append((path, body)))
+    page = ["", None, '["b/7", {"name": "Late"}]']
+    for said in page:
+        keepalive.KeepAlive(lambda: "", print, lambda js, said=said: said).last_word()
+    assert put == [("/api/v1/studio?base=b/7", b'{"name": "Late"}')]
+
+
 def test_the_window_starts_another_engine(monkeypatch: pytest.MonkeyPatch) -> None:
-    mute, cards, ended, shown, put = Mute(), list[Any](), list[Any](), list[str](), list[bytes]()
+    mute, cards, ended, shown, put = Mute(), list[Any](), list[Any](), list[str](), list[Any]()
     cards.append(mute.card)
     monkeypatch.setattr(keepalive, "WAIT", 0.05)
     monkeypatch.setattr(remote, "read_card", lambda fake: cards[-1])
@@ -103,20 +113,21 @@ def test_the_window_starts_another_engine(monkeypatch: pytest.MonkeyPatch) -> No
         return True
 
     monkeypatch.setattr(remote, "end_stuck", end)
-    monkeypatch.setattr(remote, "put", lambda card, path, body: put.append(body))
+    monkeypatch.setattr(remote, "put", lambda card, path, body: put.append((path, body)))
 
     def url() -> str:
         cards.append({**mute.card, "started": 2.0})
         return "http://new"
 
-    k = keepalive.KeepAlive(url, shown.append, lambda js: '{"name": "Half done"}')
+    k = keepalive.KeepAlive(url, shown.append, lambda js: '["b7", {"name": "Half done"}]')
     k.card = mute.card
     for _ in range(keepalive.MISSES - 1):
         k.look()
     assert not ended  # slow is not stuck
     k.look()
     assert ended == [mute.card] and shown == ["http://new"]
-    assert put == [b'{"name": "Half done"}']  # what the page still had goes to the new one
+    said = ("/api/v1/studio?base=", b'{"name": "Half done"}')
+    assert put == [said]  # what the page still had goes to the new one
     cards.append(None)  # asked to stop: leave it
     for _ in range(9):
         k.look()

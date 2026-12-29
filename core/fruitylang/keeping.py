@@ -34,7 +34,8 @@ def begin() -> None:
         return  # a full or missing drive: Windows' own folder it is
     os.environ["TMP"] = os.environ["TEMP"] = os.environ["TMPDIR"] = str(tmp)
     tempfile.tempdir = str(tmp)
-    for old in tmp.iterdir():
+    work = [tmp.with_name(n) for n in ("export", "mix", "render", "stems")]  # of helpers killed
+    for old in [f for d in (tmp, *work) if d.is_dir() for f in d.iterdir()]:
         with contextlib.suppress(OSError):
             if time.time() - old.stat().st_mtime > DAY:
                 shutil.rmtree(old) if old.is_dir() else old.unlink()
@@ -69,6 +70,17 @@ def sweep(folder: Path, own: Path) -> int:
     return gone
 
 
+ONLY_FASTER = ("Cache", "Code Cache", "GPUCache")  # the window can do without them
+
+
+def trim(web: Path, most: float = 150e6) -> None:
+    """What the window keeps to be faster, not its settings or sign-ins: away when it grew large."""
+    kept = [web / "EBWebView" / "Default" / n for n in ONLY_FASTER]
+    if sum(size(d) for d in kept if d.is_dir()) > most:
+        for d in kept:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 def web_folder() -> str:
     """Where the app window keeps its settings and sign-ins; what it had before comes along."""
     to = Path(home_dir()) / "cache" / "web"
@@ -80,6 +92,7 @@ def web_folder() -> str:
             skip = shutil.ignore_patterns("*Cache*", "*cache*", "BrowserMetrics*", "Crashpad")
             shutil.copytree(old, half, ignore=skip)
             half.rename(to)
+    trim(to)
     return str(to)
 
 
@@ -109,7 +122,25 @@ def places() -> dict[str, Any]:
                 continue  # 3: a fixed drive, not a stick that can be pulled out
             with contextlib.suppress(OSError):
                 drives.append({"path": f"{root}{NAME}", "free": shutil.disk_usage(root).free})
-    return {"home": str(real), "size": size(real), "drives": drives}
+    return {"home": str(real), "size": _size_soon(real), "drives": drives}
+
+
+_sizes: dict[Path, tuple[float, int]] = {}
+
+
+def _size_soon(folder: Path) -> int:
+    """`size` walks through every file: what it was is said at once, and looked at again behind."""
+    at, was = _sizes.get(folder, (0.0, -1))
+    if was < 0:
+        _sizes[folder] = (time.monotonic(), size(folder))
+    elif time.monotonic() - at > 30:
+        _sizes[folder] = (time.monotonic(), was)
+
+        def again() -> None:
+            _sizes[folder] = (time.monotonic(), size(folder))
+
+        threading.Thread(target=again, name="fruity-size", daemon=True).start()
+    return _sizes[folder][1]
 
 
 SCRIPT = r"""
