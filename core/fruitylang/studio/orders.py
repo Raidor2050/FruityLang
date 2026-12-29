@@ -121,6 +121,83 @@ def _teaching(t: str) -> Command | None:
     return None
 
 
+# ── a sound made to order ────────────────────────────────────────────────
+
+_NEW = (r"(?:design|craft|create|build|invent|generate|synthesi[sz]e|sculpt|forge|cook up|come up with|"
+        r"make me|make up|make|give me|i want|i need|i imagine|i am after|get me)")  # fmt: skip
+_THING = r"(?:sound|preset|patch|tone|timbre|voice)"
+
+
+def _mine(t: str) -> Command | None:
+    """One of the sounds you kept, by the name it has on your shelf."""
+    from fruitylang.studio import mysounds
+
+    s = _POLITE.sub("", t)
+    if re.fullmatch(
+        r"(?:(?:show|list|open|play|what are|browse)(?: me)? )?(?:all )?my (?:own |saved |kept )?(?:sounds|presets|patches)",
+        s,
+    ):
+        return Command("mine", text=t)
+    asked = re.match(r"(?:use|try|load|give me|put|play|add|i want|switch|change|set|make) ", s)
+    if not asked and len(s.split()) > 5:
+        return None
+    one = mysounds.by_name(s)
+    if one is None:
+        return None
+    left = " ".join(s.replace(str(one["name"]).lower(), " ").split())
+    part = create.part_said(left)[0]
+    return Command("mine", part=part, parts=(part,) if part else (), text=t, what=one["id"],
+                   plan={"name": one["name"], "part": one["part"]})  # fmt: skip
+
+
+def crafts(t: str) -> Command | None:
+    """ "Make me a dark rough bass sound", "the lead should sound like a chainsaw": a new sound, from
+    what the words say about it (crafting.py)."""
+    from fruitylang.studio import crafting
+
+    m = re.fullmatch(r"(?:craft ([a-z0-9 ]+?)|turn) sound((?: [a-z]+)+)", t)
+    if m and all(w in crafting.HOW for w in m[2].split()):  # as the language model says it
+        part = create.part_said(m[1])[0] if m[1] else ""
+        return Command("craft", part=part, parts=(part,) if part else (), text=t,
+                       plan={"traits": {w: 1.0 for w in m[2].split()}, "more": not m[1]})  # fmt: skip
+    s = _POLITE.sub("", t)
+    likeness = re.search(rf"\bsounds? (?:just |more |exactly |a bit |kind of )?like (?!(?:it|its|that|this|he|she|they)\b)|{_THING} like (?:a|an|the) ", s)  # fmt: skip
+    made = re.match(rf"{_NEW} (?:me |us )?(?:a |an |some |another )?(?:(?:brand )?(?:new|unique|custom|own|original) )?"
+                    rf".*\b{_THING}\b", s)  # fmt: skip
+    loud = re.match(r"(?:design|craft|create|build|invent|generate|synthesi[sz]e|sculpt|forge)\b|.*\b(?:new|unique|custom|original) \w+", s)  # fmt: skip
+    if not (likeness or (made and (loud or re.match(r"(?:make|give) me|make (?:a|an)\b|come up|cook up|i (?:want|need|imagine)", s)))):  # fmt: skip
+        return None
+    if re.search(
+        r"\b(?:another|different|other|next|previous|better|nicer|cooler) (?:\w+ )?(?:sound|preset|patch)\b",
+        s,
+    ):
+        return None  # that is one from the shelf
+    before, *after = re.split(r"\blike (?:a |an |the )?", s, maxsplit=1)
+    if after and not loud and create.part_said(after[0])[0] and len(after[0].split()) == 1:
+        return None  # "make the lead sound like a flute": it becomes one
+    who, _ = create.part_said(before)
+    p = create.PARTS.get(who)
+    if who in ("drums", "vocal") or (p is not None and p.drum):
+        return None
+    if (
+        likeness
+        and not made
+        and re.search(r"\bsounds\b", before + " " + s[: likeness.end()])
+        and not re.search(
+            r"\b(?:so|until|till) (?:that )?(?:it|the [a-z]+) sounds\b|^(?:make|turn|craft|design)\b",
+            s,
+        )
+    ):
+        return None  # "it sounds like a toy": what is wrong, not what is wanted
+    words = re.sub(rf"\b{_THING}s?\b", " ", s)
+    got = crafting.traits(words)
+    if not got or (
+        likeness and not made and not any(t in crafting.traits(s[likeness.start() :]) for t in got)
+    ):
+        return None
+    return Command("craft", part=who, parts=(who,) if who else (), text=t, plan={"traits": got})
+
+
 # ── about the app, not the music ─────────────────────────────────────────
 
 _GO = (
@@ -705,6 +782,23 @@ def _group(ws: list[str], cuts: list[tuple[int, int]], i: int) -> tuple[int, lis
     return None
 
 
+def _reads(t: str, before: str, main: bool, about: str) -> list[tuple[Command, int]]:
+    """ "Analyze the mixer", "what chords is the clip on track 3": something to read (reading.py)."""
+    from fruitylang.studio import reading
+
+    n = len(t.split())
+    got = reading.ask(t, main)
+    if got:
+        return [(Command("read", text=t, plan=got), n)]
+    m = re.match(
+        r"(.+?) (?:and then|and|then) ((?:analy[sz]e|check|read|look at|listen to|tell me) .+)$", t
+    )
+    got = reading.ask(m[2], main) if m else None
+    if m and got:
+        return [*parse_all(m[1], before, main, about), (Command("read", text=m[2], plan=got), n)]
+    return []
+
+
 def parse_all(
     text: str, before: str = "", main: bool = False, about: str = ""
 ) -> list[tuple[Command, int]]:
@@ -712,12 +806,21 @@ def parse_all(
     `before`: what was done just before; `main`: the main playlist's screen is open, so what is said
     is about that; `about`: the parts the last request was about, for "it"."""
     t = _more(" ".join(create.words(_stops(text))))
+    # "pump the bass with the kick" is one thing, not a kick as well
+    t = re.sub(
+        r"\b(?:pump|duck|sidechain) (.+?) (?:with|to|against|from|under|off) (?:the )?kick\b",
+        r"sidechain \1",
+        t,
+    )
     ws = t.split()
     if not ws:
         return []
-    lesson = _teaching(t)
+    lesson = _teaching(t) or _mine(t) or crafts(t)
     if lesson:
         return [(lesson, len(ws))]
+    looked = _reads(t, before, main, about)
+    if looked:
+        return looked
     ask = knowledge.pieces(t)
     if ask:  # a question is never an order: "what is sidechain" doesn't pump anything
         first, asked, rest = ask

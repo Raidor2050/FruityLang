@@ -43,7 +43,13 @@ def plain(t: str) -> str:
     for _ in range(2):
         for p in _POLITE:
             out = re.sub(p, "", out)
-    out = re.sub(rf"(?<=\w)(?: {_KIND})+$", "", out)
+    side = (
+        out
+        if re.search(r"\b(?:pan(?:ned)?|hard|(?:to|on|towards) the|more|far|the way) right$", out)
+        else ""
+    )
+    out = side or re.sub(rf"(?<=\w)(?: {_KIND})+$", "", out)
+    out = re.sub(r"^(pan (?:.+)) right$", r"\1 to the right", out) if side else out
     out = re.sub(
         r"^(?:id|i would|i) (?:like|love) (?=(?:a|an|some|to (?:have|hear|add))\b)", "i want ", out
     )

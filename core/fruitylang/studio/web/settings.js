@@ -116,7 +116,7 @@ function settingsNodes(s) {
   const keep = async () => { if (path.value.trim() && path.value.trim() !== s.fl_exe) try { const r = await setSet({ fl_exe: path.value.trim().replace(/^"|"$/g, "") }); path.value = s.fl_exe = r.fl_exe; toast("FL Studio found"); } catch { path.value = s.fl_exe || ""; } };
   path.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") path.blur(); }; path.onblur = keep;
   const links = el("div", "checks"); links.append(...fl);
-  return [el("h3", "", "Settings"), updateCard(), audioPick(s), voiceCard(), claudeCard(), links, el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
+  return [el("h3", "", "Settings"), updateCard(), audioPick(s), voiceCard(), yoCard(), claudeCard(), links, el("small", "", `FL Studio${s.fl_version ? " " + s.fl_version : ""}`), path,
     toggle("Start with Windows", s.autostart, (v, box) => setSet({ autostart: v }).catch(() => (box.checked = !v))),
     toggle("Side panel", document.body.classList.contains("browse"), (v) => showBrowser(null, v)),
     toggle("Live link with FL Studio", s.live, (v, box) => setSet({ live: v }).then(() => { toast(v ? "FL Studio follows what you do here" : "FruityLang works by itself"); loadProject(); loadChannels(); openSettings().catch(quietly); }).catch(() => (box.checked = !v))),

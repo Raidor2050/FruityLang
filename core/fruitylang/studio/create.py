@@ -46,7 +46,9 @@ PARTS: dict[str, Part] = {
     "clap": Part("Clap", ("clap", "claps"), drum="clap", color="#4ff0b8"),
     "hats": Part("Hats", ("hats", "hat", "hihat", "hihats"), drum="hat", color="#a6f04f"),
     "open": Part("Open hat", ("open hat", "open hats", "openhat"), drum="open", color="#8cb8ff"),
-    "perc": Part("Percussion", ("percussion", "perc", "percs"), drum="perc", color="#ff7ad9"),
+    "perc": Part("Percussion", ("percussion", "perc", "percs", "cowbell", "tambourine", "conga",
+                                "congas", "bongo", "bongos", "woodblock"), drum="perc",
+                 color="#ff7ad9"),
     "shaker": Part("Shaker", ("shaker", "shakers"), drum="shaker", color="#ff7ad9"),
     "rim": Part("Rim", ("rim", "rimshot", "rims"), drum="rim", color="#8cb8ff"),
     "ride": Part("Ride", ("ride", "cymbal"), drum="ride", color="#a6f04f"),
@@ -219,6 +221,8 @@ class Command:
     but: tuple[str, ...] = ()  # "everything except the drums"
     # {"wait": bars until it is done, "lasts": bars until it is taken back}
     when: dict[str, Any] = field(default_factory=dict[str, Any])
+    took: str = ""  # said in other words: the order they were taken as (meaning.py)
+    said: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"do": self.do, "text": self.text}
@@ -242,7 +246,7 @@ class Command:
             out["groove"], out["label"] = self.groove, self.groove.split("/")[1]
         if self.but:
             out["but"] = list(self.but)
-        for k in ("what", "sound", "all", "plan", "when"):
+        for k in ("what", "sound", "all", "plan", "when", "took", "said"):
             if getattr(self, k):
                 out[k] = getattr(self, k)
         return out

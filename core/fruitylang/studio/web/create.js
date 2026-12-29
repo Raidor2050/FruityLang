@@ -111,18 +111,20 @@ function crHeard(e) {
   if (!CR.on || ((CR.phase === "humming" || CR.phase === "singing") && !e.command)) return;
   if (!e.final) { stHeard(e.text); CR.heard = e.text; $("#cr-say small") && ($("#cr-say small").textContent = e.text); return; }
   if (MN.ask && /^(yes|yeah|yep|sure|please do|do it|ok|okay)\b/i.test(e.text || "")) return mnYes(e.text);
+  if (YO.ask && /^(yes|yeah|yep|sure|please do|do it|ok|okay)\b/i.test(e.text || "")) return yoMeant(YO.teach, YO.ask);
   if (SPK.on && e.text) { CR.heard = ""; return spkHeard(e); }
   CR.heard = ""; if (!e.command) { if (e.live) { $("#cr-say small").textContent = `“${e.text}”`; return; } if (e.text) crSay("Didn't catch that", `“${e.text}”`, crIdeas()); return; }
-  crDo(e.command, e.text);
+  yoNew(e.text, e.command); crDo(e.command, e.text);
 }
 /** The part "it" is: only right after it was made or changed by name. */
 const crAbout = () => (CR.last && CR.last.part && crPat() ? CR.last.part : "");
 /** `plain`: an order for certain, also while Create talks (speak.js). */
 async function crTyped(text, plain) {
   if (MN.ask && /^(yes|yeah|yep|sure|please do|do it|ok|okay)\b/i.test(text)) return mnYes(text);
+  if (YO.ask && /^(yes|yeah|yep|sure|please do|do it|ok|okay)\b/i.test(text)) return yoMeant(YO.teach, YO.ask);
   if (SPK.on && !plain && await spkTurn(text)) return;
   let cmd; try { cmd = await api("POST", "/create/say", { text, screen: PM.on ? "main" : "loop", about: crAbout() }, { quiet: true }); } catch (e) { return crSay(e.message, "", [], true); }
-  crDo(cmd, text); for (const more of cmd.then || []) crDo(more, more.text);
+  yoNew(text, cmd); crDo(cmd, text); for (const more of cmd.then || []) crDo(more, more.text);
 }
 /** The ears' own news: the recogniser is being fetched, or is here now. */
 function crEars(e) {
@@ -142,11 +144,11 @@ function crListen(on, quiet) {
 
 /** Commands come faster than they are done: one after another, and none in the middle of a hum. */
 function crDo(cmd, heard = "") {
-  const era = CR.era, next = async () => {
+  heard = yoHeard(cmd, heard); const era = CR.era, next = async () => {
     if (CR.phase === "playing") { await piDone(); if (["done", "stop"].includes(cmd.do) && !/send|playlist/.test(cmd.text || heard)) return; }
     else if (CR.phase === "singing" && ["done", "stop"].includes(cmd.do)) return sgDone();
     while (CR.phase !== "idle" && CR.on && era === CR.era) await new Promise(r => setTimeout(r, 60));
-    if (CR.on && era === CR.era) { if (cmd.do !== "none") stFirst(); const kn = knBefore(), was = PM.on ? mnShot() : null; cmd.when ? pmLater(cmd, heard) : await crDoNow(cmd, heard); if (was && PM.on && cmd.do !== "main" && PM.seen !== pmSig()) pmMove(was, []); if (!cmd.when) knAfter(cmd, kn); spkDid(cmd); }
+    if (CR.on && era === CR.era) { if (cmd.do !== "none") stFirst(); const kn = knBefore(), was = PM.on ? mnShot() : null, len = yoBefore(cmd); cmd.when ? pmLater(cmd, heard) : await crDoNow(cmd, heard); if (was && PM.on && cmd.do !== "main" && PM.seen !== pmSig()) pmMove(was, []); if (!cmd.when) knAfter(cmd, kn); spkDid(cmd); yoAfter(cmd, len); }
   };
   return (CR.chain = CR.chain.then(next).catch((e) => crSay(e.message, "", [], true)));
 }
@@ -167,6 +169,10 @@ async function crDoNow(cmd, heard = "") {
     case "app": return pmApp(cmd, small);
     case "teach": return pmTeach(cmd.plan || {}, small);
     case "sounds": return pmSounds(cmd, small);
+    case "craft": return yoCraft(cmd, small);
+    case "mine": return yoMine(cmd, small);
+    case "read": return rdAsk({ plan: cmd.plan || {} }, small, false);
+    case "maybe": return yoAsk(cmd.text || heard, (cmd.plan || {}).could || []);
     case "view": goView(cmd.what); return toast(`${VIEW_NAME[cmd.what]}. Create is still in the tabs`);
     case "main": return mnDo(cmd, small);
     case "sections": { const r = await jamDo({ do: "arrange", plan: cmd.plan }); if (!r) return; const now = jamList().map(j => j.name + (j.times > 1 ? ` × ${j.times}` : "")).join(", "); return crSay(`Create playlist · ${now || "empty"}`, small, crBack()); }

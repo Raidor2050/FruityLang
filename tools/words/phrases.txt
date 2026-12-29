@@ -1,0 +1,1601 @@
+# What Create's small language model learns from (tools/teach_words.py).
+#
+# "= order" is an order Create carries out, in the plain words its own parser knows. Under it: ways
+# people ask for that. (a|b|) is one of these or nothing. {P} a part, {T} a tune, {B} a low part,
+# {D} a drum, {G} a genre, {M} a mood, {N} a number, {K} a key: the same on both sides. {P} can be
+# "it". All of this is written by hand for FruityLang; nothing is copied from anywhere.
+
+= make {P} louder
+i (can barely|can hardly|can't|cannot|cant really) hear {P}
+{P} (is|are|sounds|feels) (buried|lost|hidden|too quiet|too low|drowning|getting lost)( in the mix| in there| back there|)
+where did {P} go
+where is {P} i cant hear (it|them)
+{P} (needs|need|could use|wants) (more volume|more level|a boost|to be louder|to come up|to stand out|more presence in the mix)
+bring {P} (forward|up front|to the front|up in the mix|closer|out more|out a bit)
+push {P} (up|forward|to the front)
+crank {P}( up|)
+pump up the volume (on|of) {P}
+raise {P}( up|)( a bit| a little|)
+{P} (should|has to|needs to) (dominate|lead|be the star|cut through|sit on top)
+let {P} shine( through|)( more|)
+gimme more of {P}
+i want to (feel|hear) {P} more
+{P} (gets|get) swallowed by everything( else|)
+more volume (on|for) {P}
+jack {P} up
+{P} isnt loud enough
+beef up the level of {P}
+
+= make {P} a lot louder
+blast {P}
+i want {P} (super|insanely|crazy|really|extremely|very) loud
+{P} way way up
+turn {P} up to (eleven|the max|the moon)
+make {P} (massive|enormous) in volume
+{P} should be the loudest thing( here| in the room|)
+way more {P} volume
+
+= make {P} a little louder
+nudge {P} up( a touch| a hair|)
+{P} (a tad|a smidge|a hair|a touch|slightly|just a bit) (louder|higher in the mix|more up)
+bump {P} (up|)( slightly| a little| a touch)
+just a bit more {P} volume
+give {P} a small lift in volume
+
+= make {P} quieter
+{P} (is|are|sounds|feels) (too much|overpowering|too loud|too dominant|drowning everything|way out front|in my face|taking over|overwhelming|eating the whole mix)
+tuck {P} (in|back|under|behind the others|into the mix)
+push {P} (back|into the background|to the back)
+{P} (should|needs to|has to) sit (back|lower|further back|behind the rest)
+calm {P} down in volume
+bring {P} down( in the mix| a notch|)
+{P} (hurts|is hurting) my ears
+less of {P} please
+take {P} down( a notch| a peg|)
+lower the level (of|on) {P}
+{P} is drowning (out |)(the rest|everything else|everything)
+ease off (on |){P}
+i want {P} more (subtle|in the background|discreet)
+let {P} fade into the background
+dial {P} back
+{P} (is|are) shouting
+
+= make {P} a lot quieter
+i want to barely hear {P}
+{P} should be (barely there|almost gone|nearly silent|just a hint|just a whisper)
+{P} way way down
+{P} (is|are) (insanely|ridiculously|crazy|stupidly) loud
+turn {P} down a lot
+
+= make {P} a little quieter
+nudge {P} down( a touch| a hair|)
+{P} (a tad|a smidge|a hair|a touch|slightly|just a bit) (quieter|lower|softer|less loud)
+shave a bit off {P}
+{P} is just a bit too loud
+
+= remove {P}
+(ditch|drop|kill|scrap|dump|bin|trash|axe|yeet|nuke|chuck) {P}
+{P} (has|have) (to go|got to go|gotta go)
+i (dont like|dont want|hate|cant stand) {P}( anymore| in here| at all|)
+lose {P}
+get {P} out of (here|there|my face)
+{P} (doesnt|dont) (belong|fit|work)( here| with this| at all|)
+(we|i) (dont|do not) need {P}( anymore|)
+strip {P} (out|away)
+cut {P} (out|completely|entirely)
+no {P} (please|anymore|at all|in this)
+{P} (ruins|is ruining|are ruining) it
+make {P} (go away|disappear|vanish)
+erase {P}
+it was better without {P}
+throw {P} (out|away)
+forget (about |){P}
+im (tired|sick) of {P}
+
+= remove everything except {X}
+strip it (down |back |)to (just |only |){X}
+i want nothing but {X}
+only (keep|leave) {X}
+keep {X} and (lose|ditch|scrap|throw out|bin) (the rest|everything else)
+everything (can go|has to go|goes) (but|except|apart from) {X}
+bare bones just {X} left
+
+= mute {P}
+(silence|hush|shush) {P}( for now| for a moment|)
+{P} off( for now| for a second|)
+give {P} a (break|rest)
+take {P} out for a (sec|second|moment|minute)
+let me hear it without {P}
+what does it sound like without {P}
+switch {P} off
+turn off {P}
+shut {P} up
+
+= unmute {X}
+bring {X} back( in|)
+{X} back (on|in)( again|)
+let {X} (come back|back in|play again)
+i want {X} back
+switch {X} (back on|on again)
+turn {X} back on
+
+= solo {X}
+(let me|i want to|can i) hear (just|only) {X}
+{X} (on its own|by itself|alone|on their own|by themselves|all alone)
+isolate {X}
+nothing but {X} for a (moment|sec|second)
+play {X} alone
+just let {X} play
+
+= make {P} darker
+{P} (is|are|sounds|feels) too (bright|shiny|sharp|sparkly|trebly|tinny|crisp|glassy)
+take the (shine|sparkle|sizzle|top end) off {P}
+{P} (should|needs to) (feel|sound) (darker|gloomier|moodier|more sinister|like midnight|like night time|more shadowy)
+roll off the (highs|top|treble)( on| of| from) {P}
+dim {P}( down|)
+i want {P} (duller|deeper and darker|murky|gloomy|shadowy|moody)
+make {P} sound like (night|midnight|a storm|a dark alley|3 am)
+less (sparkle|fizz|treble|top) (on|in) {P}
+{P} with less top end
+
+= make {P} brighter
+{P} (is|are|sounds|feels) (dull|muddy sounding|dark|lifeless|flat|boring in the highs|like its under a blanket|like a blanket is on it)
+take the blanket off {P}
+{P} (needs|need|could use) (more sparkle|some sparkle|some shine|more air|more highs|more treble|some top end|to breathe on top)
+open {P} up
+let (some|more) light into {P}
+make {P} (shine|sparkle|glisten|shimmer|glow|pop|crisp|crispy|sizzle)
+polish {P}( up|)
+i want {P} (sunny|sunnier|crisper|clearer|shinier|sparkling)
+add some (shimmer|glitter|sparkle|air|shine) to {P}
+{P} should cut through like glass
+more top end on {P}
+
+= make {P} warmer
+{P} (is|are|sounds|feels) (cold|too cold|too digital|sterile|clinical|thin and cold|too clean and cold|plastic|robotic in tone)
+give {P} some (warmth|love|body and warmth|analog love|vintage warmth)
+{P} (should|needs to) (feel|sound) (cozy|cosy|like a hug|like a warm blanket|like honey|round|analog|velvety|buttery)
+make {P} (cozy|cosy|buttery|velvety|creamy|toasty|rounder|more analog|silky)
+wrap {P} in (a blanket|velvet|wool)
+warm up {P}
+i want {P} to sound like (sunset|a fireplace|an old amp|honey)
+
+= make {P} wider
+{P} (is|are|sounds|feels) (narrow|too narrow|too mono|too centered|stuck in the middle|cramped)
+spread {P} (out|wide|across the speakers|left and right|around)
+{P} (should|needs to) (surround|wrap around|fill the sides|be all around) (me|the listener|my head|)
+make {P} (huge and wide|fill the room|fill my headphones|stereo|surround me|feel panoramic)
+open {P} up (left and right|to the sides)
+i want {P} (everywhere|on both sides|all around me)
+widen {P} out
+
+= add reverb to {P}
+put {P} in a (cathedral|church|cave|hall|big room|stadium|warehouse|tunnel|canyon|bathroom)
+{P} (is|are|sounds|feels) (too dry|so dry|dry|too close|too upfront and dry)
+give {P} (some space|some room|more room|a tail|some depth|a sense of space|more depth|distance)
+make {P} (float|feel far off|feel like its in a hall|sound like a concert hall|sound like its in a church|ethereal|heavenly|drift off|bigger with space)
+i want {P} to (ring out in a hall|bloom|hang in the air|linger in the air|drift away)
+{P} (should|needs to) (sound|feel) like (its|theyre) (in space|in a big empty room|in a church|in a cave|at the end of a hallway)
+drown {P} in (space|reverb|a big hall)
+let {P} breathe in a big room
+{P} from (across|the end of) (the hall|a huge hall|a hallway)
+soak {P} in reverb
+more atmosphere (on|around) {P}
+
+= less reverb on {P}
+{P} (is|are|sounds|feels) (too washed out|too wet|swimming|too far away|too echoey|drowning in reverb|too roomy)
+bring {P} closer to me
+dry {P} (up|out)( a bit| a little|)
+{P} sounds like its in a bathroom (fix it|and i hate it|make it stop)
+too much (space|room|hall) (on|around) {P}
+
+= add delay to {P}
+let {P} (echo|bounce around|repeat into the distance|trail off in echoes|bounce off the walls)
+{P} (should|could) (echo|repeat|bounce back|answer itself)
+make {P} (echo|bounce back and forth|ping pong|repeat itself)
+give {P} (some echo|an echo|echoes|repeats)
+throw {P} into a canyon
+i want {P} to come back like an echo
+{P} with trails
+
+= add distortion to {P}
+{P} (is|are|sounds|feels) too (clean|polite|nice|safe|tame|pretty|soft and clean)
+make {P} (nasty|filthy|dirty|angry|aggressive|mean|savage|scream|growl|snarl|rip|grimy|grungy|gnarly|disgusting|raw)
+rough {P} up( a bit| a little|)
+{P} (needs|need|could use) (more dirt|some dirt|some hair|some attitude|more bite and dirt|some aggression|more anger|teeth)
+fry {P}
+burn {P}
+i want {P} to (tear the speakers|sound like broken speakers|sound blown out|sound like a chainsaw|sound like metal|bark)
+{P} (should|needs to) sound (blown out|overdriven|torn up|evil and dirty|like its breaking the speaker)
+run {P} through (a guitar amp|a broken amp|a blown speaker|a cranked amp)
+mess {P} up
+put some (gravel|grime|sand|rust) (in|on) {P}
+heat {P} up until it breaks
+
+= less distortion on {P}
+{P} (is|are|sounds|feels) too (dirty|distorted|gritty|crunchy|harsh and dirty|broken up|fried)
+clean {P} up
+{P} should be cleaner
+less (dirt|grit|crunch|fuzz) (on|in) {P}
+
+= make {P} punchier
+{P} (is|are|sounds|feels) (weak|limp|soft|flabby|wimpy|too soft|flat|lame|like cardboard|like a pillow|tired)
+{P} (needs|need|could use) (more punch|more impact|more power|some muscle|more snap|more smack|more knock|some oomph|more oomph|more weight and punch)
+make {P} (hit|slap|slam|knock|smack|bang|thump|punch me|punch) (harder|more|like a truck|like a hammer|in the chest|in the face|)
+i want {P} to (punch|kick|slap|hit) me( in the chest| in the face| in the gut| hard|)
+{P} should (hit like a (truck|train|hammer|freight train)|slap|bang|smack|knock)
+give {P} (some muscle|some balls|some oomph|more attitude|a kick|some power|teeth and snap)
+tighten up the hit of {P}
+{P} has no (impact|power|energy|punch)
+put some (weight|muscle|force) behind {P}
+
+= make {P} muffled
+{P} (should|could) sound like (its|theyre) (coming from |playing |)(next door|underwater|behind a wall|in another room|behind a closed door|under water|outside the club|through a wall)
+put {P} (under water|behind a wall|underwater|in the next room|behind a door|under a pillow|inside a box)
+make {P} sound (submerged|distant and muffled|like im outside the club|like im wearing earplugs)
+filter {P} down
+like {P} is playing (next door|in the neighbours flat|in the car outside)
+dunk {P} in water
+
+= pump {P} with the kick
+{P} (should|needs to) (duck|breathe|pump|dip|bounce|move) (with|under|around|to) the kick
+make {P} (breathe|pump|bounce|suck in and out|duck)( with the kick| to the beat|)
+{P} and the kick (fight|clash|are fighting|step on each other)
+get {P} out of the way (of|when) the kick( hits|)
+let the kick push {P} (down|away|around)
+i want that (pumping|sucking|breathing) (feeling|effect|club feeling) on {P}
+make room for the kick in {P}
+
+= put {P} on tape
+make {P} (nostalgic|sound old|sound vintage|sound like an old cassette|wobbly and old|feel like a memory|faded|sound worn out)
+{P} (should|could) sound like (an old tape|a worn cassette|a memory|childhood|a faded photo|an old movie|vhs)
+age {P}
+{P} like its (from|recorded in) the (70s|seventies|60s|sixties|80s)
+give {P} (some wobble like tape|that old tape feeling|a worn feeling|a vhs feeling)
+
+= add vinyl to {P}
+make {P} sound like (an old record|a dusty record|its on a turntable|a record from grandmas attic|its on wax)
+some (crackle|dust|surface noise|record noise) (on|over) {P}
+dust on {P}
+{P} like an old lp
+
+= bitcrush {P}
+make {P} (sound like a video game|sound like a gameboy|sound like an arcade|8bit|pixelated|sound like an old console|low res|lo res|sound like a broken robot)
+{P} like (a retro game|an arcade machine|an old computer game|a robot breaking down)
+crush {P} to (bits|pieces)
+
+= put {P} through a phone
+make {P} sound like (a phone call|an old radio|a walkie talkie|its on the radio|a megaphone|am radio|a cheap speaker|a voicemail)
+{P} (through|over|on) (a phone line|an old radio|a tiny speaker|a walkie talkie)
+
+= add chorus effect to {P}
+make {P} (swirl|shimmer and move|lush|dreamy and lush|watery)
+{P} should (swirl|feel lush|feel like the eighties)
+give {P} some (movement|lushness|swirl)
+double {P} like many of (it|them)
+
+= gate {P}
+chop {P} up( rhythmically| like trance|)
+make {P} (choppy|stutter on and off|cut in and out|flicker|pulse on and off)
+slice {P} (up|into pieces|rhythmically)
+i want {P} (chopped|sliced up|cutting in and out)
+
+= stutter {P}
+make {P} (glitch|glitch out|skip like a broken cd|stumble|malfunction)
+{P} should (glitch|skip like a scratched cd|freak out)
+glitch out {P}
+
+= cut the lows on {P}
+{P} (is|are|sounds|feels) (muddy|boomy|too boomy|bloated|too heavy in the lows|cloudy in the low end|woolly)
+clear the mud (out of|from) {P}
+{P} (is|are) clouding (up |)the (low end|bottom)
+get the (rumble|low stuff|low end|mud) out of {P}
+make {P} (thinner|leaner|lighter in the lows)
+{P} takes (up |)too much room (down low|at the bottom|in the low end)
+
+= more low end on {P}
+{P} (is|are|sounds|feels) (thin|too thin|weedy|skinny|hollow at the bottom|small)
+{P} (needs|need|could use) (more weight|more body|more bottom|more meat|more depth down low|some beef|more low frequencies)
+fatten {P}( up|)
+thicken {P} up
+i want to feel {P} in my (stomach|belly|chest|bones|feet)
+make {P} (heavier|fuller|bigger at the bottom|shake the floor|rattle the car|shake the walls|rumble)
+give {P} (some weight|more meat|some beef|more bottom end)
+
+= make {P} less harsh
+{P} (is|are|sounds|feels) (piercing|painful|shrill|ear piercing|stabbing my ears|hissy|too aggressive in the highs|scratchy)
+{P} (hurts|stings)( when it hits high| up top|)
+take the edge off {P}
+{P} (sounds|is) like nails on a chalkboard
+soften {P}( up|)( a bit|)
+sand down {P}
+{P} (needs|should have) softer (edges|corners)
+
+= pan {P} left
+(put|move|shift|place) {P} (on|to|over to|towards) the left( side| ear| speaker|)
+{P} in my left ear
+{P} more to the left
+
+= pan {P} to the right
+(put|move|shift|place) {P} (on|to|over to|towards) the right( side| ear| speaker|)
+{P} in my right ear
+{P} more to the right
+
+= make {P} dry
+(take|strip|get) (all |)(the |)effects off {P}
+no effects on {P}
+{P} raw and dry with nothing on it
+just the naked {P}
+clear all the effects (from|on) {P}
+
+= make {P} busier
+{P} (is|are|sounds|feels) (too simple|boring|empty|sparse|repetitive|too basic|monotonous|a bit plain|static)
+{P} (needs|need|could use|should have) (more notes|more going on|more action|more movement in the notes|more hits|more life|more variation|more energy in the rhythm)
+spice {P} up
+make {P} (more interesting|more complex|more active|more intricate|livelier|fancier|more lively|go crazy|go wild)
+fill {P} (in|out)( more| a bit|)
+i want more happening (in|with) {P}
+double the notes (in|of|on) {P}
+let {P} play more
+
+= make {P} simpler
+{P} (is|are|sounds|feels) (too busy|cluttered|too complicated|messy|all over the place|chaotic|too crowded|overplaying|doing too much|too frantic)
+less is more (on|with|for) {P}
+thin {P} out
+{P} (needs|should have) (fewer notes|less going on|more space between the notes|to chill out|fewer hits)
+simplify {P}
+declutter {P}
+strip {P} back( a bit| to the basics|)
+let {P} play less
+make {P} (more minimal|minimal|calmer in the rhythm|more spacious in the rhythm|less busy)
+give {P} room to breathe between notes
+
+= move {T} up an octave
+{T} (is|are|sounds) too low( pitched| in pitch|)
+(put|play|take|shift) {T} (higher|higher up|in a higher register|one octave higher|way higher on the keyboard)
+{T} an octave (higher|above)
+make {T} play up high
+i want {T} (higher pitched|higher on the piano|up high)
+
+= move {T} down an octave
+{T} (is|are|sounds) too high( pitched| in pitch|)
+(put|play|take|shift) {T} (lower|lower down|in a lower register|one octave lower|deeper on the keyboard)
+{T} an octave (lower|below|deeper)
+make {T} play (down low|deeper notes)
+i want {T} (lower pitched|lower on the piano)
+
+= try another sound for {T}
+(swap|switch|change) (up |)the (sound|tone|patch|preset|instrument|timbre) (of|on|for) {T}
+{T} with a different (sound|tone|patch|preset|instrument|timbre)
+{T} (sounds|sound) (cheap|cheesy|bad|terrible|ugly|corny|awful|fake|like a toy)
+i (dont like|hate) (the sound|the tone|how|the way) (of |){T} (sounds|)
+give {T} a (new|different|better) (sound|voice|patch|tone|character)
+surprise me with a (new|different) sound for {T}
+{T} needs a better (sound|patch|tone)
+find a (nicer|better|cooler) sound for {T}
+
+= give me another {T}
+{T} (is|are) (boring|not it|not working|generic|meh|wack|mid|not catchy) (try again|do another|write a new one|come up with something else|next)
+(write|compose|come up with|make up|try|do) (a |)(different|new|another|fresh) {T}
+i dont like (the notes|the tune|what plays) (of|in|on) {T}
+different notes for {T}
+rewrite {T}
+new idea for {T}
+{T} but play something else
+reroll {T}
+
+= make {T} notes shorter
+{T} (should be|needs to be) (staccato|choppy and short|snappier|bouncier with short notes)
+clip the notes of {T}
+{T} notes ring (too long|on too long)
+shorten {T}
+make {T} (staccato|stabby|tighter and shorter|more plucky)
+tighten the tails (of|on) {T}
+
+= make {T} notes longer
+{T} (should be|needs to be) (legato|held longer|more sustained)
+let {T} (ring out|sustain|hold|ring longer|breathe longer)
+stretch (out |)the notes (of|on|in) {T}
+make {T} (legato|sustained|flow together|connected)
+hold {T} longer
+{T} notes (stop|cut off|end) too (soon|early|short|fast)
+
+= play {T} as an arpeggio
+break up {T} into single notes
+make {T} (run up and down|cascade|ripple|roll like a harp|go note by note)
+{T} one note at a time
+arpeggiate {T}
+
+= strum {T}
+play {T} like a guitar( strum|)
+make {T} (roll like a strummed guitar|strummed)
+{T} should not hit all notes at the same time
+
+= harmonize {T}
+(double|back up|thicken) {T} with a (second voice|harmony|higher voice)
+harmonize {T}
+{T} (needs|could use) (a second voice|some company|a harmony)
+add a second (voice|line) (to|above|under) {T}
+
+= layer {T}
+stack another (sound|synth|instrument) (on|on top of|under) {T}
+{T} (needs|could use) (a layer|another layer|stacking)
+make {T} bigger with a layer
+blend another sound (into|with) {T}
+
+= play {P} backwards
+(flip|reverse|turn) {P} (around|backwards|in reverse)
+{P} in reverse
+rewind {P}
+
+= move everything up two semitones
+(lift|raise|shift|take) (the whole thing|the song|everything|it all) up (a whole step|a tone|a full step|two half steps)
+its a bit low for my voice
+too low for me to sing
+
+= move everything down two semitones
+(drop|lower|shift|take) (the whole thing|the song|everything|it all) down (a whole step|a tone|a full step|two half steps)
+its a bit high for my voice
+i cant sing that high
+too high for me to sing
+
+= change the key to {K}
+(put|play|move|take) (it|this|the song|everything|the whole thing) (in|to|into) {K}
+{K} (please|would be better|suits my voice better|instead)
+i sing (best |better |)in {K}
+lets (go|do|play) (it |)in {K}
+the key should be {K}
+retune (the song|everything) to {K}
+
+= tempo {N}
+(take|bring|put|get) (it|this|the song) to {N}( bpm|)
+{N} (bpm|beats per minute)( please| would be nice| feels right|)
+run (it|this) at {N}
+lets try {N} (bpm|)
+i want it (at|on) {N}( bpm|)
+
+= faster
+(it|this|the beat|the song|everything) (is|feels|drags) (too slow|sluggish|sleepy|like its dragging|so slow|lazy)
+pick up the pace
+(it|this) (needs|could use) more (pace|speed|drive|tempo)
+hurry (it |)up
+make (it|this|the beat) (run|race|sprint|move faster|more uptempo|gallop)
+put some (speed|pace) (into|in) it
+speed things up
+this is putting me to sleep
+
+= slower
+(it|this|the beat|the song|everything) (is|feels) (too fast|rushed|hectic|frantic|like its rushing|too rushed|hurried)
+slow (things|it all|the whole thing) down
+take it easy on the (tempo|speed)
+(it|this) needs to (relax|chill) (in tempo|speed wise|)
+drag it out more
+make (it|this|the beat) (crawl|laid back in tempo|more downtempo|drag)
+not so fast
+
+= add some swing
+make (it|this|the beat|the groove) (swing|shuffle|groove more|bounce more|more groovy|funkier in the rhythm|bouncier)
+(it|this|the beat|the groove) (is|feels|sounds) (too stiff|stiff|too straight|too square|rigid)
+give (it|this|the beat) (some|more) (swing|bounce|shuffle|groove)
+i want (it|the groove) to (bounce|sway|swing)
+more (shuffle|bounce|groove)
+
+= less swing
+(it|this|the beat|the groove) (swings|shuffles) too much
+(straighten|straighten out) the (beat|groove|rhythm)
+(it|this) should be (straighter|dead straight)
+
+= make it more human
+(it|this|the beat|the groove|everything) (is|feels|sounds) (too robotic|robotic|like a machine|mechanical|too perfect|programmed|lifeless and robotic)
+make (it|this|the beat) (feel like a real person|feel played|feel live|sound like a real drummer|loose|looser|sloppier|imperfect|breathe like a human)
+like a real person (is |)playing( it|)
+less perfect timing
+loosen (it|this|the timing|the groove) up
+
+= quantize it
+(it|this|the beat|the timing|everything) (is|feels|sounds) (too loose|sloppy|messy in time|off beat|out of time|off time|drunk)
+fix (the|my) timing
+(snap|lock) (it|everything) to the grid
+my (timing|playing) was (bad|off|sloppy)
+clean up the timing
+get (it|everything) (on|in) (time|the grid)
+
+= add a drum fill
+(throw|put|drop) in a (little |)(drum break|fill|tom run) (at the end|before it loops|before it starts over|)
+something to (lead|take) us back to the start
+the end of the loop needs (something|a fill|a little drum thing)
+let the drummer show off at the end
+
+= add a snare roll
+build it up with (the |)snares
+a (drumroll|drum roll|snare build|snare build up)( before the drop| at the end|)
+
+= add drums
+(it|this) needs a (beat|rhythm|groove behind it|drummer|pulse)
+(put|throw|lay) (a |some |)(beat|drums|rhythm) (under|behind|on|below) (it|this)
+get the drummer in
+something to (nod my head to|dance to|bob my head to)
+lets get a (beat|rhythm|groove) going
+where are the drums
+it has no (beat|rhythm|drums)
+
+= add {D}
+(it|this|the beat) (needs|could use|wants) {D}
+(throw|sprinkle|drop|put|toss|bring) (in |on |)(some |){D}( in there| on top| in the mix|)
+let there be {D}
+(lets get|get me|gimme|i would love|how about|what about|maybe|imagine) {D}( in here| in this|)
+{D} (would be nice|would be cool|would be sick|would sound good|too|as well)
+start with {D}
+
+= add {T}
+(it|this|the beat|the song) (needs|could use|wants|is missing) {T}
+(throw|sprinkle|drop|put|toss|bring) (in |on |)(some |){T}( in there| on top| in the mix|)
+let there be {T}
+(lets get|get me|gimme|i would love|how about|what about|maybe|imagine) {T}( in here| in this| over this|)
+{T} (would be nice|would be cool|would be sick|would sound good|too|as well)
+(someone|somebody) (playing|on) {T}
+start with {T}
+i hear {T} (over|on|in) this
+
+= add a bass
+(it|this|the beat) (needs|could use|is missing) (some low end|a low end|something down low|a bottom end|something deep underneath|foundation|something at the bottom)
+theres nothing (down low|at the bottom|in the low end)
+the (low end|bottom) is empty
+something (deep|low) (under|underneath|below) (it|this)
+
+= add a lead
+(it|this|the beat) (needs|could use|is missing) (a tune|something to hum|something catchy|a voice on top|something to sing along to|a hook people remember)
+something (catchy|memorable) on top
+a tune (that gets stuck|to get stuck) in (your|my) head
+something people can sing along to
+
+= add a pad
+(fill|wrap) (the background|it|this) (with something soft|in something soft|in clouds)
+something (airy|soft|floating|dreamy|lush|cloudy) (in the background|behind it|underneath)
+(it|this) (feels|sounds) (empty|naked|bare|thin) (in the background|behind the beat|overall)
+an atmosphere behind it
+a (bed|carpet|cloud) of sound
+
+= add chords
+(it|this|the beat) (needs|could use|is missing) (some harmony|harmony|some emotion|a progression)
+(some|put) harmony (under|behind|to) (it|this)
+give (it|this) some (harmony|musical depth)
+
+= add a riser
+something that (builds up|rises|climbs) (before the drop|into the drop|to the drop|)
+build (some |)(tension|suspense|anticipation) before the drop
+a (whoosh|sweep up|build up sound)( into the next part|)
+
+= add an impact
+something (that goes boom|huge) (on the one|at the start|when it drops)
+a big (boom|crash|explosion|hit) (on the drop|at the start|when it starts|)
+
+= add {M} chords
+(it|this) should (feel|sound|be) (more |){M}
+i (feel|am|am feeling|im feeling) {M}( today| right now|)
+something {M}( please| to start with|)
+give me {M} (vibes|feelings|energy|harmony)
+(write|play) (me |)something {M}
+some {M} (harmony|progression|chord progression)
+chords that (feel|sound) {M}
+
+= make a whole {G} track
+(something|a tune|a track|a loop) (in the style of|like|in) {G}
+(turn|flip|change) (it|this) (into|to) {G}
+{G} (please|vibes|type beat|style|energy|mood)
+i want (to make |){G}( today| tonight|)
+lets (make|do|cook up|cook) (some |a |){G}( track| banger| tune|)
+im in (a |the mood for |a mood for ){G}( mood|)
+give (it|this|me) (a |some |)(proper |){G} (feel|vibe|flavour|flavor|treatment|energy)
+make me (some |){G}
+
+= make a whole lofi track
+something (to study to|to study|for studying|for homework|for a rainy day|for a rainy night|for late night coding|to relax to|to fall asleep to|for a lazy sunday)
+(study|rainy day|coffee shop|homework|sleepy) (music|beats|vibes)
+a beat for (reading a book|a rainy window|my coffee break|studying)
+cozy (beats|music|night in)
+
+= make a whole house track
+something (to dance to|for the dancefloor|for a pool party|for a rooftop party|for ibiza|for the club)
+(club|party|dancefloor|pool party|summer party) (music|track|vibes)
+make people dance
+
+= make a whole techno track
+something (dark for the club|for a warehouse|for a rave at 4 am|for berlin|for a strobe light)
+(rave|warehouse|strobe light|after hours) (music|vibes|track)
+music for (robots dancing|a factory|a bunker)
+
+= make a whole trap track
+something (to rap over|for a rapper|to rap on|hard to rap over)
+a beat (for my bars|for a rapper|i can rap on|to spit on)
+(street|hard|banging) (rap |)(music|beat) with rolling hats
+
+= make a whole dnb track
+something (really fast and heavy|for running|to run to|for a chase scene|for a racing game)
+(high speed|adrenaline|car chase) (music|vibes)
+
+= make a whole synthwave track
+something (for a night drive|for driving at night|neon and retro|from an eighties movie|for a retro movie)
+(night drive|neon city|eighties movie|retro future) (music|vibes)
+music for (driving through a neon city|a sunset drive in 1985)
+
+= make a whole cinematic track
+(movie|film|trailer|battle scene|epic trailer|fantasy) (music|score|soundtrack)
+something for (a movie|a trailer|a battle|a film|a dragon|a hero|a war scene)
+music for (a trailer|an epic battle|a movie scene)
+
+= make a whole amapiano track
+something with (log drums|that south african sound|that log drum bounce)
+yanos (vibes|please|)
+
+= make a whole afrobeats track
+something (sunny|warm) (from lagos|with african drums|for a beach in lagos)
+lagos (vibes|party|)
+
+= make a whole reggaeton track
+something (latin|spicy|for a latin party|to perreo to|for miami beach)
+latin (party|club|heat|vibes)
+
+= now the drop
+(lets|time to|now) (go hard|explode|let loose|blow it up)
+here comes the (big part|banger part|heavy part)
+make the (big|heavy|loudest) part( now|)
+next part should (explode|go crazy|go off|be the peak)
+a (new |)part where everything (hits|comes in|explodes)
+
+= now the verse
+(a |)(calm|quiet|calmer|quieter) part (for singing|for rapping|for the vocals|where someone sings)
+(make|now) a part (for the rapper|for my lyrics|to tell the story)
+
+= now the chorus
+(make|now) (the |a )(part everyone sings|big singalong part|catchy part|refrain)
+the part (that repeats|everybody remembers)
+
+= now the breakdown
+(make|now) (a |the )(break|calm moment|part where everything drops out|part where it all goes quiet)
+strip it down for a (new |)part
+a moment to breathe before (it comes back|the drop)
+
+= now the intro
+(make|now) (a |the )(beginning|opening|start of the song|part before it starts)
+how the song (starts|opens|begins)
+
+= now the outro
+(make|now) (a |the )(ending|end of the song|closing part|part where it fades out)
+how the song (ends|finishes|closes)
+
+= whats missing
+(what|anything) (should|could|can) (i|we) add( next| now|)
+(im|i am) (stuck|out of ideas|lost)( here|)
+what (would|does) (it|this) (need|still need)( next|)
+it feels (unfinished|incomplete)
+where do (i|we) go from here
+(something|somehow something) is missing
+give me an idea
+
+= undo
+(oops|whoops|nope|no no|ugh|eww|yikes)( go back| not that| take it back| that was wrong|)
+that (was|is|made it) (worse|a mistake|wrong|not what i meant|terrible)
+(put|change|turn) it back( how it was| to before| the way it was|)
+i (liked|preferred) (it before|the one before|what we had|the last one better)
+go (one step |)back( to what we had| to the last one|)
+revert( that|)
+forget (that|what i just said)
+i take that back
+
+= redo
+(actually |)(no |)(put|bring) (that|the change) back( again|)
+(actually|wait) (i liked that|that was good|keep that)
+
+= play
+(let me|lets|i wanna|i want to) (hear|listen to) (it|this|what we have|what weve got|the whole thing)
+hit it
+(roll|run|spin) it
+from the top
+let it (play|roll|run|rip)
+drop the needle
+
+= stop
+(silence|quiet|shut up|shh|hush|enough|cut it)( please| for a second|)
+(cut|kill) the (music|sound)
+hold (it|up)( a second| for a sec|)
+stop the music
+
+= start over
+(burn|scrap|trash|bin|throw away|throw out) (it all|the whole thing|everything|all of it)
+(lets |)(begin|start) (again|fresh|new|anew|from zero|from nothing|with a clean slate)
+(clean|blank) (slate|page|canvas)
+none of this works
+i want to start from nothing
+
+= save
+(keep|store) (this|it|the song)( safe| somewhere| for later| please|)
+dont lose this
+i want to (keep|come back to) this( later| tomorrow|)
+
+= send it
+(its|this is) (perfect|ready|finished|done|exactly it) (put it on|send it to|add it to) the (song|timeline|arrangement)
+(put|throw|get) (this|it) (into|in|on) the (song|timeline|arrangement)
+im happy with (it|this) (move on|lets move on|next)
+lock it in
+thats the one
+
+= mix it
+(it|the mix|everything) (sounds|is|feels) (messy|muddy overall|unbalanced|like a mess|like mush|all over the place in the mix)
+balance (it|everything|the levels|the parts)( for me| out|)
+make (it|everything) sit (together|right|well together)
+(clean|sort|tidy) (up |out )the mix
+make it sound (professional|like a real record|like a finished song|like the radio|radio ready|expensive|polished|mastered)
+
+= export it
+(give me|make|i want|i need) (a |the )(file|mp3|wav|wave file|audio file)( of it| of this|)
+(i want to|let me|how do i) (send|share) (this|it) (to|with) (a friend|my friends|my singer|someone|my mum|the band)
+(get|take) (it|this) out of (here|the app) as a file
+download (this|it|the song)
+bounce (it|this) down
+
+= let me hum it
+(i|ill|let me) (have|got|have got) (a melody|a tune|an idea|something) in my head
+(it|the tune|the melody) goes like (this|da da dum|la la la)
+listen to (me|this tune|what im humming)
+(ill|let me|i can) (sing|hum|whistle|show) (you |)(the|a|my) (melody|tune|idea|line)
+
+= let me record
+(i|ill|let me|i want to) (sing|rap|record|put my voice) (on|over) (this|it|the beat)
+(record|capture|get) (my voice|me singing|me rapping)
+(im|i am) ready to (sing|rap|record)
+turn on (the|my) mic( for vocals|)
+
+# ── reading clips and the mixer (studio/reading.py, mixread.py) ──────────
+
+= analyze the mixer
+(go|look|run|dig) (over|through|into) (the|my) (mixer|mix|levels|faders)( for me| please| and report back|)
+(is|are) (the|my) (mix|levels|balance) (ok|okay|good|any good|alright|solid|balanced|professional)( now| so far| or not|)
+(tell me|say) whats (off|bad|broken|not right|missing) (in|with|about) (the|my) (mix|mixer|balance)
+(give me|i want|i need) (a|some) (report|feedback|opinion|review|critique|second opinion) (on|of|about) (the|my) (mix|mixer|mixdown)
+how (is|are) (the|my) (mix|mixer|levels|balance) (doing|looking|coming along|holding up)
+(have|take) a (listen|look) (to|at) (the|my) (mixer|mix|balance)( would you|)
+(rate|judge|review|inspect|examine|diagnose|scan|evaluate|assess) (the|my) (mix|mixer|levels|mixdown)
+(does|do) (the|my) (mix|levels) (hold up|work|make sense|translate)
+(something|somethings) (is |)(off|wrong|weird) (in|with) (the|my) (mix|mixer|balance)( what is it| can you find it|)
+(what|anything) (should|could|can) (i|we) (fix|improve|change) (in|about) (the|my) (mix|mixer|balance)
+(put your ears on|listen through) (the|my) (mix|mixer|channels|mixer tracks)
+
+= which part is the loudest
+(who|what|which one) (is|sounds) (the loudest|loudest|louder than the rest|way louder than the others)( in here| here| right now|)
+(does|is) (anything|something) (too loud|sticking out|poking out|jumping out|overpowering the rest)
+(what|which sound) (jumps|pokes|sticks) out( too much|)
+(what|which sound|who) (is |)(drowning|overpowering|killing|swallowing) (everything|the others|the rest)
+which (sound|track|instrument|channel) (should|could) (i|we) turn down
+
+= which part is the quietest
+(who|what|which one) (is|sounds) (the quietest|quietest|too quiet|too soft|quieter than the rest)( in here| here|)
+which (sound|track|instrument|channel) (should|could) (i|we) (turn|bring) up
+(does|is) (anything|something) too (quiet|soft|low)( in here| here|)
+(what|which sound) (gets|is getting|is) (lost|forgotten|barely there)
+
+= is anything clashing
+(do|are) (any|some) (sounds|parts|tracks|instruments) (fighting|clashing|fight|clash|get in each others way|step on each other|stepping on each other)
+(what|who|which parts) (is|are) (fighting|clashing|competing|in each others way|stepping on each other)( here|)
+(does|do) (the|my) (sounds|parts|instruments) (leave each other room|have enough room|have room|sit well together|cover each other)
+(everything|it all) (blurs|melts|runs) (together|into one)( why|)
+(what|who) (hides|covers|masks) (what|who)( in here|)
+(is|are) (there|) (any |)(masking|frequency masking|frequency clashes)( problems| issues|)( in here|)
+
+= what effects are on {T}
+(which|what) (plugins|effects|vsts) (does|did) {T} (have|use|go through|run through)( now|)
+(show|list|name) (me |)(the |all |)(effects|plugins|fx chain|inserts) (of|for|on) {T}
+(whats|what is) (loaded|sitting|inserted|in the slots) on {T}
+(does|has) {T} (have|got|) (any|some) (effects|plugins|reverb or delay) on (it|them)
+(whats|what is) (the|) (effect chain|signal chain|chain|processing) (of|on|for) {T}
+
+= how loud is the song
+(is|will) (it|this|the song|the track) (be |)(loud enough|as loud as other songs|loud enough for streaming)
+(what|how many) lufs (is|does|has) (it|this|the song|the track)( at| hit| have|)
+(tell|give) me the (loudness|lufs|peak level|levels in lufs)( of the song| of this|)
+(measure|meter|check) (the|my) (loudness|volume|peak|song loudness)
+
+= is the mix clipping
+(is|does) (the|my) (master|output|song) (clipping|distorting|clip|going into the red|over zero|peaking|too hot)( anywhere| somewhere|)
+(am i|are we) (clipping|peaking|in the red|too hot)( on the master| somewhere|)
+(do|have) (i|we) (have|got|) (enough|any) headroom( left|)
+how much headroom (is left|do i have|is there)
+
+= is the mix muddy
+(is|are) (the|my) (low end|lows|bottom|low mids|bass range) (clean|messy|too much|ok|a mess|clear|tight)
+(does|is) (it|this|the song|everything) (sound |)(muddy|boomy|cloudy|woolly|murky)( down there| to you|)
+(where|what) (does|is) the mud (come from|coming from|in here)
+(whats|what is) (making|causing) (it|this|the song|the mix) (muddy|boomy|murky|cloudy)
+
+= is the mix harsh
+(is|are) (the|my) (high end|highs|top end|treble) (too much|harsh|ok|too sharp|painful|too bright|dull)
+(does|is) (it|this|the song|everything) (sound |)(harsh|shrill|piercing|sharp|hissy)( up there| to you|)
+(whats|what is) (hurting|stabbing|piercing) my ears
+(whats|what is) (making|causing) (it|this|the song|the mix) (harsh|shrill|sharp)
+
+= is the mix wide enough
+how (wide|narrow|mono|stereo) (is|does) (the|my|this) (mix|song|stereo image)( sound|)
+(is|does) (everything|it all) (in the middle|in mono|sit in the middle|too narrow|too wide)
+(does|will) (the|my) (mix|song) (work|hold up|survive) in mono
+
+= analyze the clip
+(look at|check out|go through|examine|inspect|study|describe|explain) (the|that) (clip|selected clip|block|region)( for me| please|)
+(whats|what is) (going on|happening|inside|written|recorded) in (the|that) (clip|block|region)
+(tell me|say) (about|whats in|something about) (the|that) (clip|block|region)( i picked| i selected|)
+(what|which) (is|kind of) (clip|thing) (is |)(this|that)( one|)( on the playlist|)
+(break|take) (the|that) clip (down|apart) for me
+
+= analyze the audio clip
+(listen to|look at|check out|go through|examine|inspect|study|describe) (the|that|my) (recording|audio clip|audio|sample|loop i dropped in|wav|audio file)( for me| please| and tell me about it|)
+(whats|what is) (going on |happening |)(in|on) (the|that|my) (recording|audio clip|sample|wav|audio file)
+(is|does) (the|my|that) (recording|audio clip|sample) (ok|clean|clipped|noisy|any good|sound clean|have noise in it)
+(what|which) (can you|do you) hear in (the|that|my) (recording|audio clip|sample|loop)
+
+= analyze the midi clip
+(look at|check out|go through|examine|inspect|study|describe|read) (the|that|my) (midi clip|midi|midi pattern|midi notes)( for me| please|)
+(whats|what is) (going on |happening |)(in|on) (the|that|my) (midi clip|midi|midi pattern)
+(tell me|say) (about|whats in) (the|that|my) (midi|midi clip|midi pattern)
+
+= analyze the main playlist
+(look|go) (at|over|through) (everything on |)(the|my) (playlist|main playlist|arrangement|whole arrangement)( for me| please|)
+(whats|what is) (all |)(on|in) (the|my) (playlist|main playlist|arrangement)( right now|)
+(tell me|say|list|show me) (about |whats on |everything on )(the|my) (playlist|main playlist|arrangement)
+(describe|examine|inspect|study|read) (the|my) (playlist|main playlist|arrangement|whole playlist)
+
+= what key is the clip in
+(which|what) (key|scale) (does|do|has) (the|that) (clip|sample|loop|recording) (have|use|sit in|)
+(find|get|detect|work out|figure out) the key of (the|that) (clip|sample|recording|loop)
+(is|does) (the|that) (clip|sample|recording|loop) (in tune with|in key with|in the same key as|fit|match) (the|my) (song|rest|project)
+
+= what tempo is the clip
+(how fast|what bpm|which tempo|which bpm) (is|does) (the|that) (clip|sample|recording|loop)( have| run at|)
+(find|get|detect|work out|figure out) the (bpm|tempo|speed) of (the|that) (clip|sample|recording|loop)
+(is|does) (the|that) (clip|sample|recording|loop) (at|in|have) (the|my) (song tempo|same tempo as the song|right tempo)
+
+= what chords does {T} play
+(which|what) (chords|harmonies|chord progression|progression) (is|are|does|do|did) {T} (playing|play|use|have|made of|go through)( right now| here|)
+(name|tell me|show me|list|spell out|write out|read me) the (chords|chord names|progression|harmony) (of|in|from) {T}
+(whats|what is) the (progression|chord progression|harmony) (of|in|on) {T}
+
+= what notes does {T} play
+(which|what) (notes|pitches) (is|are|does|do) {T} (playing|play|use|made of|have in it)( right now| here|)
+(name|tell me|show me|list|spell out|read me) the (notes|pitches|melody notes) (of|in|from) {T}
+
+= analyze {T}
+(tell me|say) (about|something about|whats going on with) {T}
+(describe|examine|inspect|study|explain|break down) {T}( for me| please| in detail|)
+(whats|what is) {T} (doing|up to|playing exactly)( here| right now|)
+(take a|have a) (closer |good |)look at {T}( for me| please|)
+
+= is the {D} clip in time
+(is|are) the {D} (tight|on the grid|on time|on beat|off beat|late|early|sloppy|playing in time)( or not| enough|)
+(how|) (tight|loose|sloppy|late|early) (is|are) the {D}
+
+= none
+what is the weather( like|)( today| tomorrow|)
+who (won|is winning) the (game|match|election)
+order me a pizza
+(call|text|ring) (my |)(mum|mom|dad|boss|wife|friend)
+i (need|have) to (buy milk|walk the dog|do the dishes|go to work|pick up the kids)
+(the|my) (dog|cat|neighbour|phone|car|boss) is (hungry|asleep|annoying|broken|late)
+what time is it
+(did|have) you (see|seen|watch|watched) (the game|that show|the news)
+(good morning|good night|goodnight|see you later|bye bye|how are you)
+i am going to (the shop|bed|lunch|the gym)
+(she|he|they) (said|told me|asked) (that |)(we should leave|its late|to call back|dinner is ready)
+(turn on|turn off|dim) the (lights|heating|tv|television)( in the kitchen|)
+set (an alarm|a timer) for (seven|ten minutes|tomorrow)
+tell me a joke
+translate this (to|into) (french|german|spanish)
+how (old|tall|big) (are you|is the moon|is the eiffel tower)
+(yeah|yes|no|maybe|hmm|okay) (i know|i think so|i guess|right|whatever|exactly)
+can you pass me (the salt|my phone|that|a drink)
+where (is|are) my (keys|glasses|shoes|phone)
+i love (you|this show|pizza|my dog)
+the (meeting|train|bus|flight) is (at noon|late|cancelled|tomorrow)
+write an (email|essay|letter) (to my boss|about history|for school)
+(and then|so) (he|she|i) (went|walked|drove) (home|to the store|to work|away)
+do you want (some coffee|to eat|to go out|a sandwich)
+one two one two (testing|check)
+
+# ── more ways, with another part in the sentence ({O}) ──────────────────
+
+= make {P} louder
+{P} (is|are) (hidden|hiding|buried|sitting) (behind|under|below|beneath) {O}
+{O} (is|are) (covering|masking|burying|swallowing|hiding|stepping on|too big for|eating) {P}
+{P} should (sit|be|come|go) (above|over|in front of|on top of) {O}
+{P} (has|have) to (win|win against|beat|be heard over|poke out of|come out over) {O}
+why (is|are) {P} so (quiet|low|soft|shy|weak in the mix|far back|timid)
+{P} (is|are) (too shy|too timid|barely audible|hardly there|invisible|whispering|hiding|a bit lost|way back there)
+(move|bring|put) {P} (closer|to the front row|front and center|in the spotlight|into the foreground)
+make {P} (stand out|pop out|jump out|poke out|speak up|sing out|the star|the main thing|the hero|stick out)
+{P} (deserves|deserve) (more attention|to be heard|the spotlight)
+let me hear more of {P}
+i need {P} (up|higher|bigger in the mix|in my face|right in front)
+{P} (gets|is getting|keeps getting) (lost|buried|covered|masked)( by {O}| under {O}|)
+give {P} (the spotlight|some more level|more presence)
+i want {P} right (here|up front|in my ear|in my face)
+turn that {P} up
+{P} louder than {O}
+more of that {P}
+
+= make {P} quieter
+{P} (is|are) (covering|masking|burying|drowning|too loud for|louder than|bullying|fighting) {O}
+{P} should (sit|be|stay|go) (behind|under|below|beneath|in the back of) {O}
+(put|tuck|push|hide|slide|move) {P} (behind|under|below|beneath) {O}
+why (is|are) {P} so (loud|dominant|in your face|big|noisy)
+{P} (is|are) (stealing the show|screaming|yelling|too noisy|too proud|overbearing|obnoxious|annoyingly loud|hogging the mix|all i hear|blasting)
+i (only|just|mostly) hear {P}
+{P} (doesnt|dont) need to be (so loud|that loud|this loud|so big)
+make {P} (step back|back off|less important|more modest|whisper|a background thing|less in your face|polite)
+(move|bring|put) {P} (further away|to the back row|in the background|somewhere behind)
+{P} way too (hot|high in the mix|upfront|forward)
+{P} in the background please
+turn that {P} down
+can {P} (back off|be a bit more in the back|be less in your face|chill in volume)
+
+= remove {P}
+{P} (can|should|must|could) (go|leave|get lost|be gone|disappear)
+{P} (adds|add) nothing
+(we|i|this song|the track) (would be|is|sounds) better without {P}
+(we|i) can (live|do) without {P}
+take {P} (out|away|out of here|out of the song|off)
+kick {P} out( of the song|)
+get rid of (that|the awful|the stupid|the annoying|the terrible) {P}
+{P} (is|are) (pointless|useless|unnecessary|not needed|in the way|too much for this song|awful remove it)
+dont want {P}
+cut out {P}
+say goodbye to {P}
+bye bye {P}
+i never want to hear {P} again
+leave {P} out
+
+= remove everything except {X}
+(throw|take|get) (everything|all of it|all) (out|away) (but|except|besides) {X}
+leave me with (just|only) {X}
+i just want {X} (nothing else|and nothing else|left)
+delete all but {X}
+
+= mute {P}
+{P} can (rest|take a break|sit this one out|wait)( for now| for a bit|)
+(pause|hold) {P}( for a bit| for now|)
+let {P} (rest|sleep|take a nap|have a break)( for a bit|)
+no {P} for a (moment|minute|bit|while)
+stop {P} for now
+take {P} out for now
+
+= unmute {X}
+{X} (can|may) (come back|play again|join in again|join again)
+where did you put {X} bring it back
+let {X} join (in |)again
+wake {X} up( again|)
+i miss {X}
+{X} again please
+
+= solo {X}
+i (only|just) want to (listen to|hear) {X}
+let me (listen to|check) {X} (alone|by itself|on its own)
+silence everything (but|except) {X}
+what is {X} doing( on its own|)
+mute everything (but|except|apart from) {X}
+
+= make {P} darker
+{P} (is|are) (too cheerful|too happy|too sunny|too pretty|too glossy|too brilliant) make (it|them) (gloomy|dark|moody)
+{P} (should|has to|needs to) feel (like november|like a cold night|like a foggy street|like a graveyard|haunted|heavy hearted|ominous)
+close {P} down( a bit|)
+make {P} (gloomy|murkier|duskier|less shiny|less bright|less sunny|sound like dusk|more mysterious)
+(paint|colour|color) {P} black
+{P} (is|are) blinding
+bring {P} into the shadows
+turn the lights off on {P}
+
+= make {P} brighter
+{P} sounds like (theres a towel over it|its under a pillow|its in a sock|its wrapped in cloth|its behind a curtain|the speaker is covered)
+give {P} (some|a bit of) (glitter|glimmer|sun|sunshine|light|brilliance|gloss|presence up top|clarity)
+{P} (is|are) (blurry|foggy|cloudy|muffled|covered up|not clear|unclear|sleepy sounding|too dim)
+make {P} (clearer|more clear|more open|glossy|twinkle|gleam|sound expensive|like diamonds|sunnier|sharper)
+clear {P} up
+{P} (needs|need) (clarity|definition|shine|light|sun|air)
+let the sun into {P}
+wake up the (highs|top end) (of|on) {P}
+
+= make {P} warmer
+{P} (has|have) no (soul|warmth|heart|feeling|body warmth)
+{P} (is|are|feels) (icy|frosty|too sterile|like plastic|heartless|soulless|like a computer|too modern)
+make {P} feel like (chocolate|hot cocoa|a summer evening|candlelight|an old friend|home|a wool sweater|sunshine in autumn)
+{P} (should|could) (glow|feel like home|hug me|feel more human and warm)
+give {P} (soul|heart|a hug|a golden tone|that tube warmth|an old school warmth)
+i want {P} to feel (warm|warmer|soft and warm|like summer)
+
+= make {P} wider
+{P} (is|are|feels) (squeezed|a dot|one dot|too small in stereo|stuck between the speakers|like its coming from one spot|in the centre only)
+{P} should come (from everywhere|from both sides|from all around|from left and right)
+make {P} (stretch|reach) (across|from left to right|to the sides|around me)
+let {P} (surround me|open up to the sides|spread its wings|fill the whole room)
+{P} (left and right|in full stereo|all over the place in stereo)
+i want to be (inside|in the middle of|surrounded by) {P}
+
+= add reverb to {P}
+{P} should sound (lonely|far away|distant|like its played in an empty hall|like a big empty church|like its hit in a big room|like the room is huge|like an empty stadium)
+make {P} (sound|feel) (lonely|distant|huge and far|like its in a (temple|dome|parking garage|train station|swimming pool|castle|metro tunnel)|holy|like its floating in space)
+(play|record|hit) {P} in (a church|a big hall|an empty room|a cathedral|a staircase)
+{P} (needs|need) (room|space|a room around it|air around it|a longer tail|some hall)
+let {P} (ring in a big space|fade away slowly in a hall|bloom into space|dissolve)
+push {P} (far away|into the distance)
+{P} (is|are) right in my face give (it|them) some room
+
+= less reverb on {P}
+{P} (is|are) (swimming|drowning|lost) in (hall|echo and hall|the room|too much hall|too much reverb|space)
+{P} (is|are) too (roomy|spacey|blurry from the hall|distant|far back in the room)
+i want {P} (closer|close to me|right next to me|in a smaller room|more intimate)
+less (hall|room|space|church) (on|around) {P}
+{P} sounds like its played in a (toilet|cave|swimming pool) and i dont like it
+
+= add delay to {P}
+{P} should (answer itself|call back|bounce off the mountains|come back a few times|repeat over and over|echo in the distance)
+let {P} (answer itself|bounce around the room|come back again and again|bounce off the mountains|ricochet|ripple out)
+have {P} (repeat|echo|come back|bounce)( a few times| away| over and over|)
+make {P} (repeat|answer itself|bounce|fade away in repeats)
+
+= add distortion to {P}
+{P} (is|are) too (well behaved|obedient|polished|smooth|friendly|harmless|cute|boring and clean|civilized)
+make {P} (sound|feel) (pissed off|furious|angry|like a monster|evil|like an exploding amp|like its on fire|like a broken engine|like garbage in a good way|dangerous|ugly in a good way|like a motorcycle|torn)
+{P} should (scream|roar|growl|sound like the amp is dying|burn|spit fire|tear|rip my face off)
+i need {P} (angrier|nastier|meaner|dirtier|rawer|more brutal|uglier|more evil)
+set {P} on fire
+give {P} (balls|some hair|rage|an attitude problem|some filth|a nasty edge)
+blow {P} up
+i want {P} (filthy|dirty|raw|ripped|mean|wrecked|destroyed|crunchy)
+{P} (aint|isnt|arent) (dirty|nasty|mean|gritty) enough
+
+= less distortion on {P}
+{P} (is|are) (breaking up|crackling|clipping|farting|buzzing too much|too crunchy|too fuzzy|too wild)
+make {P} (clean|cleaner|purer|less broken|less dirty|less fuzzy|less crunchy)
+wash {P}( clean|)
+calm the (dirt|fuzz|grit) on {P}
+
+= make {P} punchier
+{P} (has|have) no (guts|balls|bite|snap|weight when it hits|attack|oomph)
+{P} (sounds|feels) like (wet paper|a wet sock|a pillow fight|a cardboard box|a tapping finger|nothing when it hits|a marshmallow)
+{P} (should|has to|needs to|must) (knock me over|kick me in the chest|punch through|hit way harder|crack|snap|smack me|hurt a little|slam)
+i want {P} to (knock me over|knock the wall down|blow my chest open|smack|crack|shake me when it hits)
+{P} (aint|isnt|arent|doesnt|dont|is not|are not) (hitting|knocking|slapping|punching|hit|slap|bang|knock)( hard enough| enough| right|)
+make {P} (hurt|crack|snap|explode|like a boxer|like a cannon|like a gunshot|like a door slam)
+{P} needs to (slap|hit|knock|bang|punch)( harder| more|)
+more (punch|smack|knock|snap|slap|attack|impact|crack) (on|in|for|from) {P}
+
+= make {P} muffled
+{P} (should|could) sound like (a party next door|a party down the street|the neighbours party|im in the bathroom of a club|its two houses down|its under a blanket|im under water)
+make {P} (sound like its next door|like im under water|far off and dull|like its from the flat upstairs|like a car driving by|like theyre in another house)
+(hide|put) {P} behind a (wall|curtain|door|thick wall)
+{P} like (from the neighbours|through the ceiling|under a blanket)
+
+= sidechain {P}
+{P} should (inhale and exhale|breathe in and out|make room|move out of the way|get out of the way|dip|pump|jump back) (with|when|every time|whenever|for) (the kick|the kick hits|the beat|the kick lands|the kick drum)
+{P} (inhales|breathes|pumps|ducks|dips) (with|when|whenever) the (kick|beat|kick hits|kick lands)
+make {P} (duck|dip|get out of the way|step aside|bow|drop) (whenever|when|every time|each time) the kick (hits|plays|lands|comes|drops)
+get that pumping (house|french house|club|edm) (thing|effect|sound|feel) (on|with) {P}
+(kick|the kick) and {P} (are|keep) (fighting|clashing|bumping into each other)
+let {P} bounce (off|with|around) the kick
+
+= put {P} on tape
+make {P} sound like (a tape left in the sun|a melted cassette|a worn out tape|my dads old cassette|an old walkman|a wobbly tape|a home video|childhood memories|summer 1987)
+{P} (should|could) (wobble|flutter|warble|wow) (a bit |)(like tape|like a cassette|like old tape)
+melt {P} like an old cassette
+{P} from an old (walkman|tape machine|cassette deck|vhs)
+
+= add vinyl to {P}
+make {P} (sound|feel) like (my grandmas records|dusty old records|its played on a gramophone|an old jazz record|a flea market record|crate digging|its from a dusty shelf|a scratched record)
+{P} (off|from|like) (an old record|a dusty record|a gramophone|a scratchy record|a flea market find)
+i want to hear (dust|crackle|the needle) on {P}
+dust {P} up like an old record
+
+= bitcrush {P}
+{P} should sound like (an old nintendo|super mario|a commodore|an atari|a game console from the 80s|a pixel game|a tamagotchi|a dial up modem)
+make {P} (retro gaming|nintendo style|like pixels|blocky|super low quality in a cool way|8 bit|sound digital and broken|like an old handheld game)
+turn {P} into a video game
+
+= put {P} through a phone
+make {P} sound like (someone calling|a call from a payphone|a voice message|a police radio|a taxi radio|a drive through speaker|an answering machine|an intercom|an airport announcement)
+{P} like (its coming out of a phone|a phone call|an intercom|a tiny radio|a bad phone connection|a tin can)
+
+= cut the lows on {P}
+{P} (is|are) making (it|everything|the mix|the whole thing) (muddy|boomy|cloudy|messy down low|bloated)
+{P} (is|are) (rumbling|booming) too much
+too much (bass|low end|boom|rumble|mud) (in|on|from) {P}
+get the boom out of {P}
+trim the (bottom|belly|fat|lows) (off|of|on) {P}
+{P} should (leave|make) room for the low end
+
+= more low end on {P}
+i (cant|dont) feel {P}( in my chest| in my body| in the floor| in my stomach|)
+{P} (is|are|feels|sounds) (tiny|puny|like a toy|like a mosquito|lightweight|small and thin|like it comes from a phone)
+{P} (should|has to|needs to) (shake the ground|rattle the windows|move the floor|make the car shake|be felt|rumble in my chest|wake the neighbours)
+make {P} (bigger|huge|massive|chunky|meaty|beefy|gigantic|fat|fatter|phat|deep|deeper)
+feed {P}
+put some (meat|weight|beef|belly) on {P}
+{P} (needs|need) to be (bigger|deeper|heavier|fatter|chunkier)
+
+= make {P} less harsh
+{P} (is|are) (stabbing|hurting|piercing|slicing|killing|attacking|drilling into) my (ears|ear drums|head|brain)
+{P} (hurts|hurt|sting|stings|bites|bite)( my ears| in my ears| my head|)
+{P} (is|are) (like needles|like knives|like a dentist drill|too sharp|too edgy|too piercing|like broken glass in my ears|sizzling too much|too hissy)
+make {P} (gentler|kinder to my ears|smoother|softer on the ears|easier on the ears|less sharp|less piercing|rounder on top)
+
+= pan {P} left
+(slide|nudge|scoot|move|bring) {P} (a bit |a little |slightly |)(over |)to (the|my) left
+{P} (should|could) (be|sit|come from|play) (on|from) (the|my) left( hand|)( side|)
+i want {P} on (the|my) left( hand|)( side|)
+(a bit|more) left (with|for) {P}
+
+= pan {P} to the right
+(slide|nudge|scoot|move|bring) {P} (a bit |a little |slightly |)(over |)to (the|my) right
+{P} (should|could) (be|sit|come from|play) (on|from) (the|my) right( hand|)( side|)
+i want {P} on (the|my) right( hand|)( side|)
+(a bit|more) right (with|for) {P}
+
+= make {P} dry
+(take|get|strip|throw) (all that stuff|everything|all that|that stuff|all of the effects|the junk) off {P}
+i (just |only |)want the (plain|naked|raw|bare|pure|original|untouched) {P}
+{P} (plain|naked|raw|as it was|without anything on it|without effects|untouched)
+{P} (has|have) way too many effects
+
+= make {P} busier
+{P} (does|do) (nothing|nothing interesting|not much|the same thing over and over|the same all the time)
+{P} (is|are) (putting me to sleep|half asleep|too lazy|too empty|too boring|lazy|asleep|too plain|too predictable)
+{P} (needs|need) (way more|more) (stuff|things|notes|hits) (happening|going on|in it|)
+{P} (should|could) (do|play) (more|much more|something more interesting|more stuff|crazier things|more often)
+(add|put) more (notes|hits|stuff|action|details|little hits) (to|in|into) {P}
+wake {P} up with more notes
+make {P} (do more|play more|roll|dance|run|go nuts|less boring|less empty|less repetitive|less predictable)
+
+= make {P} simpler
+{P} (is|are) (playing|doing) (too much|too many things|way too many notes|too many notes|too many hits)
+{P} (never stops|never stop|plays constantly|play constantly|talks too much|talk too much|wont shut up)
+(calm|settle|slow) {P} down( a bit| a little|)
+{P} (should|could) (do|play) (less|a lot less|fewer notes|only the important notes|only now and then|less often)
+make {P} (do less|play less|chill|chill out|breathe|less crazy|less nervous|less hectic|more relaxed|stay out of the way|easier)
+(take|leave) (some|a few) (notes|hits) out (of|in) {P}
+too many (notes|hits) (in|on) {P}
+i cant follow {P}
+
+= move {T} up an octave
+{T} should (play|be|sit|go) (much |a lot |way |)(higher|higher up|up there)( on the keys| on the keyboard| in pitch|)
+(lift|raise|take|bring) {T} (way |)up (high|into the sky|to the high notes|on the keys)
+{T} needs (higher|the high) notes
+(higher|high) notes for {T}
+make {T} (higher|high) (pitched|in pitch)
+
+= move {T} down an octave
+{T} should (play|be|sit|go) (much |a lot |way |)(lower|deeper|down there|further down)( on the keys| on the keyboard| in pitch|)
+(drop|take|bring) {T} (way |)down (low|to the low notes|on the keys)
+{T} needs (lower|the low|deeper) notes
+(lower|deeper) notes for {T}
+make {T} (lower|deeper) (pitched|in pitch)
+
+= try another sound for {T}
+{T} sounds like (a cheap keyboard|a toy|a toy keyboard|an old ringtone|elevator music|a doorbell|a children toy|garbage|a cheap plugin|a ringtone)
+im (not feeling|not into|bored of|tired of) (the sound of |this |that |the ){T}( sound|)
+(that|this|the) {T} sound (is|feels) (wrong|off|cheap|ugly|boring|dated|lame|not right|not it)
+wrong (sound|instrument|synth|tone) (for|on) {T}
+what (else|other sounds) (is there|have you got|do you have) for {T}
+{T} on (a different|another) (synth|instrument|sound)
+dress {T} differently
+same notes (but |)(another|a different|a new) sound (for|on) {T}
+
+= give me another {T}
+{T} (does|do) nothing for me( write something else| try again| next|)
+{T} (is|are) (trash|garbage|weak|lame|forgettable|cheesy|so generic|not good|terrible|wack|bland|too predictable)( write another| do another| give me another|)
+i want (different|other|better|new) (notes for |)
+{T} (bores|bore) me
+(throw away|scrap|bin) {T} and (write|make|try) (a new one|another|another one)
+(write|play|give me|find|think of) (something|anything) (else|better|catchier|different) for {T}
+next {T}
+{T} again but different
+can {T} play (something else|another tune|a different tune|other notes)
+{T} (isnt|is not|aint) (catchy|memorable|good) enough
+this beat (is great|slaps|is fire) but {T} (is|are) (trash|bad|weak|lame|boring)
+
+= make {T} notes shorter
+{T} notes are (bleeding|running|smearing|melting) into each other
+{T} (is|are) (smeary|too smeared|too legato|ringing too long|hanging too long|too stretched)
+make {T} (short|stop sooner|cut off quicker|end sooner|bouncy and short)
+(shorter|short) notes (for|on|in) {T}
+
+= make {T} notes longer
+let {T} (hang|hang there|linger|stay|breathe out|float on) (longer|for longer|a bit longer|)
+{T} (is|are) (too choppy|too short|too stabby|cut too short|gone too fast|over too soon)
+{T} should (last|hang|stay|ring|hold) (longer|much longer|the whole bar|until the next one)
+(longer|long) notes (for|on|in) {T}
+
+= play {T} as an arpeggio
+play {T} (one after another|one by one|note by note|one note after the other|spread out in time)( instead of together| not all at once|)
+{T} (shouldnt|should not|dont|do not) (play |hit |)(all |)(the notes |)(at once|together)
+(split|spread|roll) {T} (into separate notes|out note by note|into a pattern of notes|up)
+
+= harmonize {T}
+{T} (wants|needs|deserves|is missing) a (friend|partner|twin|companion|second singer|choir behind it)
+(somebody|someone|another one) (singing|playing) (along with|above|below|with|together with) {T}
+{T} (is|sounds|feels) (lonely|alone|so alone) (give it a friend|give it company|)
+sing along with {T} a third (above|up|higher)
+
+= play {P} backwards
+what if {P} (ran|went|played|was) (in reverse|backwards|the other way around|back to front)
+{P} (back to front|the other way around|from the end to the start)
+turn {P} around so it plays backwards
+make {P} (go|run|play) (backwards|in reverse|from back to front)
+
+= move everything up two semitones
+(could|can) (the tune|the whole tune|the song|this|it|everything) (be|sit|go) a (bit|little|touch) higher (for my voice|for my singer|to sing|)
+my singer (needs|wants) it (higher|a bit higher|up)
+(the|this) song is too low for (my voice|her|him|my singer|my range|the choir)
+i cant get down to those notes
+transpose (the song|it all|everything) up a bit
+
+= move everything down two semitones
+(could|can) (the tune|the whole tune|the song|this|it|everything) (be|sit|go) a (bit|little|touch) lower (for my voice|for my singer|to sing|)
+my singer (needs|wants) it (lower|a bit lower|down)
+(the|this) song is too high for (my voice|her|him|my singer|my range|the choir)
+i (have to strain|struggle|squeak) (to reach|to hit|with|on) (the high notes|those notes|the top notes)
+i cant (reach|hit|get up to) (those|the high|the top) notes
+transpose (the song|it all|everything) down a bit
+
+= change the key to {K}
+(could|can) (we|you) (do|play|try|have) (this|it|the song) in {K}( instead|)
+{K} would (suit|fit) (my voice|me|the singer|this|the song)( better|)
+i (want|need) (it|this|the song) in {K}
+how about {K}( instead|)
+(try|use) {K}
+
+= tempo {N}
+(i was thinking|im thinking|maybe|more like|how about|what about|say|around|somewhere around|lets say) (more like |around |about |something like |){N}( bpm| beats per minute|)
+{N} (would be|is) (better|perfect|about right|the right speed)
+(bump|drop|slow|speed) (it|this) (up |down |)to {N}
+i want {N} beats (per|a) minute
+at {N} it would (groove|work|feel) better
+
+= faster
+my (foot|feet|head) (wants|want) (it|to tap|to move) (quicker|faster)( than this|)
+(it|this) (could|should|has to|needs to) (move|go|be|run) (quicker|a bit quicker|faster|more quickly)
+(this|it) (crawls|drags|is dragging|is so sluggish|is way too slow|moves like a snail|feels like a snail)
+(give|put) (it|this) (some gas|the pedal|more gas)
+step on (it|the gas)
+quicker( please| than this|)
+too slow (for me|for dancing|for a party|)
+wake (it|this) up( speed wise|)
+
+= slower
+im (out of breath|exhausted|stressed)( just|) (listening to this|from this speed|)
+(it|this) (makes me nervous|is stressing me out|is running away|is too rushed|races too much|is way too quick)
+(take|bring) (some|the) (speed|pace) (out|off|down)
+(hit|step on) the brakes
+let (it|this) take its time
+no (need to|need for) (hurry|rush|rushing|speed)
+why (are we|is it) (rushing|in such a hurry|running)
+calmer (pace|speed|tempo)
+
+= add some swing
+(it|this|the beat|the groove) (sounds|feels|is) like (marching|soldiers|a march|a military band|a robot walking|soldiers marching|a metronome)
+(it|this|the beat|the groove) (needs|has no|is missing|lacks) (a groove|groove|to groove|bounce|a bit of bounce|sway|hips|funk)
+i want people to (sway|move their hips|bounce)
+(looser|bouncier|swingier|funkier) (groove|rhythm|beat)
+the (rhythm|groove|beat) (needs|should) (some |)(swing|bounce|hip movement|to dance)
+
+= make it more human
+(it|this|the beat|the groove|everything) sounds like (a computer|a machine|a robot|a computer played it|a machine made it|nobody played it|a drum computer|a calculator)
+(it|this) (has|feels like it has) no (life|human touch|person behind it|feeling in the timing)
+make it (less mechanical|less robotic|less perfect|feel alive|feel like hands played it|less computer like|less stiff and robotic)
+as if (a person|a real drummer|a human|someone) (played|plays) it
+give it a human (touch|feel|hand)
+
+= quantize it
+i (played|recorded) (that|it|this) (so |really |very |)(badly|sloppily|off|late|unevenly|wrong)( fix it| fix the rhythm| can you fix it|)
+(fix|correct|repair|straighten|clean up) (the rhythm|my rhythm|the timing|my playing|what i played|the notes in time)
+(some|the) notes (are|come) (late|early|too late|too early|off the beat|behind the beat)
+im (always |)(late|early|off the beat|behind the beat|ahead of the beat)
+put (everything|the notes|it) on the beat
+nothing (lines up|is on the beat|is in time)
+
+= add a drum fill
+(have|let) the drummer (do|play) something (flashy|fancy|cool|special|crazy) (before it repeats|at the end|right before it repeats|at the end of the loop|)
+(some|a bit of) (flashy|fancy) drumming (at the end|before the loop|before the next part)
+(the last bar|the end|the turnaround) needs (some drums|a drum thing|something from the drummer|action)
+a little (surprise|something) (from the drums|in the drums) (at the end|before it repeats)
+
+= add drums
+(there is|theres) no (beat|rhythm|groove|drums|pulse) (yet|here|at all|in this)
+(it|this) (just floats|has no pulse|has nothing to dance to|just hangs there|has no rhythm)
+(i need|give me|we need) something to (dance to|move to|nod to|tap my foot to)
+(bring|let|send) in the (drummer|rhythm section|beat)
+(it|this) wont make anyone dance( like this|)
+
+= add {D}
+i can (hear|imagine|picture) {D} (in there|in here|here|on this|on top|over this)
+{D} (wouldnt|would not) hurt
+(it|this) (would be|sounds) (lovely|great|nice|better) (if {D} came in|with {D})
+(whats missing is|all it needs is|it only needs|it just needs) {D}
+can we (have|get|hear) {D}( too| in here| on that|)
+(sneak|slip|squeeze|work) {D} in( there| somewhere|)
+(we|i) (dont have|have no) {D} (yet|here)
+{D} (joining|coming) in
+
+= add {T}
+i can (hear|imagine|picture) {T} (in there|in here|here|on this|on top|over this)
+{T} (wouldnt|would not) hurt
+(it|this) (would be|sounds) (lovely|great|nice|better) (if {T} came in|with {T})
+(whats missing is|all it needs is|it only needs|it just needs) {T}
+can we (have|get|hear) {T}( too| in here| on that|)
+(sneak|slip|squeeze|work) {T} in( there| somewhere|)
+(we|i) (dont have|have no) {T} (yet|here)
+{T} (joining|coming) in
+{T} (floating|playing|sitting) (over|on top of|above) (it|the beat|everything)
+
+= add a bass
+(the bottom|down there|underneath|the low end|the floor) (is|feels) (totally |completely |so |)(empty|missing|hollow|bare)
+(it|this) (has no|is missing a|lacks a) (bottom|foundation|floor|belly|low end)
+something (to feel|that moves) in (the|your) (chest|stomach|floor)
+(it|this) needs something (underneath|under it all|holding it up|down there)
+
+= add a lead
+(it|this) needs something (people will|you can|everyone will|kids will) (whistle|hum|sing|remember|sing in the shower)
+(theres|there is) (nothing|no tune) (to hum|to sing|to remember|on top|to whistle)
+something (to whistle|hummable|to sing in the shower|unforgettable|that sticks)( on the way home| on top|)
+a tune you (cant forget|hum all day|whistle|keep humming)
+(give|write) me an earworm
+
+= add a pad
+(fill|cover|warm up) (up |)(the|that) (emptiness|gap|hole|empty space|silence) (behind everything|in the back|in the background|behind it|)( with something soft|)
+something (soft|gentle|warm) (behind everything|behind it all|in the back|that fills the room|like fog|like clouds)
+(it|this) (needs|could use) a (blanket|bed|cloud|fog|background)( of sound| behind it|)
+the background is (empty|naked|bare|too empty)
+
+= add a riser
+i want (people|the crowd|them|everyone) to (feel|know) (the drop|it) (is |)(coming|coming up|about to come)
+(announce|warn them about|build up to|lead into) the drop
+something (climbing|going up|rising|swelling) (before|towards|into) (the drop|the next part|the chorus)
+(it|the drop) comes out of nowhere
+
+= add an impact
+(the drop|the start|the one) needs a (bang|boom|big hit|crash|explosion)
+(make|let) it (start|land) with a (bang|boom|crash)
+a (bang|boom|big hit|thunder|huge hit) (right |)(on the first beat|at the start|when it drops|on one)
+
+= add {M} chords
+i want (people|the listener|you|them|everyone) to feel {M}
+(make me|make people|make them|make it) feel {M}
+(play|write) (something|some music) {M}
+(like|for) a {M} (day|night|moment|scene|movie|story)
+(it|this) (should|has to) be {M}( like that| all the way|)
+the mood is {M}
+{M} (is the mood|is what i feel|is what i want)
+
+= add sad chords
+i just (broke up|lost my dog|lost someone|got dumped|failed my exam|said goodbye)( with my boyfriend| with her| with him| today|)( and want to write about it| make it sound like that|)
+(she|he|they) left me
+(make me|i want to) cry
+(something|music) for a (funeral|goodbye|breakup|broken heart|rainy sunday)
+my heart is broken
+
+= add happy chords
+(i|we) just (got married|got the job|won|fell in love|passed my exam)
+(something|music) for a (birthday|sunny day|picnic|kids show|wedding dance|smile)
+i want to smile
+make people smile
+
+= add epic chords
+(i want to|make me|make them) feel like a (hero|superhero|king|winner|giant|champion)
+(something|music) for (a victory|a final battle|the olympics|winning|standing on a mountain|the end of the world)
+like (standing on a mountain|winning the world cup|flying over mountains)
+
+= add dreamy chords
+like (floating in space|falling asleep|walking on clouds|being in love in a dream|floating on water)
+(something|music) for (falling asleep|dreaming|floating|looking at the stars)
+
+= add dark chords
+(something|music) for a (villain|haunted house|crime scene|dark forest|thriller|bad guy)
+like (walking home alone at night|something bad is coming|being followed|a storm is coming)
+
+= make a whole lofi track
+(something|music|a beat|a tune) (for|to) (grinding out homework|doing homework|do my homework|late nights|writing essays|write my essay|read a book|coffee and rain|chill at home|a quiet evening|cooking dinner|studying at night|work on my laptop)
+(chilled|sleepy|cozy|relaxing|dusty) (hip hop|beats|music|study beats)
+
+= make a whole house track
+i want (people|everyone|the crowd|my friends) to (dance|dance all night|jump on the dancefloor|move)
+(something|music|a tune) for (a beach club|a pool|dancing with friends|a summer night out|saturday night|the dance floor|a boat party)
+
+= make a whole techno track
+(something|music|a tune) for (a dark club|berlin|a basement at 4 in the morning|a bunker|a dark room with lasers|a factory party|an underground club|the afterhours)
+i want (people|them|everyone) to (rave|stomp|dance in the dark|lose their minds in a dark club|sweat)
+(dark|hypnotic|driving) club music
+
+= make a whole trance track
+(hands in the air|laser show|sunrise at a festival|big festival) (music|moment|anthem|vibes)
+(something|music) for (a sunrise|a festival|hands in the air|lasers and fog)
+
+= make a whole trap track
+(my|a) (mate|friend|cousin|brother|rapper|homie) (wants|needs) something to (rap over|rap on|spit on|freestyle over)
+(something|a beat) (hard|for the streets|for flexing|for the gym|to freestyle over|with hard 808s and fast hats)
+(i|we) (want|need) to (rap|freestyle)( over something|)
+
+= make a whole drill track
+(something|a beat) with sliding (808s|bass)( and choppy hats|)
+(london|brooklyn|chicago) (street|drill) (music|beat|vibes)
+
+= make a whole synthwave track
+music for (flying down the highway|driving in the eighties|a neon highway|a retro car|driving into the sunset|a sports car in 1985|an arcade)( at night| in the eighties|)
+(something|music) (like an eighties action movie|with neon lights|for a retro racing game|for a delorean|like miami in the eighties)
+
+= make a whole dnb track
+(something|music) (super fast|very fast|at full speed|for a skateboard video|for snowboarding|for a chase|for a race)
+(fast|frantic|racing) breakbeats( with deep bass|)
+
+= make a whole cinematic track
+(a |)(soundtrack|score|music) for (a knight|a dragon|a battle|a hero|a spaceship|a fantasy film|a war movie|an adventure|a trailer|vikings|a castle)( fighting a dragon| in a storm|)
+(like|as) in (the movies|a big film|the cinema|a trailer|an adventure movie)
+
+= make a whole reggaeton track
+(beach party|night out|summer) in (puerto rico|colombia|san juan|medellin)
+(something|music) for (perreo|a latin party|dancing close|a night in puerto rico)
+
+= make a whole afrobeats track
+(summer|party|wedding) in (lagos|accra|nigeria|ghana)
+(something|music) (with a sunny african groove|for a party in lagos|for an african wedding)
+
+= make a whole amapiano track
+(party|night|sunday) in (johannesburg|pretoria|soweto|durban)
+(something|music) (with log drums and shakers|deep and jazzy from south africa)
+
+= make a whole boom bap track
+(something|a beat) (from the golden age|like nineties new york|with dusty drums and a jazzy sample|like old school rap)
+(nineties|90s|old school|classic) (rap|hip hop)( beat| vibes| music|)
+
+= make a whole dubstep track
+(something|music) with (huge wobbles|filthy wobble bass|a monster drop|growling basses)
+(headbanging|bass face|filthy bass) (music|time|vibes)
+
+= make a whole disco track
+(something|music) for (roller skating|a mirror ball|platform shoes|a seventies party)
+(mirror ball|seventies|studio 54|funky disco) (vibes|music|party)
+
+= make a whole rnb track
+(something|music) (smooth|slow and sexy|for a slow dance|for the bedroom|for a date|for a candlelight dinner|sensual)
+(slow|smooth|late night) (love song|bedroom music|love music)
+
+= now the drop
+(okay |)(this|here|now) is where (everything|it|it all) (should |)(blow up|blows up|explode|explodes|hits|goes off|goes crazy)
+let (it all|everything) (explode|hit at once|go off|loose)
+(the|our) (biggest|hardest|craziest) (moment|part) (now|here|next)
+time for the (big one|explosion|banger part)
+
+= now the verse
+(let|make) everything (calm down|calmer|step back|quieter) so (i|he|she|we|the singer) can (sing|rap|tell a story|talk|say something)
+(i need|give me|make) (a |)room for (the words|my story|the lyrics|a rapper|a singer)
+where i tell (my|the) story
+
+= now the chorus
+(i need|make|give me|where is) (the|a) part (everybody|everyone|the crowd|people) (sings|shouts|screams|sings along|shouts along with|knows)
+(everyone|everybody|the crowd) (should |)(sings|sing|shout|shouts) (along |)here
+the (sing along|singalong|big) (bit|part|moment)
+
+= now the intro
+how should (the song|it|this) (begin|start|open)
+(make|write|i need|give me) (something for |)the (start|beginning|opening|first bars)( of the song|)
+(ease|lead) (people|us|them) into the song
+the song (needs|should have) a (beginning|start|proper start)
+
+= now the outro
+how should (the song|it|this) (end|finish|stop)
+(make|write|i need|give me) (something for |)the (end|ending|finish|last bars)( of the song|)
+the song (needs|should have) (an end|a proper end|an ending)
+(let|make) (it|the song) (fade away|come to an end|say goodbye)
+
+= whats missing
+(no|i have no) (clue|idea) (what to do|what to add|how to go on|what comes next|where to go)( now| next| from here|)
+what (am i|are we) (forgetting|missing|lacking)
+(help me|i need help) (finish|finishing|with) (this|the song|it)
+(im|i am) (all |)out of (ideas|inspiration)
+(it|this) is (almost there|not finished|not there yet|incomplete|missing something)( but i dont know what|)
+what would (you|a pro|a producer) (do|add)( next| here| now|)
+suggest something
+
+= undo
+(ugh|no|nah|ew|oh no|oops|hmm no)( that| it|) (sounded|was) (better|nicer) (a second ago|before|earlier|a minute ago)
+(nah|no|please|just) go back( to (what it was|before|the old one)|)
+(i|we) (shouldnt|should not) have done that
+that (killed|ruined|broke|messed up) it
+(that|this) is (worse|awful|horrible|terrible now)( go back|)
+(lets |)pretend (that|this) never happened
+no no no
+i hate (that|what you did|this change)
+(bring|give me) the (old|previous) (one|version) back
+
+= redo
+(wait |)(no |)i did like (that|it|that one)( after all|)
+(on second thought|actually) (it was|that was) (better|good|nice)( with it|)
+(do|put) (that|it) (again|back again)
+the (undone|last) (one|thing) (was|is) better
+
+= play
+(let me|can i|could i) (have a listen|listen|hear it|hear what we got|hear how it sounds)
+(how does|what does) (it|this) sound( like|)( now| so far|)
+(start|begin) the music
+(lets|now) (listen|hear it)
+(give it|lets give it) a (listen|spin)
+rock and roll
+
+= stop
+(ok |okay |)(thats|that is) enough( noise| music| for now|)
+(please |)(be |)(quiet|silent)( now| please|)
+(hold on|wait|hang on)( a minute| a second| a sec|)
+my (phone|doorbell) is ringing
+turn (it|that|the music|the noise) off
+no more (music|noise)( for now|)
+
+= start over
+(throw|chuck|put) (the whole thing|it all|everything|all of it) (in the bin|away|in the trash|out)( and lets (begin|start) (fresh|again|from scratch)|)
+(this|it) is (all |)(garbage|rubbish|a disaster|no good|hopeless)( start again| lets start again| from the top|)
+(lets |)forget (all of |)this and (begin|start) (again|fresh|from zero)
+wipe (it|everything|the slate)( clean|)
+from scratch( please|)
+
+= save
+(dont|do not) (let me |)(lose|forget) (this|this one|it)
+(i love|i like|we should keep) this (one |)(save it|keep it|dont lose it)
+(remember|keep|store) (this|it)( one|)( for (later|tomorrow)|)
+(put|keep) (this|it) (in|on) (my computer|my songs|a safe place)
+
+= send it
+(yes|yeah|yep|perfect) (this is it|thats it|thats the one)( put it in the song| use it|)
+(this|that) (goes|can go|belongs) (in|into|on) the (song|timeline|arrangement|playlist)
+(use|take) (this|it) (for|in) the (song|arrangement)
+next (loop|part) (this one is done|please this is done)
+done with this (loop|part|bit)
+
+= mix it
+(the|all the) (balance|levels|volumes|mix) (is|are) (all |totally |)(wrong|off|a mess|messed up|all over the place)( can you (sort|fix) (it|them)( out|)|)
+(sort|even|level) (out |)(the levels|the volumes|everything|the balance)
+(some|the) (things|parts|instruments) are (too loud|too quiet) (and others|and some) (too quiet|too loud)
+(nothing|everything) (sits right|fights|clashes|is clashing|sits together)
+make (it|everything) (sound good together|sound clean|sound finished|glue together|gel|fit together)
+(be|play) the (sound|mixing) engineer( for me|)
+
+= export it
+(i want to|i wanna|let me|can i|i would like to) (send|show|play|give) (it|this|the song) to (my friend|my mate|my girlfriend|my boyfriend|my brother|my producer|my teacher|my mum)( on whatsapp| by email| on my phone|)
+(put|get) (it|this|the song) (on|onto) (my phone|spotify|soundcloud|youtube|a usb stick|my ipod)
+(i want to|i need to) (upload|share|post|release) (it|this|the song)( online| on soundcloud| on youtube|)
+(make|turn) (it|this|the song) (into |)(an |a |)(mp3|audio file|wav|file)
+i want to listen to (it|this) in (the car|my car|bed|the gym)
+
+= let me hum it
+(theres|there is) (this|a|some) (tune|melody|song|riff) (stuck |)in my head
+(i|ill|let me|i can) (whistle|hum|sing|dadada) (it|this|the tune|you something|what i mean|how it goes)( for you|)
+(listen|wait|hold on) (it goes|this is how it goes|i will hum it)
+(catch|take|get|write down) (the tune|what|this tune|the melody) (i hum|im humming|i sing|i whistle|in my head)
+
+= let me record
+(i want to|i wanna|let me|can i|i need to) (put|lay|add|record) my (own |)(voice|vocals|rap|lyrics|verse)( on it| on this| on top| over this| down|)
+(give me|open|get|set up) (a |the |)(mic|microphone)
+(time|ready) to (sing|rap|record vocals)
+i wrote (some lyrics|a verse|a text)( and want to sing it| let me sing it| for this|)
+(sing|rap) over (it|this)
+
+= none
+(did|have) you (feed|fed|walk|call|called) (the|my) (cat|dog|kids|neighbours|doctor)
+(i think|maybe|looks like) it (is going to|will|might) (rain|snow|be sunny|be cold) (later|tomorrow|today|tonight)
+(my|her|his) (sister|brother|mum|dad|uncle|friend|colleague) (got|has|bought|sold|lost) (a new job|a new car|a baby|a house|his keys|her phone)( in (canada|spain|london)| yesterday| last week|)
+(please |)remind me to (buy|call|get|send|take) (bread|milk|mum|the car|the letter|the bins out)
+lets (watch a movie|go out|eat something|order food|meet) (tonight|tomorrow|later|at eight)
+how (do|can) i get to (the station|the airport|the hotel|your place)
+i am (so |really |very |)(hungry|tired|cold|bored|late|busy)( right now| today|)
+(what is|whats) the capital of (peru|france|japan|norway)
+the (kids|children|neighbours|guests) are (sleeping|asleep|coming|here|playing outside)( upstairs| already|)
+(turn|switch) (off|on) the (oven|stove|washing machine|tv|heating)
+(that was|it was) a (great|terrible|boring) (match|film|dinner|day|meeting|holiday)
+(can|could) you (book|order|buy|find) (a table|a taxi|tickets|a hotel|some food)( for two| for tonight|)
+i (lost|forgot|broke|found) my (wallet|umbrella|phone|glasses|passport)( yesterday| on the train|)
+thanks for (coming|dinner|the help|the lift)( over| yesterday|)
+(what|how) (did you do|was your) (today|yesterday|weekend|holiday|day)
+(she|he|they) (lives|works|studies) in (berlin|the city|a hospital|a bank)
+(we|i) (should|have to|must) (clean the house|go shopping|leave now|catch the train|pay the bills)
+(the|my) (doctor|teacher|boss|landlord) (called|wrote|is angry|wants to talk)
+(yes|no|okay|sure) (see you|talk to you|i will call you) (later|tomorrow|soon)

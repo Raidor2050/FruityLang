@@ -26,7 +26,7 @@ function knTell(text, small, acts, more = "") {
   clearInterval(KN.hold); let left = Math.ceil(`${text} ${more}`.split(" ").length * 330 / 4000); KN.hold = setInterval(() => { if (!CR.on || left-- <= 0 || !s.classList.contains("kn")) return clearInterval(KN.hold); stWake(); }, 4000);
 }
 /** Before anything else is said (crSay). */
-function knClear(s) { s.classList.remove("kn"); s.querySelectorAll(".kn-more, .kn-quip, .spk-takes").forEach(n => n.remove()); }
+function knClear(s) { s.classList.remove("kn", "rd", "rd-wait"); s.querySelectorAll(".kn-more, .kn-quip, .spk-takes").forEach(n => n.remove()); }
 
 /** An answer's button: the order, on the screen and the loop it was meant for, or not at all. */
 function knDo(say, at) {

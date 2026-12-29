@@ -12,7 +12,7 @@ const PM_SIDE = 124, PM_TOP = 42, PM_IN = 560, PM_MOVE = 760;
 /** Out past the mark and back: how everything here arrives. */
 const pmBack = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.6 * Math.pow(t - 1, 3) + 1.6 * Math.pow(t - 1, 2));
 // what only the loop can do: asked for here, the loop's screen comes first, so you see it happen
-const PM_LOOP = new Set(["whole", "voice", "playin", "add", "again", "become", "next", "vary", "section", "goto", "playall", "sections", "sounds", "sound", "tune", "clear"]);
+const PM_LOOP = new Set(["whole", "voice", "playin", "add", "again", "become", "next", "vary", "section", "goto", "playall", "sections", "sounds", "sound", "tune", "clear", "craft", "mine"]);
 
 function pmBuild() {
   if ($("#cr-song")) return; const box = el("section"); box.id = "cr-song"; box.hidden = true; box.setAttribute("aria-label", "The main playlist");

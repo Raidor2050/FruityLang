@@ -154,6 +154,11 @@ def work(job_file: Path) -> int:
 
     try:
         job = json.loads(job_file.read_text(encoding="utf-8"))
+        if job.get("read"):  # every mixer track, for a question about it (mixread.py)
+            from fruitylang.studio import mixread
+
+            say(done=1.0, ok=True, read=mixread.work(job, say))
+            return 0
         p, here = model.Project.model_validate(job["song"]), Here()
         tempo = float(p.tempo or 130)
 
@@ -328,14 +333,18 @@ class Mixing:
     def listen(
         self, song: model.Project, channels: list[int], say: Any, goal: float = 0.0
     ) -> dict[int, float]:
+        doc = {"song": song.model_dump(mode="json"), "channels": channels, "goal": goal}
+        what = "the whole mix" if channels == [ALL] else "each part"
+        state = self.other(doc, say, f"Mixing: listening to {what}")
+        return {int(k): float(v) for k, v in state["loud"].items()}
+
+    def other(self, doc: dict[str, Any], say: Any, telling: str) -> dict[str, Any]:
+        """`work` in another process; what it said last."""
         folder = fruity_home() / "cache" / "mix"
         folder.mkdir(parents=True, exist_ok=True)
         job = folder / f"{time.time_ns()}.json"
         said = job.with_suffix(".said")
-        job.write_text(
-            json.dumps({"song": song.model_dump(mode="json"), "channels": channels, "goal": goal}),
-            encoding="utf-8",
-        )
+        job.write_text(json.dumps(doc), encoding="utf-8")
         me = [] if getattr(sys, "frozen", False) else ["-m", "fruitylang.launcher"]
         quiet = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
         state: dict[str, Any] = {}
@@ -350,8 +359,7 @@ class Mixing:
                 over = self.proc.poll() is not None
                 with contextlib.suppress(OSError, ValueError):
                     state = json.loads(said.read_text(encoding="utf-8"))
-                what = "the whole mix" if channels == [ALL] else "each part"
-                text = f"Mixing: listening to {what}, {round(state.get('done', 0) * 100)}%"
+                text = f"{telling}, {round(state.get('done', 0) * 100)}%"
                 if over:
                     break
                 if text != last:
@@ -364,4 +372,4 @@ class Mixing:
                     f.unlink()
         if not state.get("ok"):
             raise RuntimeError(state.get("error") or "A plugin in it stopped the listening")
-        return {int(k): float(v) for k, v in state["loud"].items()}
+        return state

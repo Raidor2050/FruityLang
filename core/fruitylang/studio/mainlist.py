@@ -14,10 +14,10 @@ import math
 import threading
 from typing import TYPE_CHECKING, Any, cast
 
-from fruitylang.studio import arrange, create, drums, jam, model, singing
+from fruitylang.studio import arrange, bounce, create, drums, jam, model, singing
 from fruitylang.studio import patterns as re
 from fruitylang.studio.edits import new_id
-from fruitylang.studio.roles import role
+from fruitylang.studio.roles import DRUMS, role
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -1080,6 +1080,8 @@ def _heard(song: model.Project, a: float, bars: int,
         pat = song.pattern(c.pattern)
         if pat is None or c.mute or c.lane in off or c.start >= end or c.start + c.bars <= a:
             continue
+        if which is None and bounce.is_audio(song, pat):
+            continue  # it plays a recording, not the note it is started with
         for ch in (which or making.tunes_in)(song, pat):
             row = out.roll.setdefault(str(ch), [])
             for n, size, note, vel in making.notes_of(pat, ch):
@@ -1089,6 +1091,14 @@ def _heard(song: model.Project, a: float, bars: int,
                         row.append((round((at - a) * 16, 3), size, note, vel))
                     at += pat.bars
     out.roll = {k: sorted(v) for k, v in out.roll.items() if v}
+    if not out.roll and which is None:  # only recordings: the chords that are heard in them
+        from fruitylang.studio import reading
+
+        on = next((i for i, r in enumerate(song.rack) if role(r.name) not in DRUMS
+                   and not singing.is_voice(song, i)), None)  # fmt: skip
+        heard = reading.under(song, a, out.bars) if on is not None else []
+        if heard:
+            out.roll[str(on)] = heard
     return out if out.roll else None
 
 

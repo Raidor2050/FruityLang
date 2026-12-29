@@ -18,7 +18,7 @@ ANSWERS = {
     "how loud should my master be": "loud-master", "can you explain compression": "compression",
     "how fast is house music": "tempo-house", "tell me about bach": "bach", "how do i make a hit": "hit",
     "can i use a sample legally": "clear-sample", "when did hip hop start": "hiphop-history",
-    "how can I make my drums sound less robotic": "humanize", "are my hats too loud": "hats-level",
+    "how can I make my drums sound less robotic": "humanize", "how loud should my hats be": "hats-level",
 }  # fmt: skip
 
 
@@ -56,7 +56,7 @@ def test_questions_are_answered(said: str, fact: str) -> None:
 
 
 @pytest.mark.parametrize("said", [
-    "how do i mute the hats", "should i add a clap", "is the bass too loud", "why is the bass so loud", "do i need a sub",
+    "how do i mute the hats", "should i add a clap", "why is the bass so loud", "do i need a sub",
     "where should the bass sit", "which chords sound sad", "how do i undo", "how do i move the drums to bar 9",
     "does the bass clash with the kick", "what makes a good chorus",
 ])  # fmt: skip
@@ -98,14 +98,10 @@ def test_tips_are_asked_for_and_switched() -> None:
         ((c, _),) = create.parse_all(said)
         return c.do, c.what, c.value
 
-    for said in (
-        "give me a tip",
-        "what should i tune",
-        "check my mix",
-        "what's wrong with my mix",
-        "is my mix good",
-    ):
+    for said in ("give me a tip", "what should i tune"):
         assert one(said)[:2] == ("app", "tip"), said
+    for said in ("check my mix", "what's wrong with my mix", "is my mix good"):
+        assert one(said)[0] == "read", said  # it listens to the mixer (test_mixread.py)
     for said in ("tips off", "turn off the tips", "no more tips", "stop the jokes"):
         assert one(said) == ("app", "tips", -1.0), said
     assert one("tips on") == ("app", "tips", 1.0)

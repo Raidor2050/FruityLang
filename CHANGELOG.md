@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+### 0.40.0 · Create understands how you talk, hears your clips and reads your mixer (29 December 2026)
+
+- **Say it in your own words.** Create has a small language model of its own now, made for FruityLang and trained from nothing on
+  FruityLang's own phrase book. It is about 2 MB, runs on your computer in a few hundredths of a second, needs no internet and sends nothing anywhere.
+  “I can barely hear the bass” makes the bass louder.
+- **When it isn't sure, it asks.** It shows what you could have meant, and does nothing until you choose. Talk that isn't about the
+  music is left alone. It is small and doesn't get everything: plain orders are safest, roundabout ones can be misread. It shows what
+  it took your words as, with Not that and Undo beside it.
+- **It learns how you talk.** Pick what you meant once and those words work from then on. It also notices what you often do after
+  something and offers it, and how much louder or darker you like things. All of it stays on your computer. Settings lists it, and
+  you can forget one thing or all of it.
+- **Sounds made from your words.** “Make me a dark rough bass like a chainsaw” makes a new sound on FruityLang's own plugins: it tries
+  dozens of settings, listens to each, and keeps the one that fits best, in a few seconds. Then ask for More, Another, or Keep it. Kept sounds
+  have a name, work by voice, and stand under Yours in the plugin's presets.
+- **Ask about any clip.** “What chords does the piano play”, “what key is this clip in”, “is the drum clip in time”, “analyze the main
+  playlist”. It reads the notes of MIDI clips, and listens to recordings for their key, tempo, chords, loudness, noise and clipping.
+  In a clip's right-click menu it is What's in it.
+- **New parts follow your recordings.** Ask for a bass over an audio clip on the main playlist, and it plays the chords heard in that clip.
+- **Read the mix.** It listens to every mixer track by itself and tells you what is too loud or too quiet, which sound covers which and at what height,
+  whether it's muddy or harsh, and what the master does. Many answers come with a button that puts it right, and one Undo takes
+  it back. Ask “what's wrong with my mix” or press Read the mix in the Mixer.
+- **Fixed:** “pan the lead right” could be taken for “play it right”, and “pump the bass with the kick” pumped the kick as well. The
+  list of how each sound sounds was missing from the installed app, so “a darker bass” went by names alone there.
+
 ### 0.39.0 · Closed means closed, and Claude finds FruityLang (29 December 2026)
 
 - **Closing FruityLang ends all of it.** Until now only the window went, and the engine behind it stayed, so a song could go on

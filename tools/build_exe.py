@@ -250,26 +250,14 @@ def main() -> int:
         # the Studio UI (served by the daemon at /studio)
         "--add-data",
         f"{CORE / 'fruitylang' / 'studio' / 'web'}{SEP}fruitylang/studio/web",
-        "--add-data",
-        f"{CORE / 'fruitylang' / 'studio' / 'pools.json'}{SEP}fruitylang/studio",
-        "--add-data",
-        f"{CORE / 'fruitylang' / 'studio' / 'art.json'}{SEP}fruitylang/studio",
-        "--add-data",
-        f"{CORE / 'fruitylang' / 'studio' / 'stock.json'}{SEP}fruitylang/studio",
-        "--add-data",
-        f"{CORE / 'fruitylang' / 'studio' / 'loud.json'}{SEP}fruitylang/studio",
-        "--add-data",
-        f"{CORE / 'fruitylang' / 'studio' / 'waves.json'}{SEP}fruitylang/studio",
-        "--add-data",
-        f"{CORE / 'fruitylang' / 'studio' / 'knowledge.txt'}{SEP}fruitylang/studio",
-        "--add-data",  # the songs the genres start with, and how they sound
-        f"{CORE / 'fruitylang' / 'studio' / 'scores.txt'}{SEP}fruitylang/studio",
-        "--add-data",  # the sounds picked for each genre, and the templates
-        f"{CORE / 'fruitylang' / 'studio' / 'shelves.txt'}{SEP}fruitylang/studio",
-        "--add-data",
-        f"{CORE / 'fruitylang' / 'studio' / 'temps.txt'}{SEP}fruitylang/studio",
-        "--add-data",  # the analyzer's quick ear
-        f"{CORE / 'fruitylang' / 'studio' / 'notes_net.npz'}{SEP}fruitylang/studio",
+        # what the Studio knows: sounds, songs, words, and the two small networks. All of it, so
+        # nothing is forgotten when a file is added
+        *[
+            x
+            for f in sorted((CORE / "fruitylang" / "studio").iterdir())
+            if f.suffix in (".json", ".txt", ".npz")
+            for x in ("--add-data", f"{f}{SEP}fruitylang/studio")
+        ],
         "--add-data",
         f"{CORE / 'fruitylang' / 'studio' / 'hear'}{SEP}fruitylang/studio/hear",
         # FruityLang's own plugins, played in the app (tools/build_plugins.py makes it)

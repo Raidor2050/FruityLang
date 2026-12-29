@@ -192,6 +192,7 @@ function clipEl(c) {
     [c.mute ? "Unmute" : "Mute", () => muteItem(c)], ...humMenu(c), ...ftMenu([c]), ...auMenu([c]),
     ["Edit steps", () => { sel = c.pattern; goView("rack"); }],
     ["Edit notes", () => { sel = c.pattern; goView("roll"); }],
+    ["What's in it", () => rdAsk({ plan: { about: "clip", ask: "" }, clip: c.id }, "", true)],
     ["Duplicate to the right", () => repeatItems([c])], ["Copy", () => copyItems([c])], ...((at) => (at === null ? [] : [["Split here", () => splitItems([c], at)]]))(cutSpot(e, c, box)),
     ["Make unique", () => edit(() => { const n = { ...structuredClone(p), id: uid("p"), name: freeName(p.name, P.patterns.map(x => x.name)) }; P.patterns.push(n); c.pattern = sel = n.id; })],
     ["Delete", () => removeItems([c]), "danger"],
@@ -521,7 +522,7 @@ function connect() {
     else if (e.event === "dj") djEvent(e);
     else if (e.event === "midi") { e.rows = mlRows(e); e.rows = djMidi(e); if (e.rows.length) heardKeys(e); }
     else if (e.event === "keyboards") { keyboardsAre(e); djPorts(e); mlPorts(e); }
-    else if (e.event === "job") { job(e.phase, e.text, e.files); if (e.phase === "done") loadChannels(); if (MIXING && e.phase !== "working") { mixEnds(); if (e.phase === "done") pullSong().then(loadMixer).catch(quietly); } }
+    else if (e.event === "job") { job(e.phase, e.text, e.files); rdJob(e); if (e.phase === "done") loadChannels(); if (MIXING && e.phase !== "working") { mixEnds(); if (e.phase === "done") pullSong().then(loadMixer).catch(quietly); } }
     else if (e.event === "state" && e.data) { setTempo(e.data.tempo); showMetro(e.data.metronome); if (e.data.counts && !P.rack.length && e.data.counts.channels !== CH.length) loadChannels(); }
     else if (e.event === "project") setTimeout(() => { djClipsSoon(); if (!myRevs.has(e.rev)) followSong(); }, 80);  // let our own save's answer land first
     else if (e.event === "linked" || e.event === "fl_stopped") loadChannels();

@@ -29,7 +29,7 @@ from typing import Any
 
 import numpy as np
 
-from fruitylang.studio import create, hearing, mainsay, orders
+from fruitylang.studio import create, hearing, mainsay, meaning, orders
 
 log = logging.getLogger("fruitylang.ears")
 
@@ -119,11 +119,17 @@ class Phrase:
             asked = create.parse_all(
                 " ".join(rest), self.before if joined else "", self.main, self.about
             )
+            if over and not (asked and asked[0][0].hums):  # all of it is there: what was meant?
+                meant = meaning.understand(" ".join(rest), self.main, self.about, self.before if joined else "", True)  # fmt: skip  # noqa: E501
+                if [c.text for c in meant] != [c.text for c, _ in asked]:
+                    asked = [(c, len(rest)) for c in meant]
             still = now - self.since >= self.STILL
             for i, (cmd, end) in enumerate(asked):
                 last = i == len(asked) - 1
                 goes_on = cmd.do == "add" and cmd.lead_in and end == len(rest)
                 goes_on = goes_on or self._next_begins(cmd, rest[end : end + 2])
+                if last and not over and meaning.waits(cmd, " ".join(rest)):
+                    break
                 if last and not (over or goes_on or (still and cmd.do not in self.WHOLE)):
                     break
                 if cmd.do in self.WHOLE and not over and last:
@@ -477,7 +483,7 @@ class Ears:
         if self._fired:  # the end of a phrase already acted on
             self._fired = 0.0
             return None
-        cmd = create.parse(text)
+        cmd = next(iter(meaning.understand(text, spoken=True)), create.Command("none", text=text))
         known = sure >= SURE.get(grammar, 0.6) and cmd.do != "none"
         out = {"event": "speech", "text": text, "final": True,
                "command": cmd.as_dict() if known else None}  # fmt: skip

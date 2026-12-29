@@ -31,12 +31,17 @@ from fruitylang.studio import (
     create,
     djbox,
     face,
+    habits,
     jam,
     knowledge,
     mainlist,
     making,
+    meaning,
+    mixread,
+    mysounds,
     nextstep,
     orders,
+    reading,
     singing,
     skins,
     speaking,
@@ -968,12 +973,14 @@ def build(
         """{"text", "screen"?: "main" when Create shows the main playlist, "about"?: the parts "it"
         is, "bass lead"}: what was said or typed on the Create tab, as a command (studio/create.py):
         {"do", "part"?, "parts"?, "hints"?, "value"?, "groove"?, "hum"?, "lead_in"?}. When it asks
-        for several things, "then" has the rest, in order."""
+        for several things, "then" has the rest, in order. "took": said in other words, the order
+        FruityLang's own small language model took it as (studio/meaning.py). When that isn't sure,
+        "do" is "maybe" and "plan" has what it "could" be."""
 
         def go() -> dict[str, Any]:
             text = str(body.get("text", ""))[:400]
             on_song, about = body.get("screen") == "main", str(body.get("about") or "")[:80]
-            asked = [c.as_dict() for c, _ in create.parse_all(text, "", on_song, about)]
+            asked = [c.as_dict() for c in meaning.understand(text, on_song, about)]
             if not asked:
                 return create.Command("none", text=text).as_dict()
             return {**asked[0], **({"then": asked[1:]} if asked[1:] else {})}
@@ -987,6 +994,24 @@ def build(
         [{"label", "say"}], "here"?: a tip seen in this song, "ask"?: what to ask instead}. "say" is
         an order for /create/say that has something to do on that screen."""
         return wrap(lambda: knowledge.answer(engine.studio, body))
+
+    @api.post("/create/read")
+    def create_read(body: JsonBody) -> Any:
+        """{"plan": what /create/say made of "analyze the mixer" or "what chords does the clip on
+        track 3 play", "selected"?: [clip], "clip"?: one clip, "pattern"?: Create's loop}: what is
+        in it, as {"big", "small", "rows", "notes", "do", "clips"} (studio/reading.py). The mixer is
+        played through first: "wait" is true then, and a ``job`` event says when to ask again.
+        {"fix": one of "do"}: do it."""
+
+        def go() -> dict[str, Any]:
+            try:
+                if body.get("fix"):
+                    return mixread.fix(engine.studio, dict(body["fix"]))
+                return reading.read(engine.studio, body)
+            except (KeyError, TypeError, AttributeError) as e:
+                raise ValueError(f"that can't be read: {e}") from e
+
+        return wrap(go)
 
     @api.post("/create/talk")
     def create_talk(body: JsonBody) -> Any:
@@ -1100,6 +1125,62 @@ def build(
             return [{"sound": s, "plugin": s.split(": ")[0], "name": s.split(": ", 1)[1],
                      "part": part or voices.PART_OF.get(voices.group_of(s), "lead"),
                      "off": voices.off(s)} for s in some]  # fmt: skip
+
+        return wrap(go)
+
+    @api.post("/create/craft")
+    def create_craft(body: JsonBody) -> Any:
+        """{"channel", "part"?, "said"?: "dark and rough, like a chainsaw", "traits"?: {"dark": 1},
+        "how"?: "new" | "more" (the sound that is there, further that way) | "again" (another for
+        the same words)}: a new sound for a part, made and measured here in a second or two
+        (studio/crafting.py). {"name", "base", "knobs", "traits"}."""
+        return wrap(lambda: mysounds.make(engine.studio, body))
+
+    @api.get("/create/mine")
+    def create_mine() -> Any:
+        """The sounds you kept, the newest first."""
+        return wrap(mysounds.all_of_them)
+
+    @api.post("/create/mine")
+    def create_mine_change(body: JsonBody) -> Any:
+        """{"keep": channel, "name"?, "part"?}: its sound onto your shelf. {"id", "channel", "part"?}:
+        one of yours onto a channel. {"id", "name"} or {"id", "remove": true}."""  # noqa: E501
+
+        def go() -> Any:
+            if "keep" in body:
+                return mysounds.keep(engine.studio, {**body, "channel": body["keep"]})
+            if "channel" in body:
+                return mysounds.use(engine.studio, body)
+            return mysounds.change(body)
+
+        return wrap(go)
+
+    @api.get("/create/habits")
+    def create_habits() -> Any:
+        """What Create has learned from you: {"on", "phrases", "steps", "sounds", "much"}. It is
+        kept on this computer only."""
+        return wrap(habits.shown)
+
+    @api.post("/create/habits")
+    def create_habits_change(body: JsonBody) -> Any:
+        """{"did": command}: it was done; {"next": what you usually do then}. {"meant": order,
+        "said": words, "told"?}: these words mean that. {"wrong": order, "said": words}: they don't.
+        {"on": bool}, {"forget": key}, {"forget_all": true}."""
+
+        def go() -> Any:
+            said = str(body.get("said") or "")[:400]
+            if isinstance(body.get("did"), dict):
+                return habits.did(cast("dict[str, Any]", body["did"]))
+            if body.get("meant"):
+                order = str(body["meant"])[:300]
+                if not create.parse_all(order):
+                    raise ValueError(f"“{order}” isn't something I can do yet")
+                habits.learn(said, order, bool(body.get("told")))
+                return {"ok": True}
+            if body.get("wrong"):
+                habits.wrong(said, str(body["wrong"])[:300])
+                return {"ok": True}
+            return habits.change(body)
 
         return wrap(go)
 
