@@ -177,13 +177,17 @@ const djFrac = (n) => (n >= 1 ? String(n) : `1/${Math.round(1 / n)}`);
 const PADS = { cue: "Hot cues", loop: "Loops", jump: "Jumps", stems: "Stems", fx: "Effects", shots: "Shots" };
 const need = (d) => { if (d.row) return true; toast(`Deck ${d.n + 1} is empty. Drag a song onto it`); squash($("#dj-crate")); return false; };
 const DO = {
-  shift(d, down) { DJ.shift = down; $("#dj").classList.toggle("shift", down); },
+  /** Held: the second job of the other buttons. Tapped twice with nothing between: the pads of its deck go on to what is next. */
+  shift(d, down) {
+    DJ.shift = down; $("#dj").classList.toggle("shift", down); if (!d || !down) return; const now = performance.now(), twice = d.tapped && now - d.tapped < 500; DK.forEach(x => (x.tapped = 0));
+    if (twice) DO.modeNext(d); else d.tapped = now;
+  },
   async play(d, down) { if (!down || !need(d)) return; await djSound(); if (d.hold) return djSend({ k: "play", d: d.n, on: true }); djSend({ k: "play", d: d.n }); },
   async cue(d, down) { if (!d.row) { if (down) need(d); return; } await djSound(); djSend({ k: "cue", d: d.n, down }); },
   start(d, down) { if (down && d.row && d.row.live) return djSend({ k: "now", d: d.n }); if (down && need(d)) djSend({ k: "seek", d: d.n, at: d.beats[d.row.down] || 0, line: true }); },
   /** On, on the beat again once a hand has moved it off, or off. Held for a second: this deck is the master. */
   sync(d, down) {
-    clearTimeout(d.held); if (!down) { if (d.letGo) { d.letGo = false; djSync(d, false); } return; } if (!need(d)) return; d.held = setTimeout(() => { d.letGo = false; DO.lead(d, true); }, 900);
+    clearTimeout(d.held); if (down && DJ.shift) { d.letGo = false; return DO.keySync(d, true); } if (!down) { if (d.letGo) { d.letGo = false; djSync(d, false); } return; } if (!need(d)) return; d.held = setTimeout(() => { d.letGo = false; DO.lead(d, true); }, 900);
     if (!d.sync || (DJ.lead !== d.n && d.beatOn === false && localStorage.djSyncs !== "bpm")) djSync(d, true); else d.letGo = true;
   },
   lead(d, down) { if (down && need(d) && DJ.lead !== d.n) { djLeadTo(d.n); toast(`Deck ${d.n + 1} is the master`); } },
@@ -195,8 +199,8 @@ const DO = {
   semis(d, by) { d.semis = djClamp(d.semis + by, -12, 12); djSend({ k: "set", d: d.n, v: { semis: d.semis } }); djInfo(d.n); djCrate(); },
   /** Its key moved to fit the other deck, by as little as it takes. */
   fit(d, down) { if (!down || !d.row) return; const o = DK[1 - d.n], want = heardKey(o); if (!camOf(d.row)) return toast(d.row.live ? "Its key isn't known yet" : "This song has no key"); if (!want) return toast(o.row ? "The other deck's key isn't known yet" : "Load a song on the other deck first"); let best = null; for (let n = -6; n <= 6; n++) { const c = camOf(d.row), k = { n: ((c.n - 1 + n * 7) % 12 + 12) % 12 + 1, a: c.a }, s = keyGap(want, k) * 10 + Math.abs(n); if (!best || s < best.s) best = { n, s }; } d.semis = best.n; if (!d.lock) DO.lock(d, true); djSend({ k: "set", d: d.n, v: { semis: d.semis } }); djInfo(d.n); djCrate(); toast(best.n ? `Moved ${best.n > 0 ? "up" : "down"} ${Math.abs(best.n)} ${Math.abs(best.n) === 1 ? "semitone" : "semitones"}: both in key now` : "They are in key already"); },
-  /** Key Sync: both songs in keys that fit. Again: its own key. */
-  keySync(d, down) { if (!down || !need(d)) return; if (d.semis && d.keyed === d.id) { d.semis = 0; d.keyed = ""; djSend({ k: "set", d: d.n, v: { semis: 0 } }); djInfo(d.n); djCrate(); return toast(`Deck ${d.n + 1} is in its own key`); } DO.fit(d, true); d.keyed = d.id; },
+  /** Key Sync: both songs in keys that fit. Again: its own key, unless the other song changed since. */
+  keySync(d, down) { if (!down || !need(d)) return; if (d.semis && d.keyed === d.id && keyGap(heardKey(d), heardKey(DK[1 - d.n])) === 0) { d.semis = 0; d.keyed = ""; djSend({ k: "set", d: d.n, v: { semis: 0 } }); djInfo(d.n); djCrate(); return toast(`Deck ${d.n + 1} is in its own key`); } DO.fit(d, true); d.keyed = d.id; },
   loopIn(d, down) { if (down && d.row) { d.inAt = snapBeat(d, d.est); toast("Loop in"); } },
   loopOut(d, down) { if (!down || !d.row) return; if (d.loop && d.loop.on) return djSend({ k: "loop", d: d.n, off: 1 }); if (d.inAt === undefined) return DO.beatLoop(d, 4); const b = snapBeat(d, d.est); if (b > d.inAt) djSend({ k: "loop", d: d.n, a: d.inAt, b, beats: Math.round(beatAt(d, b) - beatAt(d, d.inAt)), go: true }); },
   reloop(d, down) { if (down) djSend({ k: "loop", d: d.n, again: 1 }); },
@@ -210,12 +214,15 @@ const DO = {
   fxPick(d, by = 1) { const all = Object.keys(FXS); d.fx = all[(all.indexOf(d.fx) + by + all.length) % all.length]; djSend({ k: "fx", d: d.n, v: { kind: d.fx } }); djInfo(d.n); },
   fxBeats(d, by) { d.fxBeats = djClamp(d.fxBeats * (by > 0 ? 2 : .5), 1 / 16, 4); djSend({ k: "fx", d: d.n, v: { beats: d.fxBeats } }); djInfo(d.n); },
   mode(d, m) { d.pads = m; djPads(d.n); },
+  modeNext(d) { const all = Object.keys(PADS); DO.mode(d, all[(all.indexOf(d.pads) + 1) % all.length]); toast(`Deck ${d.n + 1} pads: ${PADS[d.pads]}`); },
   pad(d, i, down) {
-    if (d.pads === "shots") { if (down) djShot(i); return; } if (!d.row) { if (down) need(d); return; }
-    if (d.pads === "cue") { if (down) DJ.shift ? DO.forget(d, i) : DO.hot(d, i); }
-    else if (d.pads === "loop") { if ((LOOPS[i] >= 1) !== !!DJ.shift) { if (down) DO.beatLoop(d, LOOPS[i]); } else if (down) { djSend({ k: "loop", d: d.n, beats: LOOPS[i], roll: true }); } else djSend({ k: "loop", d: d.n, off: 1 }); }
-    else if (d.pads === "jump") { if (down) DO.jump(d, JUMPS[i]); } else if (d.pads === "stems") { if (down) (i < 4 ? DO.stem : DO.onlyStem)(d, STEMS[i % 4]); }
-    else if (d.pads === "fx") { const [k, b] = [["echo", .5], ["echo", .75], ["space", 1], ["roll", .5], ["roll", .25], ["gate", .25], ["flanger", 1], ["crush", 1]][i]; DO.fxHeld(d, k, down, b); }
+    // a pad that is let go ends what it began, also when the pads or Shift changed under the finger
+    const from = (d.under = d.under || {}); if (down) from[i] = [d.pads, !!DJ.shift]; const [pads, shift] = from[i] || [d.pads, !!DJ.shift]; if (!down) delete from[i];
+    if (pads === "shots") { if (down) djShot(i); return; } if (!d.row) { if (down) need(d); return; }
+    if (pads === "cue") { if (down) shift ? DO.forget(d, i) : DO.hot(d, i); }
+    else if (pads === "loop") { if ((LOOPS[i] >= 1) !== shift) { if (down) DO.beatLoop(d, LOOPS[i]); } else if (down) { djSend({ k: "loop", d: d.n, beats: LOOPS[i], roll: true }); } else djSend({ k: "loop", d: d.n, off: 1 }); }
+    else if (pads === "jump") { if (down) DO.jump(d, JUMPS[i]); } else if (pads === "stems") { if (down) (i < 4 ? DO.stem : DO.onlyStem)(d, STEMS[i % 4]); }
+    else if (pads === "fx") { const [k, b] = [["echo", .5], ["echo", .75], ["space", 1], ["roll", .5], ["roll", .25], ["gate", .25], ["flanger", 1], ["crush", 1]][i]; DO.fxHeld(d, k, down, b); }
   },
   async hot(d, i) {
     const cues = d.row.cues = d.row.cues || Array(8).fill(null), c = cues[i]; if (c) { await djSound(); djSend({ k: "leap", d: d.n, at: c.at * SR, play: true }); return; }

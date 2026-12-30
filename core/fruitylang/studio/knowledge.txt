@@ -1777,7 +1777,7 @@ There are 21 genres: press B for the panel, then Genres. Press one for a new son
 
 [app-dj] app | - | -
 ? dj here; use deck; two deck; dj controller; ddj; how dj; mix song together
-Mix/DJ has two decks for songs you own. Each is listened to on your computer for its beats and key, and Sync puts them on one beat. A controller such as the DDJ-200 is set up when you plug it in.
+Mix/DJ has two decks for songs you own. Each is listened to on your computer for its beats and key, and Sync puts them on one beat. A controller such as the DDJ-200 is set up when you plug it in. On it, Shift twice changes what that deck's pads do, and Shift with Sync matches the keys.
 > Open the decks = open the decks
 
 [app-audio-clip] app | - | -

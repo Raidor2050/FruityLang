@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### 0.41.1 · Shift does more on your controller (30 December 2026)
+
+- **Press Shift twice on a DDJ-200** and the pads of that deck go on to what is next: cues, loops, jumps, stems, effects, shots, and
+  round again. Each deck has its own. It also works on the DDJ-400, the DDJ-FLX2, layouts you made yourself, and Shift on the screen.
+- **Shift with Sync matches the keys** of the two songs: that deck moves by as few semitones as it takes, and its tempo stays as it is.
+  Do it again for the song's own key. If the other deck has a new song by then, it is matched to that one instead.
+- **Fixed:** an effect or a roll held on a pad could go on for ever when the pads or Shift changed under your finger.
+
 ### 0.41.0 · Starts in a moment, and rests when you do (30 December 2026)
 
 - **Starts much faster on Windows.** FruityLang used to be one large file that unpacked itself every time anything started: the window,

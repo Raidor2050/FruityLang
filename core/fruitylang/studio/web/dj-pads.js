@@ -29,10 +29,10 @@ const LAYOUTS = [
 ];
 Object.assign(DO, {
   dreamStyle(d, down) { if (down) dmStyle(); }, fxAll(d, down) { if (down) { const x = DK[DJ.lead || 0]; DO.fx(x, true); } }, fxNext(d, down) { if (down) DK.forEach(x => DO.fxPick(x, 1)); }, fxLess(d, down) { if (down) DK.forEach(x => DO.fxBeats(x, -1)); }, fxMore(d, down) { if (down) DK.forEach(x => DO.fxBeats(x, 1)); },
-  padIn(d, down, [mode, i]) { if (d.pads !== mode) DO.mode(d, mode); DO.pad(d, i, down); }, auto(d, down) { if (down) dmAuto(); }, quant(d, down) { if (down) dpQuant(); },
+  padIn(d, down, [mode, i]) { if (down && d.pads !== mode) DO.mode(d, mode); DO.pad(d, i, down); }, auto(d, down) { if (down) dmAuto(); }, quant(d, down) { if (down) dpQuant(); },
 });
 /** Everything a control can be, for the layout maker: [what, its name, needs a deck, turns or is pressed]. */
-const CAN = [["play", "Play", 1], ["cue", "Cue", 1], ["sync", "Beat sync", 1], ["lead", "Sync master", 1], ["shift", "Shift", 0], ["pad", "Pad", 1], ["phones", "Headphones", 1], ["loopIn", "Loop in", 1], ["loopOut", "Loop out", 1], ["reloop", "Loop again", 1], ["loopHalf", "Loop half as long", 1], ["loopTwice", "Loop twice as long", 1], ["slip", "Slip", 1], ["lock", "Key lock", 1], ["fit", "Fit the key", 1], ["keySync", "Key Sync", 1], ["fx", "Effect on", 1], ["fxNext", "Next effect", 0], ["dream", "Dream Mix", 0], ["again", "Back 16 bars", 0], ["load", "Load", 1], ["loadFree", "Load on the free deck", 0], ["masterCue", "Master in the headphones", 0], ["tape", "Record", 0], ["auto", "Autopilot", 0], ["shotAt", "Shot", 0],
+const CAN = [["play", "Play", 1], ["cue", "Cue", 1], ["sync", "Beat sync", 1], ["lead", "Sync master", 1], ["shift", "Shift", 1], ["pad", "Pad", 1], ["phones", "Headphones", 1], ["loopIn", "Loop in", 1], ["loopOut", "Loop out", 1], ["reloop", "Loop again", 1], ["loopHalf", "Loop half as long", 1], ["loopTwice", "Loop twice as long", 1], ["slip", "Slip", 1], ["lock", "Key lock", 1], ["fit", "Fit the key", 1], ["keySync", "Key Sync", 1], ["fx", "Effect on", 1], ["fxNext", "Next effect", 0], ["dream", "Dream Mix", 0], ["again", "Back 16 bars", 0], ["load", "Load", 1], ["loadFree", "Load on the free deck", 0], ["masterCue", "Master in the headphones", 0], ["tape", "Record", 0], ["auto", "Autopilot", 0], ["shotAt", "Shot", 0],
   ["jog", "Jog wheel", 1, 2], ["tempo", "Tempo", 1, 1], ["fader", "Volume", 1, 1], ["hi", "High", 1, 1], ["mid", "Mid", 1, 1], ["low", "Low", 1, 1], ["filter", "Filter", 1, 1], ["trim", "Trim", 1, 1], ["x", "Crossfader", 0, 1], ["master", "Master volume", 0, 1], ["phonesMix", "Headphones mix", 0, 1], ["phonesLevel", "Headphones volume", 0, 1], ["fxLevel", "Effect amount", 0, 1], ["browse", "Browse", 0, 1]];
 const canOf = (k) => CAN.find(c => c[0] === k);
 const dpAll = () => [...LAYOUTS, ...((DJ.layouts && DJ.layouts.own) || [])];
@@ -54,8 +54,11 @@ function dpLay() {
 }
 const dpHere = (L) => DP.names.some((n, i) => (L.match ? new RegExp(L.match, "i").test(n) : L.port && L.port === n));
 function dpKnow(p) {
-  const put = (code, what) => { if (code) DP.map.set(code, what); }; if (p.do === "jog") { for (const c of p.touch || []) put(c, { p, how: "touch" }); for (const c of p.turn || []) put(c, { p, how: "turn" }); for (const c of p.side || []) put(c, { p, how: "side" }); for (const c of p.far || []) put(c, { p, how: "far" }); return; }
-  put(p.m, { p, how: "main" }); put(p.s, { p, how: "shift" }); if (p.m && (p.m >> 12) === 0xB && !p.rel && (p.m & 255) < 32) put(p.m + 32, { p, how: "fine" });
+  const put = (code, what) => { if (code) DP.map.set(code, what); }; if (p.do === "shift" && p.deck === undefined) p.deck = p.x > 500 ? 1 : 0; if (p.do === "jog") { for (const c of p.touch || []) put(c, { p, how: "touch" }); for (const c of p.turn || []) put(c, { p, how: "turn" }); for (const c of p.side || []) put(c, { p, how: "side" }); for (const c of p.far || []) put(c, { p, how: "far" }); return; }
+  put(p.m, { p, how: "main" }); put(p.s, { p, how: "shift" });
+  // with Shift held, these controllers send another number for Sync: match the keys
+  if (p.do === "sync" && !p.s && p.m && (p.m & 255) === 0x58 && !DP.map.has(p.m + 8)) put(p.m + 8, { p, how: "shift", as: "keySync" });
+  if (p.m && (p.m >> 12) === 0xB && !p.rel && (p.m & 255) < 32) put(p.m + 32, { p, how: "fine" });
 }
 const dpPlace = (e, p) => { e.style.setProperty("--x", p.x); e.style.setProperty("--y", p.y); e.style.setProperty("--w", p.w); e.style.setProperty("--h", p.h); };
 const nameOf = (p) => (canOf(p.do) && canOf(p.do)[3] === 1 && p.deck !== undefined ? `${p.deck}.${p.do}` : p.do);
@@ -68,13 +71,13 @@ function dpPart(p) {
   else if (p.as === "modes") { for (const [k, t] of Object.entries(PADS)) { const b = btn({ cue: "Cues", loop: "Loops", jump: "Jumps", stems: "Stems", fx: "Effects", shots: "Shots" }[k], "", () => DO.mode(d, k), t); b.dataset.m = k; e.append(b); } }
   else {
     const b = el("button"); b.type = "button"; e.append(b); if (p.as === "pad") { b.append(el("b"), el("span")); b.dataset.pad = `${p.deck}.${p.arg}`; } else if (p.as === "dream") b.innerHTML = '<svg viewBox="0 0 40 40"><path d="M27.5 24.6A11.6 11.6 0 1 1 18 8.4a9.4 9.4 0 0 0 9.5 16.2Z"/><path class="st" d="m29 8 1.1 3 3 1.1-3 1.1L29 16.200l-1.100-3-3-1.100 3-1.100Z"/></svg><span></span>'; else b.textContent = p.label || what;
-    b.title = p.as === "dream" ? "FruityLang plans the mix into the other song and plays it (Enter). Right-click for another way" : p.as === "pad" ? "" : what; const go = (down, ev) => { if (DP.edit) return; const shift = ev && ev.shiftKey && !DJ.shift; if (shift) DJ.shift = true; dpDo(p, down); if (shift) DJ.shift = false; b.classList.toggle("down", down); };
+    b.title = p.as === "dream" ? "FruityLang plans the mix into the other song and plays it (Enter). Right-click for another way" : p.as === "pad" ? "" : what; if (p.do === "sync") b.title = "Beat sync. With Shift: match the keys"; if (p.do === "shift") b.title = "Hold it for the second job of a button. Press it twice: the next kind of pads"; const go = (down, ev) => { if (DP.edit) return; const shift = ev && ev.shiftKey && !DJ.shift; if (shift) DJ.shift = true; dpDo(p, down); if (shift) DJ.shift = false; b.classList.toggle("down", down); };
     b.onpointerdown = (ev) => { if (ev.button) return; b.setPointerCapture(ev.pointerId); go(true, ev); }; b.onpointerup = b.onpointercancel = (ev) => go(false, ev); b.onkeydown = (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !ev.repeat) { ev.preventDefault(); ev.stopPropagation(); go(true, ev); } }; b.onkeyup = (ev) => { if (ev.key === "Enter" || ev.key === " ") go(false, ev); };
     b.oncontextmenu = (ev) => { ev.preventDefault(); ev.stopPropagation(); if (p.do === "dream") dmStyle(); else if (p.do === "sync") djSyncMenu(d, ev); else if (p.do === "pad" && d.pads === "cue" && d.row && d.row.cues[p.arg]) djMenu(ev, [["Remove this cue", () => DO.forget(d, p.arg)], ["Move it here", () => { d.row.cues[p.arg] = null; DO.hot(d, p.arg); }]]); };
   }
   if (DP.edit) dpHold(e, p); return e;
 }
-function dpDo(p, down) { const d = DK[p.deck ?? 0]; if (p.do === "pad") return DO.pad(d, p.arg || 0, down); if (p.do === "shotAt") return DO.shotAt(d, p.arg || 0, down); const f = DO[p.do]; if (f) { const r = f(d, down, p.arg); if (r && r.catch) r.catch(quietly); } }
+function dpDo(p, down) { const d = DK[p.deck ?? 0]; if (down && p.do !== "shift") DK.forEach(x => (x.tapped = 0)); if (p.do === "pad") return DO.pad(d, p.arg || 0, down); if (p.do === "shotAt") return DO.shotAt(d, p.arg || 0, down); const f = DO[p.do]; if (f) { const r = f(d, down, p.arg); if (r && r.catch) r.catch(quietly); } }
 function dpTurner(e, name, span) {
   e.onpointerdown = (ev) => { if (ev.button || DP.edit) return; e.setPointerCapture(ev.pointerId); let y = ev.clientY, x = ev.clientX; e.classList.add("held"); e.onpointermove = (m) => { djSet(name, djGet(name) + ((y - m.clientY) + (m.clientX - x) * .6) / span / (m.shiftKey ? 5 : 1)); y = m.clientY; x = m.clientX; }; e.onpointerup = e.onpointercancel = () => { e.onpointermove = null; e.classList.remove("held"); const v = djGet(name); if (Math.abs(v - .5) < .025 && DEF[name.split(".").pop()] === .5) djSet(name, .5); }; };
   e.ondblclick = () => !DP.edit && djSet(name, DEF[name.split(".").pop()] ?? .5); e.onwheel = (ev) => { ev.preventDefault(); if (!DP.edit) djSet(name, djGet(name) + (ev.deltaY < 0 ? .03 : -.03)); };
@@ -179,7 +182,7 @@ function dpTold(s, n, v, when) {
   if (DP.edit && dpLearn(s, n, v)) return; const kind = s & 0xF0, off = kind === 0x80, code = hx(off ? s | 0x10 : s, n), at = DP.map.get(code); if (!at) return; const { p, how } = at, d = DK[p.deck ?? 0], down = !off && v > 0;
   if (p.do === "jog") { const per = djTurn() / (DJ.ticks || dpNow().ticks || 128); if (how === "touch") { dpTurnNow(); djSend({ k: "touch", d: d.n, on: down }); return; } const by = v - 64; if (!by) return; if (DP.tune) { if (how === "turn") DP.tune.n += by; return; } if (how === "far") return djSend({ k: "skip", d: d.n, beats: by > 0 ? 1 : -1 }); const x = DP.turns[d.n]; x.by += by * per; x.t = when; return; }
   if (kind === 0xB0) { if (p.rel) { const by = v > 64 ? v - 128 : v; if (p.do === "browse") DO.browse(d, Math.sign(by)); return; } const name = nameOf(p); if (how === "fine") { const m = hold[code - 32]; if (m === undefined) return; v = (m * 128 + v) / 16383; } else { hold[code] = v; v = v / 127; } if (p.flip) v = 1 - v; if (canOf(p.do) && canOf(p.do)[3] === 1) dpTurned(name, v); else dpDo(p, v > .5); return; }
-  if (how === "shift") { if (p.do === "pad") { const was = DJ.shift; DJ.shift = true; DO.pad(d, p.arg, down); DJ.shift = was; } else if (DO[p.sdo || p.do]) DO[p.sdo || p.do](d, down, p.arg); } else dpDo(p, down); if (down) dpBlink(p);
+  if (how === "shift") { if (down) DK.forEach(x => (x.tapped = 0)); if (p.do === "pad") { const was = DJ.shift; DJ.shift = true; DO.pad(d, p.arg, down); DJ.shift = was; } else { const f = DO[at.as || p.sdo || p.do]; if (f) f(d, down, p.arg); } } else dpDo(p, down); if (down) dpBlink(p);
 }
 /** A tempo slider takes hold once it passes where the deck is, so the tempo never leaps. */
 function dpTurned(name, v) {

@@ -429,3 +429,66 @@ def test_parts_that_ring_out_differently_long_add_up() -> None:
     got = djbox._together([("drums", long), ("drums", short), ("bass", short)])
     assert [len(x) for x in got.values()] == [9, 9]
     assert got["drums"][5, 0] == 2 and got["drums"][8, 0] == 1 and got["bass"][8, 0] == 0
+
+
+SHIFTS = r"""
+const fs = require("fs"), WEB = DIR, out = {}; let now = 1000; const sent = [], said = [];
+const dj = fs.readFileSync(WEB + "/dj.js", "utf8"), pads = fs.readFileSync(WEB + "/dj-pads.js", "utf8");
+const cut = (t, a, b) => { const i = t.indexOf(a); return t.slice(i, t.indexOf(b, i)); };
+global.performance = { now: () => now };
+const chosen = { toggle() {} }, $ = () => ({ classList: chosen }), toast = (t) => said.push(t);
+const quietly = () => {}, djPads = () => {}, djInfo = () => {}, djCrate = () => {}, squash = () => {};
+const djTurn = () => 1, djSync = (d, on) => { d.sync = on; }, dpTurnNow = () => {};
+const djSend = (m) => sent.push(m), djSet = () => {}, djGet = () => .5, DV = {}, localStorage = {};
+const DP = { map: new Map(), els: {}, turns: [{}, {}], relax: [], names: [] }, hold = {};
+eval([
+  cut(dj, "const djClamp", "/** 0: the same"), cut(dj, "function keyGap", "const tempoGap"),
+  cut(dj, "const deckOf", "\n"), "var DK = [deckOf(0), deckOf(1)], DJ = { shift: false };",
+  cut(dj, "const STEMS =", "/** Ctrl+Z on Mix/DJ"), cut(pads, "const hx", "\n"),
+  cut(pads, "function deckSide", "Object.assign(DO"), cut(pads, "const CAN =", "const dpAll"),
+  cut(pads, "Object.assign(DO", "/** Everything a control"),
+  cut(pads, "function dpKnow", "const dpPlace"), cut(pads, "const nameOf", "function dpPart"),
+  cut(pads, "function dpDo", "function dpTurner"), cut(pads, "function dpTold", "/** A tempo"),
+  "const dpBlink = () => {}, dpNow = () => LAYOUTS[0];",
+].join("\n").replace(/^const /gm, "var ") + `
+const say = (s, n, v, ms = 60) => { now += ms; dpTold(s, n, v, now, 0); };
+const tap = (d, n, ms) => { say(0x90 + d, n, 127, ms); say(0x90 + d, n, 0); };
+for (const L of LAYOUTS) {
+  DP.map.clear(); L.parts.forEach(dpKnow); const got = out[L.id] = {}; DK[0] = deckOf(0); DK[1] = deckOf(1);
+  const walk = got.walk = [[], []];
+  for (const d of [0, 1]) for (let i = 0; i < 6; i++) { tap(d, 0x3F, 900); tap(d, 0x3F, 100); walk[d].push(DK[d].pads); }
+  tap(0, 0x3F, 900); tap(0, 0x3F, 700); got.slow = DK[0].pads;            // two slow presses
+  tap(0, 0x3F, 900); tap(1, 0x3F, 60); got.both = DK[0].pads + DK[1].pads; // one on each deck
+  tap(0, 0x3F, 900); tap(0, 0x54, 60); tap(0, 0x3F, 60); got.used = DK[0].pads; // Ear in between
+  // an effect held while the pads go on still ends when it is let go
+  DK[0].row = { camelot: "8A" }; DK[1].row = { camelot: "3B" }; DO.mode(DK[0], "fx"); sent.length = 0;
+  say(0x97, 3, 127); tap(0, 0x3F, 900); tap(0, 0x3F, 60); say(0x97, 3, 0);
+  got.held = [DK[0].pads, sent.filter(m => m.k === "fx").map(m => m.v.on)];
+  const gap = () => keyGap(heardKey(DK[0]), heardKey(DK[1])); got.keys = [gap()];
+  for (const d of [0, 1]) for (const n of [0x58, 0x60]) {
+    say(0x90 + d, 0x3F, 127, 900); tap(d, n); say(0x90 + d, 0x3F, 0); got.keys.push(gap(), DK[d].semis !== 0);
+    say(0x90 + d, 0x3F, 127, 900); tap(d, n); say(0x90 + d, 0x3F, 0); got.keys.push(DK[d].semis);
+  }
+  tap(1, 0x3F, 900); say(0x91, 0x3F, 127); tap(1, 0x60); say(0x91, 0x3F, 0); DK[0].row = { camelot: "10A" };
+  say(0x91, 0x3F, 127, 900); tap(1, 0x60); say(0x91, 0x3F, 0); got.after = [gap(), DK[1].semis !== 0];
+  got.beat = [DK[0].sync, DK[1].sync]; tap(0, 0x58, 900); got.beat.push(DK[0].sync); DK[0].row = DK[1].row = null;
+}
+console.log(JSON.stringify(out));`);
+"""  # noqa: E501
+
+
+def test_shift_twice_changes_the_pads_and_shift_with_sync_matches_the_keys() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node isn't here")
+    text = SHIFTS.replace("DIR", json.dumps(str(Path(djbox.__file__).parent / "web")), 1)
+    run = subprocess.run([node, "-"], input=text, capture_output=True, text=True, timeout=60,
+                         encoding="utf-8")  # fmt: skip
+    assert run.returncode == 0, run.stderr[-1500:]
+    for name, got in json.loads(run.stdout).items():
+        assert got["walk"] == [["loop", "jump", "stems", "fx", "shots", "cue"]] * 2, name
+        assert (got["slow"], got["both"], got["used"]) == ("cue", "cuecue", "cue"), name
+        assert got["held"] == ["shots", [True, False]], name
+        assert got["keys"][0] > 0 and got["keys"][1:] == [0, True, 0] * 4, name
+        assert got["after"] == [0, True], name  # the other song changed: matched to that one
+        assert got["beat"] == [False, False, True], name  # and Sync alone is Sync as before
