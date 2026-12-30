@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from fruitylang import keeping
+from fruitylang import keeping, mac
 from fruitylang.daemon.api_v1 import WEB
 from fruitylang.daemon.engine import Engine, fake_client_factory
 from fruitylang.daemon.pages import Pages
@@ -37,10 +37,14 @@ def test_the_page_comes_in_three_pieces(app: Any) -> None:
     script = http.get(f"/studio/{names[1]}")
     assert "immutable" in script.headers["cache-control"]
     for name in re.findall(r'src="/studio/([\w-]+\.js)"', written):  # all of them, in order
-        assert (WEB / name).read_text("utf-8").strip()[:200] in script.text.replace("\r\n", "\n")
+        text = mac.served(WEB / name) or (WEB / name).read_text("utf-8")  # a Mac has its own words
+        assert text.strip()[:200] in script.text.replace("\r\n", "\n")
 
 
-def test_a_changed_file_gives_a_new_piece(tmp_path: Path) -> None:
+def test_a_changed_file_gives_a_new_piece(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(mac, "ON", False)  # these made-up pages have no Mac words
     (tmp_path / "index.html").write_text(
         '<link rel="stylesheet" href="/studio/a.css">\n<script src="/studio/a.js"></script>\n'
         '<script src="/studio/b.js"></script>\n'
