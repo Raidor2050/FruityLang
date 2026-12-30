@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### 0.42.0 · Make: answer a few questions, have a song (31 December 2026)
+
+- **A new tab: Make.** An orange with a face asks what you want to make: a song, a beat, a dance track, something calm, film music, or a surprise.
+  Pick a style, or say it your way, such as “a dark trap beat with bells, in D minor”.
+- **Then it goes with you.** The question moves into a pill at the top and takes you from tab to tab: drums in the channel rack,
+  chords, bass and tunes in the piano roll, your voice in Create, the whole song on the playlist, and the mix in the mixer.
+- **For every part you choose:** let FruityLang make one up that fits what is there, and ask for another until you like it, or tap,
+  play, hum or sing it yourself. Everything is an ordinary part of your song, so you can change it by hand at any moment.
+- **The orange reacts.** It has a face for every answer, thinks while something is made, listens while you play, and nods along with the beat.
+- **Leave whenever you like.** Close the pill and carry on alone. The Make tab remembers where you were. It is key 0, and on the start screen too.
+- **Create hears you over the music.** What FruityLang and FL Studio play is taken out of the microphone before your words are read, so you can
+  talk while the loop goes round, also through speakers. In our tests, with computer voices and music twice as loud as the voice, it got
+  21 of 26 orders right instead of 5. (Windows 10 from version 2004 on. On a Mac the system's own echo cancelling does this.)
+- **Create understands your words better.** A second, larger speech model looks at each phrase again before anything happens: 49 of 50
+  test orders right instead of 38. It runs on your computer. Settings, or Create itself, offers it as **Get better ears**: a download of about 100 MB, once.
+- **Fixed:** on a busy computer the very first play could give up too early and say that another program had taken the speakers.
+
 ### 0.41.1 · Shift does more on your controller (30 December 2026)
 
 - **Press Shift twice on a DDJ-200** and the pads of that deck go on to what is next: cues, loops, jumps, stems, effects, shots, and

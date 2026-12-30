@@ -49,6 +49,10 @@ POST  /api/v1/create/drums           {"pattern"?, "parts" | "groove": "house/Fou
 POST  /api/v1/create/change          {"pattern", "do": remove, louder, quieter, busier, simpler, sound, octave, mute, solo, fx, ..., "channels"}
 POST  /api/v1/create/jam             Create's own playlist: {"do": new, find, part, times, name, move, remove, ...}
 POST  /api/v1/create/send            {"start"?, "pattern"?}: one loop, or all of Create's sections onto the playlist
+GET   /api/v1/make                   what the Make tab asks: kinds of songs, their styles, how one can feel
+POST  /api/v1/make/begin             {"kind"?, "style"?, "said"?: "a dark trap beat with bells"}: an empty loop, and the parts to make
+POST  /api/v1/make/part              {"pattern", "style", "part", "feel"?, "channel"?, "not"?}: one part that fits the loop, or another one
+POST  /api/v1/make/arrange           {"pattern", "kind", "long": loop | short | full, "steps"?, "instead"?}: the loop as a whole song
 GET   /api/v1/dj/sources             the programs a deck can play live
 WS    /api/v1/dj/live                ?source=app:<pid>|pc&dim=0|1: that sound as it plays, 16-bit stereo, and its beat as JSON
 GET   /api/v1/dj/crate               Mix/DJ: every song with its tempo, key, phrases and cues, layouts, what is being made

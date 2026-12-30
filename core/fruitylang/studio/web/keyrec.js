@@ -155,5 +155,5 @@ addEventListener("keydown", (e) => {
   e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === "Space") keyRecDone(); else { keyRecCancel(); toast("Take thrown away"); }
 }, true);
 document.addEventListener("click", (e) => { if (KR.on && e.target.closest("#play, #stop")) { e.preventDefault(); e.stopImmediatePropagation(); keyRecDone(); } }, true);
-new MutationObserver(() => { if (KR.on && ["record", "create", "space", "plugins"].includes(view)) keyRecDone(); }).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
+new MutationObserver(() => { if (KR.on && ["record", "create", "space", "make", "plugins"].includes(view)) keyRecDone(); }).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
 { const b = $("#rack-rec"); b.onclick = () => { b.blur(); if (KR.on) keyRecDone(); else keyRec(rackLane()); }; b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); if (!KR.on) krTracks(b); }; }

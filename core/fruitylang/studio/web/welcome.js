@@ -1,5 +1,5 @@
 // The welcome at every start: a plucked string bends into a circle and becomes the peel, a beat
-// turns around it, and there are four ways in. Left alone it carries on by itself; any key, or a
+// turns around it, and there are five ways in. Left alone it carries on by itself; any key, or a
 // click beside the buttons, goes straight in. The peel then flies to its place in the bar.
 // Once per window: a page that loads again (after an update, or a new engine) doesn't repeat it.
 "use strict";
@@ -71,7 +71,7 @@ function hiStart(root) {
   const keys = (e) => { if (left || e.ctrlKey || e.metaKey || e.altKey || /^(Shift|Control|Alt|Meta|F\d+)$/.test(e.key)) return; if (e.key === "Tab") return stay(); e.stopImmediatePropagation(); if ((e.key === "Enter" || e.key === " ") && document.activeElement?.closest(".hi-go")) return; e.preventDefault(); leave(); };
   const stay = () => { clearTimeout(auto); root.classList.remove("counting"); };
 
-  const ways = [["Carry on", "", () => { if (hiBlank()) bgOpen(); }], ["Say it", "Tell Create what to make", () => goView("create")], ["Pick a genre", "A finished song to change", () => { showSide("sounds"); genNew = true; showBrowser("genres"); }], ["Your songs", "Open another one", () => openSongs()]];
+  const ways = [["Carry on", "", () => { if (hiBlank()) bgOpen(); }], ["Make a song", "A few questions, step by step", () => goView("make")], ["Say it", "Tell Create what to make", () => goView("create")], ["Pick a genre", "A finished song to change", () => { showSide("sounds"); genNew = true; showBrowser("genres"); }], ["Your songs", "Open another one", () => openSongs()]];
   ways.forEach(([a, b, f], i) => { const n = btn("", i ? "" : "hot", (e) => { e.stopPropagation(); leave(f); }); n.style.setProperty("--i", i); n.append(el("span", "", a), el("small", "", b)); go.append(n); });
   const song = () => { const n = go.firstChild, blank = hiBlank(); n.firstChild.textContent = blank ? "Start" : "Carry on"; n.lastChild.textContent = blank ? "With an empty song" : P.name; };
   root.onclick = () => leave(); addEventListener("keydown", keys, true); song();

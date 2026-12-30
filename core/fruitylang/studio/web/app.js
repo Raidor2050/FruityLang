@@ -49,7 +49,7 @@ let saveT = 0, dirty = false, asking = 0, BASE = "", OPENED = null, saving = nul
 const unsaved = () => dirty || asking > 0;  // the window asks before it starts a new engine
 let wheelSpot = "", wheelStop;  // a scroll over one step is one change to undo
 function snapshot(s = JSON.stringify(P)) { LN.due = s; undo.push(s); if (undo.length > 200) undo.shift(); redo.length = 0; }
-function edit(fn) { snapshot(); fn(); lnTidy(); $("#song-name").textContent = P.name; renderAll(); queueSave(); }
+function edit(fn) { snapshot(); fn(); lnTidy(); $("#song-name").textContent = P.name; renderAll(); queueSave(); mkEdited(); }
 function queueSave() { lnTidy(); dirty = true; clearTimeout(saveT); saveT = setTimeout(save, 120); }
 /** One save at a time. Each says which copy it started from, so what somebody else changed meanwhile stays. */
 async function save() {
@@ -73,7 +73,7 @@ function timeTravel(from, to) {
 function setSong(p) {
   P = p; LN.due = null; if (!pat(sel)) sel = P.patterns[0] ? P.patterns[0].id : null;
   keepPicks(); const typed = typing_();
-  $("#loop").classList.toggle("on", P.loop); $("#song-name").textContent = P.name; if (P.tempo && (!playing || APART)) setTempo(P.tempo); renderAll(); typed?.();
+  $("#loop").classList.toggle("on", P.loop); $("#song-name").textContent = P.name; if (P.tempo && (!playing || APART)) setTempo(P.tempo); renderAll(); typed?.(); mkSong();
 }
 const uid = (p) => p + Math.random().toString(36).slice(2, 8);
 const pat = (id) => P.patterns.find(p => p.id === id);
@@ -500,7 +500,7 @@ function connect() {
   ws.onopen = () => { myRevs.clear(); if (OPENED !== null) followSong(); api("POST", "/system/start", undefined, { quiet: true }).then(showSystem).catch(quietly); loadChannels(); KEYS_TO.told = null; api("GET", "/keyboards", undefined, { quiet: true }).then(keyboardsAre).catch(quietly); };
   ws.onmessage = (m) => {
     const e = JSON.parse(m.data);
-    if (e.event === "tick") { tock(e); movePlayhead(); onStep(); recTick(e); humTick(e); loopTick(e); nowPart(); crTick(e); }
+    if (e.event === "tick") { tock(e); movePlayhead(); onStep(); recTick(e); humTick(e); loopTick(e); nowPart(); crTick(e); obTick(e); }
     else if (e.event === "meter") { LY.levels = e.levels; meters(e.levels); crMeter(e); }
     else if (e.event === "speech") crHeard(e);
     else if (e.event === "ears") crEars(e);
@@ -549,7 +549,7 @@ function renderFocus() {
 const COMMANDS = () => [
   [playing ? "Stop" : "Play", "Space", () => (playing ? stop() : play())],
   ["New pattern", "N", () => newPattern()],
-  ...VIEWS.map((v, i) => [VIEW_NAME[v], String(i + 1), () => goView(v)]),
+  ...VIEWS.map((v, i) => [VIEW_NAME[v], String((i + 1) % 10), () => goView(v)]),
   ...(!APART || PROJ.fl ? [["Open in FL Studio", "", openInFL]] : []), ["Export", "", openExport], ["Change key", "Y", openKeys], ["Change tempo", "T", openTempo], ["Save the song", "Ctrl+S", () => saveSong()], ["New blank song", "", () => startSong({})], ["Songs", "", openSongs], ["Genres", "", () => showBrowser("genres")],
   ["Import MIDI or sound", "", () => $("#file").click()],
   [P.loop ? "Loop off" : "Loop on", "", () => $("#loop").click()],
@@ -772,6 +772,7 @@ function wire() {
     else if (k === " ") { if (DR.on) drumHush(); else if (playing || TRY.playing) stop(); else play(); }
     else if (k === "m") setMetro(!METRO);
     else if (k === "l") setMode(mode === "song" ? "pattern" : "song");
+    else if (e.code === "Digit0" || k === "0") goView("make");
     else if (/^Digit[1-9]$/.test(e.code) || "123456789".includes(k)) goView(VIEWS[+(/^Digit[1-9]$/.test(e.code) ? e.code[5] : k) - 1]);
     else if (k === "/") { if (document.body.classList.contains("nopill") || pillAsked()) togglePill(true); else input.focus(); }
     else if (k === "y") openKeys();

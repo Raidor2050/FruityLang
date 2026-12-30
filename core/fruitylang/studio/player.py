@@ -22,6 +22,7 @@ log = logging.getLogger("fruitylang.studio")
 
 Raw = Callable[[str, dict[str, Any] | None], Any]
 STUCK = 1.5  # s our own player may stand still before the speakers count as taken
+FIRST = 5.0  # the same for the very first play, when a busy computer is slow to open them
 POLL = 0.04  # s between position reads. The page moves its playhead by itself in between
 
 
@@ -53,6 +54,7 @@ class Player:
         self.hush: Callable[[], None] = lambda: None  # FL is quiet when it returns
         self.why: Callable[[], str] = lambda: ""  # why FL plays it, not us
         self.without: Callable[[], list[str]] = list  # effects only FL can make
+        self._waits = max(FIRST, STUCK)
         self.no_sound: Callable[[], bool] = lambda: False  # speakers taken: can FL play it?
         self.taking = False  # a recording or loop session: FL is the clock when it can be
         self.guest = False  # play was pressed in FL: it starts, stops and loops by itself
@@ -309,8 +311,9 @@ class Player:
             beat, tracks, buses = self.here.now()
             first = beat if first is None else first
             if began and beat != first:
-                began = 0.0  # it runs
-            elif began and time.monotonic() - began > STUCK:
+                began, self._waits = 0.0, STUCK  # it runs
+            elif began and time.monotonic() - began > self._waits:
+                self._waits = STUCK
                 self._no_speakers(halt)
                 return
             if beat < 0:

@@ -4,7 +4,11 @@ A small streaming recogniser (sherpa-onnx, a Zipformer trained on read English) 
 computer, on one thread, and is leaned towards the words people make beats with. Its model is
 43 MB, so it isn't inside FruityLang: it is fetched once from FruityLang's own release page into
 the FruityLang folder, checked against the sum below, and used from there. The sound comes from
-the page (its microphone has echo cancelling, so the loop that plays isn't heard as words).
+the page, and what FruityLang plays is taken out of it first (quiet.py).
+
+It is quick, but it often mishears. So a second, much better one (`Sharp`, NVIDIA's Parakeet with
+110 million weights) listens again to a phrase as soon as something is asked for in it, and what
+it hears is what counts. It is fetched the same way.
 Nothing that is said leaves this computer, and none of it is kept.
 """
 
@@ -34,6 +38,11 @@ MODEL = "hearing-en-1"
 SOURCE = f"https://github.com/Raidor2050/FruityLang/releases/download/v0.14.0/{MODEL}.zip"
 SUM = "b80e8c4ea1c41cce9981efa137a0cb772c4a6f9451b35f984ea477ec86859bc6"  # sha256 of the zip
 SIZE = 38_312_946  # its bytes
+SHARP = "hearing-en-2"  # the second look
+SHARP_SOURCE = f"https://github.com/Raidor2050/FruityLang/releases/download/v0.42.0/{SHARP}.zip"
+SHARP_SUM = "146d8886c397b9cd00b21b7e37c533c65e8476ab8931709e95cff2dd537ead39"
+SHARP_SIZE = 104_604_482
+SHARP_LEAN = 2.0
 FILES = ("encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt")
 LEAN = 2.2  # how much likelier the words of beat making are made
 SETTLE = 1.2  # seconds of quiet a new stream starts with
@@ -41,13 +50,23 @@ AIR = 0.0008  # how loud the quiet of a room is
 PAUSE = 0.7  # seconds of silence that end a phrase
 
 
-def folder() -> Path:
-    return fruity_home() / "hearing" / MODEL
+def folder(name: str = "") -> Path:
+    return fruity_home() / "hearing" / (name or MODEL)
 
 
 def here(at: Path | None = None) -> bool:
     at = at or folder()
     return all((at / f).is_file() for f in FILES)
+
+
+def sharp_here() -> bool:
+    return here(folder(SHARP))
+
+
+def missing() -> list[tuple[str, str, str, int]]:
+    """What there is to fetch: name, where, sum, bytes."""
+    some = [(MODEL, SOURCE, SUM, SIZE), (SHARP, SHARP_SOURCE, SHARP_SUM, SHARP_SIZE)]
+    return [m for m in some if m[2] and not here(folder(m[0]))]
 
 
 def able() -> bool:
@@ -79,7 +98,7 @@ def grab(source: str, size: int, sum_: str, into: Path, tell: Callable[[float], 
 
 
 class Fetch:
-    """The one download, in the background: `part` from 0 to 1."""
+    """What is missing, in the background: `part` from 0 to 1."""
 
     def __init__(self) -> None:
         self.part = 0.0
@@ -109,16 +128,23 @@ class Fetch:
             then(ok)
 
     def _get(self, tell: Callable[[float], None]) -> None:
-        into = folder()
+        some = missing()
+        every, had = sum(m[3] for m in some), 0
+        for name, source, sum_, size in some:
+
+            def far(done: float, had: int = had, size: int = size) -> None:
+                self.part = (had + done * size) / every
+                tell(self.part)
+
+            self._one(folder(name), source, size, sum_, far)
+            had += size
+
+    @staticmethod
+    def _one(into: Path, source: str, size: int, sum_: str, far: Callable[[float], None]) -> None:
         into.parent.mkdir(parents=True, exist_ok=True)
         part = into.with_suffix(".part")
-
-        def far(done: float) -> None:
-            self.part = done
-            tell(done)
-
         try:
-            grab(SOURCE, SIZE, SUM, part, far)
+            grab(source, size, sum_, part, far)
             fresh = into.with_suffix(".new")
             shutil.rmtree(fresh, ignore_errors=True)
             fresh.mkdir()
@@ -208,3 +234,33 @@ class Hearing:
         n = int(RATE * step)
         for i in range(0, len(sound), n):
             yield self.feed(sound[i : i + n])
+
+
+class Sharp:
+    """The second look: a whole phrase at once, in about a third of a second. Not for more than
+    one thread."""
+
+    def __init__(self, at: Path | None = None) -> None:
+        at = at or folder(SHARP)
+        engine: Any = importlib.import_module("sherpa_onnx")
+        vocab = vocabulary(at / "tokens.txt", at / "pieces.vocab")
+        words = at / "leaning.txt"
+        words.write_text("\n".join(leaning()).lower() + "\n", encoding="utf-8", newline="\n")
+        self._r: Any = engine.OfflineRecognizer.from_transducer(
+            str(at / "encoder.onnx"), str(at / "decoder.onnx"), str(at / "joiner.onnx"),
+            str(at / "tokens.txt"), num_threads=2, sample_rate=RATE, model_type="nemo_transducer",
+            decoding_method="modified_beam_search", max_active_paths=4, modeling_unit="bpe",
+            bpe_vocab=str(vocab), hotwords_file=str(words), hotwords_score=SHARP_LEAN,
+        )  # fmt: skip
+
+    def read(self, sound: np.ndarray[Any, Any]) -> str:
+        """The words of a phrase, 16 kHz, -1 to 1."""
+        top = float(np.abs(sound).max()) if len(sound) else 0.0
+        if top < 0.004:
+            return ""
+        room = np.random.default_rng(1).normal(0, AIR, len(sound) + RATE // 2).astype(np.float32)
+        room[RATE // 4 : RATE // 4 + len(sound)] += sound * min(20.0, 0.5 / top)
+        s = self._r.create_stream()
+        s.accept_waveform(RATE, room)
+        self._r.decode_stream(s)
+        return " ".join(str(s.result.text).lower().replace(".", " ").split())

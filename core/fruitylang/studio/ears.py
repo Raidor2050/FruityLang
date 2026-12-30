@@ -18,6 +18,7 @@ the phrase is over, so the hum can follow without a pause.
 from __future__ import annotations
 
 import base64
+import contextlib
 import importlib
 import logging
 import queue
@@ -29,7 +30,7 @@ from typing import Any
 
 import numpy as np
 
-from fruitylang.studio import create, hearing, mainsay, meaning, orders
+from fruitylang.studio import create, hearing, mainsay, meaning, orders, quiet
 
 log = logging.getLogger("fruitylang.ears")
 
@@ -108,10 +109,15 @@ class Phrase:
         self.did = 0
         self.about = ""  # who the last request was about, for the "it" that follows
 
-    def hear(self, text: str, over: bool, now: float) -> list[create.Command]:
+    def hear(
+        self, text: str, over: bool, now: float, since: float | None = None
+    ) -> list[create.Command]:
+        """`since`: when the words last changed, if someone else kept the time."""
         words = create.words(text)
         if words != create.words(self.text):
             self.text, self.since = text, now
+        if since is not None:
+            self.since = since
         out: list[create.Command] = []
         rest = words[min(self.used, len(words)) :]
         if rest:
@@ -166,6 +172,54 @@ class Phrase:
         return after[:1] == ["and"] and cmd.do == "add" and cmd.part == "drums" and asked
 
 
+class Twice:
+    """The quick ears say when something was asked for, the sharp ones what it was."""
+
+    LEAD = 3.0  # seconds before the first word that are listened to again
+    LONG = 20.0  # and never more than this
+    REST = 0.6  # what is kept of the silence that ended a phrase
+
+    def __init__(self, sharp: Any) -> None:
+        self.sharp = sharp
+        self.scout = Phrase()
+        self.tape: list[Any] = []
+        self.of = self.text = ""  # the quick ears' words, and what they really were
+
+    def add(self, sound: Any) -> None:
+        self.tape.append(sound)
+        self._keep(self.LONG if self.scout.text else self.LEAD)
+
+    def _keep(self, most: float) -> None:
+        many = sum(map(len, self.tape))
+        while len(self.tape) > 1 and many - len(self.tape[0]) > most * hearing.RATE:
+            many -= len(self.tape.pop(0))
+
+    def reset(self) -> None:
+        """The phrase is over. When there were no words in it, one may just be beginning."""
+        self._keep(self.REST if self.text or not self.of else self.LEAD)
+        self.scout.reset()
+        self.of = self.text = ""
+
+    def shown(self, text: str) -> str:
+        """What to show meanwhile: what is sure, and the words since."""
+        if not self.of:
+            return text
+        return " ".join([self.text, *text.split()[len(self.of.split()) :]])
+
+    def hear(self, phrase: Phrase, text: str, over: bool, now: float) -> list[create.Command]:
+        scout = self.scout
+        scout.main, scout.about = phrase.main, phrase.about
+        asked = scout.hear(text, over, now)
+        if not text or not (asked or over):
+            return []
+        if asked and asked[-1].as_dict().get("hum"):  # the tune begins now: no time to look again
+            phrase.did += len(asked)
+            return asked
+        if self.of != text:
+            self.of, self.text = text, self.sharp.read(np.concatenate(self.tape))
+        return phrase.hear(self.text, over, now, scout.since)
+
+
 class Ears:
     """`heard(event)` gets {"event": "speech", "text", "final", "command"?, "early"?}."""
 
@@ -185,6 +239,9 @@ class Ears:
         self._sound: queue.Queue[Any] = queue.Queue(maxsize=100)  # ten seconds: more is dropped
         self._thread: threading.Thread | None = None
         self._hearing: hearing.Hearing | None = None
+        self._raw: queue.Queue[Any] = queue.Queue(maxsize=100)  # as it came: (when, sound)
+        self._twice: Twice | None = None
+        self.quiet = False  # what plays is taken out here: the page leaves the sound as it is
 
     # ── can it listen here ────────────────────────────────────────────────
 
@@ -227,7 +284,9 @@ class Ears:
         return {
             "able": ok or coming, "on": self.on, "deaf": self.deaf, "live": live,
             "why": why or self.fetch.why, "bad": self.fetch.why, "by": by if ok else "",
-            "here": hearing.here(), "offer": hearing.SIZE if self.offer() else 0,
+            "here": hearing.here(),
+            "offer": sum(m[3] for m in hearing.missing()) if self.offer() else 0,
+            "sharp": hearing.sharp_here(), "quiet": self.quiet,
             "fetching": round(self.fetch.part, 3) if coming else None,
         }  # fmt: skip
 
@@ -241,8 +300,8 @@ class Ears:
         self._heard({"event": "ears", "state": self.state(), "came": ok})
 
     def offer(self) -> bool:
-        """Could the live recogniser's model be fetched here, and isn't it yet?"""
-        return bool(not self._fake and hearing.SUM and not hearing.here() and hearing.able())
+        """Could a model of the live recogniser be fetched here, and isn't it yet?"""
+        return bool(not self._fake and hearing.missing() and hearing.able())
 
     def get(self) -> dict[str, Any]:
         """Fetch the live recogniser's model, once, in the background."""
@@ -257,10 +316,56 @@ class Ears:
                 return
             self.on = self.live = True
             self.deaf = False
-            while not self._sound.empty():
-                self._sound.get_nowait()
+            for q in (self._sound, self._raw):
+                while not q.empty():
+                    q.get_nowait()
+            self.quiet = not self._fake and quiet.able()
             self._thread = threading.Thread(target=self._listen, name="fruity-ears", daemon=True)
             self._thread.start()
+            if self.quiet:
+                threading.Thread(target=self._clean, args=(self._thread,), name="fruity-quiet",
+                                 daemon=True).start()  # fmt: skip
+            if not self._fake and hearing.sharp_here():
+                threading.Thread(target=self._sharpen, args=(self._thread,), name="fruity-sharp",
+                                 daemon=True).start()  # fmt: skip
+
+    def _sharpen(self, me: threading.Thread) -> None:
+        """The better model takes a second or two to be read: the quick one listens meanwhile."""
+        try:
+            twice = Twice(hearing.Sharp())
+        except Exception as e:
+            log.warning("the second look didn't start: %s", e)
+            return
+        if self._thread is me:
+            self._twice = twice
+
+    def _clean(self, me: threading.Thread) -> None:
+        """Takes what plays out of the microphone, on time, whatever the recogniser is busy with."""
+        room: quiet.Quiet | None = None
+        try:
+            room = quiet.Quiet()
+        except Exception as e:
+            log.warning("what plays can't be heard: %s", e)
+        try:
+            while self._thread is me:
+                try:
+                    when, sound = self._raw.get(timeout=0.25)
+                except queue.Empty:
+                    if room:
+                        room.keep(time.monotonic())
+                    continue
+                if room:
+                    try:
+                        sound = room.hear(sound, when)
+                    except Exception:
+                        log.exception("taking the music out")
+                        room.close()
+                        room = None
+                if len(sound):
+                    self._pass(sound)
+        finally:
+            if room:
+                room.close()
 
     def _listen(self) -> None:
         """The live recogniser's thread: sound in, commands out."""
@@ -286,17 +391,24 @@ class Ears:
             if self.deaf:
                 was_deaf = True
                 continue
+            twice = self._twice
             if was_deaf:  # what was hummed is no beginning of a sentence
                 hears.fresh()
                 phrase.reset()
+                if twice:
+                    twice.reset()
                 was_deaf = False
             try:
                 text, over = hears.feed(sound)
-                self.heard_live(phrase, text, over, time.monotonic())
+                if twice:
+                    twice.add(sound)
+                self.heard_live(phrase, text, over, time.monotonic(), twice)
             except Exception as e:
                 log.warning("speech: %s", e)
                 hears.fresh()
                 phrase.reset()
+                if twice:
+                    twice.reset()
 
     def sound(self, pcm: str) -> None:
         """A tenth of a second from the page's microphone: base64 of 16-bit at 16 kHz."""
@@ -304,17 +416,27 @@ class Ears:
             return
         raw = base64.b64decode(pcm, validate=True)
         data = np.frombuffer(raw[: len(raw) // 2 * 2], dtype="<i2").astype(np.float32) / 32768
+        if self.quiet:
+            with contextlib.suppress(queue.Full):
+                self._raw.put_nowait((time.monotonic(), data))
+        else:
+            self._pass(data)
+
+    def _pass(self, sound: Any) -> None:
         try:
-            self._sound.put_nowait(data)
+            self._sound.put_nowait(sound)
         except queue.Full:
             log.info("speech: the recogniser can't keep up")
 
-    def heard_live(self, phrase: Phrase, text: str, over: bool, now: float) -> int:
+    def heard_live(
+        self, phrase: Phrase, text: str, over: bool, now: float, twice: Twice | None = None
+    ) -> int:
         """The words so far: tell the page, and what they ask for. How many commands there were."""
-        said = " ".join(create.words(text))
+        before = twice.scout.text if twice else phrase.text
+        asked = twice.hear(phrase, text, over, now) if twice else phrase.hear(text, over, now)
+        said = " ".join(create.words(twice.shown(text) if twice else text))
         # one stray syllable is more often the room than a word
-        fresh = text != phrase.text and (" " in said or create.parse(said).do != "none")
-        asked = phrase.hear(text, over, now)
+        fresh = text != before and (" " in said or create.parse(said).do != "none")
         if fresh:
             self._heard({"event": "speech", "text": said, "final": False, "live": True})
         for cmd in asked:
@@ -328,6 +450,8 @@ class Ears:
                 self._heard({"event": "speech", "text": said, "final": True, "live": True,
                              "command": None})  # fmt: skip
             phrase.reset()
+            if twice:
+                twice.reset()
         return len(asked)
 
     def start(self) -> dict[str, Any]:
@@ -362,8 +486,8 @@ class Ears:
     def stop(self) -> dict[str, Any]:
         with self._lock:
             engine, self._engine = self._engine, None
-            self.on = self.live = False
-            self._thread = None
+            self.on = self.live = self.quiet = False
+            self._thread = self._twice = None
         if engine is not None:
             try:
                 engine.RecognizeAsyncCancel()

@@ -29,6 +29,8 @@ def shelf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> bytes:
     monkeypatch.setattr(hearing, "fruity_home", lambda: tmp_path)
     monkeypatch.setattr(hearing, "SIZE", len(data))
     monkeypatch.setattr(hearing, "SUM", hashlib.sha256(data).hexdigest())
+    monkeypatch.setattr(hearing, "SHARP_SIZE", len(data))
+    monkeypatch.setattr(hearing, "SHARP_SUM", hashlib.sha256(data).hexdigest())
     monkeypatch.setattr(hearing.urllib.request, "urlopen", lambda *_a, **_k: io.BytesIO(data))
     return data
 
@@ -49,11 +51,21 @@ def _fetch() -> tuple[bool, hearing.Fetch]:
 def test_the_model_is_fetched_checked_and_unpacked(shelf: bytes, tmp_path: Path) -> None:
     assert not hearing.here()
     ok, f = _fetch()
-    assert ok and hearing.here() and not f.busy
+    assert ok and hearing.here() and hearing.sharp_here() and not f.busy
     assert not (tmp_path / "other.txt").exists() and not list(tmp_path.rglob("other.txt"))
-    assert [p.name for p in (tmp_path / "hearing").iterdir()] == [
-        hearing.MODEL
-    ]  # nothing left over
+    left = sorted(p.name for p in (tmp_path / "hearing").iterdir())
+    assert left == [hearing.MODEL, hearing.SHARP]  # nothing left over
+
+
+def test_who_has_the_quick_ears_is_offered_only_the_sharp_ones(
+    shelf: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hearing, "able", lambda: True)
+    assert _fetch()[0]
+    for f in hearing.FILES:
+        (hearing.folder(hearing.SHARP) / f).unlink()
+    now = ears.Ears(lambda _e: None).state()
+    assert now["here"] and now["live"] and not now["sharp"] and now["offer"] == len(shelf)
 
 
 def test_live_voice_is_offered_until_it_is_here(
@@ -70,7 +82,7 @@ def test_live_voice_is_offered_until_it_is_here(
 
     e = ears.Ears(heard)
     e._able = (True, "")  # Windows' own is there meanwhile
-    assert e.state()["offer"] == len(shelf) and not e.state()["here"]
+    assert e.state()["offer"] == 2 * len(shelf) and not e.state()["here"]
     e.get()
     assert done.wait(10) and told[-1]["came"]
     now = e.state()
@@ -132,3 +144,39 @@ def test_the_microphones_sound_becomes_commands_until_the_hum(
     assert e.deaf  # "la la" is the tune
     e.stop()
     assert not e.on and not e.live
+
+
+class _Sharp:
+    def __init__(self, *said: str) -> None:
+        self.said = list(said)
+
+    def read(self, _sound: Any) -> str:
+        return self.said.pop(0)
+
+
+def _twice(*said: str) -> tuple[ears.Ears, ears.Phrase, ears.Twice, list[dict[str, Any]]]:
+    told: list[dict[str, Any]] = []
+    twice = ears.Twice(_Sharp(*said))
+    twice.add(np.zeros(1600, np.float32))
+    return ears.Ears(told.append, fake=True), ears.Phrase(), twice, told
+
+
+def test_what_the_second_look_heard_is_what_counts() -> None:
+    e, phrase, twice, told = _twice("make the kick louder")
+    e.heard_live(phrase, "make the cake", False, 0.0, twice)
+    assert not [t for t in told if t["final"]]
+    e.heard_live(phrase, "make the cake louder", True, 1.0, twice)
+    did = [t["command"] for t in told if t["final"]]
+    assert [(c["do"], c["part"]) for c in did] == [("louder", "kick")]
+
+
+def test_words_heard_in_leftover_music_are_no_order() -> None:
+    e, phrase, twice, told = _twice("")
+    e.heard_live(phrase, "stop", True, 1.0, twice)
+    assert not [t for t in told if t["final"]]
+
+
+def test_a_hum_isnt_kept_waiting_for_a_second_look() -> None:
+    e, phrase, twice, told = _twice()
+    e.heard_live(phrase, "give me a bass that goes", False, 0.0, twice)
+    assert e.deaf and told[-1]["command"]["hum"]

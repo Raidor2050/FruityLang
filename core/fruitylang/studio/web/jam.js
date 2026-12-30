@@ -5,8 +5,9 @@
 // to hear them in a row. "Send to main playlist" lays everything out on the real one (studio/jam.py).
 //
 // The ears: while the microphone is on, its sound goes to the daemon a tenth of a second at a time
-// (studio/hearing.py), with the loop that plays taken out of it by the browser's echo cancelling.
-// Quiet voices are brought up here: the browser would turn the microphone itself up in Windows.
+// (studio/hearing.py). What plays is taken out of it there (studio/quiet.py), which needs the sound
+// as it is; where that can't be done the browser's echo cancelling has to do, and quiet voices are
+// brought up here.
 "use strict";
 
 const VO = { stream: null, reel: null, up: 1, bits: [], opening: false, level: 0, turn: 0 };
@@ -18,7 +19,7 @@ async function voiceOn() {
   if (VO.stream || VO.opening) return !!VO.stream; VO.opening = true; const turn = ++VO.turn;
   let stream = null, reel = null;
   try {
-    stream = await navigator.mediaDevices.getUserMedia(micWish({ echoCancellation: { ideal: "all" }, noiseSuppression: true }));
+    stream = await navigator.mediaDevices.getUserMedia(micWish(CR.ears.quiet ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : { echoCancellation: { ideal: "all" }, noiseSuppression: true }));
     reel = await micTape(stream, (_, data) => voiceSend(data), { rate: 16000 });
     if (turn !== VO.turn || !CR.on) throw new DOMException("left", "AbortError");
     stream.getAudioTracks()[0].onended = () => { voiceOff(); crListen(false); crSay("The microphone was unplugged", "", [], true); };
@@ -35,7 +36,7 @@ function voiceOff() {
 }
 function voiceSend(data) {
   if (!VO.reel) return; let sum = 0, top = 0; for (const v of data) { sum += v * v; top = Math.max(top, Math.abs(v)); }
-  const rms = Math.sqrt(sum / data.length); if (rms > .003) VO.up += (Math.max(1, Math.min(8, .09 / rms)) - VO.up) * (rms * VO.up > .09 ? .3 : .06); const up = Math.min(VO.up, .95 / Math.max(top, .01)), was = data; data = was.map(v => v * up); sum *= up * up; VO.level += (Math.min(1, Math.sqrt(sum / data.length) * 9) - VO.level) * .5;
+  const rms = Math.sqrt(sum / data.length); if (rms > .003) VO.up += (Math.max(1, Math.min(8, .09 / rms)) - VO.up) * (rms * VO.up > .09 ? .3 : .06); const up = Math.min(VO.up, .95 / Math.max(top, .01)), was = data; if (!CR.ears.quiet) data = was.map(v => v * up); sum *= up * up; VO.level += (Math.min(1, Math.sqrt(sum / data.length) * 9) - VO.level) * .5;
   if (CR.phase === "idle") { const i = $("#cr-mic i"); if (i) i.style.transform = `scale(${(1 + VO.level * .9).toFixed(3)})`; }
   if (CR.phase === "humming" || !LIVE || LIVE.readyState !== 1) { VO.bits = []; return; }
   VO.bits.push(data); if (VO.bits.length < 2) return; const pcm = new Int16Array(VO.bits.length * data.length); let k = 0;

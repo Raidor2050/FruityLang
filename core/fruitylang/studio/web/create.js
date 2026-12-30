@@ -70,7 +70,7 @@ function crForget() { CR.pid = null; delete localStorage.crPattern; }
 function crKeep(pid) { CR.pid = pid; localStorage.crPattern = pid; }
 function crKind(ch, kind) { (CR.kinds[CR.pid] ||= {})[ch] = kind; localStorage.crKinds = JSON.stringify(CR.kinds); }
 /** The live recogniser is an update in Settings; offered here too, where it is missed. */
-const crOffer = () => (CR.ears.offer && CR.ears.fetching == null ? [[`Get live voice, ${mb(CR.ears.offer)}`, voiceGet]] : []);
+const crOffer = () => (CR.ears.offer && CR.ears.fetching == null ? [[`Get ${CR.ears.here ? "better ears" : "live voice"}, ${mb(CR.ears.offer)}`, voiceGet]] : []);
 
 /** The top line, the parts, the buttons: what is in the loop now. */
 function crFacts() {

@@ -202,7 +202,8 @@ def test_the_playheads_go_along_while_nothing_plays(two: Two) -> None:
 def test_fl_plays_it_when_it_keeps_the_speakers(two: Two) -> None:
     p, two.here.runs = two.studio.player, False
     p.play("song", 3)
-    assert until(lambda: two.fl.playing and p.playing and not p.alone)
+    # the very first play waits longer before it gives up
+    assert until(lambda: two.fl.playing and p.playing and not p.alone, 8)
     assert p.bar == 3 and two.studio.turns.deaf and not two.here.on
     p.stop()
     two.ours = False  # and when FL can't: it says so

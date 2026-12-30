@@ -66,11 +66,11 @@ async function claudeFirst() {
 
 /** Live voice is an update of its own: the speech model, fetched once when it is asked for. */
 function voiceCard() {
-  const s = CR.ears, card = el("section", "upd" + (s.offer && s.fetching == null ? " new" : "")), head = el("div", "upd-head"), going = s.fetching != null; card.id = "upd-voice"; card.hidden = !(s.here || s.offer || going);
+  const s = CR.ears, card = el("section", "upd" + (s.offer && s.fetching == null ? " new" : "")), head = el("div", "upd-head"), going = s.fetching != null; card.id = "upd-voice"; card.hidden = !(s.here || s.offer || going); const more = s.here && s.offer;
   head.append(el("b", "", going ? `Getting live voice ${Math.round(s.fetching * 100)}%` : "Live voice for Create")); card.append(head);
   if (going) { card.classList.add("busy"); card.append(farBar(s.fetching)); }
-  else if (s.here) card.append(el("p", "", "Installed. Create acts on what you say while you say it"));
-  else { if (s.bad) card.append(el("p", "bad", s.bad)); card.append(el("p", "", `Create acts on your words while you say them. A one-time download of ${mb(s.offer)}; what you say stays on this PC`), btn("Get it", "btn hot big", voiceGet)); }
+  else if (s.here && !more) card.append(el("p", "", "Installed. Create acts on what you say while you say it, and leaves out the music that plays"));
+  else { if (s.bad) card.append(el("p", "bad", s.bad)); card.append(el("p", "", more ? `Better ears are ready: they get far more of your words right. A one-time download of ${mb(s.offer)}; what you say stays on this PC` : `Create acts on your words while you say them. A one-time download of ${mb(s.offer)}; what you say stays on this PC`), btn(more ? "Get better ears" : "Get it", "btn hot big", voiceGet)); }
   return card;
 }
 function voiceDraw() {

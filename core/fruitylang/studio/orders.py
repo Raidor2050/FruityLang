@@ -53,6 +53,7 @@ VIEWS = {
     "rack": "rack", "plugins": "plugins", "plugin list": "plugins", "vsts": "plugins", "effects list": "plugins",
     "record tab": "record", "recorder": "record", "dj tab": "dj", "dj decks": "dj", "decks": "dj", "mix tab": "dj",
     "dj mode": "dj", "3d tab": "space", "3d view": "space", "3d playlist": "space", "playlist tab": "playlist",
+    "make tab": "make", "guide": "make", "guided tour": "make", "questions": "make",
 }  # fmt: skip
 
 

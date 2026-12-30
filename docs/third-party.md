@@ -8,6 +8,9 @@ The live ears of the Create tab use:
   It is not inside FruityLang: it is fetched once, when asked for in Settings, from FruityLang's own release page, unchanged except for the
   files' names. It was trained on LibriSpeech (V. Panayotov, G. Chen, D. Povey, S. Khudanpur, 2015), CC BY 4.0,
   https://www.openslr.org/12
+- **parakeet-tdt_ctc-110m**, the speech model that listens a second time, by NVIDIA (https://huggingface.co/nvidia/parakeet-tdt_ctc-110m).
+  Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/legalcode . Changed: converted to ONNX and made smaller (int8)
+  by the k2-fsa project. Fetched the same way; NVIDIA doesn't endorse FruityLang.
 
 The Apache License 2.0 is at https://www.apache.org/licenses/LICENSE-2.0
 

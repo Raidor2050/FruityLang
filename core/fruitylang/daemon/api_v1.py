@@ -32,6 +32,7 @@ from fruitylang.studio import (
     create,
     djbox,
     face,
+    guided,
     habits,
     jam,
     knowledge,
@@ -1215,6 +1216,29 @@ def build(
         """{"pattern"?, "genre"?, "said"?, "seed"?}: drums, chords, a bass and melodies at once, in
         the loop if it's empty, else as a new section. No genre: any."""
         return wrap(lambda: making.whole(engine.studio, body or {}))
+
+    @api.get("/make")
+    def make_choices() -> Any:
+        """What the Make tab asks: kinds of songs, their styles, and how one can feel."""
+        return wrap(guided.choices)
+
+    @api.post("/make/begin")
+    def make_begin(body: OptBody = None) -> Any:
+        """{"kind"?: "beat", "style"?: "trap", "said"?: "a dark trap beat with bells"}: an empty
+        loop, the song's tempo, and the parts to make, in order (studio/guided.py)."""
+        return wrap(lambda: guided.begin(engine.studio, body or {}))
+
+    @api.post("/make/part")
+    def make_part(body: JsonBody) -> Any:
+        """{"pattern", "style", "part", "feel"?, "channel"?: instead of that one, "not"?: a beat,
+        "seed"?}: one part, made up so that it fits the loop."""
+        return wrap(lambda: guided.part(engine.studio, body))
+
+    @api.post("/make/arrange")
+    def make_arrange(body: JsonBody) -> Any:
+        """{"pattern", "kind", "long": "loop" | "short" | "full", "instead"?: [clips]}: the loop as
+        a whole song on the playlist."""
+        return wrap(lambda: guided.arrange(engine.studio, body))
 
     @api.post("/create/key")
     def create_key(body: JsonBody) -> Any:

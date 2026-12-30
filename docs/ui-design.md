@@ -42,6 +42,20 @@ music you can drag. There is no chat transcript to scroll.
 These came from search summaries of the sources, not a full read of each paper. We have run no
 user study of our own.
 
+## Make: the questions, and the orange that asks them (0.42.0)
+
+What the research said about guiding people, and what became of it:
+- **Doing teaches, reading doesn't.** Walkthroughs that react to what you do are finished far more often than tours of tooltips. So each answer
+  makes something you hear at once, on the tab where it lives, and nothing has to be clicked "next".
+- **One question per page, back keeps the answers, always a way out.** (The government design systems of the UK and the US agree on this.)
+  The dots go back to any step, × puts the pill away for good, and the Make tab goes on from there.
+- **People want to steer music made for them part by part.** One part at a time, with "another one", and moods in plain words, felt more like
+  their own song than a whole one at a press. Hence drums, chords, bass, tunes in turn, and always the choice to play it yourself.
+- **A character is a state machine, not a film.** Simple shapes, a few numbers (eyes, mouth, tilt, leaf) that swim from any mood to any other on
+  springs, idle life (breathing, blinking, looking around), and one clear reaction to each answer. `web/orb.js`, about 0.04 ms a frame.
+- The pill has a strip of its own at the top: everything under it moves down, so it never covers what you need. While it is there the
+  "next idea" button is away: two voices giving advice at once is one too many.
+
 ## Tried and dropped
 
 A full-width prompt in 60 px type with a line that rippled on every hit. It looked distinctive

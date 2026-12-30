@@ -39,7 +39,9 @@ needed for natural language.
   bars 5 to 8 a breakdown", "remix ... as trance in the same key". The playlist's prompt works on
   the whole song; the rack, piano roll and mixer each have their own. **Take it back** reverses
   the whole request. "tempo 128" or "change the key to F minor" run at once, without Claude.
-- **Views** (Ctrl+Tab, or 1 to 6): Playlist, Channel rack, Piano roll (chords, quantize, long notes,
+- **Make**: an orange asks what you want to make, one question at a time, and builds it with you from tab to tab:
+  drums, chords, bass, tunes, your voice, the whole song and the mix. Each part is made up for you, or tapped, played, hummed or sung by you.
+- **Views** (Ctrl+Tab, or 1 to 9 and 0): Playlist, Channel rack, Piano roll (chords, quantize, long notes,
   velocity, stays in key), Mixer (effects, every plugin control, automation), Plugins/VSTs and Record.
 - **PAT / SONG** (left of Play, or L): the playlist, or round and round the pattern you picked.
 - **Mix/DJ**: two decks for your own songs, set up for the Pioneer DDJ-200 or any controller. Songs are

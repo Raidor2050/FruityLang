@@ -1705,8 +1705,13 @@ Songs are in the list behind the name at the top: open, rename, duplicate, searc
 
 [app-views] app | - | -
 ? open tab; switch view; tab shortcut; shortcut; keyboard shortcut; where shortcut
-The numbers 1 to 9 switch between the views, and Ctrl and Tab goes to the next. Press the question mark key for all shortcuts. Here in Create you can say it too: “open the mixer”.
+The numbers 1 to 9 and 0 switch between the views, and Ctrl and Tab goes to the next. Press the question mark key for all shortcuts. Here in Create you can say it too: “open the mixer”.
 > Open the mixer = open the mixer
+
+[app-make] app | - | -
+? make tab; what is make tab; how make tab work; guide me; guide me step by step; walk me through
+The Make tab asks what you want to make, one question at a time, and builds the song with you: drums, chords, bass, tunes, your voice, the length and the mix. For each part it makes one up, or you play, hum or sing it.
+> Open Make = open the make tab
 
 [app-undo] app | - | -
 ? undo; how undo; take back; go back change; made mistake; redo

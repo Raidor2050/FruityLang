@@ -28,11 +28,11 @@ function landClips(ids) {
 }
 
 // ── views ────────────────────────────────────────────────────────────────
-const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins", "record", "create", "dj", "space"];
+const VIEWS = ["playlist", "rack", "roll", "mixer", "plugins", "record", "create", "dj", "space", "make"];
 /** The decks are on the screen, flat or in 3D: their keys and their controller work. */
 const djHere = () => view === "dj" || (view === "space" && document.body.dataset.space === "decks");
-const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs", record: "Record", create: "Create", dj: "Mix/DJ", space: "3D" };
-const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer", record: "playlist", create: "playlist", dj: "playlist", space: "playlist" };
+const VIEW_NAME = { playlist: "Playlist", rack: "Channel rack", roll: "Piano roll", mixer: "Mixer", plugins: "Plugins/VSTs", record: "Record", create: "Create", dj: "Mix/DJ", space: "3D", make: "Make" };
+const SECTION = { playlist: "playlist", rack: "rack", roll: "piano", mixer: "mixer", plugins: "mixer", record: "playlist", create: "playlist", dj: "playlist", space: "playlist", make: "playlist" };
 const ASK = {
   playlist: "Ask for anything: a beat, a remix, a whole song",
   rack: "Ask for drums, sounds or a groove",
@@ -43,6 +43,7 @@ const ASK = {
   create: "Say what to make",
   dj: "Ask for a song to mix",
   space: "Ask for anything, and watch it land",
+  make: "Ask for anything",
 };
 const IDEAS = {
   playlist: [],
@@ -54,6 +55,7 @@ const IDEAS = {
   create: [],
   dj: [],
   space: [],
+  make: [],
 };
 const drafts = {}, answers = {};
 let lastView = "rack";
@@ -65,7 +67,7 @@ function goView(v) {
   lastView = view; view = v; document.body.dataset.view = v; localStorage.view = v;
   input.value = drafts[v] || ""; grow();
   const old = answers[v]; box.hidden = !old; if (old) { box.className = old.cls; box.replaceChildren(...old.nodes); } showPanel(); syncCollage(true);
-  movePuck(); renderMaster(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "plugins") lyRest(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord(); if (left === "create") leaveCreate(); if (v === "create") enterCreate(); if (left === "dj") leaveDj(); if (v === "dj") enterDj(); if (left === "space") { document.body.classList.remove("asking"); leaveSpace(); } if (v === "space") enterSpace();
+  movePuck(); renderMaster(); if (!calm) renderAll(); if (v === "mixer" && !calm || inCollage(v) && !inCollage(left)) loadMixer(); if (v === "plugins") loadPlugins(); if (left === "plugins") lyRest(); if (left === "record") { document.body.classList.remove("asking"); leaveRecord(); } if (v === "record") enterRecord(); if (left === "create") leaveCreate(); if (v === "create") enterCreate(); if (v === "make") mkEnter(); else mkLeave(); if (left === "dj") leaveDj(); if (v === "dj") enterDj(); if (left === "space") { document.body.classList.remove("asking"); leaveSpace(); } if (v === "space") enterSpace();
   if (!inCollage(v)) spring(viewBox(v), [{ opacity: 0, transform: `translateX(${dir * 90}px) scale(.985)` }, { opacity: 1, transform: "none" }], { ms: 640 });
   if (!calm) spring($("#ask"), [{ transform: "scale(.94, .84)" }, { transform: "none" }]);
 }
@@ -86,7 +88,7 @@ function switchStep(back) {
   squash(box.children[at_]);
 }
 function switchEnd() { if (!order) return; const v = order[at_]; order = null; $("#switcher").hidden = true; goView(v); }
-const pillAsked = () => view === "record" || view === "space";  // tabs where the prompt would cover what matters
+const pillAsked = () => view === "record" || view === "space" || view === "make";  // tabs where the prompt would cover what matters
 function togglePill(on = pillAsked() ? !document.body.classList.contains("asking") : document.body.classList.contains("nopill")) {
   if (pillAsked()) document.body.classList.toggle("asking", on);  // it covers the tracks there, so only when asked for
   document.body.classList.toggle("nopill", !on); if (inCollage(view)) localStorage.pillCollage = on ? "on" : ""; else localStorage.pill = on ? "" : "off"; drawRoll();
@@ -731,4 +733,4 @@ function wireViews() {
   addEventListener("blur", switchEnd);
 }
 
-boot().then(() => { movePuck(); if (view === "plugins") loadPlugins(); if (view === "record") enterRecord(); if (view === "create") enterCreate(); if (view === "space") enterSpace(); if (view === "dj") enterDj(); });
+boot().then(() => { movePuck(); if (view === "plugins") loadPlugins(); if (view === "record") enterRecord(); if (view === "create") enterCreate(); if (view === "space") enterSpace(); if (view === "dj") enterDj(); if (view === "make") mkEnter(); else mkPill(); });
