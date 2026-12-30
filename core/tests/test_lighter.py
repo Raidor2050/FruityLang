@@ -41,9 +41,7 @@ def test_the_page_comes_in_three_pieces(app: Any) -> None:
         assert text.strip()[:200] in script.text.replace("\r\n", "\n")
 
 
-def test_a_changed_file_gives_a_new_piece(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_changed_file_gives_a_new_piece(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mac, "ON", False)  # these made-up pages have no Mac words
     (tmp_path / "index.html").write_text(
         '<link rel="stylesheet" href="/studio/a.css">\n<script src="/studio/a.js"></script>\n'
