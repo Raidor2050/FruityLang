@@ -123,15 +123,15 @@ void main(){ vec2 q=u-.5; vec2 v=.5+q*(1.+crt*dot(q,q)*.16); float a=.0011+crt*.
     fbo = { ms, rb, out: tex(w, h), a: tex(w >> 2, h >> 2), b: tex(w >> 2, h >> 2) };
   }
   const turn = (y, p) => { const a = Math.cos(y), b = Math.sin(y), c = Math.cos(p), d = Math.sin(p); return [a, d * b, -c * b, 0, c, d, b, -d * a, c * a]; };
-  /** `at`: which shape, as a fraction between two (2.5 is halfway from the steps to the mixer). */
+  /** From shape `a` to shape `b`, `m` of the way. */
   function draw(o) {
-    size(); const i = Math.min(VIEW.length - 2, Math.floor(o.at)), m = o.at - i, asp = w / h, tall = asp < 1.1 || innerWidth <= 820, A = VIEW[i], B = VIEW[i + 1], fit = tall ? Math.min(1, asp * 1.02) : Math.min(1, asp / 1.75);
+    size(); const i = o.a, j = o.b, m = i === j ? 0 : o.m, asp = w / h, tall = asp < 1.1 || innerWidth <= 820, A = VIEW[i], B = VIEW[j], fit = tall ? Math.min(1, asp * 1.02) : Math.min(1, asp / 1.75);
     const rot = (v) => turn(v.yaw + (v.spin ? o.T * v.spin : Math.sin(o.T * .5) * (v.sway || 0)) + (tall ? 0 : mouse[0] < 5 ? mouse[0] * .1 : 0), v.pitch - (mouse[1] < 5 ? mouse[1] * .05 : 0)), scale = (v) => [v.size * (v.yaw === 0 ? (tall ? .75 : 1) : fit), 0, 0, 0];
     for (let k = 0; k < 64; k++) G[k] += ((Song.steps[Song.DRUMS[k >> 4][0]][k & 15] ? 1 : 0) - G[k]) * Math.min(1, o.dt * 11); burst *= Math.exp(-o.dt * 3.2);
     const U = main.u; gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.ms); gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(main.p);
     const f = (n, v) => gl.uniform1f(U[n], v), at = Song.at(); f("T", o.T); f("M", m); f("step_", Math.floor(at) % 16); f("head", ((at / 16) % 16) / 16 * 9.6 - 4.8); f("rec", o.rec); f("aspect", asp); f("burst", burst); gl.uniform1fv(U.L, Song.lv); gl.uniform1fv(U.G, G);
     gl.uniform4fv(U.V0, scale(A)); gl.uniform4fv(U.V1, scale(B)); gl.uniform2fv(U.at0, tall ? A.tall : A.at); gl.uniform2fv(U.at1, tall ? B.tall : B.at); gl.uniform2fv(U.mouse, mouse); gl.uniformMatrix3fv(U.R0, false, rot(A)); gl.uniformMatrix3fv(U.R1, false, rot(B));
-    gl.bindVertexArray(vao(i, i + 1)); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, N);
+    gl.bindVertexArray(vao(i, j)); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, N);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbo.out.f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.disable(gl.DEPTH_TEST);
     gl.useProgram(blur.p); gl.activeTexture(gl.TEXTURE0); const pass = (src, dst, x, y, first) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.viewport(0, 0, dst.w, dst.h); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform2f(blur.u.d, x / dst.w, y / dst.h); gl.uniform1f(blur.u.first, first); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     pass(fbo.out, fbo.a, 1, 0, 1); pass(fbo.a, fbo.b, 0, 1, 0); pass(fbo.b, fbo.a, 2.4, 0, 0); pass(fbo.a, fbo.b, 0, 2.4, 0); pass(fbo.b, fbo.a, 5, 0, 0); pass(fbo.a, fbo.b, 0, 5, 0);

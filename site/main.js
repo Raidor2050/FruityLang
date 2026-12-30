@@ -1,7 +1,7 @@
 // Ties the page, the song and the swarm together. One animation frame drives everything.
 "use strict";
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)], CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const root = document.documentElement, parts = $$("main > section"), letters = [], clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const root = document.documentElement, parts = $$("main > section").map(p => (p.style.setProperty("--c", p.dataset.c), p)), letters = [], clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /* the name: ten letters, ten channels */
@@ -27,6 +27,7 @@ function hold() {
   all.forEach((w, i) => { w.style.width = px[i].toFixed(3) + "em"; }); root.classList.remove("measuring");
 }
 function measure() { fit(); hold(); vh = innerHeight; tops = parts.map(p => p.offsetTop); bars = clips.map(c => [c.offsetLeft, c.offsetWidth]); }
+const named = (n) => parts.findIndex(p => p.dataset.name.endsWith(n)), START = named("Start"), CHANGE = named("Change"), RECORD = named("Record"), shape = parts.map(p => +p.dataset.shape), dims = parts.map(p => +(p.dataset.dim || 0));
 const part = () => parts.findIndex((_p, i) => i === parts.length - 1 || scrollY < tops[i + 1] - vh * .5);
 
 /* sound */
@@ -42,12 +43,12 @@ for (const [id, g] of Object.entries(Song.G)) { const b = make("button", "", g.n
 let typing = 0;
 const nap = (ms) => new Promise(r => setTimeout(r, ms));
 async function type(id, fast) {
-  const run = ++typing, away = () => run !== typing || (!fast && part() !== 1), box = $("#typed"), ask = $(".ask"), words = Song.G[id].words; ask.classList.remove("sent"); if (CALM) { box.textContent = words; choose(id); return; }
+  const run = ++typing, away = () => run !== typing || (!fast && part() !== START), box = $("#typed"), ask = $(".ask"), words = Song.G[id].words; ask.classList.remove("sent"); if (CALM) { box.textContent = words; choose(id); return; }
   while (box.textContent && run === typing) { box.textContent = box.textContent.slice(0, -2); await nap(12); }
   for (let i = 1; i <= words.length && run === typing; i++) { box.textContent = words.slice(0, i); await nap(fast ? 16 : 38 + Math.random() * 46); }
   if (away()) return; await nap(180); if (away()) return; ask.classList.add("sent"); choose(id); await nap(500); ask.classList.remove("sent");
 }
-(async () => { const ids = Object.keys(Song.G); for (let i = 0; ; i++) { while (part() !== 1 || mine || document.hidden) await nap(400); await type(ids[i % ids.length]); await nap(5200); if (CALM) return; } })();
+(async () => { const ids = Object.keys(Song.G); for (let i = 0; ; i++) { while (part() !== START || mine || document.hidden) await nap(400); await type(ids[i % ids.length]); await nap(5200); if (CALM) return; } })();
 
 /* the step sequencer */
 const pads = {}, grid = $("#steps");
@@ -60,7 +61,7 @@ grid.addEventListener("pointerover", (e) => { const b = e.target.closest("button
 addEventListener("pointerup", () => setTimeout(() => { paint = null; }));
 grid.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && (e.detail === 0 || paint === null || e.pointerType === "touch")) set(b, b.classList.contains("on") ? 0 : 1); });
 let lit = -1;
-Song.onStep((_i, s) => { if (part() !== 2 || CALM) { if (lit >= 0) $$(".now").forEach(b => b.classList.remove("now")); lit = -1; return; } for (const [k] of Song.DRUMS) { if (lit >= 0) pads[k][lit].classList.remove("now"); pads[k][s].classList.add("now"); } lit = s; });
+Song.onStep((_i, s) => { if (part() !== CHANGE || CALM) { if (lit >= 0) $$(".now").forEach(b => b.classList.remove("now")); lit = -1; return; } for (const [k] of Song.DRUMS) { if (lit >= 0) pads[k][lit].classList.remove("now"); pads[k][s].classList.add("now"); } lit = s; });
 
 /* knobs: drag up or down, or the arrow keys */
 for (const [k, name] of [["tone", "Tone"], ["space", "Space"], ["drive", "Drive"]]) {
@@ -79,7 +80,7 @@ recBtn.onclick = async () => {
 function shown(what) {
   const j = Song.job, n = Song.takes.length; recBtn.classList.toggle("go", !!j); recBtn.ariaLabel = j ? "Stop recording" : "Record"; root.classList.toggle("taking", !!j || n > 0);
   if (what === "kept") { note = "That's you, in the loop. Press again to add another layer."; Swarm.compose(.35); } else if (what === "quiet") note = "It didn't hear anything. Check your microphone and press again."; else if (what === "gone") { note = n ? "Removed." : ""; Swarm.compose(.2); } else if (what === "mute") Swarm.compose(0); else if (j) note = "";
-  say.textContent = j ? { asking: "Allow the microphone to start.", counting: "Get ready", recording: "Recording. Press to stop.", keeping: "Got it" }[j.state] : note || (n ? "Press again to add another layer." : "Press it, then sing, talk or tap the desk.");
+  say.textContent = j ? { asking: "Allow the microphone to start.", counting: "Get ready", recording: "Recording. Press to stop.", keeping: "Got it" }[j.state] : note || (n ? "Press again to add another layer." : "Try it: press, then sing, talk or tap the desk.");
   takesBox.replaceChildren(...Song.takes.map(t => { const w = make("span", t.mute ? "take off" : "take"), b = make("button", "", "Take " + t.id), x = make("button", "", "\u00d7"); b.type = x.type = "button"; b.ariaPressed = !t.mute; b.title = t.mute ? "Bring it back" : "Mute it"; b.onclick = () => Song.hush(t, !t.mute); x.ariaLabel = "Remove take " + t.id; x.onclick = () => Song.drop(t); w.append(b, x); return w; }));
 }
 Song.onTake(shown); shown();
@@ -93,7 +94,7 @@ function drawWave() {
 
 /* the tube */
 let tube = false, crt = 0; const crtBtn = $("#crt");
-function toggle() { tube = !tube; crtBtn.ariaPressed = tube; crtBtn.textContent = tube ? "Turn CRT off" : "Keep CRT on"; }
+function toggle() { tube = !tube; crtBtn.ariaPressed = tube; crtBtn.textContent = tube ? "Turn it off" : "Try it"; }
 crtBtn.onclick = toggle; addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) toggle(); });
 
 /* what there is to download, from GitHub itself */
@@ -107,8 +108,8 @@ const gpu = Swarm.init($("#gl")); let last = performance.now(), T = 0, at = null
 function frame(ms) {
   const real = (ms - last) / 1000, dt = clamp(real, .001, .05); last = ms; T += CALM ? 0 : dt; Song.tick(dt); if (CALM) Song.lv.fill(0);
   let want = 0; for (let i = 1; i < tops.length; i++) want += clamp((scrollY - tops[i] + vh) / vh); at = at === null || CALM ? want : at + (want - at) * Math.min(1, dt * 9);
-  const p = part(), inside = clamp(1 - Math.abs(at - 6) * 2.2); crt += ((tube ? 1 : inside) - crt) * Math.min(1, dt * 5); rec += (Song.loud() * 1.25 - rec) * Math.min(1, dt * 16); if (p === 4 && (Song.job || Song.takes.length)) drawWave();
-  if (gpu) Swarm.draw({ at: clamp(at, 0, 6.9999), T, dt, real, rec, crt, dim: 1 - clamp(at - 6.2) * .45 });
+  const p = part(); root.classList.toggle("reading", parts[p].classList.contains("flow") || (p === parts.length - 1 && scrollY > tops[p] + 40)); crt += ((tube ? 1 : 0) - crt) * Math.min(1, dt * 5); rec += (Song.loud() * 1.25 - rec) * Math.min(1, dt * 16); if (p === RECORD && (Song.job || Song.takes.length)) drawWave();
+  const n = Math.min(parts.length - 2, Math.floor(at)), m = at - n; if (gpu) Swarm.draw({ a: shape[n], b: shape[n + 1], m, T, dt, real, rec, crt, dim: 1 - (dims[n] + (dims[n + 1] - dims[n]) * m) - (n === parts.length - 2 ? m * .45 : 0) });
   if (p !== on) { on = p; clips.forEach((c, i) => { c.classList.toggle("on", i === p); if (i === p) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current"); }); }
   const end = p + 1 < tops.length ? tops[p + 1] - vh * .5 : root.scrollHeight - vh, start = p ? tops[p] - vh * .5 : 0; head.style.transform = `translateX(${bars[p][0] + bars[p][1] * clamp((scrollY - start) / Math.max(1, end - start))}px)`;
   if (p === 0 && !CALM) dance(dt); root.style.setProperty("--beat", Song.lv[1].toFixed(2)); root.classList.toggle("tube", crt > .02); root.style.setProperty("--crt", (crt * .34).toFixed(3)); if (Song.on) meters.forEach((m, i) => m.style.setProperty("--l", (.15 + Song.lv[[1, 3, 6, 9][i]] * .85).toFixed(2)));
@@ -116,7 +117,12 @@ function frame(ms) {
 }
 measure(); addEventListener("resize", measure); document.fonts.ready.then(measure); requestAnimationFrame(frame);
 
+// The numbers on the picture and the list under it light up together.
+const pins = $$(".shot i"), points = $$(".points li"); points.forEach((li, i) => { li.onpointerenter = () => pins[i].classList.add("hot"); li.onpointerleave = () => pins[i].classList.remove("hot"); pins[i].onpointerenter = () => li.classList.add("hot"); pins[i].onpointerleave = () => li.classList.remove("hot"); });
+$$("img, details").forEach(e => e.addEventListener(e.tagName === "IMG" ? "load" : "toggle", measure));
+$("#other").onclick = () => { forMac(!root.classList.contains("for-mac")); measure(); };
+
 // The download that fits: a Mac's first on a Mac. Choosing either shows how to install that one.
 const forMac = (on) => document.documentElement.classList.toggle("for-mac", on);
-if (/Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints) { forMac(true); document.documentElement.classList.add("on-mac"); document.querySelector(".get.small").href = document.querySelector('.get[data-os="mac"]').href; measure(); }
+if (/Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints) { forMac(true); document.documentElement.classList.add("on-mac"); measure(); }
 document.querySelectorAll(".get[data-os]").forEach((a) => a.addEventListener("click", () => { forMac(a.dataset.os === "mac"); measure(); }));

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FruityLang: say the song, hear it play</title>
-<meta name="description" content="A free music studio for Windows and Mac with its own sound engine, plugins and recording. Say what you want, and it lands on the playlist as notes you can move.">
+<title>FruityLang: a music studio you can talk to</title>
+<meta name="description" content="A free music studio for Windows and Mac. Say what you want, hum it, or pick a genre. It plays at once, and every note is yours to change.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="FruityLang">
-<meta property="og:description" content="Say the song. Hear it play.">
+<meta property="og:description" content="A free music studio you can talk to, for Windows and Mac.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://raidor2050.github.io/FruityLang/">
 <meta property="og:image" content="https://raidor2050.github.io/FruityLang/card.jpg">
@@ -22,115 +22,162 @@
 
 <header>
   <a class="logo" href="#top" aria-label="FruityLang, back to the top"><i></i><span>FruityLang</span></a>
+  <nav class="links" aria-label="Main"><a href="#how">How it works</a><a href="#inside">What's inside</a><a href="#questions">Questions</a></nav>
   <button id="sound" type="button" aria-pressed="false" aria-label="Sound"><span class="bars" aria-hidden="true"><u></u><u></u><u></u><u></u></span><b>Turn sound on</b></button>
-  <a class="get small" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe">Download</a>
+  <a class="get small" href="#get">Download</a>
 </header>
 
 <main id="top">
-  <section data-name="Hello" data-c="#ff8a3d">
+  <section data-name="What it is" data-c="#ff8a3d" data-shape="0">
     <div class="pin hero">
       <h1 id="word" aria-label="FruityLang"></h1>
       <div class="under">
-        <p class="lead">Say the song. Watch it land on the playlist, with every note yours to move.</p>
+        <div class="lead">
+          <p class="is">A music studio you can talk to.</p>
+          <p>Say what you want, hum it, or pick a genre. It plays at once, and every note is yours to change.</p>
+        </div>
         <div class="cta">
           <div class="pair">
             <a class="get" data-os="win" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Windows</a>
             <a class="get" data-os="mac" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/FruityLang-Mac-arm64.dmg"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Mac</a>
           </div>
-          <small>Free. <span class="version">Version 0.41.1</span>. A whole studio in one app.</small>
+          <small>Free. No account needed.</small>
         </div>
       </div>
     </div>
   </section>
 
-  <section data-name="Playlist" data-c="#ffd84a">
+  <section id="app" class="flow" data-name="The app" data-c="#ffd84a" data-shape="0" data-dim=".72">
+    <div class="wrap">
+      <h2>This is FruityLang.</h2>
+      <p class="intro">An app for your computer that makes whole songs: beats, basslines, chords, melodies and your own voice. If you've never made music, start with a sentence. If you have, everything you expect from a studio is here.</p>
+      <figure class="shot">
+        <img src="pictures/app.webp" width="2304" height="1440" alt="FruityLang with a house song open: colored blocks for drums, bass, chords and melody on a timeline, a list of genres on the right, and a box to type in at the bottom.">
+        <i style="--x:76.5%;--y:23%">1</i><i style="--x:36%;--y:33%">2</i><i style="--x:14.5%;--y:89.5%">3</i><i style="--x:65%;--y:8%">4</i>
+      </figure>
+      <ol class="points">
+        <li><b>Pick a genre</b> and get a whole new song, a different one each time.</li>
+        <li><b>See your song.</b> Every block is a part. Drag it, copy it, or open it to change its notes.</li>
+        <li><b>Ask for more,</b> like a remix or a whole song from a sentence. Only this box needs your own Claude plan.</li>
+        <li><b>Go deeper.</b> Drums, notes, mixing, recording and DJ decks are one click away.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="how" data-name="1. Start" data-c="#ff6fd8" data-shape="1">
     <div class="pin">
       <div class="copy">
-        <h2>One sentence. A whole song.</h2>
+        <p class="step">How it works, step 1 of 5</p>
+        <h2>Say what you want.</h2>
+        <p>&ldquo;A boom bap beat.&rdquo; &ldquo;Give me a bassline.&rdquo; &ldquo;Sad chords.&rdquo; Talk or type, and it plays while you're still thinking of the next thing.</p>
+        <p class="try">Try it: pick one, and turn the sound on.</p>
         <p class="ask" aria-hidden="true"><span id="typed"></span><i></i><b><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></b></p>
-        <p>Drums, bass, chords, a lead and a mix, laid out on the playlist. If you don't like it, take it back with one click.</p>
         <div id="genres" role="group" aria-label="Try a genre"></div>
       </div>
     </div>
   </section>
 
-  <section data-name="Steps" data-c="#ff6370">
+  <section data-name="2. Change" data-c="#ff6370" data-shape="2">
     <div class="pin">
       <div class="copy wide">
-        <h2>Put the kick where you want it.</h2>
-        <p>These steps are live. Click some, then turn the sound on. The app has a full channel rack and a piano roll, with snap from 32 bars down to 1/64.</p>
+        <p class="step">Step 2 of 5</p>
+        <h2>Change anything.</h2>
+        <p>What you get is notes, not a finished recording. Move them, add some, take some out, or undo the lot with one click.</p>
+        <p class="try">Try it: each square is a moment in the beat. Click some.</p>
         <div id="steps" role="group" aria-label="Step sequencer"></div>
       </div>
     </div>
   </section>
 
-  <section data-name="Mixer" data-c="#a6f04f">
+  <section data-name="3. Sound" data-c="#a6f04f" data-shape="3">
     <div class="pin">
       <div class="copy">
-        <h2>Your VSTs. Your faders.</h2>
-        <p>Open your VST3 instruments and effects right here, turn their knobs and draw the automation. No plugins yet? 41 come with it, from drum kits to reverb.</p>
+        <p class="step">Step 3 of 5</p>
+        <h2>Make it sound like you.</h2>
+        <p>41 instruments and effects come with it, from drum kits to a full orchestra. Swap a sound, turn a knob, or pick from 1,424 presets. On Windows you can add your own VST3 plugins too.</p>
+        <p class="try">Try it: drag the knobs up and down.</p>
         <div id="knobs" role="group" aria-label="Try the knobs"></div>
       </div>
     </div>
   </section>
 
-  <section data-name="Record" data-c="#ff2a38">
+  <section data-name="4. Record" data-c="#ff2a38" data-shape="4">
     <div class="pin">
       <div class="copy">
-        <h2>Sing it once. It's on the beat.</h2>
-        <p>This one is real. It counts you in, records up to eight bars from your microphone and loops you with the song.</p>
-        <div class="rec"><button id="rec" type="button" aria-label="Record"><i></i></button><p id="rec-say" aria-live="polite">Press it, then sing, talk or tap the desk.</p></div>
+        <p class="step">Step 4 of 5</p>
+        <h2>Add your voice.</h2>
+        <p>Sing or rap over your song, and it lands on the beat. Or hum a tune, and it becomes notes an instrument can play.</p>
+        <div class="rec"><button id="rec" type="button" aria-label="Record"><i></i></button><p id="rec-say" aria-live="polite">Try it: press, then sing, talk or tap the desk.</p></div>
         <div class="mine"><canvas id="wave" aria-hidden="true"></canvas><div id="takes" role="group" aria-label="Your takes"></div></div>
-        <p class="tiny">Headphones keep the song out of your take. The recording stays in this tab, is never uploaded, and is gone when you close the page.</p>
+        <p class="tiny">Your browser asks for the microphone first. The recording stays in this tab, is never uploaded, and is gone when you close the page. Headphones keep the song out of it.</p>
       </div>
     </div>
   </section>
 
-  <section data-name="Export" data-c="#4ad8ff">
+  <section data-name="5. Share" data-c="#4ad8ff" data-shape="5">
     <div class="pin">
       <div class="copy">
-        <h2>Finish it here. Or take it with you.</h2>
-        <p>Export an MP3, WAV, FLAC or OGG, a file for every channel, or the notes as MIDI. FruityLang makes them itself while you keep working.</p>
-        <p>Use FL Studio too? Open the song there as a real FL project with one click, or bring an FL project in and play it here. FruityLang never writes over a project of yours.</p>
+        <p class="step">Step 5 of 5</p>
+        <h2>Take it with you.</h2>
+        <p>Save your song as an MP3 or WAV to share it. Need more? Export every instrument as its own file, or the notes as MIDI.</p>
+        <p>Use FL Studio on Windows? Your song opens there as a real FL project.</p>
       </div>
     </div>
   </section>
 
-  <section data-name="CRT" data-c="#3dff8a">
-    <div class="pin">
-      <div class="copy">
-        <h2>Press C for the tube.</h2>
-        <p>CRT mode drops the whole studio into falling green code, and every button still works. Try it here: press C on your keyboard, or use the button.</p>
-        <button id="crt" class="ghost" type="button" aria-pressed="false">Keep CRT on</button>
+  <section id="inside" class="flow" data-name="Inside" data-c="#a98bff" data-shape="5" data-dim=".8">
+    <div class="wrap">
+      <h2>More inside.</h2>
+      <p class="intro">Real pictures from the app, with songs FruityLang wrote.</p>
+      <div class="cards">
+        <article class="big" style="--g:#ffd84a"><img loading="lazy" src="pictures/create.webp" width="1200" height="800" alt="Create: rings of light for each part of the beat, and a box that says Say or type what to make."><h3>Create</h3><p>Talk, and the beat builds up around you. &ldquo;Darker.&rdquo; &ldquo;No drums.&rdquo; &ldquo;Now the drop.&rdquo; Send it to your song when you like it.</p></article>
+        <article style="--g:#ff8a3d"><img loading="lazy" src="pictures/temps.webp" width="900" height="600" alt="Templates: cards for a pop song, a rap song and a club track beside a song."><h3>Templates</h3><p>35 ready layouts, from a pop song to a podcast, with every track set up. You fill in the music.</p></article>
+        <article style="--g:#ff6fd8"><img loading="lazy" src="pictures/roll.webp" width="1050" height="700" alt="The piano roll: pink notes of a melody next to a piano, with suggested chords on the right."><h3>Notes that fit</h3><p>Draw a melody and stay in key. It suggests chords that go together, so you don't need to know theory.</p></article>
+        <article style="--g:#4ad8ff"><img loading="lazy" src="pictures/dj.webp" width="1275" height="850" alt="Mix/DJ: two decks with waveforms, knobs, pads and a crossfader."><h3>DJ decks</h3><p>Mix your own songs on two decks. It finds the beat and the key of each one and keeps them in time.</p></article>
+        <article style="--g:#ff2a38"><img loading="lazy" src="pictures/record.webp" width="945" height="630" alt="The Record screen: a big red button with your song's tracks underneath."><h3>Recording</h3><p>One red button, a count-in, and your take is on its own track. Microphone, computer keys or a MIDI keyboard.</p></article>
       </div>
+      <p class="also"><b>Just for fun:</b> press C and the whole studio turns into an old green screen. It works on this page too. <button id="crt" class="ghost" type="button" aria-pressed="false">Try it</button></p>
     </div>
   </section>
 
-  <section id="get" data-name="Download" data-c="#ff8a3d">
+  <section id="questions" class="flow" data-name="Questions" data-c="#3dffb0" data-shape="7" data-dim=".8">
+    <div class="wrap slim">
+      <h2>Good questions.</h2>
+      <details open><summary>I've never made music. Can I use this?</summary><p>Yes. Pick a genre or say what you want, and you have something playing in your first minute. The arrow button at the bottom looks at your song and tells you what to do next.</p></details>
+      <details><summary>What does it cost?</summary><p>Nothing. You don't need an account either.</p></details>
+      <details><summary>Do I need an AI subscription?</summary><p>Not for Create, genres, templates, recording, mixing or the DJ decks: those run on your own computer. One part does need it. The Ask box, which can write or remix a whole song from what you type, uses Claude Code, signed in with your own Claude plan.</p></details>
+      <details><summary>Is my voice sent anywhere?</summary><p>No. Recording, humming and talking to Create are worked out on your computer. What you type in the Ask box goes to Claude, because that's what answers you.</p></details>
+      <details><summary>Will it run on my computer?</summary><p>It needs Windows 10 or 11, or a Mac with macOS 14 or newer. There's a version for Macs with an M chip and one for Intel Macs.</p></details>
+      <details><summary>Is the Mac version the same?</summary><p>Nearly. It can't load other makers' plugins or work with FL Studio yet. Everything else is there, and songs open on both.</p></details>
+      <details><summary>Do I need FL Studio?</summary><p>No. FruityLang is a complete studio by itself. If you use FL Studio on Windows, you can open your song there or bring a project in. FruityLang never writes over your projects.</p></details>
+      <details><summary>Why does my computer warn me when I open it?</summary><p>Because the app isn't signed yet: Microsoft and Apple don't know who made it. The steps below show how to open it anyway. The code is <a href="https://github.com/Raidor2050/FruityLang">public on GitHub</a> if you want to look first.</p></details>
+    </div>
+  </section>
+
+  <section id="get" data-name="Download" data-c="#ff8a3d" data-shape="7">
     <div class="pin last">
       <h2>Go make something.</h2>
       <div class="pair">
         <a class="get big" data-os="win" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/Install.FruityLang.exe"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Windows</a>
         <a class="get big" data-os="mac" href="https://github.com/Raidor2050/FruityLang/releases/latest/download/FruityLang-Mac-arm64.dmg"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>Download for Mac</a>
       </div>
-      <small class="win"><span class="version">Version 0.41.1</span>, <span id="size">55 MB</span>. Windows 10 and 11.</small>
-      <small class="mac"><span class="version">Version 0.41.1</span>, <span id="mac-size">59 MB</span>. MacBooks and Macs with an M chip, macOS 14 or newer. <a href="https://github.com/Raidor2050/FruityLang/releases/latest/download/FruityLang-Mac-x86_64.dmg">Download for an Intel Mac</a></small>
+      <small class="win"><span class="version">Version 0.41.1</span>, <span id="size">55 MB</span>. For Windows 10 and 11.</small>
+      <small class="mac"><span class="version">Version 0.41.1</span>, <span id="mac-size">59 MB</span>. For Macs with an M chip, macOS 14 or newer. <a href="https://github.com/Raidor2050/FruityLang/releases/latest/download/FruityLang-Mac-x86_64.dmg">Download for an Intel Mac</a></small>
       <ol class="next win">
-        <li><b>Open the file.</b> The app isn't code-signed yet, so Windows may stop it. Choose More info, then Run anyway.</li>
+        <li><b>Open the file.</b> If Windows shows a blue warning, choose More info, then Run anyway.</li>
         <li><b>Press Install.</b> When it's done, press Open FruityLang.</li>
-        <li><b>Pick a genre, or start with a beat.</b> Press play. New versions show up under Settings.</li>
+        <li><b>Pick a genre and press play.</b> That's your first song.</li>
       </ol>
       <ol class="next mac">
-        <li><b>Drag it to Applications.</b> Open the file you downloaded, drag FruityLang onto Applications, and open it from there.</li>
-        <li><b>Allow it once.</b> The app isn't signed by Apple yet, so your Mac stops it. Go to System Settings, Privacy &amp; Security, and choose Open Anyway.</li>
-        <li><b>Pick a genre, or start with a beat.</b> Press play. New versions show up under Settings.</li>
+        <li><b>Drag it to Applications.</b> Open the file you downloaded, drag FruityLang onto Applications, and open it there.</li>
+        <li><b>Allow it once.</b> When your Mac stops it, go to System Settings, Privacy &amp; Security, and choose Open Anyway.</li>
+        <li><b>Pick a genre and press play.</b> That's your first song.</li>
       </ol>
-      <p class="fine mac">On a Mac, FruityLang doesn't load other makers' plugins or work with FL Studio yet. FruityLang's own plugins are all there.</p>
-      <p class="fine win">You don't need FL Studio. FL project export and FL's own plugins do need it on your PC. Writing a song from a sentence needs Claude Code, signed in with your own Claude plan. Everything else works without it.</p>
+      <p class="fine">Showing the steps for <b class="win">Windows</b><b class="mac">Mac</b>. <button id="other" type="button"><span class="win">Show them for Mac</span><span class="mac">Show them for Windows</span></button></p>
       <footer>
-        <a href="https://github.com/Raidor2050/FruityLang">Source on GitHub</a>
-        <a href="https://github.com/Raidor2050/FruityLang/releases">All versions</a>
         <a href="https://github.com/Raidor2050/FruityLang/blob/main/CHANGELOG.md">What's new</a>
+        <a href="https://github.com/Raidor2050/FruityLang/releases">All versions</a>
+        <a href="https://github.com/Raidor2050/FruityLang">Source on GitHub</a>
         <span>Not affiliated with Image-Line. FL Studio is a trademark of Image-Line Software.</span>
       </footer>
     </div>
