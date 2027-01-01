@@ -108,11 +108,12 @@ MAC = [
     "fx",
     "mix",
     "voicenox",
+    "pitch",
     "stand",
     "host",
     "midi",
 ]
-FRAMEWORKS = ["AudioToolbox", "CoreAudio", "CoreMIDI", "CoreFoundation", "AppKit"]
+FRAMEWORKS = ["AudioToolbox", "CoreAudio", "CoreMIDI", "CoreFoundation", "AppKit", "AVFoundation"]
 WORDS = {1: "plugins.txt", 2: "kits.txt", 3: "scenes.txt", 4: "beats.txt"}
 
 

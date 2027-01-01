@@ -52,6 +52,10 @@ needed for natural language.
   draws what you turn into the playlist.
 - **Record**: your microphone, or an instrument played with your keys or a MIDI keyboard. Pick a
   track at the bottom, press the button (Space), and it lands there with its own mixer track.
+- **Pitch**: an effect that puts a recorded voice on the right notes, gently or hard, in the key of your song. It also shifts,
+  deepens, doubles and whispers, and sings harmonies with you. In Create, say "tune my voice".
+- **Hear yourself** (right-click a mixer track, Hear my microphone here): your voice through that track, with every effect as
+  you add it. Use headphones. It is never on by itself, and never part of an export.
 - **Hum a tune** (H on a playlist track): it becomes notes in the song's key (each one the nearest in it), on the beat, played by
   your lead. Over a playing song they land where you sang them. **S** solos a track.
 - **Analyzer** (the wave button on the Playlist): windows with notes, spectrum, spectrogram, hills, oscilloscope,

@@ -56,6 +56,7 @@ from fruitylang.studio.songs import kept as kept_folder
 from fruitylang.studio.songs import read as read_song
 from fruitylang.studio.stems import Splitter
 from fruitylang.studio.system import System
+from fruitylang.studio.through import Through
 from fruitylang.studio.tryouts import Tryouts
 from fruitylang.studio.turns import HERE_TOO, Turns
 from fruitylang.update import Updater
@@ -159,9 +160,11 @@ class Studio:
         self.system = System(engine)
         self.updates = Updater(engine.emit)
         self.ears = Ears(self.emit, fake=engine.fake)  # the Create tab's voice commands
+        self.through = Through(self)  # the microphone through the mixer
 
     def hush(self) -> None:
         """The window is gone: nothing is heard any more, whatever was playing."""
+        self.through.off()
         self.player.stop()
         if self.here.able:
             self.here.demo(False)
@@ -169,6 +172,7 @@ class Studio:
             self.here.rest()
 
     def close(self) -> None:
+        self.through.close()
         self.ears.stop()
         self.exporter.close()
         self.splitter.close()
@@ -243,6 +247,7 @@ class Studio:
         self._here_at = (0.0, False)
         self.player.refresh()
         self.keyboard.refresh()
+        self.through.changed()
         self.emit({"event": "project", "rev": rev})
         out = {"saved": True, "length": project.length(), "rev": rev}
         linked = project.linked and project.linked == old.linked
@@ -261,6 +266,7 @@ class Studio:
             self.project = project
             model.save(project, self.path)
             self.rev += 1
+        self.through.changed(other)
         self.emit({"event": "project", "rev": self.rev})
 
     def _native(self, sure: bool = False) -> bool:

@@ -497,13 +497,14 @@ async function pullSong(litClips = [], litPatterns = []) {
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/api/v1/live?token=${encodeURIComponent(TOKEN)}`);
   LIVE = ws;
-  ws.onopen = () => { myRevs.clear(); if (OPENED !== null) followSong(); api("POST", "/system/start", undefined, { quiet: true }).then(showSystem).catch(quietly); loadChannels(); KEYS_TO.told = null; api("GET", "/keyboards", undefined, { quiet: true }).then(keyboardsAre).catch(quietly); };
+  ws.onopen = () => { myRevs.clear(); hmAsk(); if (OPENED !== null) followSong(); api("POST", "/system/start", undefined, { quiet: true }).then(showSystem).catch(quietly); loadChannels(); KEYS_TO.told = null; api("GET", "/keyboards", undefined, { quiet: true }).then(keyboardsAre).catch(quietly); };
   ws.onmessage = (m) => {
     const e = JSON.parse(m.data);
     if (e.event === "tick") { tock(e); movePlayhead(); onStep(); recTick(e); humTick(e); loopTick(e); nowPart(); crTick(e); obTick(e); }
     else if (e.event === "meter") { LY.levels = e.levels; meters(e.levels); crMeter(e); }
     else if (e.event === "speech") crHeard(e);
     else if (e.event === "ears") crEars(e);
+    else if (e.event === "mic") hmNews(e);
     else if (e.event === "stems") tnStems(e);
     else if (e.event === "tryout" || (e.event === "player" && e.mode === "tryout")) tryEvent(e);
     else if (e.event === "player") { const was = playing; playing = e.playing; bar = e.bar; frac = 0; if (playing && !was) djMeet(); CR.staged = playing && !!e.staged; BY = playing ? e.by : null; WHY = playing && e.why || ""; leftOut(e.without); if (playing) { if (e.mode === "song") paused = null; hearMode(e.mode); } else if (e.rest !== undefined && e.mode === "song") restAt(e.rest); setPlaying(); if (!playing && HUM.on && HUM.sync) humDone(); }

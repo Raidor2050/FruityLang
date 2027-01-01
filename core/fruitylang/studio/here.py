@@ -262,6 +262,8 @@ class Here:
         self._tracks = self._buses = 0
         self.curved = True  # automation goes with the song, not with one pattern of it
         self._shown = ""  # the plugin that is being tried, not in the song
+        self.mic = -1  # the mixer track the microphone goes through (through.py), -1: none
+        self.emptied: Callable[[], None] = lambda: None  # told after the rack was used and left
 
     @property
     def able(self) -> bool:
@@ -438,7 +440,7 @@ class Here:
             many = len(p.rack) + len(clips)
             rows = (suite.TrackIn * max(1, many))()
             top = max([0, *(int(r.insert or 0) for r in p.rack), *(int(k) for k in p.mixer),
-                       *(c.insert for c in clips)])  # fmt: skip
+                       *(c.insert for c in clips), self.mic])  # fmt: skip
             for r, c in zip(rows[len(p.rack) :], clips, strict=False):
                 skip = c.offset * 240 / (p.tempo or 130)
                 r.wave, r.holds, r.vol = self._wave(c.sound, skip), 1, c.volume
@@ -922,6 +924,7 @@ class Here:
                 self.stop()
                 self.rest()
                 d.lang_rate(0.0)
+                self.emptied()
             return np.concatenate(some)[lag:]
 
 

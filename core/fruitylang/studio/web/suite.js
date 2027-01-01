@@ -137,7 +137,7 @@ function lyType(node, k, now, take, twice) {
 
 // ── the window ───────────────────────────────────────────────────────────
 const LY_PARTS = [["Oscillator A", "a_wave", "a_wide"], ["Oscillator B", "b_wave", "fm"], ["Sub and noise", "sub", "noise_tone"], ["Body", "body", "body_decay"], ["Filter", "f_type", "f_vel"], ["Volume over time", "e_a", "e_r"], ["Filter over time", "g_a", "g_r"], ["Pitch and touch", "p_amt", "vel"], ["LFO", "l_rate", "l_fade"], ["Vibrato", "vib", "vib_rate"], ["Voices", "mode", "chord"], ["Arp and drums", "arp", "kit"], ["Object", "thing", "thing_ring"], ["Dirt", "drive_type", "dust"], ["Tone", "low", "locut"], ["Chorus and echo", "chorus", "d_tone"], ["Reverb", "rev", "shimmer"], ["Output", "pump", "volume"], ["Life and attack", "life", "polish"], ["Impact and lows", "quake", "anchor"], ["Rolling notes", "roll", "sub_clean"], ["Growl", "growl", "wob_vary"], ["Orchestra", "stage", "stage_ring"], ["Film", "film", "film_len"]];
-/** Plugins with a face of their own: {id: {tabs: [[page, title], …], page(f) → nodes, frame(f, dt), dress(f) once}}, filled in by their own files. */
+/** Plugins with a face of their own: {id: {tabs: [[page, title], …], page(f) → nodes, frame(f, dt), dress(f) once, loose: the knobs Vary may move}}, filled in by their own files. */
 const LY_OWN = {};
 /** The parts of the Sound page; what a plugin is really about stands first. */
 function lyParts(p) { const all = (p.id === "beatmaker" ? BM_PARTS : LY_PARTS).filter(x => p.at.has(x[1]) && p.at.has(x[2])), own = { nightfreight: "Rolling notes", jawbreaker: "Growl", orchard: "Orchestra", thirdact: "Film" }[p.id]; return own ? [...all.filter(x => x[0] === own), ...all.filter(x => x[0] !== own)] : all; }
@@ -158,7 +158,7 @@ function lyHelps(f) {
 }
 /** The knobs that can move a little and still be the same sound: no pitches, levels or switches. */
 function lyLoose(p) {
-  if (/Recorder/.test(p.tag || "")) return []; if (p.id === "dopamine") return p.params.slice(1, 9).map(k => k.id); const free = p.params.slice(1).filter(k => /^(lin|exp|cube)$/.test(k.kind) && k.unit !== "st" && k.unit !== "ct" && !/_(level|tune)$|^[trv]\d+$|^(volume|out|gain|top|push|at|makeup|mix|sub|vel|mono|p_time|glide|b_sus|knee|locut|hicut)$/.test(k.id)); if (!p.macros) return free.map(k => k.id);
+  if (LY_OWN[p.id]?.loose) return LY_OWN[p.id].loose; if (/Recorder/.test(p.tag || "")) return []; if (p.id === "dopamine") return p.params.slice(1, 9).map(k => k.id); const free = p.params.slice(1).filter(k => /^(lin|exp|cube)$/.test(k.kind) && k.unit !== "st" && k.unit !== "ct" && !/_(level|tune)$|^[trv]\d+$|^(volume|out|gain|top|push|at|makeup|mix|sub|vel|mono|p_time|glide|b_sus|knee|locut|hicut)$/.test(k.id)); if (!p.macros) return free.map(k => k.id);
   const deep = ["f_cut", "f_res", "f_env", "body_tone", "body_decay", "a_det", "b_det", "e_d", "e_r", "g_d", "noise_tone", "chorus", "delay", "rev", "drive"]; return [...p.params.slice(1, p.macros + 1).map(k => k.id), ...deep.filter(id => p.at.has(id))];
 }
 /** New each time, always from the sound as it was before the first Vary. */
@@ -316,12 +316,12 @@ function lyHall(f, { take, kept, live, front }) {
 }
 /** The arrow keys go through the sounds of a plugin once its window was clicked, until a click elsewhere: right and down the next,
  *  left and up the one before. While searching or filtering, only through what was found. A knob that has the
- *  focus keeps up and down for itself. */
+ *  focus keeps up and down for itself, and what is marked data-arrows all four. */
 window.addEventListener("pointerdown", (e) => { const own = e.target.closest && e.target.closest(".ly"); LY.hot = own ? [...LY.faces].find(f => f.el === own) || null : null; }, true);
 window.addEventListener("keydown", (e) => {
   const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], was = LY.hot, t = e.target, f = was && !was.el.isConnected ? (LY.hot = [...LY.faces].find(x => x.at === was.at && !x.gone && x.el.isConnected) || was) : was; if (!by || !f || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
   if (f.gone || !f.el.isConnected || !f.el.getClientRects().length || f.p.presets.length < 2) return; const flat = e.key === "ArrowLeft" || e.key === "ArrowRight", box = $(".ly-browse", f.el), find = box && $("input", box);
-  if (find && t === find ? flat && find.value : /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) return; if (!flat && t.closest && t.closest(".ly-knob")) return;
+  if (find && t === find ? flat && find.value : /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) return; if (t.closest && (t.closest("[data-arrows]") || (!flat && t.closest(".ly-knob")))) return;
   e.preventDefault(); e.stopImmediatePropagation(); const now = performance.now(); if (e.repeat && now - (LY.stepped || 0) < 110) return; LY.stepped = now; let to = f.preset + by;
   if (find && f.next) { to = f.next(by); if (to === null) return; }
   lyPick(f, to); if (f.heard) f.heard();

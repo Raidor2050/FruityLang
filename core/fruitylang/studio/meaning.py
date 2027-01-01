@@ -27,7 +27,8 @@ UNSURE = 0.08  # and with only a name to go by, already here
 OVER = 0.5  # as sure as it has to be to know better than the rules
 # what the rules are always right about: they took exact words for it
 FIRM = {"teach", "screen", "view", "look", "main", "sections", "goto", "playall", "ask", "nice",
-        "tuneup", "playin", "voice", "facts", "help", "app", "sounds", "craft", "mine", "read", "tempo", "bars"}  # fmt: skip
+        "tuneup", "playin", "voice", "facts", "help", "app", "sounds", "craft", "mine", "read", "tempo", "bars",
+        "pitch", "hear"}  # fmt: skip
 _FILL = """
 a an the i im me my mine we us our you your it its is are be was that this these those them
 they to of in on at for from by with and or but so just now then please can could would will do

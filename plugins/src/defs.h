@@ -36,7 +36,7 @@ struct Def {
     int index = 0;
     std::string id, name, tag, line, look;  // look: "scene colour colour colour knob"
     std::string genre;                      // FruityLang's genre id, when it has one
-    enum Role : uint8_t { SYNTH, HALO, BOOMERANG, JUICER, PULP, BREATHER, DRIFT, TIMEPEEL, TAKEONE, BEATMAKER, PARING, GRIP, COLDPRESS, VOICENOX, DOPAMINE } role = SYNTH;
+    enum Role : uint8_t { SYNTH, HALO, BOOMERANG, JUICER, PULP, BREATHER, DRIFT, TIMEPEEL, TAKEONE, BEATMAKER, PARING, GRIP, COLDPRESS, VOICENOX, DOPAMINE, PITCH } role = SYNTH;
     std::vector<Param>* params = nullptr;
     std::vector<Macro> macros;
     std::vector<Preset> presets;
@@ -48,6 +48,7 @@ struct Def {
 
 std::vector<Param>& voicenox_knobs();  // voicenox.cpp
 std::vector<Param>& dopamine_knobs();  // dopamine.cpp
+std::vector<Param>& pitch_knobs();     // pitch.cpp
 std::vector<Def>& plugins();   // parsed once from the plugins.txt inside the DLL
 std::string describe();        // all of it as JSON
 const char* resource(int id, size_t& size);  // a file packed into the DLL

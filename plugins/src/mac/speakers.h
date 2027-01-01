@@ -72,6 +72,7 @@ void speak() {  // opens the speakers, and again when they change; the music is 
     const AudioObjectPropertyAddress watched[] = {what(kAudioHardwarePropertyDefaultOutputDevice), what(kAudioHardwarePropertyDevices)};
     for (auto& a : watched) AudioObjectAddPropertyListener(kAudioObjectSystemObject, &a, moved, nullptr);
     UInt32 frames = 256;
+    AudioObjectID here = kAudioObjectUnknown;  // which speakers these are
     while (live.go) {
         live.again = false, look = false;
         AudioObjectID dev = pick();
@@ -96,6 +97,8 @@ void speak() {  // opens the speakers, and again when they change; the music is 
                  AudioUnitInitialize(unit) == noErr;
         }
         if (ok) {
+            if (here != kAudioObjectUnknown && here != dev) mic.elsewhere();
+            here = dev;
             {
                 std::lock_guard hold(live.lock);
                 live.rate = rate, speed = (float)rate;
@@ -114,6 +117,7 @@ void speak() {  // opens the speakers, and again when they change; the music is 
             UInt32 now = frames, delay = 0;
             ask(dev, many, now), ask(dev, what(kAudioDevicePropertyLatency, kAudioObjectPropertyScopeOutput), delay);
             live.wait = (float)((now + delay) * 1000. / rate), live.works = ok;
+            mic.ahead = live.wait / 1000;
             int64_t since = ticks();
             for (late = 0; ok && live.go && !live.again;) {
                 usleep(15000);

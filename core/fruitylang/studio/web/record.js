@@ -77,7 +77,7 @@ function closeMic() {
 }
 /** Your own sound in your headphones, only while it's asked for. */
 function hearMe() {
-  if (RC.ear) { RC.ear.disconnect(); RC.ear = null; } if (!RC.monitor || !RC.stream) return;
+  if (RC.ear) { RC.ear.disconnect(); RC.ear = null; } if (!RC.monitor || !RC.stream || hmLive()) return;  // the mixer's way of hearing yourself goes first (hearme.js)
   RC.ear = RC.ctx.createMediaStreamSource(RC.stream); RC.ear.connect(RC.ctx.destination);
 }
 function onTape(frame, data) {

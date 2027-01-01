@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### 0.43.0 · Pitch, and hearing yourself through the mixer (2 January 2027)
+
+- **A new plugin: Pitch.** It puts a recorded voice on the right notes, in the key of your song: so gently that nobody notices, or snapped hard
+  so that everybody does. You choose the key, the scale or the very notes, how fast it pulls and how much of the singer stays.
+- **It does more than correct.** Shift a voice up or down, make it deeper or brighter without changing the notes, sing harmonies with yourself
+  that follow the scale, double it, add vibrato, or turn it into a robot, a whisper, steps or a tape stop.
+- **37 presets** in Pitch, from a light touch to a hard snap, harmonies and choirs, robots, and a guitar an octave down. That makes 42 plugins and
+  1,461 presets in FruityLang. Another preset never changes the key and the notes you chose.
+- **Hear yourself while you add effects.** Right-click a track in the mixer and choose **Hear my microphone here**. You hear yourself through that
+  track, and every effect you put on it is heard at once. The track shows a light while it is on; click that for the microphone, the
+  level and the delay, about 20 thousandths of a second with Pitch on the PC it was made on. Wear headphones: through speakers a microphone howls.
+  FruityLang switches it off when it does, and also when the sound moves to other speakers.
+- **The microphone is never on by itself.** It is off when FruityLang starts and when you open another song, it is not saved in the song, and
+  it is never in an export. What you record stays dry, so you can change your mind about the effects later.
+- **Say it in Create.** “Tune my voice”, “make my voice deeper”, “make me sound like a robot”, “add a harmony to my voice”, “sing it an octave down”,
+  “take Pitch off my voice”. Pitch goes first on your recording's mixer track, set to the song's key. If you haven't recorded anything yet, it says so
+  and offers to. “Let me hear myself” and “monitor my voice on track 3” open the microphone, “stop hearing myself” closes it.
+- **Ask about it.** Create and its talking guide know the answers to “how do I correct my singing?”, “which key do I choose?”, “why does it howl?” and
+  “why do I hear myself late?”, and when it is better not to correct at all.
+- **Good to know:** Pitch corrects one voice at a time. Chords and whole mixes can be shifted, with the source set to Anything, but not corrected.
+  Its sound was measured with made-up voices, and the microphone was tested without a real one: tell us how yours does.
+
 ### 0.42.0 · Make: answer a few questions, have a song (31 December 2026)
 
 - **A new tab: Make.** An orange with a face asks what you want to make: a song, a beat, a dance track, something calm, film music, or a surprise.

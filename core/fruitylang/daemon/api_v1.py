@@ -57,6 +57,7 @@ JsonBody = Annotated[dict[str, Any], Body()]
 OptBody = Annotated[dict[str, Any] | None, Body()]
 
 MAX_UPLOAD = 200_000_000
+BACK = 5.0  # s a page has to come back before the microphone it opened is closed
 WEB = Path(__file__).resolve().parent.parent / "studio" / "web"
 CHANNEL_FIELDS = {
     "name": ("channels.set_name", "name"),
@@ -1668,6 +1669,19 @@ def build(
     def mixer() -> Any:
         return wrap(engine.studio.strips)
 
+    @api.get("/mixer/mic")
+    def mixer_mic(list: bool = False) -> Any:
+        """Hearing yourself (studio/through.py): {on, track, mic, name, gain, state, level, ms,
+        why}. `list`: with `mics`, every microphone there is."""
+        mic = engine.studio.through
+        return wrap(lambda: mic.get(mic.mics() if list else None))
+
+    @api.post("/mixer/mic")
+    def mixer_mic_set(body: JsonBody) -> Any:
+        """{"on"?, "track"? (0 is the master), "mic"? (its id or name), "gain"? (dB)}: your
+        microphone through a mixer track's effects, to the speakers."""
+        return wrap(lambda: engine.studio.through.set(body))
+
     @api.get("/plugins")
     def plugins(query: str = "", kind: str | None = None, limit: int = 40) -> Any:
         """Search every effect and instrument preset FL can load."""
@@ -1846,6 +1860,13 @@ def build(
 
 def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any) -> None:
     app.include_router(build(engine, token, subscribe, unsubscribe))
+    listening: set[Any] = set()
+
+    def left() -> None:
+        """No page came back: nobody could see that the microphone is still open."""
+        made = getattr(engine, "_studio", None)
+        if not listening and made is not None:
+            made.through.off()
 
     @app.websocket("/api/v1/live")
     async def live(
@@ -1857,12 +1878,18 @@ def mount(app: Any, engine: Engine, token: str, subscribe: Any, unsubscribe: Any
             return
         await socket.accept()
         q = subscribe()
+        listening.add(socket)
         try:
             await socket.send_json({"event": "hello", "api": "v1", "version": __version__})
             await pass_on(socket, q, _play_notes(socket, engine))
         except Exception:
             pass
         finally:
+            listening.discard(socket)
+            if not listening:  # a page that is only loaded again is back before this
+                last = threading.Timer(BACK, left)
+                last.daemon = True
+                last.start()
             unsubscribe(q)
             with contextlib.suppress(Exception):
                 await socket.close()

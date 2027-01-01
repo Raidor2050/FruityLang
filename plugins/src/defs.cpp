@@ -68,7 +68,7 @@ int Def::find(const std::string& id) const {
 }
 
 std::string Def::says(int i) const {
-    static const char* roles[] = {"synth", "halo", "boomerang", "juicer", "pulp", "breather", "drift", "timepeel", "takeone", "beatmaker", "paring", "grip", "coldpress", "voicenox", "dopamine"};
+    static const char* roles[] = {"synth", "halo", "boomerang", "juicer", "pulp", "breather", "drift", "timepeel", "takeone", "beatmaker", "paring", "grip", "coldpress", "voicenox", "dopamine", "pitch"};
     auto& all = knob_says();
     if (role == SYNTH && i >= K::m1 && i < K::m1 + (int)macros.size()) {  // a macro: what it moves
         std::string o;
@@ -132,7 +132,7 @@ static std::vector<Def> read() {
     std::vector<std::string> lines = cut(std::string(text, size), '\n');
     std::map<std::string, std::string> kits;
     std::string shared;
-    static const char* roles[] = {"synth", "halo", "boomerang", "juicer", "pulp", "breather", "drift", "timepeel", "takeone", "beatmaker", "paring", "grip", "coldpress", "voicenox", "dopamine"};
+    static const char* roles[] = {"synth", "halo", "boomerang", "juicer", "pulp", "breather", "drift", "timepeel", "takeone", "beatmaker", "paring", "grip", "coldpress", "voicenox", "dopamine", "pitch"};
     for (const std::string& l : lines) {
         if (l.empty() || l[0] == '#') continue;
         auto w = cut(l.substr(1), '|');
@@ -141,8 +141,8 @@ static std::vector<Def> read() {
             d.index = (int)out.size(), d.id = w[0], d.name = w[1], d.genre = w[3], d.tag = w[4], d.line = w[5], d.look = w[6];
             for (char& c : d.tag) if (c == '/') c = '|';
             for (int r = 0; r < (int)std::size(roles); r++) if (w[2] == roles[r]) d.role = (Def::Role)r;
-            d.params = d.role == Def::SYNTH ? &synth_knobs() : d.role == Def::BEATMAKER ? &beat_knobs() : d.role == Def::VOICENOX ? &voicenox_knobs() : d.role == Def::DOPAMINE ? &dopamine_knobs() : &effect_knobs(d.role);
-            finish(*d.params), d.stays = d.role == Def::VOICENOX ? d.find("live") : -1;
+            d.params = d.role == Def::SYNTH ? &synth_knobs() : d.role == Def::BEATMAKER ? &beat_knobs() : d.role == Def::VOICENOX ? &voicenox_knobs() : d.role == Def::DOPAMINE ? &dopamine_knobs() : d.role == Def::PITCH ? &pitch_knobs() : &effect_knobs(d.role);
+            finish(*d.params), d.stays = d.role == Def::VOICENOX || d.role == Def::PITCH ? d.find("live") : -1;
             out.push_back(d), shared.clear();
         } else if (out.empty()) continue;
         else if (l[0] == '=') shared = l.substr(1);

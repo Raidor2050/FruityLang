@@ -25,6 +25,7 @@ Engine* make_beatmaker(const Def& d);
 Engine* make_mix(const Def& d);
 Engine* make_voicenox(const Def& d);
 Engine* make_dopamine(const Def& d);
+Engine* make_pitch(const Def& d);
 
 namespace {
 
@@ -415,6 +416,7 @@ Engine* Engine::make(const Def& d) {
         case Def::PARING: case Def::GRIP: case Def::COLDPRESS: return make_mix(d);
         case Def::VOICENOX: return make_voicenox(d);
         case Def::DOPAMINE: return make_dopamine(d);
+        case Def::PITCH: return make_pitch(d);
         default: return make_synth(d);
     }
 }

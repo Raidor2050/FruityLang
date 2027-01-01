@@ -610,12 +610,12 @@ def _about(p: dict[str, Any], mem: Mem) -> Reply:
         "recorder": "recorder",
     }.get(what, f"{what} {kind}")
     some = [s["name"] for s in p["presets"]]
-    picks = [some[0], some[len(some) // 3], some[2 * len(some) // 3]]
+    picks = list(dict.fromkeys((some[0], some[len(some) // 3], some[2 * len(some) // 3])))
     a = "an" if what[0] in "aeio" else "a"
     known = {g.name.lower() for g in genres.BY_ID.values()}
     genre = f", made for {p['genre'].lower()}" if p["genre"].lower() in known else ""
     first = f"{p['name']} is {a} {what} of FruityLang's own{genre}. {_stop(p['line'])}"
-    text = f"{first} It has {len(some)} sounds, such as {_list(picks)}."
+    text = f"{first} It has {len(some)} sound{'s' * (len(some) > 1)}, such as {_list(picks)}."
     acts = [_order("Show the plugins", "open the plugins")]
     keep: Mem = {"kind": "plugin", "no": _refused(mem)}
     if p["id"] != "takeone" and sounding.able():
