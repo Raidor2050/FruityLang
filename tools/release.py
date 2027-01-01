@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -63,6 +64,24 @@ def notes(version: str) -> str:
             f"write a '### {version}' section in CHANGELOG.md first: it is what people see"
         )
     return m[1].strip()
+
+
+def whole(version: str) -> None:
+    """The program to hand out is the one that carries everything. Running it where it lies installs
+    it there and leaves only its small starter under its name, so a copy is tried instead."""
+    was = EXE.read_bytes()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as at:
+        copy, to = Path(at) / "Try.exe", Path(at) / "app"
+        copy.write_bytes(was)
+        to.mkdir()
+        done = subprocess.run([str(copy), "--unfold", str(to)], capture_output=True, timeout=300)
+        new = to / "FruityLang.new.exe"
+        if done.returncode or not new.is_file() or not (to / f"FruityLang-{version}").is_dir():
+            raise SystemExit(f"{EXE} can't unpack itself as {version}: build it again")
+        if read(str(new), "version") != version:
+            raise SystemExit("the built exe reports another version")
+    if EXE.read_bytes() != was:
+        raise SystemExit(f"{EXE} changed while it was tried: build it again")
 
 
 def card(version: str, text: str) -> Path:
@@ -188,8 +207,7 @@ def main() -> int:
     run(py, "-m", "ruff", "check", ".", cwd=CORE)
     run(py, "-m", "pytest", "-q", cwd=CORE)
     run(py, str(ROOT / "tools" / "build_exe.py"), cwd=CORE)
-    if read(str(EXE), "version") != a.version:
-        raise SystemExit("the built exe reports another version")
+    whole(a.version)
     make_folder()
     if a.dry_run:
         print(f"\nDry run: {a.version} is built and ready. Nothing was published.\n\n{text}")
