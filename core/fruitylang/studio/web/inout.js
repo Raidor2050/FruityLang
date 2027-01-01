@@ -27,7 +27,7 @@ async function ioOut(s, id) {
 }
 /** Another microphone, for whatever is listening now as well. */
 async function ioIn(id, name) {
-  if (id) localStorage.mic = id; else delete localStorage.mic;
+  if (id) localStorage.mic = id; else delete localStorage.mic; hmFollow(name);
   if (RC.phase !== "idle" || HUM.on) return toast("The next recording uses it");
   if (RC.stream) { closeMic(); await openMic(); if (view === "record") renderRecord(); } if (VO.stream) { voiceOff(); await voiceOn(); }
   toast(name ? `Recording and humming use ${name}` : "Recording and humming follow Windows' choice");

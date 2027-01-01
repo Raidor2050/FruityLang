@@ -940,6 +940,7 @@ _SHOWN = {
     "grip": "drums",
     "coldpress": "drums",
     "voicenox": "vocal",
+    "pitch": "vocal",
 }
 
 
@@ -951,7 +952,8 @@ def plugin(pid: str, n: int = 0) -> Lesson:
     if p is None or pid == "takeone":  # a recorder has no sound of its own
         raise ValueError("There's no such example")
     some = [s["name"] for s in p["presets"]]
-    some = [s for s in some if s not in ("Nothing Yet", "Flat")]  # those change nothing
+    dull = ("Nothing Yet", "Flat", "Gentle Correction")  # nobody hears what those change here
+    some = [s for s in some if s not in dull] or some
     step = max(1, len(some) // 5)
     preset = some[(n * step) % len(some)]
     name = f"{p['name']}: {preset}"

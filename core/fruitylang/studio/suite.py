@@ -106,6 +106,9 @@ def dll() -> Any:
         "tap": (ptr, [i, i]), "tap_state": (i, [ptr]), "tap_read": (i, [ptr, ptr, i]),
         "tap_close": (None, [ptr]), "tap_list": (i, [ctypes.c_char_p, i]),
         "tap_volume": (f, [i, f]),
+        "mics": (i, [ctypes.c_char_p, i]), "mic": (None, [i, ctypes.c_wchar_p]),
+        "mic_gain": (None, [f]), "mic_state": (None, [floats]),
+        "mic_fake": (None, [floats, i, dbl]), "mic_trial": (None, [dbl, dbl, dbl, dbl, dbl, i]),
     }  # fmt: skip
     for name, (result, args) in shapes.items():
         fn = getattr(d, f"lang_{name}")

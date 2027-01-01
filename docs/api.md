@@ -104,6 +104,7 @@ at any tempo.
 | `player` | play/stop, each new bar | `playing`, `mode`, `bar`, `length`, `pattern` |
 | `tick` | ~30 times a second while playing | `bar`, `frac` (0-1 through the bar) |
 | `project` | the arrangement changed (any client, Claude included) | `rev` |
+| `mic` | hearing yourself went on or off, or its track, microphone, gain or state changed | as `GET /mixer/mic`; also `type`: `mic` |
 
 ## Claude (MCP)
 
@@ -118,6 +119,24 @@ This repository's `.mcp.json` registers it for Claude Code sessions opened here.
 `fl_history`, `studio_get`, `studio_set`, `studio_play`, `studio_stop`, `sounds_search`,
 `sound_load`. Changes go through the journal, so `fl_undo` (or `fruity undo`) reverts them,
 and an open Studio window updates live.
+
+## Added in 0.43.0
+
+| Route | What it does |
+| --- | --- |
+| `GET /mixer/mic` | Hearing yourself: the microphone through a mixer track's effects, to the speakers. `{"on", "track", "mic", "name", "gain", "state", "level", "ms", "why"}`. Cheap enough to ask ten times a second. With `?list=1` also `mics`: `[{"id", "name"}]`, the computer's usual one first. |
+| `POST /mixer/mic` | `{"on"?, "track"?, "mic"?, "gain"?}`. `track` is the mixer's own number, 0 the master; while it is on, another track takes it over. `mic` is an `id` from `mics` or a name, also as a browser writes it; `""` is the computer's usual one. `gain` in dB, -40 to 24. Answers as `GET` does, with `mics`. |
+
+`state` is `off`, `opening`, `on`, or what went wrong: `howl` (it began to howl), `moved` (the sound went to
+other speakers), `none` (no microphone), `denied`
+(the computer doesn't allow it) or `lost`. After any of those five `on` is false, the microphone is closed, and
+`why` says in a sentence what to do. `why` is also there when FL Studio plays the song, when the track went away, and, while it is on,
+when the chosen microphone isn't there and the usual one is used. `level` is the loudest since the last look, 0 to 1,
+`ms` the time from the microphone to the speakers, and `mic` is `""` for the usual microphone.
+
+It is never saved in a song and never in an export. It is off at the start, and goes off when another song is opened, when its
+track goes, when FL Studio plays, and when the last window or page closes. The chosen microphone and its gain are
+remembered.
 
 ## Added in 0.29.0
 

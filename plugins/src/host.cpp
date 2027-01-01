@@ -5,6 +5,8 @@
 #include <audioclient.h>
 #include <avrt.h>
 #include <mmdeviceapi.h>
+#include <mmsystem.h>
+#include <mmreg.h>
 #include <propsys.h>
 #else
 #include <AudioToolbox/AudioToolbox.h>
@@ -77,6 +79,8 @@ struct Bus {
     std::vector<Late> dry;  // beside each effect: what isn't mixed in
     Late late;
     int own = 0, in = 0;    // samples its effects take, and the slowest channel into it
+    int wait = 0;           // and how long it waits for the slowest of the others
+    bool fed = false;       // some channel goes into it
 };
 struct Event { double beat, len; int track, key; float vel; };
 struct Curve {  // automation: one thing that moves with the song, straight from point to point
@@ -291,27 +295,44 @@ int stride(const Rack& k, int n) {
     for (size_t i = k.at; i < k.notes.size() && (k.notes[i].beat - k.beat) * spb < n; i++) at(k.notes[i].beat);
     return n;
 }
+#include "mic.h"
+bool hears = false;            // the microphone is in this block
+std::vector<Engine*> hurried;  // the effects it goes through, asked for their shortest wait
+bool rested = false;           // the rack was emptied: the track the microphone goes into comes back in a moment
 void line_up(Rack& k) {  // plugins that look ahead are late: everything else waits for the slowest
     for (Bus& u : k.buses) {
-        u.own = u.in = 0;
+        u.own = u.in = u.wait = 0, u.fed = false;
         for (Engine* e : u.fx) u.own += e->latency();
     }
-    for (Track& x : k.tracks) if (x.play) {
+    for (Track& x : k.tracks) if (x.play || x.wave) {
         Bus& u = k.buses[(size_t)x.bus < k.buses.size() ? x.bus : 0];
-        u.in = std::max(u.in, x.play->latency());
+        u.fed = true;
+        if (x.play) u.in = std::max(u.in, x.play->latency());
     }
     int most = k.buses[0].in;
-    for (size_t i = 1; i < k.buses.size(); i++) most = std::max(most, k.buses[i].in + k.buses[i].own);
+    // a track with no channel on it has nothing the others could wait for, and doesn't wait itself:
+    // whoever hears themselves there hears it at once. In a file it's as it always was
+    for (size_t i = 1; i < k.buses.size(); i++) if (k.buses[i].fed || live.aside) most = std::max(most, k.buses[i].in + k.buses[i].own);
+    for (size_t i = 1; i < k.buses.size(); i++) if (k.buses[i].fed || live.aside) k.buses[i].wait = most - k.buses[i].in - k.buses[i].own;
     k.buses[0].in = most, k.lag = most + k.buses[0].own;
 }
 void lay_out(Rack& k) {  // room for that, before anything plays
     line_up(k);
     for (Track& x : k.tracks) if (x.play || x.wave) x.late.size(k.buses[(size_t)x.bus < k.buses.size() ? x.bus : 0].in - (x.play ? x.play->latency() : 0));
     for (Bus& u : k.buses) {
-        if (&u != &k.buses[0]) u.late.size(k.buses[0].in - u.in - u.own);
+        if (&u != &k.buses[0]) u.late.size(u.wait);
         for (size_t j = 0; j < u.fx.size(); j++) u.dry[j].size(u.fx[j]->latency());
     }
     k.clicks.size(k.lag);
+}
+// The effects the microphone goes through hurry, and no others. `hurried` is the one list of them
+void hasten(Rack& k) {
+    std::vector<Engine*> now;
+    if (!live.aside && mic.bus >= 0) for (int i : {mic.bus.load(), 0}) if (i < (int)k.buses.size())
+        for (Engine* e : k.buses[i].fx) if (std::find(now.begin(), now.end(), e) == now.end()) now.push_back(e);
+    for (Engine* e : hurried) if (std::find(now.begin(), now.end(), e) == now.end()) e->hurry(false);
+    for (Engine* e : now) if (std::find(hurried.begin(), hurried.end(), e) == hurried.end()) e->hurry(true);
+    hurried = std::move(now);
 }
 struct Moment {  // what the crew works on: every channel first, then every mixer track but the master
     Rack& k;
@@ -390,6 +411,17 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
             x.peak = std::fmax(x.peak, std::fmax(std::fabs(p), std::fabs(q)));
         }
     }
+    if (hears) {
+        float m[64];
+        const int i = mic.at;
+        const bool there = i >= 0 && i < (int)k.buses.size() && !rested;
+        mic.after = there ? (float)((i ? k.buses[i].own + k.buses[i].wait : 0) + k.buses[0].own) / (float)live.rate : 0;
+        mic.read(m, n);
+        if (there) {
+            Bus& u = k.buses[i];
+            for (int s = 0; s < n; s++) u.l[s] += m[s], u.r[s] += m[s];
+        } else if (i >= 0) mic.g = 0;  // that track isn't there yet: then it comes in softly
+    }
     many = 0;
     for (int i = 1; i < (int)k.buses.size(); i++) {
         Bus& u = k.buses[i];
@@ -402,7 +434,7 @@ void song(Rack& k, float* l, float* r, int n) {  // adds the whole rack, n <= 64
     for (size_t i = k.buses.size(); i--;) {  // the master, 0, comes last
         Bus& u = k.buses[i];
         if (!i) effects(u, n, t);
-        if (i) u.late.run(u.l.data(), u.r.data(), n, k.buses[0].in - u.in - u.own);
+        if (i) u.late.run(u.l.data(), u.r.data(), n, u.wait);
         float gl = u.vol, gr = u.vol, off = std::fabs(u.pan);
         if (off > 0) {  // the far side goes, the near one hardly changes
             float away = 1.41421f * std::cos((1 + off) * .785398f), close = 1 + .25f * off * (1 - off);
@@ -451,7 +483,7 @@ float soft(float x) {  // nothing louder than full, and no hard edge on the way 
 // play along by themselves
 bool silent() {
     Rack& k = live.rack;
-    if (k.on || k.moved || k.cut > 0 || live.aside) return false;
+    if (k.on || k.moved || k.cut > 0 || live.aside || mic.on()) return false;
     if (live.play) {
         double tail = std::max(live.play->tail(), live.through ? live.through->tail() : 0.);
         if (!live.phrase.empty() || !live.play->rests() || (live.through && !live.through->rests()) || live.hush <= (int64_t)((tail + 1) * live.rate)) return false;
@@ -462,7 +494,8 @@ bool silent() {
     return k.tick.amp <= .0005f;
 }
 
-void block(float* l, float* r, int n) {
+// more, waited, patience: only for the microphone, see Mic::begin
+void block(float* l, float* r, int n, int more = 0, float waited = 0, float patience = 0) {
     std::memset(l, 0, n * sizeof(float)), std::memset(r, 0, n * sizeof(float));
     std::lock_guard hold(live.lock);
     if (silent()) {  // a moment more, for what is held back behind plugins that look ahead
@@ -470,15 +503,17 @@ void block(float* l, float* r, int n) {
         live.quiet += n;
     } else live.quiet = 0;
     alone = live.load > .6f ? 0 : ticks() + (int64_t)(n / live.rate * .35 * ticks_a_second());
-    if (!live.rack.tracks.empty()) for (int i = 0, m; i < n; i += m) {
+    if ((hears = !live.aside && mic.on())) mic.begin(n, live.rate, more, waited, patience);
+    const bool any = !live.rack.tracks.empty() || hears;
+    if (any) for (int i = 0, m; i < n; i += m) {
         m = stride(live.rack, std::min(64, n - i));
         song(live.rack, l + i, r + i, m);
     }
-    if (!live.rack.tracks.empty() && !(live.bare && live.aside)) for (int i = 0; i < n; i++) l[i] = soft(l[i]), r[i] = soft(r[i]);
+    if (any && !(live.bare && live.aside)) for (int i = 0; i < n; i++) l[i] = soft(l[i]), r[i] = soft(r[i]);
     if (live.rack.cut > 0) {
         float step = 1.f / (float)(live.rate * .012), g = live.rack.cut;
         for (int i = 0; i < n; i++) l[i] *= g, r[i] *= g, g = std::max(0.f, g - step);
-        if ((live.rack.cut = g) <= 0) clear(live.rack);
+        if ((live.rack.cut = g) <= 0) clear(live.rack), mic.g = 0;
     }
     Timing t{live.tempo, live.beat, !live.phrase.empty()};
     double span = n / live.rate * live.tempo / 60;
@@ -495,7 +530,7 @@ void block(float* l, float* r, int n) {
         }
         float* o[2] = {l, r};
         const float* none[2] = {nullptr, nullptr};
-        if (live.rack.tracks.empty()) {
+        if (!any) {
             live.play->run(none, o, n, t);
             if (live.through) live.through->run((const float* const*)o, o, n, t);
             loud = top(l, r, n);
@@ -513,6 +548,7 @@ void block(float* l, float* r, int n) {
         else live.hush += n;
     }
     live.beat += span;
+    if (hears) mic.came_out(l, r, n);
     crew.rest();
 }
 bool nap() { return live.quiet > (int64_t)(kNap * live.rate); }
@@ -524,8 +560,16 @@ void doze(const std::atomic<bool>& change) {
     live.naps = false;
 }
 
+// The track it goes into is another one, or none: what belongs to that is done when its sound has faded
+void settle() {
+    std::lock_guard hold(live.lock);
+    mic.unsettled = false;
+    if (mic.at != mic.bus) mic.at = mic.bus.load(), mic.g = 0;
+    hasten(live.rack), lay_out(live.rack);
+}
 #ifndef _WIN32
 #include "mac/speakers.h"
+#include "mac/mic.h"
 #else
 struct Changed final : IMMNotificationClient {  // headphones were plugged in, or other speakers chosen
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** o) override {
@@ -561,6 +605,18 @@ bool pick(IMMDeviceEnumerator* all, IMMDevice** dev) {
     }
     return SUCCEEDED(all->GetDefaultAudioEndpoint(eRender, eConsole, dev));
 }
+HANDLE came = CreateEventA(nullptr, FALSE, FALSE, nullptr);  // the microphone has handed something over
+// When its next packet is due in a moment it is waited for: that saves almost a whole one
+float meet(float patience) {
+    if (mic.dev != 2 || mic.made_up || patience <= 0) return 0;
+    const int64_t from = ticks();
+    const uint64_t had = mic.mark;
+    const float due = mic.period - (int32_t)(Mic::us() - (uint32_t)(had >> 32)) * 1e-6f;
+    auto gone = [&] { return (float)((ticks() - from) / (double)ticks_a_second()); };
+    if (due <= -.001f || due >= patience) return 0;
+    for (float much = std::max(0.f, due) + .001f, left; mic.mark == had && (left = much - gone()) > 0;) WaitForSingleObject(came, (DWORD)std::ceil(left * 1000));
+    return gone();
+}
 void speak() {  // the speaker's own thread
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return;
     IMMDeviceEnumerator* all = nullptr;
@@ -572,6 +628,7 @@ void speak() {  // the speaker's own thread
     std::vector<float> l, r;
     LARGE_INTEGER hz, t0, t1;
     QueryPerformanceFrequency(&hz);
+    std::wstring here;  // which speakers these are
     while (all && live.go) {  // again from the start when the speakers change
         live.again = false;
         IMMDevice* dev = nullptr;
@@ -579,7 +636,7 @@ void speak() {  // the speaker's own thread
         IAudioRenderClient* out = nullptr;
         WAVEFORMATEX* f = nullptr;
         HANDLE ready = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-        UINT32 size = 0;
+        UINT32 size = 0, beat = 0;  // beat: what the speakers take at a time
         bool ok = pick(all, &dev) && SUCCEEDED(dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void**)&ac)) && SUCCEEDED(ac->GetMixFormat(&f)) && f->wBitsPerSample == 32 && f->nChannels >= 1;
         if (ok) {
             IAudioClient3* lean = nullptr;
@@ -587,8 +644,15 @@ void speak() {  // the speaker's own thread
             bool quick = SUCCEEDED(ac->QueryInterface(__uuidof(IAudioClient3), (void**)&lean)) && SUCCEEDED(lean->GetSharedModeEnginePeriod(f, &usual, &step, &least, &most)) &&
                          SUCCEEDED(lean->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK, least, f, nullptr));
             if (lean) lean->Release();
+            REFERENCE_TIME every = 0;
+            beat = quick ? least : SUCCEEDED(ac->GetDevicePeriod(&every, nullptr)) ? (UINT32)(every * 1e-7 * f->nSamplesPerSec + .5) : 0;
             ok = quick || SUCCEEDED(ac->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, 200000, 0, f, nullptr));
             ok = ok && SUCCEEDED(ac->SetEventHandle(ready)) && SUCCEEDED(ac->GetBufferSize(&size)) && SUCCEEDED(ac->GetService(__uuidof(IAudioRenderClient), (void**)&out));
+        }
+        LPWSTR name = nullptr;
+        if (ok && SUCCEEDED(dev->GetId(&name)) && name) {
+            if (!here.empty() && here != name) mic.elsewhere();
+            here = name, CoTaskMemFree(name);
         }
         if (ok) {
             {
@@ -601,20 +665,39 @@ void speak() {  // the speaker's own thread
                 lay_out(live.rack);
             }
             l.resize(size), r.resize(size), ac->Start(), live.works = true, live.wait = size * 1000.f / f->nSamplesPerSec;
+            // Someone hears themselves: not the whole buffer is kept full then, only what is taken at a
+            // time and a little. Should that be too little three times in ten seconds, it is full again
+            UINT32 aim = size;
+            int missed = 0;
+            int64_t last = 0;
+            bool quickly = false, busy = false, full_up = false;  // busy: no time to wait for a packet. full_up: nor to go without a reserve
             while (live.go && !live.again) {
                 if (nap()) {
-                    ac->Stop(), doze(live.again), live.quiet = 0;
+                    ac->Stop(), doze(live.again), live.quiet = 0, aim = size;
                     if (!live.go || live.again || FAILED(ac->Reset()) || FAILED(ac->Start())) break;
                 }
                 if (WaitForSingleObject(ready, 500) != WAIT_OBJECT_0) break;
                 UINT32 full = 0;
                 BYTE* to = nullptr;
                 if (FAILED(ac->GetCurrentPadding(&full))) break;
-                UINT32 n = size - full;
-                if (!n) continue;
+                int more = 0;
+                float waited = 0, patience = 0;
+                if (bool sings = mic.on() && beat; sings || quickly) {
+                    if (sings != quickly) quickly = sings, missed = 0, sings ? timeBeginPeriod(1) : timeEndPeriod(1);
+                    if (!full && aim < size) missed = ticks() - last > 10 * ticks_a_second() ? 1 : missed + 1, last = ticks();
+                    busy = live.load > (busy ? .25f : .4f), full_up = live.load > (full_up ? .4f : .6f);
+                    UINT32 keep = sings && missed < 3 && !full_up ? std::min(size, beat + std::max(beat / 8, (UINT32)f->nSamplesPerSec / 800)) : size;
+                    if (keep != aim && sings && mic.flows) more = keep > aim ? 1 : -1, aim += more;
+                    else if (keep != aim) aim = keep, more = (int)(aim - full) - (int)beat;
+                    if (sings && aim > full && aim < size && !busy) waited = meet(patience = std::min(Mic::PATIENCE, .3f * beat / f->nSamplesPerSec));
+                    mic.ahead = full / (float)f->nSamplesPerSec;
+                    live.wait = aim * 1000.f / f->nSamplesPerSec;
+                }
+                if (aim <= full) continue;
+                UINT32 n = aim - full;
                 if (FAILED(out->GetBuffer(n, &to))) break;
                 QueryPerformanceCounter(&t0);
-                block(l.data(), r.data(), (int)n);
+                block(l.data(), r.data(), (int)n, more, waited, patience);
                 QueryPerformanceCounter(&t1);
                 float used = (float)((t1.QuadPart - t0.QuadPart) * (double)f->nSamplesPerSec / hz.QuadPart / n), old = live.load;
                 live.load = old + (used - old) * (used > old ? .2f : .02f);
@@ -623,6 +706,7 @@ void speak() {  // the speaker's own thread
                     for (int c = 0; c < f->nChannels; c++) *o++ = c == 0 ? l[i] * g : c == 1 ? r[i] * g : 0;
                 out->ReleaseBuffer(n, 0);
             }
+            if (quickly) timeEndPeriod(1);
             ac->Stop(), live.works = false;
         } else Sleep(400);
         if (out) out->Release();
@@ -635,17 +719,185 @@ void speak() {  // the speaker's own thread
     if (fast) AvRevertMmThreadCharacteristics(fast);
     CoUninitialize();
 }
+// The microphone: shared with everyone, and as often as Windows hands it over
+struct Plugs final : IMMNotificationClient {  // one was plugged in or pulled out, or another is the usual one now
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** o) override {
+        if (id == __uuidof(IUnknown) || id == __uuidof(IMMNotificationClient)) return *o = this, S_OK;
+        return *o = nullptr, E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow flow, ERole role, LPCWSTR) override { return flow == eCapture && role == eConsole ? look(nullptr) : S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR id, DWORD) override { return look(id); }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override { return S_OK; }
+    HRESULT look(LPCWSTR id) {
+        std::lock_guard hold(mic.which);
+        if (mic.dev != 2 || (id ? mic.want == id : mic.want.empty())) mic.again = true, mic.call.notify_all();
+        return S_OK;
+    }
+};
+struct Listener {
+    IMMDeviceEnumerator* all = nullptr;
+    HANDLE ready = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+    Plugs plugs;
+    Sides sides;
+    bool begin() {
+        if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) || FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&all))) return false;
+        all->RegisterEndpointNotificationCallback(&plugs);
+        DWORD task = 0;
+        AvSetMmThreadCharacteristicsA("Pro Audio", &task);
+        return true;
+    }
+    void end() { if (all) all->UnregisterEndpointNotificationCallback(&plugs); }
+    static bool reads(const WAVEFORMATEX* f) {  // the one kind of numbers that is read as it comes
+        const WORD tag = f->wFormatTag == WAVE_FORMAT_EXTENSIBLE && f->cbSize >= 22 ? (WORD)((const WAVEFORMATEXTENSIBLE*)f)->SubFormat.Data1 : f->wFormatTag;
+        return tag == WAVE_FORMAT_IEEE_FLOAT && f->wBitsPerSample == 32;
+    }
+    // One device from when it opens until it is let go. What came of it: 1 it ran, or why it didn't
+    template <class Stays> int run(Stays stays) {
+        std::wstring want;
+        {
+            std::lock_guard hold(mic.which);
+            want = mic.want;
+        }
+        IMMDevice* dev = nullptr;
+        IAudioClient* ac = nullptr;
+        IAudioCaptureClient* in = nullptr;
+        WAVEFORMATEX* f = nullptr;
+        DWORD state = 0;
+        HRESULT h = want.empty() ? all->GetDefaultAudioEndpoint(eCapture, eConsole, &dev) : all->GetDevice(want.c_str(), &dev);
+        int came_of = -3;
+        if (FAILED(h) || FAILED(dev->GetState(&state)) || state != DEVICE_STATE_ACTIVE) came_of = want.empty() ? -1 : -3, h = E_FAIL;
+        else if (SUCCEEDED(h = dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void**)&ac)) && SUCCEEDED(h = ac->GetMixFormat(&f)) && f->nChannels >= 1) {
+            const DWORD how = AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
+            double every = .01;
+            IAudioClient3* lean = nullptr;
+            UINT32 usual, step, least, most;
+            WAVEFORMATEX* now = nullptr;
+            bool quick = reads(f) && SUCCEEDED(ac->QueryInterface(__uuidof(IAudioClient3), (void**)&lean)) && SUCCEEDED(lean->GetSharedModeEnginePeriod(f, &usual, &step, &least, &most));
+            if (quick && (h = lean->InitializeSharedAudioStream(how, least, f, nullptr)) == AUDCLNT_E_ENGINE_PERIODICITY_LOCKED && SUCCEEDED(lean->GetCurrentSharedModeEnginePeriod(&now, &least)))
+                h = lean->InitializeSharedAudioStream(how, least, f, nullptr);  // another program has chosen already
+            quick = quick && SUCCEEDED(h);
+            if (now) CoTaskMemFree(now);
+            if (lean) lean->Release();
+            if (quick) every = least / (double)f->nSamplesPerSec;
+            else if (h != E_ACCESSDENIED) {
+                ac->Release(), ac = nullptr;  // one that was refused once isn't asked again
+                if (SUCCEEDED(h = dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void**)&ac))) {
+                    if (!reads(f)) {  // Windows makes of it what we read
+                        int ch = std::min<int>(2, f->nChannels);
+                        *f = {WAVE_FORMAT_IEEE_FLOAT, (WORD)ch, f->nSamplesPerSec, f->nSamplesPerSec * 4 * ch, (WORD)(4 * ch), 32, 0};
+                        h = ac->Initialize(AUDCLNT_SHAREMODE_SHARED, how | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, 200000, 0, f, nullptr);
+                    } else h = ac->Initialize(AUDCLNT_SHAREMODE_SHARED, how, 200000, 0, f, nullptr);
+                    REFERENCE_TIME t = 0;
+                    if (SUCCEEDED(h) && SUCCEEDED(ac->GetDevicePeriod(&t, nullptr)) && t > 0) every = t * 1e-7;
+                }
+            }
+            if (SUCCEEDED(h) && SUCCEEDED(h = ac->SetEventHandle(ready)) && SUCCEEDED(h = ac->GetService(__uuidof(IAudioCaptureClient), (void**)&in)) && SUCCEEDED(h = ac->Start())) {
+                const int ch = f->nChannels, hz = (int)f->nSamplesPerSec;
+                sides.begin(ch), mic.before = 0, mic.begins(hz, every), mic.dev = 2, live.wake();
+                float lay = 0;
+                int still = 0;
+                while (stays() && !mic.again) {
+                    if (WaitForSingleObject(ready, 500) != WAIT_OBJECT_0) {  // a Bluetooth one may take seconds to begin. One that never does isn't there
+                        if (came_of == 1 || ++still >= 6) break;
+                        continue;
+                    }
+                    UINT32 n = 0;
+                    while (SUCCEEDED(h = in->GetNextPacketSize(&n)) && n) {
+                        BYTE* data = nullptr;
+                        DWORD flags = 0;
+                        UINT64 when = 0;
+                        if (FAILED(h = in->GetBuffer(&data, &n, &flags, nullptr, &when))) break;
+                        const float* x = flags & AUDCLNT_BUFFERFLAGS_SILENT ? nullptr : (const float*)data;
+                        const float* one = sides.take((int)n, hz, [&](int c, int i) { return x ? x[i * ch + c] : 0.f; });
+                        mic.wrote(one, (int)n, Mic::us());
+                        if (!(flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) && when) {  // how long its newest sound was under way
+                            float s = (float)(ticks() / (double)ticks_a_second() - when * 1e-7 - n / (double)hz);
+                            if (s >= 0 && s < .5f) lay += (s - lay) * (lay ? .02f : 1.f), mic.before = lay;
+                        }
+                        in->ReleaseBuffer(n), SetEvent(came), came_of = 1;
+                    }
+                    if (FAILED(h)) break;
+                }
+                if (mic.again || !stays()) came_of = 1;  // it wasn't its fault
+                ac->Stop();
+            }
+        }
+        if (h == E_ACCESSDENIED) came_of = -2;
+        if (in) in->Release();
+        if (ac) ac->Release();
+        if (dev) dev->Release();
+        if (f) CoTaskMemFree(f);
+        return came_of;
+    }
+};
 #endif
 }  // namespace
+static void speaker(bool on, bool look = false);
+namespace {
+// The microphone's own thread: from the first time it is switched on. It has the device, and does
+// what would hold up whoever switches it
+void attend() {
+    Listener it;
+    const bool able = it.begin();
+    int asked = -1, ran = 0;
+    int64_t lost = 0;
+    for (;;) {
+        {
+            std::unique_lock hold(mic.which);
+            mic.call.wait(hold, [] { return mic.wants() || mic.unsettled || mic.leave; });
+        }
+        if (mic.leave) return it.end(), mic.gone = true, (void)0;
+        if (asked != mic.asked) asked = mic.asked, lost = ticks(), ran = 0;
+        int came_of = 0;
+        if (mic.wants()) {
+            mic.again = false;
+            if (mic.dev >= 0) mic.dev = 1;
+            came_of = !able ? -3 : it.run([&] {  // it stays open: also while its sound fades away
+                if (mic.unsettled && mic.bus >= 0 && mic.settled()) settle();
+                return mic.wants() || (mic.bus < 0 && !mic.settled());
+            });
+        }
+        if (mic.unsettled) {
+            while (!mic.settled()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            settle();
+            if (mic.bus < 0) speaker(false, true);
+        }
+        if (!mic.wants()) { mic.dev = 0; continue; }
+        if (asked != mic.asked) continue;
+        if (came_of == 1) ran = 1, lost = ticks(), mic.dev = 1;  // another one was chosen, or it went: again, at once
+        else if (came_of) {
+            // not there for a moment is no reason to give up. Not allowed is
+            if (came_of == -2) mic.dev = -2;
+            else if (ticks() - lost > ticks_a_second() * (ran || came_of == -3 ? 5 : 1)) mic.dev = ran ? -3 : came_of;
+            else mic.dev = 1;
+        } else continue;
+        std::unique_lock hold(mic.which);
+        mic.call.wait_for(hold, std::chrono::milliseconds(came_of == 1 ? 30 : 300), [&] { return mic.again || !mic.wants() || mic.asked != asked; });
+    }
+}
+}  // namespace
 
-static void speaker(bool on) {
+// look: only what sounds here decides, as it is now
+static void speaker(bool on, bool look) {
     static std::mutex one;
     std::lock_guard hold(one);
+    if (look) {
+        std::lock_guard song(live.lock);
+        on = !live.rack.tracks.empty() || live.play || live.through;
+    }
+    if (mic.bus >= 0) on = true;
 #ifndef _WIN32  // a program that ends while it plays: the speakers go quiet first, or its end is a crash
-    static const int quits = std::atexit([] { speaker(false); });
+    static const int quits = std::atexit([] {
+        mic.bus = -1, mic.leave = true, mic.tell(), speaker(false);
+        for (int i = 0; i < 100 && mic.lives && !mic.gone; i++) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    });
     (void)quits;
 #endif
-    if (live.aside) on = false;
+    if (live.aside || mic.trial > 0) on = false;
     if (on && !live.go) live.go = true, live.th = std::thread(speak);
     if (!on && live.go) live.go = false, live.wake(), live.th.join();
 }
@@ -665,6 +917,12 @@ API Unit* lang_open(const wchar_t* path, const char* cid, double rate, char* why
     Unit* u = new Unit;
     u->e.reset(e), u->rate = rate;
     return u;
+}
+static void again_at(double rate) {  // everything at this rate, under the lock
+    live.rate = rate;
+    for (Track& x : live.rack.tracks) if (x.play) x.play->prepare(rate);
+    for (Bus& u : live.rack.buses) for (Engine* e : u.fx) e->prepare(rate);
+    hasten(live.rack), lay_out(live.rack);
 }
 API const char* lang_describe() {
     static std::string all = describe();
@@ -692,6 +950,7 @@ API void lang_free(Unit* u) {
     std::lock_guard hold(live.lock);
     if (live.play == u->e.get()) live.play = nullptr, live.phrase.clear(), live.ends.clear();
     if (live.through == u->e.get()) live.through = nullptr;
+    std::erase(hurried, u->e.get());
     for (Curve& c : live.rack.curves) if (c.what == u->e.get()) c.what = nullptr;
     for (Track& x : live.rack.tracks) if (x.play == u->e.get()) x.play = nullptr;
     for (Bus& b : live.rack.buses)
@@ -763,11 +1022,11 @@ API void lang_live(Unit* play, Unit* through) {
     }
     speaker(play || through || !live.rack.tracks.empty());
 }
-// The speakers there are, a line each: its id, a tab, its name
-API int lang_speakers(char* to, int room) {
+// The devices there are, a line each: its id, a tab, its name. Microphones: the usual one comes first
+static int listed(bool mics, char* to, int room) {
     std::string s;
 #ifndef _WIN32
-    for (AudioObjectID d : devices()) {
+    for (AudioObjectID d : mics ? microphones() : devices()) {
         std::string id = called(d, kAudioDevicePropertyDeviceUID), name = called(d, kAudioObjectPropertyName);
         for (std::string* x : {&id, &name}) for (char& c : *x) if (c == '\t' || c == '\n') c = ' ';
         if (!id.empty() && name != "FruityLang listens") s += (s.empty() ? "" : "\n") + id + "\t" + name;
@@ -783,20 +1042,28 @@ API int lang_speakers(char* to, int room) {
     IMMDeviceEnumerator* all = nullptr;
     IMMDeviceCollection* some = nullptr;
     UINT many = 0;
-    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&all)) && SUCCEEDED(all->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &some))) some->GetCount(&many);
+    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&all)) && SUCCEEDED(all->EnumAudioEndpoints(mics ? eCapture : eRender, DEVICE_STATE_ACTIVE, &some))) some->GetCount(&many);
+    LPWSTR usual = nullptr;
+    if (IMMDevice* d = nullptr; mics && all && SUCCEEDED(all->GetDefaultAudioEndpoint(eCapture, eConsole, &d))) d->GetId(&usual), d->Release();
     for (UINT i = 0; i < many; i++) {
         IMMDevice* d = nullptr;
         IPropertyStore* p = nullptr;
         LPWSTR id = nullptr;
+        std::string before;
         PROPVARIANT v;
         PropVariantInit(&v);
         const PROPERTYKEY name{{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 14};
-        if (SUCCEEDED(some->Item(i, &d)) && SUCCEEDED(d->GetId(&id)) && SUCCEEDED(d->OpenPropertyStore(STGM_READ, &p)) && SUCCEEDED(p->GetValue(name, &v)) && v.vt == VT_LPWSTR) s += s.empty() ? "" : "\n", say(id), s += "\t", say(v.pwszVal);
+        if (SUCCEEDED(some->Item(i, &d)) && SUCCEEDED(d->GetId(&id)) && SUCCEEDED(d->OpenPropertyStore(STGM_READ, &p)) && SUCCEEDED(p->GetValue(name, &v)) && v.vt == VT_LPWSTR) {
+            if (usual && !wcscmp(usual, id)) before.swap(s);
+            s += s.empty() ? "" : "\n", say(id), s += "\t", say(v.pwszVal);
+            if (!before.empty()) s += "\n" + before;
+        }
         PropVariantClear(&v);
         if (p) p->Release();
         if (id) CoTaskMemFree(id);
         if (d) d->Release();
     }
+    if (usual) CoTaskMemFree(usual);
     if (some) some->Release();
     if (all) all->Release();
     if (com) CoUninitialize();
@@ -804,6 +1071,7 @@ API int lang_speakers(char* to, int room) {
     if (to && room > 0) snprintf(to, room, "%s", s.c_str());
     return (int)s.size();
 }
+API int lang_speakers(char* to, int room) { return listed(false, to, room); }
 API void lang_speaker(const wchar_t* id) {  // play on these, or (none) on what Windows has chosen
     std::lock_guard hold(live.which);
     std::wstring want = id ? id : L"";
@@ -838,6 +1106,88 @@ API int lang_own(float* to, int room, uint64_t* at) {  // what went to the speak
 #endif
 API int lang_works() { return live.works; }
 API void lang_loud(float gain) { live.gain = gain; }
+
+// ── the microphone into a mixer track ──
+API int lang_mics(char* to, int room) { return listed(true, to, room); }
+// Into this track, before its effects: 0 is the master, below 0 it is off. Comes back at once: the
+// device is opened, and let go again, by the microphone's own thread
+API void lang_mic(int bus, const wchar_t* id) {
+    static std::mutex one;
+    std::lock_guard alone_here(one);
+    sinc();  // worked out here, not while music plays
+    if (bus >= 0) {
+        std::lock_guard hold(mic.which);
+        std::wstring want = id ? id : L"";
+        if (want != mic.want) mic.want = want, mic.again = true;
+        if (mic.bus < 0 || mic.howled || mic.dev < 0) mic.asked++, mic.dry = 0, mic.dev = mic.dev == 2 ? 2 : 1;
+    }
+    {
+        std::lock_guard hold(live.lock);
+        Rack& k = live.rack;
+        for (Bus& u : k.buses) u.l.resize(64), u.r.resize(64), u.dry.resize(u.fx.size());
+        if (bus >= 0) mic.calm_down();
+        const bool other = mic.bus != std::max(-1, bus);
+        mic.bus = std::max(-1, bus), mic.since = ticks();
+        if (mic.g <= 0 && bus >= 0) mic.at = bus;
+        // where nothing sounds there is nothing to wait for
+        if (bus >= 0 && (mic.at == bus || mic.trial > 0 || !live.works)) hasten(k), lay_out(k);
+        else if (mic.trial > 0) hasten(k), lay_out(k);
+        else if (other) mic.unsettled = true;
+        live.wake();
+    }
+    if (bus >= 0) speaker(true);
+    static std::once_flag first;
+    if (mic.trial <= 0) std::call_once(first, [] { mic.lives = true, std::thread(attend).detach(); });
+    mic.tell();
+}
+API void lang_mic_gain(float gain) { mic.gain = std::isfinite(gain) ? std::clamp(gain, 0.f, 64.f) : 1.f; }
+// how it goes: 0 off, 1 opening, 2 on, 3 it howled, 4 other speakers play now, -1 no microphone, -2 not allowed, -3 lost; the
+// loudest since the last look; ms from the microphone to the speakers; how often it ran dry
+API void lang_mic_state(float* to) {
+    const int bus = mic.bus, dev = mic.dev;
+    to[0] = bus < 0 ? 0.f : mic.howled ? mic.away ? 4.f : 3.f : mic.made_up ? 2.f : dev ? (float)dev : 1.f;
+    to[1] = mic.peak.exchange(0), to[2] = 0, to[3] = (float)mic.dry;
+    if (bus >= 0 && mic.flows) to[2] = (mic.wait + mic.before + mic.after) * 1000;
+}
+// For tests: this sound instead of any device, once. It goes on as silence. None: the real one again
+API void lang_mic_fake(const float* mono, int n, double rate) {
+    mic.made_up = mono && n > 0 && rate > 0;
+    for (int i = 0; i < 200 && mic.dev == 2; i++) {  // the real one lets go first
+        mic.again = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    std::lock_guard hold(live.lock);
+    mic.fake.s.assign(mono, mono + (mic.made_up ? n : 0)), mic.fake.played.assign(1 << 16, 0);
+    mic.fake.rate = rate, mic.fake.time = 0, mic.fake.sent = mic.fake.packets = 0, mic.fake.ring1 = mic.fake.ring2 = mic.fake.ring3 = 0, mic.fake.dice = 1, mic.mark = 0;
+    // a device says a round number, and its clock is a little off
+    double said = rate;
+    for (double x : {8000., 16000., 22050., 24000., 32000., 44100., 48000., 88200., 96000., 192000.}) if (std::fabs(rate / x - 1) < .01) said = x;
+    mic.begins(said, mic.fake.packet);
+}
+// For tests: a device's channels as one. x: n times ch samples, handed over `packet` at a time
+API void lang_mic_sides(const float* x, int n, int ch, double rate, int packet, float* to) {
+    Sides s;
+    s.begin(ch);
+    for (int at = 0, m; at < n; at += m) {
+        m = std::min(packet, n - at);
+        const float* one = s.take(m, rate, [&](int c, int i) { return x[(at + i) * ch + c]; });
+        std::copy(one, one + m, to + at);
+    }
+}
+// For tests: no speakers, `lang_render` pulls at this rate with the microphone in it. 0: as before.
+// Before lang_mic_fake. packet, jitter: ms between two packets of the made-up microphone, and how late one may be. room,
+// away: how much of what comes out it hears again, and ms until then. how: 1 its sound goes round
+// and round, 2 a packet that is due in a moment isn't waited for, 4 the room has one pitch of its own
+API void lang_mic_trial(double rate, double packet, double jitter, double room, double away, int how) {
+    mic.trial = rate > 0 ? rate : 0;
+    if (rate > 0) speaker(false), mic.ahead = 0;  // nor what the real ones had kept
+    {
+        std::lock_guard hold(live.lock);
+        mic.fake.packet = packet > 0 ? packet / 1000 : .01, mic.fake.jitter = jitter / 1000, mic.fake.room = room, mic.fake.away = away / 1000, mic.fake.round = how & 1, mic.fake.hurries = (how & 2) != 0, mic.fake.rings = (how & 4) != 0;
+        if (rate > 0) again_at(rate);
+    }
+    if (rate <= 0) speaker(false, true);
+}
 // notes: (beat, length, key, velocity) each; none stops it
 API void lang_phrase(const float* notes, int many, double beats, double tempo, int once) {
     std::lock_guard hold(live.lock);
@@ -884,7 +1234,7 @@ API void lang_rack(const TrackIn* t, int tracks, const BusIn* b, int buses) {
         }
         for (Bus& u : k.buses) u.l.resize(64), u.r.resize(64), u.dry.resize(u.fx.size());
         k.moved = false;  // the levels are as given: the automation sets its own again
-        lay_out(k), live.wake();
+        rested = !buses, hasten(k), lay_out(k), live.wake();
     }
     speaker(tracks || live.play || live.through);
 }
@@ -962,11 +1312,16 @@ API void lang_bare(int on) { live.bare = on != 0; }
 // from now on `lang_render` alone pulls the music, at this rate. 0: the speakers have it again
 API void lang_rate(double rate) {
     live.aside = rate > 0;
-    if (rate <= 0) return;
+    if (rate <= 0) {  // whoever hears themselves goes on
+        if (mic.bus < 0) return;
+        {
+            std::lock_guard hold(live.lock);
+            mic.g = 0, mic.trial > 0 ? again_at(mic.trial) : (hasten(live.rack), lay_out(live.rack));
+        }
+        return speaker(true);
+    }
     speaker(false);
     std::lock_guard hold(live.lock);
-    live.rate = rate;
-    for (Track& x : live.rack.tracks) if (x.play) x.play->prepare(rate);
-    for (Bus& u : live.rack.buses) for (Engine* e : u.fx) e->prepare(rate);
-    lay_out(live.rack);
+    hasten(live.rack);  // no one is heard in a file: its effects take their time
+    again_at(rate);
 }

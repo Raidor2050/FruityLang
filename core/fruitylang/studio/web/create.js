@@ -164,6 +164,8 @@ async function crDoNow(cmd, heard = "") {
   }
   switch (cmd.do) {
     case "screen": return pmGo(cmd.what, small);
+    case "pitch": return crPitch(cmd, small, heard, m, chans);
+    case "hear": return crHear(cmd, small);
     case "tuneup": return knTune(cmd.tip);
     case "look": return bkLook(cmd.plan || {}, small);
     case "app": return pmApp(cmd, small);
@@ -304,6 +306,28 @@ async function crWhole(cmd, small) {
   crSay("Making a whole beat", small); let r; try { await save(); r = await api("POST", "/create/whole", { pattern: crPat() ? CR.pid : null, genre: cmd.what || "", said: cmd.text || "" }, { quiet: true }); } catch (e) { return crFail(e, small); }
   crKeep(r.pattern); r.added.forEach((a, i) => { crKind(a.channel, a.part); CR.born[a.channel] = performance.now() + i * 110; }); CR.last = null; CR.model = null; if (r.tempo) await sendTempo(r.tempo); await crPulled(); await crLoop(true, true);
   crSay(`${r.label}: ${r.groove}`, [small, r.key, `${Math.round(+$("#bpm").value || 120)} BPM`, r.chords.slice(0, 8).join(" ")].filter(Boolean).join("  ·  "), crBack(["Another one", async () => { await crDo({ do: "undo" }); crDo({ ...cmd, what: cmd.what || r.genre }); }], ["Send this loop", () => crDo({ do: "send", hints: ["only"] })]));
+}
+/** Your recorded voice through Pitch, on its mixer track (studio/pitching.py). Words a written vocal
+ *  part understands too go to that one when nobody has sung yet. */
+async function crPitch(cmd, small, heard, m, chans) {
+  const plan = cmd.plan || {}, loop = !PM.on && crPat(), other = cmd.part && cmd.part !== "vocal"; let channels = [], r;
+  if (other) {
+    channels = loop ? chans(cmd.part) : []; if (!channels.length) channels = Object.keys(P.rack).map(Number).filter(c => crGuess(c) === cmd.part);
+    if (!channels.length) return crSay(`No ${(cmd.label || cmd.part).toLowerCase()} here`, small);
+  }
+  const written = !!loop && (m ? m.parts : []).some(pt => !pt.voice && chans("vocal").includes(pt.ch));
+  try { await save(); r = await api("POST", "/create/change", { do: "pitch", plan, channels, written, ...(loop ? { pattern: CR.pid } : {}) }, { quiet: true }); } catch (e) { return crFail(e, small); }
+  if (r.none) return r.instead && plan.instead ? crDoNow(plan.instead, heard) : crSay(r.said, small, [["Record my voice", () => sgStart()]]);
+  await crPulled(); if (loop) crLoop(true); return crSay(r.said, [small, r.small].filter(Boolean).join("  ·  "), crBack(...r.do.map(b => [b.label, () => crTyped(b.say, true)])));
+}
+/** Hear yourself through the mixer: on the track that was said, or the newest take's (hearme.js). */
+async function crHear(cmd, small) {
+  if (typeof hmStart !== "function") return crSay("Hearing yourself through the mixer isn't here", small);
+  if (cmd.value < 0) { const was = hmLive(); await hmStop(true); return crSay(was ? "Your microphone is off" : "You don't hear yourself now", small || (was ? "" : "To stop me listening, press the microphone")); }
+  const said = (cmd.plan || {}).track, take = Object.keys(P.rack).map(Number).filter(c => sgIs(c) || /^(Voice|Recording) \d/.test((P.rack[c] || {}).name || "")).at(-1), track = said ?? ((P.rack[take] || {}).insert || (hmLive() ? HM.track : 0) || 0);
+  await hmStart(track); const off = [["Stop hearing me", () => crDo({ do: "hear", value: -1 })]];
+  if (hmLive()) return crSay(`You hear yourself on ${hmTrack()}`, small || "Every effect you add there is heard at once", off);
+  return localStorage.hmKnow ? crSay(hmSays() || "The microphone didn't start", small, [["Try again", () => crHear(cmd, "")]], true) : crSay("Put headphones on first", small || "Through speakers the microphone hears itself and howls");
 }
 function crFail(e, small) {
   const fl = /FL's own channels/.test(e.message);

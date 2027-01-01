@@ -1,6 +1,7 @@
 // The sound of one program, or of all of them, straight from the Mac (process taps, macOS 14.2 and
 // up). And answers for what only the PC version has.
 #import <AppKit/AppKit.h>
+#import <AVFoundation/AVFoundation.h>
 #import <CoreAudio/CATapDescription.h>
 #import <CoreAudio/AudioHardwareTapping.h>
 #include <CoreAudio/CoreAudio.h>
@@ -171,6 +172,21 @@ API int lang_tap_read(void* t, float* out, int room) {  // frames
     return n;
 }
 API void lang_tap_close(void* t) { delete (Tap*)t; }
+
+// May we hear the microphone? 1 yes, 0 not decided yet (then the Mac asks, once), -1 no. A Mac that
+// says no doesn't say so to whoever opens it: it only ever hands over silence
+int mac_may_listen() {
+    @autoreleasepool {
+        AVAuthorizationStatus s = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio];
+        if (s == AVAuthorizationStatusAuthorized) return 1;
+        if (s != AVAuthorizationStatusNotDetermined) return -1;
+        // without the line that says what it is for, asking would end the program: then opening it has to ask
+        if (![NSBundle.mainBundle objectForInfoDictionaryKey:@"NSMicrophoneUsageDescription"]) return 1;
+        static std::atomic<bool> asked{false};
+        if (!asked.exchange(true)) [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL){}];
+        return 0;
+    }
+}
 
 const char* resource(int id, size_t& size);
 API const char* lang_scene(size_t* size) { return resource(3, *size); }  // what the plugins look like

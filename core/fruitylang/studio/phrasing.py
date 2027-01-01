@@ -273,7 +273,10 @@ def about_it(t: str) -> Wish | None:
     ):
         return {"do": "section", "part": "breakdown"}
     if re.search(r"\bauto ?tune", t):
-        return {"do": "ask", "what": "There's no autotune here yet"}
+        return {
+            "do": "ask",
+            "what": "I can put a voice or a melody on the right notes. Say “tune my voice” or “tune the lead”",
+        }
     return None
 
 

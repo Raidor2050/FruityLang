@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC, NATIVE, OUT = ROOT / "plugins" / "src", ROOT / "mobile" / "native", ROOT / "build" / "mobile"
-SHARED = ["engine", "defs", "synth", "beat", "dopamine", "fx", "mix", "voicenox"]
+SHARED = ["engine", "defs", "synth", "beat", "dopamine", "fx", "mix", "voicenox", "pitch"]
 WORDS = {1: "plugins.txt", 2: "kits.txt", 4: "beats.txt"}
 
 

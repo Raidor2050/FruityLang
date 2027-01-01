@@ -17,7 +17,7 @@ from dataclasses import replace
 from typing import Any, cast
 
 from fruitylang.paths import fruity_home
-from fruitylang.studio import create, knowledge, looks, mainsay, spoken, voices, writes
+from fruitylang.studio import create, knowledge, looks, mainsay, pitching, spoken, voices, writes
 
 Command = create.Command
 _POLITE = re.compile(
@@ -107,7 +107,11 @@ def _teaching(t: str) -> Command | None:
                            " ".join(rest[i:]))  # fmt: skip
             first = order.split()[0] if order else ""
             asked = (
-                _run(order, "", False, "") if first in _STRONG or create.VERBS.match(order) else []
+                _run(order, "", False, "")
+                if first in _STRONG
+                or create.VERBS.match(order)
+                or sung(re.split(r" (?:and|then) ", order)[0])
+                else []
             )
             if asked and all(c.do != "none" for c, _ in asked):
                 return Command("teach", text=t, plan={"say": " ".join(rest[:i]), "do": order})
@@ -251,8 +255,28 @@ def _begins(ws: list[str]) -> tuple[str, int]:
     return "", 0
 
 
+def sung(t: str, main: bool = False) -> Command | None:
+    """About your recorded voice ("make my voice deeper"), or hearing yourself. `instead`: what a
+    written vocal part does with the same words, for a song nobody has sung in."""
+    got = pitching.order(t)
+    if got is None:
+        return None
+    cmd = Command(text=t, **got)
+    if cmd.do == "pitch":
+        with pitching.aside():
+            old = create.on_main(t, t) if main else create.parse(t)
+        how = str(old.plan.get("how") or "") if old.do == "main" else old.do
+        if how in pitching.NOTES or (how == "human" and cmd.plan.get("ask") == "less"):
+            cmd.plan["instead"] = old.as_dict()
+    return cmd
+
+
 def app(t: str) -> Command | None:
-    """What is asked of the app itself: a screen, the picture, the presets, a switch."""
+    """What is asked of the app itself: a screen, the picture, the presets, a switch; and of your
+    recorded voice, which is the same on every screen."""
+    own = sung(t)
+    if own is not None:
+        return own
     to = screen(t)
     if to:
         return Command("screen", what=to, text=t)
@@ -600,6 +624,11 @@ def _run(t: str, before: str, main: bool, about: str) -> list[tuple[Command, int
             i += 1
             continue
         own = app(s)
+        if own is None and topic == ("vocal",) and _IT.search(s):  # "tune my voice, make it deeper"
+            own = sung(_IT.sub("my voice", s, count=1), main)
+            own = replace(own, text=s) if own else None
+        elif own is not None and own.do == "pitch" and main:
+            own = sung(s, main) or own
         ink = _picture(ws, cuts, i)
         if ink:  # "purple and orange stars": one picture, whatever stands between
             i, own = ink
@@ -816,7 +845,7 @@ def parse_all(
     ws = t.split()
     if not ws:
         return []
-    lesson = _teaching(t) or _mine(t) or crafts(t)
+    lesson = _teaching(t) or (sung(t, main) if t not in taught() else None) or _mine(t) or crafts(t)
     if lesson:
         return [(lesson, len(ws))]
     looked = _reads(t, before, main, about)

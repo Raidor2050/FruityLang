@@ -1945,3 +1945,42 @@ Ambience | Orbit | film_tone=.6 shimmer=.35 thing=Church_choir thing_level=.35 t
 Ambience | Something in the Vents | film_grit=.5 film_tone=.5 noise=.06 noise_tone=.35 phaser=.3 volume=-9.3
 Ambience | Strings Hold Their Breath | stage=Full_strings stage_how=Tremolo stage_tone=.15 stage_level=.7 film_level=.6 volume=-8.6
 Ambience | Empty Planet | film_tone=.2 wow=.2 delay=.2 d_time=1/2 volume=-5.6
+
+@ pitch | Pitch | pitch | | Effect/Vocal | Puts a voice on the note, or anywhere else | 5fe0c8 fff2d6 ff8a3d
+Start | Gentle Correction | tune=.8 speed=.45
+Correct | Light Touch | tune=.45 speed=.25 vib=1 human=.5 flex=.3
+Correct | Pop Vocal | tune=.92 speed=.65 vib=.7 human=.15 twin=.15
+Correct | Tight Lead | tune=1 speed=.8 vib=.4 human=0
+Correct | Long Notes Bloom | tune=.9 speed=.35 vib=.6 human=.2 v_depth=42 v_rate=5.4 v_wait=.2 twin=.12
+Correct | Low Singer | source=Low_voice tune=.9 speed=.55 vib=.6 formant=-1
+Correct | Hard Snap | tune=1 speed=1 vib=0 human=0
+Rap | Rap Melody | tune=1 speed=.88 vib=.1 human=0 glide=.05 twin=.25
+Rap | Slippery Hook | tune=1 speed=.95 vib=0 human=0 glide=.16 formant=1
+Rap | Basement Verse | tune=1 speed=.9 vib=.1 human=0 formant=-2.5 harm=Octave_down h_level=.45 grit=.15 out=-.9
+Harmony | Thirds Above | tune=.9 speed=.6 harm=Third_up h_level=.55 out=-.8
+Harmony | Octave Below | tune=.85 speed=.55 harm=Octave_down h_level=.6 h_wide=.3 out=-.4
+Harmony | Choir Stack | tune=.95 speed=.65 harm=Third_up harm2=Fifth_up h_level=.7 h_wide=.9 twin=.6 out=-3.2
+Harmony | Either Side | tune=.9 speed=.6 harm=Third_up harm2=Third_down h_level=.6 h_wide=1 out=-2.3
+Harmony | Hollow Fifths | tune=.95 speed=.65 harm=Fifth_up harm2=Fourth_down h_level=.6 out=-1.8
+Harmony | Open Sky | tune=.9 speed=.6 harm=Octave_up harm2=Two_octaves_up h_level=.65 h_wide=.9 whisper=.15 out=-2.6
+Character | Deep Voice | tune=.8 speed=.5 formant=-4 out=.3
+Character | High Voice | tune=.8 speed=.5 formant=4 out=-.4
+Character | Whisper Shadow | tune=.8 speed=.5 whisper=.4 out=-.9
+Character | Pocket Size | tune=.9 speed=.6 shift=12 formant=6 out=-1
+Character | Cave Giant | tune=.9 speed=.6 shift=-12 formant=-4.5 twin=.2 out=.3
+Character | Torn Edge | tune=.8 speed=.5 grit=.6 formant=-1 out=-3.7
+Character | Tape Stop Ready | tune=.9 speed=.6 grit=.2 twin=.3 v_depth=9 v_rate=2 v_wait=0 tape=0 out=-1.3
+Robot | Robot Choirboy | robot=The_key r_note=60 h_wide=.6 grit=.13 out=-1.5
+Robot | Alien Radio | robot=The_key r_note=48 formant=5 grit=.35 h_wide=.9 out=-5.1
+Robot | One Note Machine | robot=One_note r_note=48 grit=.18 out=-.8
+Robot | Metal Throat | tune=1 speed=1 vib=0 human=0 formant=-3 grit=.35 harm=Octave_up h_level=.3 out=-2.3
+Rhythm | Octave Hopper | tune=1 speed=1 vib=0 human=0 steps=Octaves s_rate=1/8
+Rhythm | Stair Climb | tune=1 speed=1 vib=0 human=0 steps=Climb s_rate=1/16
+Rhythm | Quick Trill | tune=1 speed=1 vib=0 human=0 steps=Trill s_rate=1/16
+Rhythm | Dice Roll | tune=1 speed=1 vib=0 human=0 steps=Dice s_rate=1/8 twin=.2
+Instrument | Guitar Octaver | source=Instrument tune=0 harm=Octave_down h_level=.55 h_wide=.15 out=-.7
+Instrument | Twelve Strings | source=Instrument tune=0 harm=Octave_up h_level=.35 twin=.45 out=-.3
+Instrument | Singing Strings | source=Instrument tune=1 speed=.7 vib=.8 human=0 v_depth=32 v_rate=5.5 v_wait=.2 twin=.15
+Whole mix | Whole Mix Down Two | source=Anything tune=0 shift=-2
+Whole mix | Whole Mix Up Two | source=Anything tune=0 shift=2
+Whole mix | Old Turntable | source=Anything tune=0 v_depth=22 v_rate=2 v_wait=0 grit=.25 out=-1.2

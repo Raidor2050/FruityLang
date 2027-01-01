@@ -200,7 +200,8 @@ class Command:
     (`what` a part), next (what is missing), facts, export, nice, ask (`what` to ask back). A drum's
     `what`: the 16ths of a bar it hits on; orders.py's: screen (`what` main or loop), look (the
     picture behind, a `plan`), view, app (`what` know: a question, tip: what to tune, tips: on or off;  # noqa: E501
-    knowledge.py), teach, sounds (which there are), tune (into the key); main (the main playlist) and sections (Create's own), with a `plan`. `part`: a key  # noqa: E501
+    knowledge.py), teach, sounds (which there are), tune (into the key); pitching.py's: pitch (a
+    recorded voice, a `plan`), hear (yourself: `value` 1 on, -1 off, a `plan` with the track); main (the main playlist) and sections (Create's own), with a `plan`. `part`: a key  # noqa: E501
     of PARTS, or "drums"."""  # noqa: E501
 
     do: str
@@ -366,6 +367,9 @@ def parse(text: str) -> Command:
     asked = knowledge.heard(t)
     if asked:
         return replace(Command(**asked), text=raw)
+    sung = _sung(t)
+    if sung is not None:
+        return replace(sung, text=raw)
     if mainsay.named(t) and not mainsay.loops(t):
         return on_main(t, raw)
 
@@ -480,8 +484,28 @@ def parse(text: str) -> Command:
     return Command("none", text=raw)
 
 
+def _sung(t: str) -> Command | None:
+    """About your own recorded voice, or hearing yourself (pitching.py)."""
+    from fruitylang.studio import orders
+
+    return orders.sung(t)
+
+
 # the same for the whole song, wherever it is said
-_SHARED = ("key", "tempo", "faster", "slower", "mix", "save", "undo", "redo", "help", "whole")
+_SHARED = (
+    "pitch",
+    "hear",
+    "key",
+    "tempo",
+    "faster",
+    "slower",
+    "mix",
+    "save",
+    "undo",
+    "redo",
+    "help",
+    "whole",
+)
 
 
 # "mute the drums and the bass": what goes on for a clause that only names a part
@@ -1253,9 +1277,11 @@ def _other_drum(song: model.Project, ch: int, kind: str, hints: list[str]) -> bo
 def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
     """{"pattern", "do": one of HOW, "channels"?: [..], "kinds"?: {channel: part}, "hints"?,
     "value"?, "what"?, "sound"?}: no channels = all of the pattern's; or one of `making.ACTS`."""
-    from fruitylang.studio import making
+    from fruitylang.studio import making, pitching, singing
 
     how = str(body.get("do", ""))
+    if how == "pitch":  # a recording's effect: it needs no loop
+        return pitching.change(studio, body)
     if how not in (*HOW, *making.ACTS, "become"):
         raise ValueError(f"do is one of {', '.join((*HOW, *making.ACTS, 'become'))}")
     if not isinstance(body.get("kinds") or {}, dict):
@@ -1275,9 +1301,12 @@ def change(studio: Studio, body: dict[str, Any]) -> dict[str, Any]:
             chosen = [making.become(song, pat, chosen[0], str(body.get("what") or ""), hints,
                                     str(body.get("sound") or ""))]  # fmt: skip
             did = 1
-        if how in making.ACTS:
+        sung = how in pitching.NOTES and chosen and all(singing.is_voice(song, c) for c in chosen)
+        if sung:
+            did = pitching.on_takes(song, pat, chosen, how, float(body.get("value") or 0))
+        elif how in making.ACTS:
             did = making.act(studio, song, pat, chosen, how, body)
-        for ch in chosen if how in HOW else []:
+        for ch in chosen if how in HOW and not sung else []:
             key = str(ch)
             if how in ("busier", "simpler", "sound", "octave"):
                 did += _nudged(song, pat, ch, how, body, ch in kit)

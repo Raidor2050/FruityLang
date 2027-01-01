@@ -1108,7 +1108,8 @@ Bossa nova came from Rio de Janeiro in the late 1950s: samba turned down to a wh
 
 [autotune] history | pop, trap | vocal
 ? autotune; auto tune; who invented autotune; autotune history; pitch correction; first autotune; first song with autotune
-Auto-Tune came out in 1997, made by Andy Hildebrand, who had used similar maths to search for oil. A year later Cher's Believe set it to its fastest and made the side effect famous.
+The first program for it came out in 1997, made by an engineer who had used similar maths to search for oil. A year later a dance-pop hit set it to its fastest and made the side effect famous. Here the plugin for it is Pitch.
+> Tune my voice = tune my voice
 
 [piano-history] history | classical | keys
 ? piano history; who invented piano; piano invented; cristofori; harpsichord; first piano
@@ -1747,6 +1748,67 @@ Say “make it 140” or “change the key to F minor”. On the page, T opens t
 Open Record, pick your microphone or an instrument, choose a track at the bottom and press the button, or Space. It counts you in, and what you recorded lands on that track. Headphones keep the song out of the take.
 > Open Record = open the record tab
 
+[app-pitch] app | - | vocal
+? pitch; pitch plugin; what pitch plugin; pitch effect do; where pitch plugin; use pitch plugin
+Pitch is how high a note is, and the plugin Pitch moves a voice: onto the right notes, up or down, deeper without a new note, into harmonies, a robot, a whisper or a tape stop. Put it first on the voice's mixer track, or say what you want here.
+> Tune my voice = tune my voice
+> Make it deeper = make my voice deeper
+> Record my voice = let me record
+
+[app-pitch-correct] app | - | vocal
+? correct my singing; correct singing; tune vocal; tune my voice; sing out of tune; sang off key; fix vocal off key; fix wrong notes singing; make my singing in tune; fix my singing; autotune my voice
+Record yourself, then say “tune my voice”. Pitch goes onto that mixer track, set to your song's key. Correct says how far each note is pulled, Speed how fast. Start gently. The take itself stays as you sang it, so you can always go back.
+> Tune my voice = tune my voice
+> Gently = correct my singing gently
+> Record my voice = let me record
+
+[pitch-natural-hard] mixing | pop, trap | vocal
+? natural tuning or hard tuning; hard tuning; natural pitch correction; robotic tuning effect; correction speed; how fast correction; why does my tuned voice sound robotic; hard tune sound
+Slow correction lets slides and vibrato through, and nobody notices. At the fastest setting every note snaps into place, and the jumps between them become the effect. Choose by the song: a ballad wants the first, melodic rap often the second.
+> Gentle = correct my singing gently
+> Hard = hard tune my voice
+
+[pitch-key] mixing | - | vocal
+? which key choose for tuning; key for pitch correction; correct to which scale; wrong key pitch correction; tuning picks wrong notes; chromatic tuning; pitch corrector key; which key choose in pitch
+The key of your song, as its chords say, not the first note you sing. With the wrong one, good notes are pulled to bad ones. If you don't know it, Chromatic goes to the nearest of all twelve notes: safer, but it corrects less.
+> What key is it? = what key is it in
+> Tune my voice = tune my voice
+
+[voice-deeper] mixing | - | vocal
+? make voice deeper; deeper voice; deep voice effect; formant knob; pitch or formant; difference pitch formant; sound bigger without lower notes; change voice without changing notes
+Two different things make a voice deep: the notes, and the size of the throat you hear. Formant moves only the throat, so the tune stays in key. Shift moves the notes, and only a whole octave keeps every one of them in key.
+> Make it deeper = make my voice deeper
+> An octave down = my voice an octave down
+
+[voice-harmony] harmony | pop, gospel, rnb | vocal
+? harmony for my voice; harmonise voice; sing harmony; second voice; backing vocal harmony; harmony from one voice; third above voice
+Start with a third above: it follows the scale, so it is sometimes three semitones and sometimes four. Keep it quieter than you, and wider. Use it on the chorus or the last words of a line, and leave the verse to one voice.
+> Add a harmony = add a harmony to my voice
+> An octave below = add an octave below my voice
+
+[pitch-when-not] mixing | - | vocal
+? when not correct; should i correct every note; correct too much; over tuned vocal; leave vocal uncorrected; pitch correction bad; pitch correction cheating
+When the feeling is in the bend: blues notes, slides, a voice that cracks, rap that is spoken. Breaths, whispers and very noisy takes have no clear note to correct either. If one line is off, singing it again often beats any effect.
+> Less of it = correct my voice less
+> Record again = let me record
+
+[app-hear] app | - | vocal
+? hear myself; hear myself with effects; hear my microphone; monitor my voice; mic pass through; microphone through mixer; listen to myself while i add effects; try effects on my voice live; mic monitoring
+Right-click a track in the mixer and choose “Hear my microphone here”, or say “let me hear myself”. You hear yourself through that track, and every effect you add is heard at once. Wear headphones. It is never on by itself.
+> Let me hear myself = let me hear myself
+> Stop = stop hearing myself
+> Open the mixer = open the mixer
+
+[mic-howl] craft | - | vocal
+? howl; why does it howl; microphone howling; feedback; feedback loop; microphone squeal; mic screech; speakers whistle with mic; stop feedback
+The microphone hears the speakers, they play that louder, and it goes round until one note screams. Use headphones and the circle is broken. Without them, turn the speakers down and the microphone away. FruityLang switches it off when it starts to howl.
+> Stop hearing me = stop hearing myself
+
+[hear-late] craft | - | vocal
+? hear myself late; why do i hear myself late; my voice comes late; echo of myself in headphones; voice delay in headphones; monitoring delay; delay hearing myself; hear myself with delay; why delay when i hear myself; wireless headphones late
+Sound takes a moment to go in, through the effects, and out again. Wireless headphones add the most, so use a cable. The panel on the mixer track shows the delay. If it still bothers you, sing with one ear free or listen to the voice dry.
+> Show the mixer = open the mixer
+
 [app-midi] app | - | -
 ? midi keyboard; connect keyboard; midi controller; connect midi; plug in controller; learn knob; midi learn
 Plug it in and it is set up by itself. To link a knob to anything on the screen, press Ctrl and L, touch the one, then move the other. The keys of your computer play notes too: the keyboard button is at the top left.
@@ -1825,7 +1887,7 @@ Say “next sound”, or how it should be: “a darker bass”, “a wide pad”
 
 [app-plugins] app | - | -
 ? plugin list; own instrument
-FruityLang has 37 plugins of its own: 25 instruments and 12 effects, with about 1,200 sounds. Ask me about any of them by name, such as “what is VoiceNox” or “what is Halo”. The rest are your VST3s.
+FruityLang has 42 plugins of its own: 29 instruments and 13 effects, with about 1,460 sounds. Ask me about any of them by name, such as “what is VoiceNox” or “what is Halo”. The rest are your VST3s.
 > Show the plugins = open the plugins
 
 # Pages read for the two parts above, on 26 December 2026:

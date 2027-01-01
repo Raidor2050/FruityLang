@@ -1,0 +1,12 @@
+/* Hear yourself (hearme.js): the lamp on its mixer track, the sign at the top, and the panel. */
+.lights .hm-lamp { position: relative; flex: none; width: 24px; height: 24px; padding: 4px; border-radius: 50%; color: #1d0d00; background: var(--peel); } .lights .hm-lamp:hover { color: #1d0d00; }
+.hm-lamp svg, #hm-sign svg { position: relative; display: block; width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; } .hm-lamp path, #hm-sign path { fill: none; }
+.hm-lamp i { position: absolute; inset: 0; border-radius: 50%; background: var(--peel); opacity: .12; pointer-events: none; will-change: transform; } .lights .hm-lamp[data-state=opening] { background: #8f5a33; }
+.lights .hm-lamp:is([data-state=howl], [data-state=none], [data-state=denied], [data-state=lost]) { color: #2b0509; background: var(--bad); } .hm-lamp:is([data-state=howl], [data-state=none], [data-state=denied], [data-state=lost]) i { background: var(--bad); }
+#hm-sign { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--peel); background: #2b1a0c; transition: color .15s, background .15s; } #hm-sign:hover { color: #1d0d00; background: var(--peel); } #hm-sign[data-state=howl] { color: var(--bad); background: #2b0f12; }
+#hm-sign.over { position: fixed; left: 14px; bottom: 84px; z-index: 9100; box-shadow: 0 0 0 1px #4a3018, 0 6px 22px #000; }
+#pop.hm-pop { width: 350px; } #pop .hm-bad { color: var(--ink); } .hm-pop .ms-row select { color: var(--ink); background: #1c1915; flex: 1; min-width: 0; text-overflow: ellipsis; } .hm-pop .ms-level b { flex-basis: 58px; }
+#pop .hm-pitch { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 10px 14px; border-radius: 14px; text-align: left; background: #2b2721; transition: background .15s; } #pop .hm-pitch:hover { background: #3a342b; } .hm-pitch b { flex: none; font-weight: 600; color: var(--peel); } .hm-pitch span { color: var(--dim); font-size: 13px; }
+#pop.hm-hint { width: 310px; }
+body.crt .hm-pitch { background: #1b3325; }
+.hm-pop .ms-row select option { color: var(--ink); background: #1d1a16; }

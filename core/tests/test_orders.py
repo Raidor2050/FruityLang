@@ -163,3 +163,83 @@ def test_words_of_your_own(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
         orders.teach("hello there", "blah blah")
     orders.teach("lights out", "")
     assert does("lights out") == []
+
+
+# ── your recorded voice, and hearing yourself ────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("said", "ask"),
+    [
+        ("autotune my voice", "tune"), ("auto tune the vocals", "tune"), ("pitch correct my vocals", "tune"),
+        ("tune the vocals", "tune"), ("fix my singing", "tune"), ("my voice is off key", "tune"), ("put some autotune on it", "tune"),
+        ("correct my singing gently", "gentle"), ("give my vocals some gentle autotune", "gentle"), ("hard tune", "hard"),
+        ("snap my voice to the notes", "hard"), ("more autotune", "more"), ("less autotune", "less"), ("my vocals are too autotuned", "less"),
+        ("make my voice less robotic", "less"), ("remove the autotune", "off"), ("give me my normal voice back", "off"),
+        ("take pitch off my voice", "off"), ("make my voice deeper", "deep"), ("make me sound like a demon", "deep"),
+        ("make my voice higher", "high"), ("chipmunk voice", "high"), ("sing it lower", "deep"), ("make me sound like a robot", "robot"),
+        ("robot voice", "robot"), ("add a robot voice", "robot"), ("vocoder on the vocals", "robot"), ("make my voice sound like an alien", "alien"),
+        ("whisper voice", "whisper"), ("turn my voice into a whisper", "whisper"), ("add a whisper behind my voice", "shadow"),
+        ("add a harmony to my voice", "thirds"), ("harmonize the vocals", "thirds"), ("add an octave below my voice", "below"),
+        ("add a fifth above my voice", "set"), ("make my voice sound like a choir", "choir"), ("double track my vocals", "double"),
+        ("sing it an octave down", "shift"), ("transpose my voice up two semitones", "shift"), ("shift the formants down", "throat"),
+        ("tape stop on my voice", "tape"), ("use pitch rap melody", "rap"), ("robot choirboy", "robot"), ("put pitch on my voice", "pitch"),
+    ],
+)  # fmt: skip
+def test_your_voice_goes_through_pitch(said: str, ask: str) -> None:
+    for main in (False, True):  # the same on both screens
+        (one,) = asked(said, main)
+        assert (one.do, one.part, one.plan["ask"]) == ("pitch", "vocal", ask)
+
+
+def test_what_pitch_is_told() -> None:
+    assert asked("my voice an octave down")[0].plan["by"] == -12
+    assert asked("pitch my voice up two semitones")[0].plan["by"] == 2
+    assert asked("put pitch on track 3")[0].plan["track"] == 3
+    assert asked("put pitch on the guitar")[0].part == "guitar"
+    assert asked("make my voice a bit deeper")[0].plan["much"] == 0.5
+    got = asked("tune my voice and make it deeper")
+    assert [(c.do, c.plan["ask"]) for c in got] == [("pitch", "tune"), ("pitch", "deep")]
+    assert does("record my voice with autotune") == ["voice", "pitch"]
+    (taught,) = asked("when i say ghost, tune my voice and make it deeper")
+    assert taught.plan == {"say": "ghost", "do": "tune my voice and make it deeper"}
+
+
+def test_a_written_vocal_part_still_gets_its_old_order() -> None:
+    for said, old in (("make the vocals higher", "octave"), ("harmonize the vocals", "harmony"),
+                      ("transpose the vocals up 3 semitones", "transpose")):  # fmt: skip
+        assert asked(said)[0].plan["instead"]["do"] == old
+        there = asked(said, True)[0].plan["instead"]
+        assert (there["do"], there["plan"]["how"]) == ("main", old)
+
+
+@pytest.mark.parametrize(
+    ("said", "do"),
+    [
+        ("make the lead higher", "octave"), ("an octave down", "octave"), ("make it deeper", "octave"), ("octave below", "octave"),
+        ("make the melody lower", "octave"), ("tune the lead", "tune"), ("autotune the lead", "tune"), ("tune everything", "tune"),
+        ("harmonize the lead", "harmony"), ("rap melody", "add"), ("tight lead", "add"), ("pop vocal", "add"), ("add a choir", "add"),
+        ("add vocals", "add"), ("turn my voice down", "quieter"), ("raise my voice", "louder"), ("record my voice", "voice"),
+        ("let me sing", "voice"), ("tape stop on the drums", "fx"), ("add reverb to my voice", "fx"),
+        ("let me hear the bass", "solo"), ("let me hear it", "play"), ("stop", "stop"), ("double the vocals", "layer"),
+        ("how do i autotune my voice", "app"), ("who invented autotune", "app"),
+    ],
+)  # fmt: skip
+def test_what_already_meant_something_still_does(said: str, do: str) -> None:
+    assert does(said) == [do]
+
+
+@pytest.mark.parametrize(
+    ("said", "on", "track"),
+    [
+        ("let me hear myself", 1, None), ("hear my microphone", 1, None), ("mic pass through", 1, None), ("monitor my voice", 1, None),
+        ("i can't hear myself", 1, None), ("monitor my voice on track 3", 1, 3), ("let me hear myself on mixer track twelve", 1, 12),
+        ("put my mic on track 4", 1, 4), ("let me hear myself on the master", 1, 0), ("stop hearing myself", -1, None),
+        ("stop monitoring my voice", -1, None), ("turn off mic monitoring", -1, None), ("mic pass through off", -1, None),
+        ("i don't want to hear myself", -1, None), ("mute my mic", -1, None),
+    ],
+)  # fmt: skip
+def test_hearing_yourself(said: str, on: int, track: int | None) -> None:
+    for main in (False, True):
+        (one,) = asked(said, main)
+        assert (one.do, one.value, (one.plan or {}).get("track")) == ("hear", on, track)

@@ -339,6 +339,8 @@ def _alike(loop: list[Any], main: list[Any]) -> bool:
 
 def _works(studio: Studio, say: str, body: dict[str, Any]) -> bool:
     """Is there anything in the open song for that order to do, on the screen it is given on?"""
+    from fruitylang.studio import pitching
+
     main = body.get("screen") == "main"
     some = _orders(say, main)
     if not some:
@@ -355,6 +357,8 @@ def _works(studio: Studio, say: str, body: dict[str, Any]) -> bool:
             if c.plan.get("act") in ("?", "instead") or not _tried_on_main(song, c.plan):
                 return False
             continue
+        if c.do == "pitch" and not pitching.takes(song):
+            return False
         if main or c.do not in _THERE:
             continue
         want = set(c.parts or ((c.part,) if c.part else ()))

@@ -369,7 +369,7 @@ function wireLearn() {
   const skip = (e) => ML.learn && !e.target.closest("#ml-bar, #menu, #typing, #midi-btn"), stopIt = (e) => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   addEventListener("pointerdown", (e) => { if (!skip(e)) return; const u = mlUnder(e); if (!u) return; if (e.button === 0 && u.to.startsWith("do:view:") && !e.altKey && !ML.learn.src) return; stopIt(e); ML.ate = performance.now(); if (e.button === 0) mlPicked(u); }, true);  // tabs still open while linking: hold Alt to link one
   for (const kind of ["mousedown", "click", "dblclick", "pointerup"]) addEventListener(kind, (e) => { if (ML.ate && performance.now() - ML.ate < 700 && e.target.closest && !e.target.closest("#ml-bar, #menu")) { if (kind !== "pointerup") stopIt(e); if (kind === "click") ML.ate = 0; } }, true);
-  addEventListener("contextmenu", (e) => { if (!P || !e.target.closest || e.target.closest("#menu, #dj, #ml-bar, input[type=text], textarea")) return; const u = mlUnder(e), rows = u && !ML.learn && mlMenu(u.to); if (ML.learn) return stopIt(e); if (rows) { stopIt(e); openMenu(e, rows); } }, true);
+  addEventListener("contextmenu", (e) => { if (!P || !e.target.closest || e.target.closest("#menu, #dj, #ml-bar, input[type=text], textarea")) return; const u = mlUnder(e), rows = u && !ML.learn && mlMenu(u.to); if (ML.learn) return stopIt(e); if (rows) { stopIt(e); openMenu(e, [...rows, ...hmUnder(e)]); } }, true);
   addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l") { stopIt(e); return mlLearn(); } if (ML.learn && e.key === "Escape") { stopIt(e); mlLearnEnd(); } }, true);
 }
 wireLearn();

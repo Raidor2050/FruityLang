@@ -24,6 +24,7 @@ struct Engine {
     virtual void run(const float* const* in, float** out, int n, const Timing& t) = 0;
     virtual double tail() const { return 4; }  // seconds that go on ringing
     virtual int latency() const { return 0; }  // samples it hands its sound back late
+    virtual void hurry(bool on) { (void)on; }   // someone hears themselves through it: as little wait as it can
     virtual bool rests() const { return true; }  // silent till it is played: then nobody has to ask it
     int64_t still = 0;                           // samples nothing came in or out (host.cpp)
     virtual void glide(uint32_t id, double v) { (void)id, (void)v; }  // automation, a knob by its own number

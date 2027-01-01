@@ -32,6 +32,7 @@ ahead
 air
 airy
 alarm
+alien
 align
 all
 alley
@@ -100,7 +101,9 @@ audio
 aug
 augmented
 aurora
+auto
 autotune
+autotuned
 autumn
 available
 away
@@ -407,7 +410,9 @@ cherry
 chill
 chime
 chimes
+chipmunk
 choir
+choirboy
 choose
 chop
 choppier
@@ -546,6 +551,7 @@ dem
 dembo
 dembow
 demo
+demon
 den
 depressing
 der
@@ -811,6 +817,7 @@ forest
 forge
 forget
 forgets
+formants
 forty
 forward
 forwards
@@ -861,6 +868,7 @@ genres
 gentl
 gentle
 gentler
+gently
 ger
 get
 gets
@@ -931,6 +939,7 @@ hardly
 harmon
 harmonies
 harmonised
+harmonize
 harmony
 harp
 harps
@@ -1068,6 +1077,7 @@ intonation
 intro
 introduction
 invent
+invented
 is
 isn
 isnt
@@ -1270,6 +1280,8 @@ metal
 metales
 metro
 metronome
+mic
+microphone
 mid
 middle
 middy
@@ -1301,6 +1313,8 @@ mmaj
 mode
 modulate
 moments
+monitor
+monitoring
 monk
 mono
 monochrome
@@ -1436,6 +1450,7 @@ pan
 parse
 part
 parts
+pass
 passing
 paste
 pastel
@@ -1478,6 +1493,7 @@ piercing
 ping
 pink
 pitch
+pitching
 pitsi
 pixel
 pizz
@@ -1646,6 +1662,7 @@ riser
 risers
 rnb
 road
+robot
 robotic
 rock
 roll
@@ -1719,6 +1736,7 @@ sevenths
 seventy
 several
 sexy
+shadow
 shake
 shaker
 shakers
@@ -2021,6 +2039,7 @@ this
 those
 though
 three
+throat
 through
 throughout
 throw
@@ -2180,6 +2199,7 @@ visuals
 voc
 vocal
 vocals
+vocoder
 voice
 voices
 volcano
@@ -2242,6 +2262,7 @@ where
 wheres
 which
 while
+whisper
 whistl
 whistle
 whistling
@@ -2308,6 +2329,7 @@ yet
 yo
 you
 your
+yourself
 za
 zen
 zero

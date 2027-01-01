@@ -242,6 +242,8 @@ class Ears:
         self._raw: queue.Queue[Any] = queue.Queue(maxsize=100)  # as it came: (when, sound)
         self._twice: Twice | None = None
         self.quiet = False  # what plays is taken out here: the page leaves the sound as it is
+        # the microphone plays as well (through.py): taking out what plays would take the voice
+        self.aside = False
 
     # ── can it listen here ────────────────────────────────────────────────
 
@@ -342,12 +344,18 @@ class Ears:
     def _clean(self, me: threading.Thread) -> None:
         """Takes what plays out of the microphone, on time, whatever the recogniser is busy with."""
         room: quiet.Quiet | None = None
-        try:
-            room = quiet.Quiet()
-        except Exception as e:
-            log.warning("what plays can't be heard: %s", e)
+        able = True
         try:
             while self._thread is me:
+                if self.aside and room:
+                    room.close()
+                    room = None
+                elif able and room is None and not self.aside:
+                    try:
+                        room = quiet.Quiet()
+                    except Exception as e:
+                        log.warning("what plays can't be heard: %s", e)
+                        able = False
                 try:
                     when, sound = self._raw.get(timeout=0.25)
                 except queue.Empty:
@@ -360,7 +368,7 @@ class Ears:
                     except Exception:
                         log.exception("taking the music out")
                         room.close()
-                        room = None
+                        room, able = None, False
                 if len(sound):
                     self._pass(sound)
         finally:
